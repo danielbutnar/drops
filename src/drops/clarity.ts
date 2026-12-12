@@ -36,15 +36,33 @@ export type DropStatusInfo = {
   ended: boolean;
   /** A demo concept: show the small outline tag next to the status, never instead of it. */
   demo: boolean;
+  /** The owner's one next step (the Run panel's only Volt button) and the secondary ones (§3.4). */
+  owner: { label: string; step: OwnerStep; more: { label: string; step: OwnerStep }[] };
 };
+
+/** What the owner's next-step buttons do; the Run panel wires each to its action. */
+export type OwnerStep = "share" | "start_final" | "close" | "pick" | "make_real" | "insights" | "share_winner";
 
 type StatusInput = Pick<Drop, "status" | "phase" | "closes_at" | "is_live_real" | "winner_entry_id"> & {
   type?: string;
   closed_at?: string | null;
   entries_lock_at?: string | null;
   result?: Drop["result"];
-  owner?: { kind?: string | null } | null;
+  owner?: { kind?: string | null; demo_note?: string | null } | null;
+  /** For "MADE REAL · {what it became}". */
+  made_real?: { text?: string | null } | null;
+  /** For the owner's secondary steps (Start final when the room decides). */
+  rules?: unknown;
 };
+
+/** "Sung by the South Stand at the derby, 29 Nov" → "sung by the South Stand at the…": the chip's detail. */
+function madeRealWhat(text: string | null | undefined): string {
+  const t = (text ?? "").replace(/\{(votes|participants)\}/g, "").replace(/\s+/g, " ").trim().replace(/[.!]+$/, "");
+  if (t === "") return "";
+  // Lower-case the first letter of a sentence ("Sung…" → "sung…"), never of a name or acronym ("NIBIRU").
+  const first = /^[A-ZĂÂÎȘȚ][a-zăâîșț]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+  return clip(first, 34);
+}
 
 const shortDate = (iso: string | null | undefined) => {
   const t = iso ? Date.parse(iso) : NaN;
@@ -69,9 +87,14 @@ export function timeLeft(ms: number): string {
  */
 export function dropStatus(drop: StatusInput, now: number | null, opts: { winnerHandle?: string | null } = {}): DropStatusInfo {
   const demo = !drop.is_live_real;
-  const base = { pulse: false, canEnter: false, ended: false, demo };
+  const insights = { label: "See insights", step: "insights" as const };
+  const base = { pulse: false, canEnter: false, ended: false, demo, owner: { ...insights, more: [] } };
   if (drop.status === "made_real") {
-    return { ...base, state: "made_real", label: "Made real", tone: "cream", cta: "See what it became", ctaTone: "cream", ended: true };
+    const what = madeRealWhat(drop.made_real?.text);
+    return {
+      ...base, state: "made_real", label: what ? `Made real · ${what}` : "Made real", tone: "cream", cta: "See what it became", ctaTone: "cream", ended: true,
+      owner: { label: "Share the winner clip", step: "share_winner", more: [insights] },
+    };
   }
   if (drop.status === "draft") {
     return { ...base, state: "draft", label: "Not open yet", tone: "grey", cta: "Preview", ctaTone: "outline" };
@@ -80,25 +103,39 @@ export function dropStatus(drop: StatusInput, now: number | null, opts: { winner
   const pastClose = now !== null && Number.isFinite(closesAt) && closesAt <= now;
   // The live final runs as status "finalists" with phase "final" (start_final).
   if ((drop.status === "finalists" || drop.status === "live") && drop.phase === "final") {
-    return { ...base, state: "final", label: "Final vote · live now", tone: "heat", cta: "Vote for a finalist", ctaTone: "volt", pulse: true };
+    return {
+      ...base, state: "final", label: "Final vote · live now", tone: "heat", cta: "Vote for a finalist", ctaTone: "volt", pulse: true,
+      owner: { label: "Close the vote", step: "close", more: [insights] },
+    };
   }
   if (drop.status === "finalists" && !drop.winner_entry_id) {
     // Shortlisted; the owner is picking. Still in play, so Heat, but nothing to do: no Volt.
     const who = drop.owner?.kind ? kindLabel(drop.owner.kind).toLowerCase() : "owner";
-    return { ...base, state: "final", label: `Finalists · ${who} picks`, tone: "heat", cta: "See the finalists", ctaTone: "outline" };
+    return {
+      ...base, state: "final", label: `Finalists · ${who} picks`, tone: "heat", cta: "See the finalists", ctaTone: "outline",
+      owner: { label: "Pick the winner", step: "pick", more: [insights] },
+    };
   }
   if (drop.status === "live" && !pastClose) {
     const left = now !== null && Number.isFinite(closesAt) ? ` · ${timeLeft(closesAt - now)}` : "";
     const locked = Boolean(drop.entries_lock_at) && (now === null || Date.parse(drop.entries_lock_at ?? "") <= now);
     const verb = getDropType(drop.type)?.verb;
-    if (locked) return { ...base, state: "open", label: `Open${left}`, tone: "volt", cta: "Vote", ctaTone: "volt" };
-    return { ...base, state: "open", label: `Open${left}`, tone: "volt", cta: verb ? `Take part · ${verb}` : "Take part", ctaTone: "volt", canEnter: true };
+    const room = drop.rules !== undefined && parseRules(drop.rules).decision === "live_final";
+    const owner = {
+      label: "Share the Drop", step: "share" as const,
+      more: [...(room ? [{ label: "Start the final", step: "start_final" as const }] : []), { label: "Close now", step: "close" as const }, insights],
+    };
+    // Entries locked: voting goes on; "Vote on the entries" opens Top entries and never casts a vote.
+    if (locked) return { ...base, state: "open", label: `Open · voting only${left}`, tone: "volt", cta: "Vote on the entries", ctaTone: "volt", owner };
+    return { ...base, state: "open", label: `Open${left}`, tone: "volt", cta: verb ? `Take part · ${verb}` : "Take part", ctaTone: "volt", canEnter: true, owner };
   }
   const ended = { ...base, state: "ended" as const, tone: "grey" as const, ctaTone: "outline" as const, ended: true };
   if (drop.winner_entry_id) {
     const when = shortDate(drop.closed_at);
     const label = opts.winnerHandle ? `Ended · winner @${opts.winnerHandle}` : when ? `Ended · ${when}` : "Ended";
-    return { ...ended, label, cta: "See the winner" };
+    // A demo concept is never made real (§3.6).
+    const owner = isDemoConcept(drop) ? base.owner : { label: "Make it real", step: "make_real" as const, more: [insights] };
+    return { ...ended, label, cta: "See the winner", owner };
   }
   if (drop.status === "closed") return { ...ended, label: "Ended · no winner", cta: "See the entries" };
   // Live, but past its close time: the server has not closed it yet.
@@ -172,6 +209,50 @@ export function winnerGets(drop: RewardInput, max = Infinity): string {
   // Reward labels may name the winner as @handle: on a card that reads as "you".
   const first = clip(rewards[0].label.trim().replace(/@handle\b/g, "@you"), Math.max(12, max - concept.length));
   return rewards.length > 1 ? `${first}${concept} + ${rewards.length - 1} more` : `${first}${concept}`;
+}
+
+/**
+ * The fan's stake (PRODUCT_MODEL §4.1): where their best entry stands. `ladder` is every entry's
+ * votes, highest first; `rank` is 1-based. "#12 of 214 · 9 votes behind #3".
+ */
+export function stakeLine(rank: number, ladder: number[], of = ladder.length): string {
+  const votes = ladder[rank - 1] ?? 0;
+  const head = `#${rank} of ${of}`;
+  const gap = (n: number) => `${n} ${n === 1 ? "vote" : "votes"}`;
+  if (of <= 1) return `${head} · the only entry so far`;
+  if (rank === 1) {
+    const lead = votes - (ladder[1] ?? 0);
+    return lead > 0 ? `${head} · leading by ${gap(lead)}` : `${head} · level for the lead`;
+  }
+  const target = rank <= 3 ? 1 : 3;
+  const behind = (ladder[target - 1] ?? 0) - votes;
+  const zone = rank <= 3 ? " · in the top 3" : "";
+  return behind > 0 ? `${head}${zone} · ${gap(behind)} behind #${target}` : `${head}${zone} · level with #${target}`;
+}
+
+/** "results Sun 21:00" (Bucharest time), or "" with no close time. */
+export function resultsAt(closesAt: string | null | undefined): string {
+  const t = closesAt ? Date.parse(closesAt) : NaN;
+  if (!Number.isFinite(t)) return "";
+  const f = new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" });
+  return `results ${f.format(new Date(t)).replace(",", "")}`;
+}
+
+/** A sponsored Drop (PRODUCT_MODEL §4.4): `config.sponsor`, or null when there is none. */
+export type Sponsor = { handle: string; name: string; label: string; funds: string };
+export function sponsorOf(config: unknown): Sponsor | null {
+  const raw = (config as { sponsor?: unknown } | null)?.sponsor;
+  if (!raw || typeof raw !== "object") return null;
+  const s = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const name = str(s.display_name) || str(s.handle);
+  if (name === "") return null;
+  return { handle: str(s.handle).replace(/^@/, ""), name, label: str(s.label) || `Presented by ${name}`, funds: str(s.funds) };
+}
+
+/** "Funded by VÂRTEJ: the €400 buyout and the tee run". */
+export function fundedLine(sponsor: Sponsor): string {
+  return sponsor.funds ? `Funded by ${sponsor.name}: ${sponsor.funds}` : `Funded by ${sponsor.name}`;
 }
 
 /** Real Drops only (§8.1): who funds the prize. Never on a demo concept. */

@@ -10,7 +10,7 @@ import { ArrowLeft, Clock, FileText, Gift, PenLine, Repeat2, ShieldCheck, Sparkl
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar, VerifiedTick, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
-import { conceptRewardLine, promiseLine } from "@/drops/clarity";
+import { conceptRewardLine, fundedLine, promiseLine, sponsorOf } from "@/drops/clarity";
 import { isDemoConcept } from "@/drops/types/shared/credits";
 import { useDialogFocus } from "@/components/ui/Sheet";
 import { fillHandle } from "@/drops/components/credit";
@@ -84,6 +84,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, onClose);
   const rules = { ...drop.rules, credit: fillHandle(drop.rules.credit, viewerHandle) };
+  const sponsor = sponsorOf(drop.config);
   const terms = buildTerms({ ownerName: drop.owner.display_name, context: termsContext, rules });
   const closes = drop.closes_at ? new Date(drop.closes_at) : null;
   const decision = (DECISION[rules.decision] ?? DECISION.crowd)(rules.shortlist_size, rules.vote_threshold);
@@ -153,6 +154,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
             <p data-testid="rules-reward-promise" className="text-caption text-ink-2">
               {isDemoConcept(drop) ? conceptRewardLine(drop.owner.display_name) : `${promiseLine(drop.owner.handle)}. ${drop.owner.display_name} funds and delivers every reward; Drops never holds money.`}
             </p>
+            {sponsor ? <p data-testid="rules-funded-by" className="text-caption text-ink-2">{fundedLine(sponsor)}.</p> : null}
           </Section>
 
           <Section title="Your credit" icon={<PenLine size={18} strokeWidth={1.75} aria-hidden className="text-volt" />}>

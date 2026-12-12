@@ -1,23 +1,23 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowLeft, ArrowUp, BarChart3, Check, FileText, Gift, PenLine, Share2, Trophy, Users } from "lucide-react";
+import { ArrowLeft, ArrowUp, Check, FileText, Gift, PenLine, Share2, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
-import { InviteButton } from "@/clip/InviteButton";
 import { StickyBar } from "@/components/shell/AppFrame";
-import { Avatar, Chip, Segmented, formatCount, plural } from "@/components/ui/Bits";
+import { Avatar, Segmented, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
-import { StageLinks } from "@/drops/components/StageLinks";
 import { CtaButton, Deal, ENDED_ART, EndedRibbon, OwnerRow, StatusChip, StepsStrip, WinnerRow } from "@/drops/components/Clarity";
-import { dropStatus, promiseLine, proofLine, type DropStatusInfo } from "@/drops/clarity";
+import { dropStatus, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type OwnerStep } from "@/drops/clarity";
+import { YoureIn } from "@/drops/components/YoureIn";
+import { RunPanel } from "@/drops/components/RunPanel";
 import { TrackPlay } from "@/drops/components/TrackPlay";
 import { Countdown } from "@/drops/components/Countdown";
 import { CreateSheet } from "@/drops/components/CreateSheet";
@@ -222,6 +222,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   // acceptance with every entry. Voting never shows the Rules page.
   const [acceptedNow, setAcceptedNow] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [posted, setPosted] = useState<{ id: string; status: string } | null>(null);
   // Accepted as a visitor, then joined at Post: the acceptance carries over to the new account.
   useEffect(() => {
     if (userId && acceptedNow === dropId) rememberRules(dropId, userId);
@@ -308,6 +309,16 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const votesOf = (entry: EntryWithAuthor) => (tally?.entry_votes[entry.id] ?? entry.votes_count) + (room.open_by_entry[entry.id] ?? 0);
   const shortlist = drop.final_shortlist.map((id) => byId.get(id)).filter((e): e is EntryWithAuthor => e !== undefined);
   const winner = drop.winner_entry_id ? byId.get(drop.winner_entry_id) ?? null : null;
+  // The fan's stake (§4.1): their best entry on the vote ladder, ties to the earlier entry.
+  const ladderEntries = [...allEntries].sort((a, b) => votesOf(b) - votesOf(a) || Date.parse(a.created_at) - Date.parse(b.created_at));
+  const ladder = ladderEntries.map(votesOf);
+  const stakeOf = (entryId?: string) => {
+    const i = ladderEntries.findIndex((e) => (entryId ? e.id === entryId : e.author_id === userId));
+    return i < 0 ? null : { entry: ladderEntries[i], line: stakeLine(i + 1, ladder, Math.max(ladder.length, tally?.entries_count ?? drop.entries_count)) };
+  };
+  const myStake = userId && !isOwner ? stakeOf() : null;
+  const stakeWhen = inFinal ? "The final vote is live now" : picking ? `${drop.owner.display_name} picks the winner`
+    : [drop.closes_at ? timeLeft(Date.parse(drop.closes_at) - now) : "", resultsAt(drop.closes_at)].filter(Boolean).join(" · ");
   const leaderId = openVoting && allEntries.length > 0 && votesOf(allEntries[0]) > 0 ? allEntries[0].id : null;
   const remixParent = creating?.parentId && remixQuery.data?.drop_id === dropId && remixQuery.data.status === "published" ? remixQuery.data : null;
   const sheetReady = creating !== null && (!creating.parentId || !remixQuery.isLoading);
@@ -326,12 +337,20 @@ export function DropScreen({ dropId }: { dropId: string }) {
   // A demo concept (a real name, with the organisers' permission): its rewards read "(concept)",
   // never "Promised by" (PRODUCT_MODEL §3.6).
   const concept = isDemoConcept(drop);
+  const sponsor = sponsorOf(drop.config);
   // Accounts that took part + room phones that voted without an account (one number with the stage).
   const fans = (tally?.participants_count ?? drop.participants_count) + room.devices;
   // The cover slot: the Drop's art today; a Drop posted as a short video (cover.kind "video") gets
   // slice 11's player in the same box.
   const coverKind = typeof drop.cover?.kind === "string" ? drop.cover.kind : "art";
   const toSection = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // "Vote on the entries" opens Top entries; it never casts a vote (§3.4).
+  const toTopEntries = () => { setSort("top"); toSection("entries"); };
+  const shareDrop = () => {
+    const url = typeof window !== "undefined" ? window.location.href.split("?")[0] : "";
+    if (navigator.share) void navigator.share({ title: drop.title, url }).catch(() => {});
+    else void navigator.clipboard?.writeText(url).then(() => toast("Link copied."), () => {});
+  };
   const winnerParent = winner?.parent_id ? byId.get(winner.parent_id)?.author.handle : null;
   const winnerRoot = winner?.root_id && winner.root_id !== winner.id ? byId.get(winner.root_id)?.author.handle : null;
   const credit = winner
@@ -371,14 +390,27 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const entriesN = tally?.entries_count ?? drop.entries_count;
   const votesN = (tally?.votes_count ?? drop.votes_count) + room.open_total;
   const finalN = (tally?.final_votes_count ?? drop.final_votes_count) + room.final_total;
+  // Every irreversible step names its consequence (PRODUCT_MODEL §5, Run panel).
   const closeConfirm = (): OwnerConfirm => inFinal
-    ? { title: "End the final?", body: `${plural(finalN, "final vote")} in. The finalist with the most final votes wins, and everyone in the Drop is told.`, label: "End the final", danger: true, action: { kind: "close" }, done: "Final closed." }
+    ? { title: "Close the vote?", body: `${plural(finalN, "final vote")} in. The finalist with the most final votes wins, and everyone in the Drop is told.`, label: "Close the vote", danger: true, action: { kind: "close" }, done: "Final closed." }
     : rules.decision === "artist_pick"
-      ? { title: "Close and shortlist?", body: `${plural(entriesN, "entry", "entries")}, ${plural(votesN, "vote")}. Fans can't enter or vote after this. The top ${rules.shortlist_size} become your shortlist, then you pick the winner.`, label: "Close and shortlist", danger: true, action: { kind: "close" }, done: "Shortlist ready. Pick the winner." }
-      : { title: "Close now?", body: `${plural(entriesN, "entry", "entries")}, ${plural(votesN, "vote")}. Fans can't enter or vote after this. The most-voted entry wins if it has at least ${plural(rules.vote_threshold, "vote")}.`, label: "Close Drop", danger: true, action: { kind: "close" }, done: "Drop closed." };
-
-  const nextOwnerStep: "final" | "close" | "real" | null =
-    status === "live" ? (rules.decision === "live_final" ? "final" : "close") : status === "finalists" ? (inFinal ? "close" : null) : status === "closed" && drop.winner_entry_id ? "real" : null;
+      ? { title: "Close and shortlist?", body: `${plural(entriesN, "entry", "entries")}, ${plural(votesN, "vote")}. Nobody can take part or vote after this. The top ${rules.shortlist_size} become your shortlist, then you pick the winner.`, label: "Close and shortlist", danger: true, action: { kind: "close" }, done: "Shortlist ready. Pick the winner." }
+      : { title: "Close now?", body: `${plural(entriesN, "entry", "entries")}, ${plural(votesN, "vote")}. Nobody can take part or vote after this. The most-voted entry wins if it has at least ${plural(rules.vote_threshold, "vote")}.`, label: "Close now", danger: true, action: { kind: "close" }, done: "Drop closed." };
+  const startFinalConfirm: OwnerConfirm = { title: "Start the final?", body: `Entries and open voting close now. The top ${rules.shortlist_size} go to a final: one vote each, the split hidden until you close.`, label: "Start the final", danger: false, action: { kind: "start_final" }, done: "The final is on." };
+  const shareWinner = () => {
+    if (!winner || typeof window === "undefined") return;
+    const url = `${window.location.origin}/e/${winner.id}`;
+    if (navigator.share) void navigator.share({ title: `${drop.title}: the winner`, url }).catch(() => {});
+    else void navigator.clipboard?.writeText(url).then(() => toast("Winner link copied."), () => {});
+  };
+  const onOwnerStep = (step: OwnerStep) => {
+    if (step === "close") setConfirm(closeConfirm());
+    else if (step === "start_final") setConfirm(startFinalConfirm);
+    else if (step === "pick") toSection("finalists");
+    else if (step === "make_real") setMakingReal(true);
+    else if (step === "share_winner") shareWinner();
+    else if (step === "share") shareDrop();
+  };
 
   return (
     <article className="pb-28 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:px-6 lg:pb-10 lg:pt-2 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-8" data-type={drop.type} data-testid="drop-page" data-status={status}>
@@ -409,17 +441,20 @@ export function DropScreen({ dropId }: { dropId: string }) {
             <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
           </button>
           <button type="button" aria-label="Share this Drop" className="glass flex h-11 w-11 items-center justify-center rounded-pill text-cream"
-            onClick={() => {
-              const url = typeof window !== "undefined" ? window.location.href.split("?")[0] : "";
-              if (navigator.share) void navigator.share({ title: drop.title, url }).catch(() => {});
-              else void navigator.clipboard?.writeText(url).then(() => toast("Link copied."), () => {});
-            }}>
+            onClick={shareDrop}>
             <Share2 size={20} strokeWidth={1.75} aria-hidden />
           </button>
         </div>
         {/* 1. Who asks?  2. What do they need from you? */}
         <div className="relative z-[1] scrim-b px-gutter pb-8 pt-8">
           <OwnerRow profile={drop.owner} verb={over ? "asked:" : "asks:"} demo={concept} />
+          {sponsor ? (
+            // Quiet, never Volt: a sponsor presents the Drop; the owner asks.
+            <Link href={sponsor.handle ? `/u/${sponsor.handle}` : "#"} data-testid="drop-presented-by"
+              className="mt-2 inline-flex min-h-8 items-center rounded-pill bg-art-chip px-3 text-[0.75rem] font-semibold uppercase tracking-[0.06em] text-cream/85 underline-offset-2 hover:underline">
+              {sponsor.label}
+            </Link>
+          ) : null}
           <h1 data-testid="drop-title" className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px]">{drop.title}</h1>
           {drop.brief ? <p className="mt-2 line-clamp-2 text-[0.9375rem] leading-[21px] text-ink-2">{drop.brief}</p> : null}
         </div>
@@ -428,7 +463,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
       <div className="relative -mt-6 flex flex-col gap-4 rounded-t-sheet bg-paper px-gutter pt-5 lg:contents lg:[&>*+*]:mt-5">
         {/* 3. What do you make?  4. What does the winner get?  5. Is it open? Then how it works, in three steps. */}
         <section data-testid="drop-status" aria-label="Status" className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:rounded-card lg:p-5 lg:shadow-1">
-          {type ? <Deal drop={drop} state={clarity.state} promise={concept ? null : { handle: drop.owner.handle }} className="bg-surface!" /> : null}
+          {type ? <Deal drop={drop} state={clarity.state} promise={concept ? null : { handle: drop.owner.handle }} funding className="bg-surface!" /> : null}
           <TrackPlay dropId={drop.id} config={drop.config} />
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <StatusChip status={clarity} testId="drop-status-chip" />
@@ -474,42 +509,30 @@ export function DropScreen({ dropId }: { dropId: string }) {
 
         {/* The owner's controls sit right under the ask, never below the entries (DESKTOP_AUDIT row 15). */}
         {isOwner ? (
-          <section aria-label="Owner controls" data-testid="owner-controls" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-[inset_0_0_0_1.5px_var(--line-2)] lg:sticky lg:top-20 lg:col-start-2">
-            <h2 className="font-serif text-heading">Your Drop</h2>
-            <p className="text-caption text-ink-2">
-              {status === "made_real" ? "Done: it's real, and everyone who shaped it has been told." : status === "closed" ? (drop.winner_entry_id ? "Closed. When it has happened in the world, make it real." : "Closed without a winner.") : rules.decision === "live_final" ? `Start a final on the top ${rules.shortlist_size}: one vote each, split hidden until you close.` : rules.decision === "artist_pick" ? `Close to shortlist the top ${rules.shortlist_size}, then pick the winner.` : `Close to crown the most-voted entry (needs ${plural(rules.vote_threshold, "vote")}).`}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {rules.decision === "live_final" && status === "live" ? (
-                <Button size="sm" variant={nextOwnerStep === "final" ? "primary" : "secondary"} loading={owner.isPending} data-testid="final-start" onClick={() => setConfirm({ title: "Start the final?", body: `Entries and open voting close now. The top ${rules.shortlist_size} go to a final: one vote each, split hidden until you close.`, label: "Start final", danger: false, action: { kind: "start_final" }, done: "The final is on." })}>Start final</Button>
-              ) : null}
-              {status === "live" && !entriesLocked ? (
-                <Button size="sm" variant="tertiary" loading={owner.isPending} data-testid="entries-lock" onClick={() => setConfirm({ title: "Lock entries?", body: "No new entries or remixes from now on. Voting stays open until you close.", label: "Lock entries", danger: true, action: { kind: "lock_entries" }, done: "Entries locked. Voting continues." })}>Lock entries</Button>
-              ) : null}
-              {status === "live" || inFinal ? (
-                <Button size="sm" variant={nextOwnerStep === "close" ? "primary" : "secondary"} loading={owner.isPending} data-testid="drop-close" onClick={() => setConfirm(closeConfirm())}>
-                  {rules.decision === "artist_pick" && status === "live" ? "Close and shortlist" : "Close Drop"}
-                </Button>
-              ) : null}
-              {status === "closed" && drop.winner_entry_id ? (
-                <Button size="sm" variant="primary" data-testid="drop-made-real" onClick={() => setMakingReal(true)}>Make it real</Button>
-              ) : null}
-              {status === "made_real" ? <Chip tone="outline">Made real</Chip> : null}
-              {status === "closed" && !drop.winner_entry_id ? <Chip tone="outline">Closed without a winner</Chip> : null}
-              {status === "live" || status === "finalists" ? <InviteButton drop={drop} /> : null}
-              {status === "live" || status === "finalists" ? <CoverButton drop={drop} /> : null}
-              <Link href={`/insights?drop=${drop.id}`} data-testid="drop-insights"
-                className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-sunken px-4 text-chip shadow-[inset_0_0_0_1px_var(--line-2)] active:scale-[0.97]">
-                <BarChart3 size={16} strokeWidth={1.75} aria-hidden /> See insights
-              </Link>
-            </div>
-            {status === "live" || status === "finalists" ? <StageLinks dropId={drop.id} /> : null}
-          </section>
+          <RunPanel drop={drop} clarity={clarity} counts={{ fans, entries: entriesN, remixes: drop.remixes_count, votes: votesN }} onStep={onOwnerStep} pending={owner.isPending}
+            onLock={status === "live" && !entriesLocked ? () => setConfirm({ title: "Lock entries?", body: `${plural(entriesN, "entry", "entries")} so far. Nobody can enter or remix after this; voting stays open until you close.`, label: "Lock entries", danger: true, action: { kind: "lock_entries" }, done: "Entries locked. Voting continues." }) : undefined}
+            extra={status === "live" || status === "finalists" ? <CoverButton drop={drop} /> : null} />
         ) : null}
 
-        {drop.owner.demo_note ? <p className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{drop.owner.demo_note}</p> : null}
-
         <RewardsCard drop={drop} onReadAll={() => setRulesOpen(true)} credit={credit} creditSub={creditSub} handle={winner ? winner.author.handle : isOwner ? "winner" : profile?.handle} />
+
+        {/* The one demo notice, under the deal (PRODUCT_MODEL §3.6). */}
+        {concept ? (
+          <p data-testid="drop-demo-notice" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">
+            A demo concept made for HACKSTAGE with the organisers&rsquo; permission. Not run by {drop.owner.display_name}.
+          </p>
+        ) : null}
+
+        {myStake && (openVoting || inFinal || picking) ? (
+          <section data-testid="drop-stake" aria-label="Your stake" className="flex flex-col gap-3 rounded-card bg-surface px-4 py-3 shadow-[inset_0_0_0_1px_var(--line)] sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-micro uppercase text-ink-2">Your stake</h2>
+              <p data-testid="drop-stake-line" className="nums text-body font-semibold">{myStake.line}</p>
+              <p className="text-caption text-ink-2">{stakeWhen}</p>
+            </div>
+            {openVoting ? <ClipButton entryId={myStake.entry.id} label="Share your clip" /> : null}
+          </section>
+        ) : null}
 
         {type !== undefined && (status === "closed" || status === "made_real") ? (
           <section id="result" aria-label="Result" data-testid="drop-result" className="flex scroll-mt-20 flex-col gap-3">
@@ -605,16 +628,24 @@ export function DropScreen({ dropId }: { dropId: string }) {
       <StickyBar side>
         {type === undefined ? (
           <p className="flex min-h-11 items-center justify-center text-center text-chip text-ink-2" data-testid="drop-closed-note">This kind of Drop isn&rsquo;t open in this version.</p>
+        ) : isOwner ? (
+          // Owners run their Drop from the Run panel: its next step is the page's only Volt.
+          <Button variant="secondary" block data-testid="drop-run" onClick={() => toSection("run")}>Run your Drop</Button>
         ) : openVoting && !entriesLocked ? (
           <Button block disabled={!canEnter} onClick={onEnter} data-testid="drop-enter" title={`Credit: ${fillHandle(rules.credit, profile?.handle)}`}>
             {clarity.cta || `Take part · ${dropVerb(drop.type)}`}
           </Button>
         ) : openVoting ? (
-          <CtaButton status={clarity} label="Vote · entries are locked" onClick={() => toSection("entries")} testId="drop-cta" />
+          votesLeft > 0 ? <CtaButton status={clarity} onClick={toTopEntries} testId="drop-cta" />
+            : <CtaButton status={{ ...clarity, ctaTone: "outline" }} label="Share yours" onClick={shareDrop} testId="drop-cta" />
         ) : inFinal && !mine.final ? (
+          <CtaButton status={clarity} onClick={() => toSection("finalists")} testId="drop-cta" />
+        ) : picking ? (
           <CtaButton status={clarity} onClick={() => toSection("finalists")} testId="drop-cta" />
         ) : over && winner ? (
           <CtaButton status={clarity} onClick={() => toSection("result")} testId="drop-cta" />
+        ) : over || expired ? (
+          <CtaButton status={clarity} onClick={toTopEntries} testId="drop-cta" />
         ) : (
           <p className="flex min-h-11 items-center justify-center text-center text-chip text-ink-2" data-testid="drop-closed-note">
             {expired ? "Closed · results soon" : inFinal ? "Your final vote is in. Results when the owner closes." : picking ? "Entries and votes are closed. The owner is picking." : drop.result_note ?? "This Drop is closed."}
@@ -624,7 +655,11 @@ export function DropScreen({ dropId }: { dropId: string }) {
 
       {sheetReady && typed && canEnter && rulesAccepted ? (
         <CreateSheet key={remixParent?.id ?? "new"} drop={{ ...drop, ...typed.drop, owner: drop.owner }} type={typed.type} parent={remixParent} others={allEntries}
-          termsAccepted onClose={closeCreate} />
+          termsAccepted onClose={closeCreate} onPosted={setPosted} />
+      ) : null}
+      {posted ? (
+        <YoureIn entryId={posted.id} held={posted.status !== "published"} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
+          onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} />
       ) : null}
       {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (
         <RulesScreen drop={drop} typeLabel={type?.label ?? "Drop"} verb={type?.verb} termsContext={termsContext} viewerHandle={isOwner ? "winner" : profile?.handle}
