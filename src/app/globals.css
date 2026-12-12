@@ -564,7 +564,8 @@ body {
     max-width: var(--read-w);
   }
   [data-slot="app-column"]:has([data-testid="feed"]) > main,
-  [data-slot="app-column"]:has([data-testid="desk-home"]) > main {
+  [data-slot="app-column"]:has([data-testid="desk-home"]) > main,
+  [data-slot="app-column"]:has([data-testid="search-input"]) > main {
     max-width: var(--max);
   }
   [data-slot="app-column"]:has([data-testid="drop-page"]) > main,
