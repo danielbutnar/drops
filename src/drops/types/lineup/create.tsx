@@ -149,20 +149,6 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
         ) : config.candidate_rule ? <p className="text-caption text-ink-2">{config.candidate_rule}</p> : null}
       </section>
 
-      <section aria-label="Your reason" className="flex flex-col gap-2">
-        <label className="flex flex-col gap-1.5">
-          <span className="flex items-center justify-between gap-3">
-            <span className="font-display text-title">Why them, why then?</span>
-            <span data-testid="lineup-reason-count" className={clsx("nums font-mono text-mono", len > REASON_MAX ? "text-warn" : len >= 20 ? "text-ok" : "text-ink-2")}>{len}/{REASON_MAX}</span>
-          </span>
-          <textarea value={value.reason} rows={3} maxLength={REASON_MAX + 40} data-testid="lineup-reason"
-            onChange={(e) => onChange({ ...value, reason: e.target.value })}
-            placeholder={parent ? "Your own reason for the pick" : value.artist ? `What ${value.artist} does at ${slotParts(config.slot).time || "that hour"} that nobody else does` : "Pick an act, then say what they'd do with that hour"}
-            className={clsx(fieldClass, "resize-none py-3 text-body")} />
-        </label>
-        <p className="text-caption text-ink-2">The checks below read it live: one line, about this act and this slot, in your own words.</p>
-      </section>
-
       <section aria-label="The poster" className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-display text-title">Print the poster</h3>
@@ -195,6 +181,20 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
           </div>
         </div>
         <Chips label="Lettering" options={POSTER_TYPES} labels={TYPE_LABELS} value={value.poster.type} onChange={(type) => setPoster({ type })} />
+      </section>
+
+      <section aria-label="Your reason" className="flex flex-col gap-2">
+        <label className="flex flex-col gap-1.5">
+          <span className="flex items-center justify-between gap-3">
+            <span className="font-display text-title">Why them, why then?</span>
+            <span data-testid="lineup-reason-count" className={clsx("nums font-mono text-mono", len > REASON_MAX ? "text-warn" : len >= 20 ? "text-ok" : "text-ink-2")}>{len}/{REASON_MAX}</span>
+          </span>
+          <textarea value={value.reason} rows={3} maxLength={REASON_MAX + 40} data-testid="lineup-reason"
+            onChange={(e) => onChange({ ...value, reason: e.target.value })}
+            placeholder={parent ? "Your own reason for the pick" : value.artist ? `What ${value.artist} does at ${slotParts(config.slot).time || "that hour"} that nobody else does` : "Pick an act, then say what they'd do with that hour"}
+            className={clsx(fieldClass, "resize-none py-3 text-body")} />
+        </label>
+        <p className="text-caption text-ink-2">The checks right below read it as you type: one line, about this act and this slot, in your own words.</p>
       </section>
     </div>
   );
