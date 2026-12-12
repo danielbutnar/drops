@@ -241,12 +241,12 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
 }) {
   const kind = item.kind === "chain" ? "entry" : item.kind;
   const bursts = useHeartBursts();
-  // Double-tap the art or the poster: like (never un-like) with a heart where the finger is.
+  // Double-tap anywhere on the card but its controls: like (never un-like), a heart where the finger is.
   const onClickCapture = useDoubleTapCard((x, y) => {
     if (like.signedIn) bursts.add(x, y);
     if (!like.liked) navigator.vibrate?.(10);
     like.like();
-  });
+  }, href);
   return (
     <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
@@ -260,7 +260,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div aria-hidden className="scrim-b pointer-events-none relative z-0 col-span-2 row-start-3 -mt-16 lg:rounded-b-card" />
       {children}
-      <div className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}</div>
+      <div data-rail className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}</div>
       {bursts.layer}
     </article>
   );

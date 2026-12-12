@@ -74,7 +74,7 @@ export function Ask({ title, href, lang, steps = ASK_FIT, as: Tag = "h2", classN
   const ref = useFit<HTMLHeadingElement>(steps, title);
   return (
     <Tag ref={ref} lang={lang} data-testid="card-ask" className={clsx("font-display uppercase [text-wrap:balance]", className)} style={fitStyle(steps)}>
-      <Link href={href} className="pointer-events-auto">{title}</Link>
+      <Link href={href} data-dbltap className="pointer-events-auto">{title}</Link>
     </Tag>
   );
 }
