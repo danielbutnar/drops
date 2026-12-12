@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "check:security": "node scripts/check-security.mjs",
     "db:test": "node scripts/test-db.mjs",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/unit/register.mjs --test \"scripts/unit/*.test.mjs\"",
     "db:migrate": "node scripts/db.mjs migrate",
     "db:status": "node scripts/db.mjs status",
     "db:seed:minimal": "node scripts/db.mjs seed supabase/seed/minimal.sql",
