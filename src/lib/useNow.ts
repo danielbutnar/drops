@@ -10,7 +10,9 @@ function subscribe(intervalMs: number, callback: () => void): () => void {
   let slot = slots.get(intervalMs);
   if (!slot) {
     const created: Slot = { subs: new Set(), timer: 0 };
-    values.set(intervalMs, Date.now());
+    // Only seed the value when missing: re-seeding on resubscribe changes the snapshot and
+    // makes React re-render → resubscribe → loop ("Maximum update depth exceeded").
+    if (!values.has(intervalMs)) values.set(intervalMs, Date.now());
     created.timer = window.setInterval(() => {
       values.set(intervalMs, Date.now());
       for (const fn of created.subs) fn();
@@ -43,10 +45,21 @@ function snapshot(intervalMs: number): number {
  * time-dependent is prerendered (Cache Components forbids reading the clock in a shell) and
  * countdowns show "–" until the first tick. Never call Date.now() in render; use this.
  */
+// Stable subscribe/snapshot functions per interval, so React never resubscribes on re-render.
+const subscribers = new Map<number, (cb: () => void) => () => void>();
+const snapshots = new Map<number, () => number>();
+const serverSnapshot = () => null;
+
 export function useNow(intervalMs = 1000): number | null {
-  return useSyncExternalStore(
-    (cb) => subscribe(intervalMs, cb),
-    () => snapshot(intervalMs),
-    () => null,
-  );
+  let sub = subscribers.get(intervalMs);
+  if (!sub) {
+    sub = (cb: () => void) => subscribe(intervalMs, cb);
+    subscribers.set(intervalMs, sub);
+  }
+  let snap = snapshots.get(intervalMs);
+  if (!snap) {
+    snap = () => snapshot(intervalMs);
+    snapshots.set(intervalMs, snap);
+  }
+  return useSyncExternalStore(sub, snap, serverSnapshot);
 }

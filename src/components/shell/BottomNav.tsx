@@ -38,7 +38,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
         <span className="relative">
           <Icon size={22} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
           {item.key === "inbox" && count > 0 ? (
-            <span data-testid="inbox-badge" aria-label={`${count} unread`} className="nums absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-seal px-1 text-[11px] font-bold leading-none text-surface">
+            <span data-testid="inbox-badge" aria-label={`${count} unread`} className="nums absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-heat px-1 text-[11px] font-bold leading-none text-paper">
               {count > 99 ? "99" : count}
             </span>
           ) : null}
@@ -55,7 +55,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
         {link(items[1])}
         <Link href="/create" data-testid="nav-create" aria-label="Create: enter a Drop or open one" aria-current={pathname?.startsWith("/create") || pathname?.startsWith("/open") ? "page" : undefined}
           className="flex h-full flex-1 items-center justify-center">
-          <span className="flex h-10 w-[52px] items-center justify-center rounded-[16px] bg-ink text-surface">
+          <span className="flex h-10 w-[52px] items-center justify-center rounded-well bg-volt text-volt-ink">
             <Plus size={22} strokeWidth={2.25} aria-hidden />
           </span>
         </Link>
