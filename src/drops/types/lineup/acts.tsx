@@ -37,9 +37,9 @@ function RankMark({ rank }: { rank: number | null }) {
 function Tile({ label, value, sub, testId, muted = false }: { label: string; value: string; sub: string; testId?: string; muted?: boolean }) {
   return (
     <div data-testid={testId} className="flex min-w-0 flex-col gap-0.5 rounded-tag bg-sunken px-2.5 py-2 shadow-[inset_0_0_0_1px_var(--line)]">
-      <span className="truncate text-[0.625rem] font-bold uppercase leading-3 tracking-[0.09em] text-ink-2">{label}</span>
+      <span className="break-words text-[0.625rem] font-bold uppercase leading-3 tracking-[0.09em] text-ink-2">{label}</span>
       <span className={clsx("nums font-display text-[1.375rem] leading-6", muted ? "text-ink-3" : "text-ink")}>{value}</span>
-      <span className="truncate text-[0.6875rem] leading-4 text-ink-2" title={sub}>{sub}</span>
+      <span className="break-words text-[0.6875rem] leading-[0.875rem] text-ink-2">{sub}</span>
     </div>
   );
 }
@@ -48,8 +48,8 @@ export function signalTiles(act: ActSignal, config: LineupConfig, loading: boole
   const fit = slotFit(config, act.candidate);
   const overlapShare = act.fans !== null && act.overlap !== null && act.fans > 0 ? act.overlap / act.fans : null;
   return [
-    { key: "votes", label: "Fan votes", value: loading ? "…" : fmt(act.votes), sub: loading ? "Counting" : act.picks === 0 ? "Not picked yet" : `${pct(act.share)} of votes · ${act.picks} pick${act.picks === 1 ? "" : "s"}`, muted: !loading && act.picks === 0 },
-    ...(fit.of > 0 ? [{ key: "fit", label: "Slot fit", value: `${fit.met.length}/${fit.of}`, sub: fit.met.length ? fit.met.join(" · ") : "None of the slot's tags", muted: fit.met.length === 0 }] : []),
+    { key: "votes", label: "Fan votes", value: loading ? "…" : fmt(act.votes), sub: loading ? "Counting" : act.picks === 0 ? "Not picked yet" : `${pct(act.share)} · ${act.picks} pick${act.picks === 1 ? "" : "s"}`, muted: !loading && act.picks === 0 },
+    ...(fit.of > 0 ? [{ key: "fit", label: "Slot fit", value: `${fit.met.length}/${fit.of}`, sub: fit.met.length ? fit.met.join(", ") : "No slot tags", muted: fit.met.length === 0 }] : []),
     { key: "overlap", label: "Overlap", value: loading ? "…" : overlapShare === null ? "—" : pct(overlapShare), sub: loading ? "Counting" : overlapShare === null ? "No data yet" : `${fmt(act.overlap ?? 0)} of ${fmt(act.fans ?? 0)} fans`, muted: overlapShare === null },
   ];
 }

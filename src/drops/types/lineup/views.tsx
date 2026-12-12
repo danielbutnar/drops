@@ -7,6 +7,8 @@ import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
 import { CreditList, FullPanel } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import { squash } from "@/drops/types/shared/text";
+import type { Drop } from "@/lib/types";
+import { ActImage, signalTiles } from "./acts";
 import { LineupPoster } from "./board";
 import { bookedLabel, findCandidate, type LineupConfig, type LineupEntry } from "./model";
 import { PosterArt } from "./poster";
@@ -30,7 +32,37 @@ export function Full(props: EntryViewProps<LineupConfig, LineupEntry>) {
       <FullPanel>
         <p className="font-mono text-mono uppercase text-ink-2">{[config.stage, config.slot].filter(Boolean).join(" · ")}</p>
         {payload.reason ? <p className="text-quote">&ldquo;{payload.reason}&rdquo;</p> : null}
+        <PickSignals drop={drop} artist={payload.artist} />
       </FullPanel>
+    </div>
+  );
+}
+
+/** The picked act on the entry page: the owner's facts and the fans' numbers for it, as on its card. */
+function PickSignals({ drop, artist }: { drop: Drop<LineupConfig>; artist: string }) {
+  const signals = useLineupSignals(drop.id);
+  const config = drop.config;
+  const act = actSignals(config, signals.data).find((a) => squash(a.name) === squash(artist)) ?? bareAct(artist, findCandidate(config, artist));
+  const facts = [act.candidate?.set, act.candidate?.home].filter(Boolean).join(" · ");
+  const tiles = signalTiles(act, config, signals.isLoading);
+  return (
+    <div data-testid="lineup-pick-signals" className="flex flex-col gap-2.5 border-t border-line pt-3">
+      <div className="flex items-center gap-3">
+        <ActImage act={act} size={44} />
+        <div className="min-w-0">
+          <p className="break-words font-display text-[1.25rem] uppercase leading-6">{act.name}</p>
+          {facts ? <p className="font-mono text-mono uppercase text-ink-2">{facts}</p> : null}
+        </div>
+      </div>
+      <dl className={clsx("grid gap-1.5", tiles.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+        {tiles.map((t) => (
+          <div key={t.key} className="flex min-w-0 flex-col gap-0.5 rounded-tag bg-sunken px-2.5 py-2">
+            <dt className="text-[0.625rem] font-bold uppercase leading-3 tracking-[0.09em] text-ink-2">{t.label}</dt>
+            <dd className={clsx("nums font-display text-[1.25rem] leading-6", t.muted ? "text-ink-3" : "text-ink")}>{t.value}</dd>
+            <dd className="break-words text-[0.6875rem] leading-[0.875rem] text-ink-2">{t.sub}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
