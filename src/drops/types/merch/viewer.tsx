@@ -9,7 +9,7 @@
  * Without WebGL it falls back to the 2D product shot.
  */
 import clsx from "clsx";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type * as Three from "three";
 import { FlatLay } from "./flat";
 import { drawGarment, ensureFonts, knitCanvas, tracePath, UH, UW, type Side } from "./garment";
@@ -144,13 +144,15 @@ type Stage = {
 
 const angleOf = (side: Side) => (side === "back" ? Math.PI : 0);
 
-export function GarmentViewer({ entry, side, onSide, className }: {
+export function GarmentViewer({ entry, side, onSide, className, children }: {
   entry: MerchEntry;
   /** The side to face; changing it turns the garment. */
   side: Side;
   /** Told when a drag brings the other side round. */
   onSide?: (side: Side) => void;
   className?: string;
+  /** Controls drawn inside the viewer's frame (the Front/Back switch). */
+  children?: ReactNode;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -335,6 +337,7 @@ export function GarmentViewer({ entry, side, onSide, className }: {
       {mode === "3d" && !touched ? (
         <span aria-hidden className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-pill bg-art-chip px-3 py-1 text-caption text-cream">Drag to turn</span>
       ) : null}
+      {children}
     </div>
   );
 }
