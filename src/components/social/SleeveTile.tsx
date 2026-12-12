@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/States";
 import { entryText, parseEntry, typedDrop } from "@/drops/registry";
 import { momentClock, type ChoiceConfig } from "@/drops/types/choice/model";
 import type { DesignConfig, DesignEntry } from "@/drops/types/design/model";
-import { SignAtDusk } from "@/drops/types/design/sign";
+import { GlobeAtNight, SignAtDusk } from "@/drops/types/design/sign";
 import { FitOrHide, StageLayer } from "@/drops/types/line/views";
 import type { LineConfig, LineEntry } from "@/drops/types/line/model";
 import type { LineupConfig, LineupEntry } from "@/drops/types/lineup/model";
@@ -36,6 +36,12 @@ function Words({ text, lang, className }: { text: string; lang?: string; classNa
     <p ref={ref} data-slot="words" lang={lang} title={clamped ? text : undefined}
       className={clsx("pt-[0.06em] text-cream text-pretty [overflow-wrap:break-word]", className)}>„{shown}”</p>
   );
+}
+
+/** The design on its object, still: the globe at night for globe Drops, else the sign at dusk (as the type's own Preview). */
+function DesignPicture({ config, design }: { config: DesignConfig; design: DesignEntry }) {
+  const Art = config.model === "globe" ? GlobeAtNight : SignAtDusk;
+  return <Art design={design} text={config.locked.text} aspect={config.locked.aspect} animate={false} className="h-full w-full" />;
 }
 
 export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
@@ -92,10 +98,10 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
             </div>
           </div>
         ) : kind === "design" ? (
-          // the fan's sign, lit at dusk: the design itself is the picture
+          // the fan's design on its object (the sign at dusk, or the globe at night): the design itself is the picture
           <div aria-hidden className="flex h-full items-center justify-center px-3.5 pt-2 @max-[210px]:px-2.5">
             <div className="h-full w-full overflow-hidden rounded-[10px] shadow-[0_12px_28px_rgba(0,0,0,0.45),0_0_0_1px_rgba(244,241,234,0.08)]">
-              <SignAtDusk design={payload as DesignEntry} text={(typed!.drop.config as DesignConfig).locked.text} aspect={(typed!.drop.config as DesignConfig).locked.aspect} animate={false} className="h-full w-full" />
+              <DesignPicture config={typed!.drop.config as DesignConfig} design={payload as DesignEntry} />
             </div>
           </div>
         ) : kind === "merch" ? (
