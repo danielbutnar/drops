@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { RotateCcw, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { audioContext, unlockAudio } from "@/clip/audioUnlock";
-import { scheduleBeat } from "@/clip/engine/audio";
+import { scheduleClipAudio } from "@/clip/engine/audio";
 import { CLIP_H, CLIP_W, drawFrame } from "@/clip/engine/draw";
 import type { ClipLook } from "@/clip/engine/look";
 import type { ClipPlan } from "@/clip/engine/plan";
@@ -71,7 +71,7 @@ function createPlayback(canvas: HTMLCanvasElement, plan: ClipPlan, look: ClipLoo
       const audio = withSound ? (running && running.state === "running" ? running : unlockAudio()) : null;
       if (audio) {
         const at = audio.currentTime + 0.08;
-        const beat = scheduleBeat(audio, audio.destination, { start: at, duration: plan.totalMs / 1000, bpm: plan.bpm, seed: plan.seed });
+        const beat = scheduleClipAudio(audio, audio.destination, { start: at, duration: plan.totalMs / 1000, bpm: plan.bpm, seed: plan.seed, track: look.track, offset: plan.audio?.startS ?? 0 });
         clock = { kind: "audio", ctx: audio, start: at, stop: beat.stop };
         setMode("sound");
       } else {

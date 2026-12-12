@@ -18,6 +18,26 @@ export type ClipSource = {
   shares?: Record<string, number>;
 };
 
+/** SPEC §10: config.audio = {title, artist, path, start_s, bpm}; the file is in `event-media`. */
+export type ClipAudio = { title: string; artist: string; path: string; startS: number; bpm: number };
+
+export function clipAudio(config: Record<string, unknown> | null | undefined): ClipAudio | null {
+  const raw = config?.audio;
+  if (!raw || typeof raw !== "object") return null;
+  const a = raw as Record<string, unknown>;
+  const path = typeof a.path === "string" ? a.path.trim() : "";
+  const bpm = Number(a.bpm);
+  if (path === "" || !Number.isFinite(bpm) || bpm < 40 || bpm > 220) return null;
+  const start = Number(a.start_s);
+  return {
+    title: typeof a.title === "string" && a.title.trim() !== "" ? a.title.trim() : "Official audio",
+    artist: typeof a.artist === "string" ? a.artist.trim() : "",
+    path,
+    startS: Number.isFinite(start) && start >= 0 ? start : 0,
+    bpm,
+  };
+}
+
 export type PlannedScene = ClipScene & { startMs: number };
 
 export type ClipPlan = {
@@ -39,6 +59,8 @@ export type ClipPlan = {
   /** Same link with the scheme, for the QR code. */
   linkUrl: string;
   isLiveReal: boolean;
+  /** The Drop's official track (config.audio), when set: clips play it and cut on its BPM. */
+  audio: ClipAudio | null;
   /** Owner-confirmed made real, and never for a demo concept. */
   madeReal: boolean;
   /** A real-world account run by us for the demo (owner.demo_note): marked, never claims a release. */
@@ -196,8 +218,9 @@ export function planClip(source: ClipSource, kind: ClipKind, link: { origin: str
 
   // Beat-synced cuts: every scene lasts a whole number of beats, so each cut lands on the beat.
   const config = (drop.config ?? {}) as Record<string, unknown>;
+  const audio = clipAudio(config);
   const bpmValue = Number(config.bpm);
-  const bpm = Number.isFinite(bpmValue) && bpmValue >= 50 && bpmValue <= 200 ? bpmValue : 100 + (hashSeed(drop.id) % 24);
+  const bpm = audio ? audio.bpm : Number.isFinite(bpmValue) && bpmValue >= 50 && bpmValue <= 200 ? bpmValue : 100 + (hashSeed(drop.id) % 24);
   const beat = beatMs(bpm);
   for (const scene of scenes) scene.durationMs = Math.max(4, Math.round(scene.durationMs / beat)) * beat;
 
@@ -226,6 +249,7 @@ export function planClip(source: ClipSource, kind: ClipKind, link: { origin: str
     link: `${host}/r/${link.refCode}`,
     linkUrl: `${link.origin}/r/${link.refCode}`,
     isLiveReal: drop.is_live_real === true,
+    audio,
     madeReal: drop.status === "made_real" && !demoConcept,
     demoConcept,
   };

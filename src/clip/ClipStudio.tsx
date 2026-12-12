@@ -32,17 +32,17 @@ export function clipKindFor(source: ClipSource): ClipKind {
 export function usePlanAndLook(source: ClipSource | null, kind: ClipKind | null, refCode: string) {
   const plan = useMemo<ClipPlan | null>(() => (source && kind ? planClip(source, kind, { origin: shareOrigin(), refCode }) : null), [source, kind, refCode]);
   const [look, setLook] = useState<{ key: string; look: ClipLook } | null>(null);
-  const lookKey = plan ? `${plan.dropType}:${plan.ownerHandle}:${plan.linkUrl}` : "";
+  const lookKey = plan ? `${plan.dropType}:${plan.ownerHandle}:${plan.linkUrl}:${plan.audio ? source?.drop.id : ""}` : "";
   useEffect(() => {
     if (!plan) return;
     let alive = true;
-    void prepareLook(plan.dropType, plan.ownerHandle, plan.linkUrl).then((next) => {
+    void prepareLook(plan.dropType, plan.ownerHandle, plan.linkUrl, plan.audio ? (source?.drop.id ?? null) : null).then((next) => {
       if (alive) setLook({ key: lookKey, look: next });
     });
     return () => {
       alive = false;
     };
-  }, [plan, lookKey]);
+  }, [plan, lookKey, source?.drop.id]);
   return { plan, look: look && look.key === lookKey ? look.look : null };
 }
 
@@ -148,7 +148,7 @@ function StudioReady({ source }: { source: ClipSource }) {
     <div className="flex flex-col gap-4" data-testid="clip-studio" data-kind={kind}>
       <ClipPlayer plan={plan} look={look} className="mx-auto w-full max-w-[300px]" />
       <p className="text-center text-caption text-ink-2">
-        {kind === "winner_clip" ? "Winner clip" : "Your entry clip"} &middot; {seconds} s &middot; 1080&times;1920 &middot; beat made by Drops, no samples
+        {kind === "winner_clip" ? "Winner clip" : "Your entry clip"} &middot; {seconds} s &middot; 1080&times;1920 &middot; {look.track && plan.audio ? `${plan.audio.title}${plan.audio.artist ? ` by ${plan.audio.artist}` : ""} (official audio)` : "original beat by Drops"}
       </p>
 
       {file ? (

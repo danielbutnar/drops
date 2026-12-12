@@ -278,3 +278,42 @@ export function beatMs(bpm: number): number {
   while (b > 150) b /= 2;
   return 60000 / b;
 }
+
+/**
+ * The Drop's official track instead of the beat: the file from `start_s`, faded in over 50 ms
+ * and out over the last 0.6 s, through the same destination as the beat.
+ */
+export function scheduleTrack(ctx: BaseAudioContext, destination: AudioNode, options: { start: number; duration: number; buffer: AudioBuffer; offset: number }): { stop: () => void } {
+  const { start, duration, buffer } = options;
+  const offset = Math.min(Math.max(options.offset, 0), Math.max(buffer.duration - 0.5, 0));
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const gain = ctx.createGain();
+  const end = start + duration;
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(1, start + 0.05);
+  gain.gain.setValueAtTime(1, Math.max(start + 0.06, end - 0.6));
+  gain.gain.linearRampToValueAtTime(0.0001, end);
+  source.connect(gain).connect(destination);
+  source.start(start, offset, duration + 0.05);
+  return {
+    stop: () => {
+      try {
+        source.stop();
+      } catch {
+        // Already stopped.
+      }
+      try {
+        gain.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    },
+  };
+}
+
+/** The clip's sound: the official track when the Drop has one and it loaded, else the beat. */
+export function scheduleClipAudio(ctx: BaseAudioContext, destination: AudioNode, options: { start: number; duration: number; bpm: number; seed: number; track: AudioBuffer | null; offset: number }): { stop: () => void } {
+  if (options.track) return scheduleTrack(ctx, destination, { start: options.start, duration: options.duration, buffer: options.track, offset: options.offset });
+  return scheduleBeat(ctx, destination, options);
+}

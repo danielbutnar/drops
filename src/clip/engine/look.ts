@@ -19,15 +19,20 @@ export type ClipPalette = {
   line: string;
   seal: string;
   artChip: string;
+  volt: string;
+  voltInk: string;
 };
 
-export type ClipFonts = { serif: string; sans: string; poster: string; hand: string };
+/** display = Big Shoulders 900 caps; sans = Inter; mono = JetBrains Mono; hand = Caveat. */
+export type ClipFonts = { display: string; sans: string; mono: string; hand: string };
 
 export type ClipLook = {
   palette: ClipPalette;
   fonts: ClipFonts;
   grain: HTMLCanvasElement;
   qr: { cells: boolean[][]; count: number } | null;
+  /** The Drop's official track, decoded; null = the procedural beat. */
+  track: AudioBuffer | null;
 };
 
 /** Owner palettes in globals.css are keyed by a slug, not the handle. */
@@ -59,7 +64,9 @@ export function readPalette(dropType: string, ownerHandle: string): ClipPalette 
     sunken: readVar(style, "--sunken", "#EEE7DB"),
     line: readVar(style, "--line", "#E3DACB"),
     seal: readVar(style, "--seal", "#B5301A"),
-    artChip: readVar(style, "--art-chip", "rgba(20, 16, 12, 0.72)"),
+    artChip: readVar(style, "--art-chip", "rgba(5, 5, 7, 0.72)"),
+    volt: readVar(style, "--volt", "#C9FF2F"),
+    voltInk: readVar(style, "--volt-ink", "#0A0B05"),
   };
   probe.remove();
   return palette;
@@ -68,23 +75,23 @@ export function readPalette(dropType: string, ownerHandle: string): ClipPalette 
 export function readFonts(): ClipFonts {
   const style = getComputedStyle(document.documentElement);
   return {
-    serif: `${readVar(style, "--font-fraunces", "Fraunces")}, Georgia, serif`,
-    sans: `${readVar(style, "--font-instrument", "Instrument Sans")}, system-ui, sans-serif`,
-    poster: `${readVar(style, "--font-anton", "Anton")}, Impact, sans-serif`,
+    display: `${readVar(style, "--font-big-shoulders", "Impact")}, Impact, sans-serif`,
+    sans: `${readVar(style, "--font-inter", "Inter")}, system-ui, sans-serif`,
+    mono: `${readVar(style, "--font-jetbrains-mono", "ui-monospace")}, ui-monospace, monospace`,
     hand: `${readVar(style, "--font-caveat", "Caveat")}, cursive`,
   };
 }
 
-/** Waits for every face the clip draws (Anton and Caveat are not preloaded). Bounded wait. */
+/** Waits for every face the clip draws (Mono and Caveat are not preloaded). Bounded wait. */
 export async function loadFonts(fonts: ClipFonts): Promise<void> {
-  const sample = "Aa ăâîșț ĂÂÎȘȚ 0123456789 @·";
+  const sample = "Aa ăâîșț ĂÂÎȘȚ 0123456789 @·♪";
   const faces = [
-    `600 64px ${fonts.serif}`,
-    `italic 500 64px ${fonts.serif}`,
-    `400 64px ${fonts.serif}`,
+    `900 120px ${fonts.display}`,
+    `800 64px ${fonts.display}`,
+    `700 40px ${fonts.sans}`,
     `600 40px ${fonts.sans}`,
     `500 40px ${fonts.sans}`,
-    `400 64px ${fonts.poster}`,
+    `500 40px ${fonts.mono}`,
     `700 64px ${fonts.hand}`,
   ];
   const all = Promise.all(faces.map((face) => document.fonts.load(face, sample).catch(() => [])));
@@ -131,8 +138,10 @@ export function makeQr(value: string): { cells: boolean[][]; count: number } | n
   }
 }
 
-export async function prepareLook(dropType: string, ownerHandle: string, qrValue: string): Promise<ClipLook> {
+/** Fonts, palette, grain, QR and (when the Drop has one) its official track, in parallel. */
+export async function prepareLook(dropType: string, ownerHandle: string, qrValue: string, trackFor: string | null = null): Promise<ClipLook> {
   const fonts = readFonts();
-  await loadFonts(fonts);
-  return { palette: readPalette(dropType, ownerHandle), fonts, grain: makeGrain(), qr: makeQr(qrValue) };
+  const track = trackFor ? import("@/clip/track").then((m) => m.loadDropTrack(trackFor)) : Promise.resolve(null);
+  const [, buffer] = await Promise.all([loadFonts(fonts), track]);
+  return { palette: readPalette(dropType, ownerHandle), fonts, grain: makeGrain(), qr: makeQr(qrValue), track: buffer };
 }

@@ -7,7 +7,7 @@
  * 2. MediaRecorder (real time): MP4 where the browser records it (Safari, recent Chrome),
  *    else WebM. Used when WebCodecs or its AAC encoder is missing.
  */
-import { scheduleBeat } from "@/clip/engine/audio";
+import { scheduleClipAudio } from "@/clip/engine/audio";
 import { CLIP_H, CLIP_W, drawFrame } from "@/clip/engine/draw";
 import type { ClipLook } from "@/clip/engine/look";
 import type { ClipPlan } from "@/clip/engine/plan";
@@ -52,10 +52,10 @@ async function webCodecsSupport(): Promise<VideoEncoderConfig | null> {
   return null;
 }
 
-async function renderAudio(plan: ClipPlan): Promise<AudioBuffer> {
+async function renderAudio(plan: ClipPlan, look: ClipLook): Promise<AudioBuffer> {
   const seconds = plan.totalMs / 1000;
   const offline = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE);
-  scheduleBeat(offline, offline.destination, { start: 0, duration: seconds, bpm: plan.bpm, seed: plan.seed });
+  scheduleClipAudio(offline, offline.destination, { start: 0, duration: seconds, bpm: plan.bpm, seed: plan.seed, track: look.track, offset: plan.audio?.startS ?? 0 });
   return offline.startRendering();
 }
 
@@ -85,7 +85,7 @@ async function exportWebCodecs(plan: ClipPlan, look: ClipLook, videoConfig: Vide
   audio.configure(AUDIO_CONFIG);
 
   // Audio first (fast, offline), then the frames.
-  const buffer = await renderAudio(plan);
+  const buffer = await renderAudio(plan, look);
   const left = buffer.getChannelData(0);
   const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
   const block = 1024;
@@ -162,7 +162,7 @@ async function exportRecorder(plan: ClipPlan, look: ClipLook, onProgress: (p: nu
     recorder.onstop = () => resolve();
   });
   const start = audioCtx.currentTime + 0.15;
-  const beat = scheduleBeat(audioCtx, destination, { start, duration: plan.totalMs / 1000, bpm: plan.bpm, seed: plan.seed });
+  const beat = scheduleClipAudio(audioCtx, destination, { start, duration: plan.totalMs / 1000, bpm: plan.bpm, seed: plan.seed, track: look.track, offset: plan.audio?.startS ?? 0 });
   recorder.start(250);
   await new Promise<void>((resolve) => {
     const tick = () => {
