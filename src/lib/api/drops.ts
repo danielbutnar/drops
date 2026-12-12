@@ -51,6 +51,7 @@ export function useDrops(filter: DropFilter = "live", options: { ownerId?: strin
 export function useDrop(dropId: string) {
   return useQuery({
     queryKey: qk.drop(dropId),
+    enabled: dropId !== "",
     queryFn: async (): Promise<DropWithOwner | null> => {
       const { data, error } = await getSupabase().from("drops").select(DROP_SELECT).eq("id", dropId).maybeSingle();
       if (error) throw error;
@@ -78,6 +79,7 @@ export function useDropEntries(dropId: string, sort: EntrySort = "top") {
 export function useEntry(entryId: string) {
   return useQuery({
     queryKey: qk.entry(entryId),
+    enabled: entryId !== "",
     queryFn: async (): Promise<EntryWithAuthor | null> => {
       const { data, error } = await getSupabase().from("entries").select(ENTRY_SELECT).eq("id", entryId).maybeSingle();
       if (error) throw error;

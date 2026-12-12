@@ -19,7 +19,7 @@ import { EntryPreview, EntryReal } from "@/drops/components/EntryRender";
 import { dropVerb, entryText, getDropType, typedDrop } from "@/drops/registry";
 import { buildTerms } from "@/drops/rules";
 import {
-  useDrop, useDropCredits, useDropEntries, useIsParticipant, useMyVotes, useOwnerAction, useVote, type EntrySort,
+  useDrop, useDropCredits, useDropEntries, useEntry, useIsParticipant, useMyVotes, useOwnerAction, useVote, type EntrySort,
 } from "@/lib/api/drops";
 import { rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
@@ -158,6 +158,9 @@ export function DropScreen({ dropId }: { dropId: string }) {
   // Arriving with ?remix=<entry id> (the Remix button on an entry) opens the sheet on that entry.
   const [creating, setCreating] = useState<{ parentId: string | null } | null>(() => (remixId ? { parentId: remixId } : null));
   const [makingReal, setMakingReal] = useState(false);
+  // The entry being remixed is read on its own: it may not be in the loaded top list, and the
+  // sheet must not mount before it is known (its draft starts from the parent).
+  const remixQuery = useEntry(creating?.parentId ?? "");
 
   useEffect(() => {
     rememberArrival(`drop:${dropId}`);
@@ -205,7 +208,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const shortlist = drop.final_shortlist.map((id) => byId.get(id)).filter((e): e is EntryWithAuthor => e !== undefined);
   const winner = drop.winner_entry_id ? byId.get(drop.winner_entry_id) ?? null : null;
   const leaderId = openVoting && allEntries.length > 0 && votesOf(allEntries[0]) > 0 ? allEntries[0].id : null;
-  const remixParent = creating?.parentId ? byId.get(creating.parentId) ?? null : null;
+  const remixParent = creating?.parentId && remixQuery.data?.drop_id === dropId && remixQuery.data.status === "published" ? remixQuery.data : null;
+  const sheetReady = creating !== null && (!creating.parentId || !remixQuery.isLoading);
   const entries = entriesQuery.data ?? [];
 
   const onVote = (entry: EntryWithAuthor, phase: "open" | "final") => {
@@ -359,7 +363,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           <section aria-label="Owner controls" data-testid="owner-controls" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
             <h2 className="font-serif text-heading">Your Drop</h2>
             <p className="text-caption text-ink-2">
-              {rules.decision === "live_final" ? `Start a final on the top ${rules.shortlist_size}: one vote each, split hidden until you close.` : rules.decision === "artist_pick" ? `Close to shortlist the top ${rules.shortlist_size}, then pick the winner.` : `Close to crown the most-voted entry (needs ${rules.vote_threshold} votes).`}
+              {status === "made_real" ? "Done: it's real, and everyone who shaped it has been told." : status === "closed" ? (drop.winner_entry_id ? "Closed. When it has happened in the world, make it real." : "Closed without a winner.") : rules.decision === "live_final" ? `Start a final on the top ${rules.shortlist_size}: one vote each, split hidden until you close.` : rules.decision === "artist_pick" ? `Close to shortlist the top ${rules.shortlist_size}, then pick the winner.` : `Close to crown the most-voted entry (needs ${plural(rules.vote_threshold, "vote")}).`}
             </p>
             <div className="flex flex-wrap gap-2">
               {rules.decision === "live_final" && status === "live" ? (
@@ -407,8 +411,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
         )}
       </StickyBar>
 
-      {creating !== null && typed ? (
-        <CreateSheet drop={{ ...drop, ...typed.drop, owner: drop.owner }} type={typed.type} parent={remixParent} others={allEntries}
+      {sheetReady && typed ? (
+        <CreateSheet key={remixParent?.id ?? "new"} drop={{ ...drop, ...typed.drop, owner: drop.owner }} type={typed.type} parent={remixParent} others={allEntries}
           termsAccepted={termsAccepted} onTermsChange={setTermsAccepted} onClose={() => { setCreating(null); if (remixId) router.replace(`/d/${dropId}`); }} />
       ) : null}
       {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => setMakingReal(false)} /> : null}
