@@ -164,10 +164,13 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
     }
   }
 
-  if (heldTexts.length === 0) return { verdict: "ok", category: null, source };
-  const category = heldTexts[0].category;
+  // A Drop's owner writes the lines around the blank (their own song), so "copied lyrics" only
+  // applies to what fans post (entries, comments), never to the owner's own Drop text.
+  const held = kind === "drop" ? heldTexts.filter((h) => h.category !== "copied_lyrics") : heldTexts;
+  if (held.length === 0) return { verdict: "ok", category: null, source };
+  const category = held[0].category;
   if (kind === "entry" || kind === "comment") {
-    await flag(userId, kind, heldTexts.map((h) => h.text), category);
+    await flag(userId, kind, held.map((h) => h.text), category);
   }
   return { verdict: "hold", category, source };
 }
