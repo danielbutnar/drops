@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Info, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LegalLine } from "@/components/auth/LegalLine";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { typeLabel } from "@/components/social/FeedCards";
 import { artProps, isDemoConcept, shareLink } from "@/components/social/social-utils";
@@ -335,6 +336,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
               {isHost ? <LinkButton href="/insights" variant="secondary" size="sm">Insights</LinkButton> : null}
               <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>
               <Button variant="tertiary" size="sm" onClick={() => void onLogout()} data-testid="logout">Log out</Button>
+              <LegalLine className="w-full pt-1" />
             </>
           ) : (
             <Button size="sm" variant={isFollowing ? "secondary" : "primary"} aria-pressed={isFollowing} onClick={onFollow} data-testid="follow-button"
