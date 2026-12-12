@@ -10,6 +10,8 @@
 //    labelled demo concept, never made real. The surrounding lines are our own concept text
 //    (not the artists' lyrics); the entries are fictional fans' lines.
 
+import { addMusicDrops } from "./music.mjs";
+
 export function applyPatches(content) {
   const c = structuredClone(content);
 
@@ -61,6 +63,7 @@ export function applyPatches(content) {
     );
   }
   addGlobalRecordsLineDrops(c);
+  addMusicDrops(c); // slice 10: Global Records tracks on line Drops (scripts/seed/music.mjs)
   return c;
 }
 
