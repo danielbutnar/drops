@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { isDemoConcept } from "@/drops/types/shared/credits";
-import { CreditList } from "@/drops/types/shared/ui";
+import { CreditList, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import { FlatLay } from "./flat";
 import { primarySide, type Side } from "./garment";
@@ -19,7 +19,7 @@ export const garmentLabel = (g: string) => GARMENT_LABEL[g] ?? g;
 const euro = (n: number) => `€${n.toLocaleString("en", { maximumFractionDigits: 2 })}`;
 
 /** The 3D garment with a Front/Back switch; follows the print to the side it sits on. */
-export function LiveGarment({ payload, className }: { payload: MerchEntry; className?: string }) {
+export function LiveGarment({ payload, className, stamped }: { payload: MerchEntry; className?: string; stamped?: boolean }) {
   const printSide = primarySide(payload);
   const [chosen, setChosen] = useState<{ side: Side; forPrint: Side } | null>(null);
   // A new placement on the other side turns the garment to it; the switch and dragging override.
@@ -27,26 +27,28 @@ export function LiveGarment({ payload, className }: { payload: MerchEntry; class
   const choose = (s: Side) => setChosen({ side: s, forPrint: printSide });
   return (
     <div className={clsx("relative h-full w-full", className)}>
-      <GarmentViewer entry={payload} side={side} onSide={choose} />
-      <div role="radiogroup" aria-label="Side" className="absolute right-3 top-3 flex rounded-pill bg-art-chip p-1">
+      <GarmentViewer entry={payload} side={side} onSide={choose}>
+        {/* Inside the viewer's frame; on the left when the host's MADE REAL stamp holds the top-right corner. */}
+        <div role="radiogroup" aria-label="Side" className={clsx("absolute top-3 flex rounded-pill bg-art-chip p-1", stamped ? "left-3" : "right-3")}>
         {(["front", "back"] as Side[]).map((s) => (
           <button key={s} type="button" role="radio" aria-checked={side === s} data-testid="merch-side" data-side={s} onClick={() => choose(s)}
             className={clsx("h-9 rounded-pill px-3 text-caption font-semibold capitalize transition-colors duration-[180ms]", side === s ? "bg-cream text-paper" : "text-cream")}>
             {s}
           </button>
         ))}
-      </div>
+        </div>
+      </GarmentViewer>
     </div>
   );
 }
 
-export function Preview({ drop, payload, author, live }: EntryViewProps<MerchConfig, MerchEntry>) {
+export function Preview({ drop, payload, author, live, stamped }: EntryViewProps<MerchConfig, MerchEntry>) {
   const demo = isDemoConcept(drop);
-  if (live) return <LiveGarment payload={payload} className="rounded-[inherit]" />;
+  if (live) return <LiveGarment payload={payload} className="rounded-[inherit]" stamped={stamped} />;
   return (
     <div data-type="merch" className="@container relative h-full min-h-40 w-full overflow-hidden rounded-[inherit] bg-paper">
       <FlatLay entry={payload} className="absolute inset-0" />
-      <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 @max-[220px]:hidden">
+      <div className={clsx("absolute inset-x-3 top-3 flex items-start gap-2 @max-[220px]:hidden", stamped ? `justify-start ${STAMP_ZONE}` : "justify-between")}>
         <span className="truncate rounded-tag bg-cream px-2 py-1 font-display text-[0.8125rem] uppercase leading-4 tracking-[0.04em] text-paper">{payload.color.name} {garmentLabel(payload.garment)}</span>
         {demo ? <span className="shrink-0 rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span> : null}
       </div>
@@ -77,10 +79,10 @@ function Specs({ payload }: { payload: MerchEntry }) {
 }
 
 export function Full(props: EntryViewProps<MerchConfig, MerchEntry>) {
-  const { drop, payload } = props;
+  const { drop, payload, stamped } = props;
   return (
     <div className="flex flex-col gap-3">
-      <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><LiveGarment payload={payload} /></div>
+      <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><LiveGarment payload={payload} stamped={stamped} /></div>
       <p className="font-mono text-mono uppercase text-ink-2">{euro(priceOf(drop, payload))} if it wins and goes on sale</p>
       <Specs payload={payload} />
     </div>

@@ -89,6 +89,11 @@ export type EntryViewProps<Config, Payload> = {
    * renderer (merch's 3D). Feeds and grids never set it, so they never open a WebGL context.
    */
   live?: boolean;
+  /**
+   * The host shows the MADE REAL stamp on this render (the winner of a Drop made real): keep the
+   * top-right corner free of labels (STAMP_ZONE in shared/ui).
+   */
+  stamped?: boolean;
 };
 
 export type RealViewProps<Config, Payload> = EntryViewProps<Config, Payload> & {

@@ -9,6 +9,14 @@ import { orderChain } from "./credits";
 
 export { creditRoll, orderChain } from "./credits";
 
+/**
+ * The MADE REAL stamp's zone. The hosts (entry page, feed, Discover) put the stamp over the top-right
+ * corner of a winning entry's render, reaching up to 92 px in from the right and top edges. A
+ * stamped render keeps every label out of that corner: rows that reach it pad their right side
+ * with this (COMMON.md "Layout integrity").
+ */
+export const STAMP_ZONE = "pr-[96px]";
+
 export const fieldClass =
   "rounded-field bg-sunken px-4 text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-3 focus:shadow-ring-volt focus:outline-none";
 

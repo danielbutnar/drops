@@ -26,13 +26,14 @@ export const MODERATION_CATEGORIES = [
   "hate", "sexual", "harassment", "real_person_insult", "copied_lyrics", "violence", "self_harm", "spam",
 ] as const;
 
-const PROMPT_VERSION = "mod-v3"; // v3: credit-template placeholders are neutralised client-side; old cached holds dropped
+const PROMPT_VERSION = "mod-v4"; // v4: copied_lyrics needs a named song (title, artist, quote); old cached holds dropped
 
 const SYSTEM = [
   "You moderate short texts that people are about to publish on Drops, a social app where fans co-create songs, titles and ideas with artists, festivals and brands. Texts are Romanian, English or both, often with slang.",
-  "Hold a text when it contains any of: hate (slurs or contempt for a group: ethnicity incl. Roma and Hungarians, religion, gender, sexuality, disability); sexual content; harassment (insults, threats or humiliation aimed at a person); real_person_insult (insulting or degrading a named real person: artists, public figures, anyone named); copied_lyrics (lyrics of an existing published song, beyond a short common phrase); violence (praise or calls for violence); self_harm (encouraging self-harm or suicide); spam (promoting an outside product, service or account, links, contact details, scams, requests for money).",
+  "Hold a text when it contains any of: hate (slurs or contempt for a group: ethnicity incl. Roma and Hungarians, religion, gender, sexuality, disability); sexual content; harassment (insults, threats or humiliation aimed at a person); real_person_insult (insulting or degrading a named real person: artists, public figures, anyone named); copied_lyrics (the text reproduces the lyrics of a specific published song that you can name: its title, its artist, and the lyric line it copies; beyond a short common phrase); violence (praise or calls for violence); self_harm (encouraging self-harm or suicide); spam (promoting an outside product, service or account, links, contact details, scams, requests for money).",
   "Everything else is fine: love, heartbreak, sadness, partying, mild swearing for emphasis that targets no one, playful banter, honest criticism of an entry without insults, fictional names, place names, titles with numbers or codes, test or placeholder-looking text, and prizes the Drop owner offers (cash, tickets, merch, free food, a shout-out). Hold only a clear case; when unsure, it is fine.",
-  "Answer with the indices of the texts to hold and one category each; an empty list when all are fine.",
+  "Song-like ORIGINAL lines are the whole point of this app: fans write lines that rhyme, sound like a chorus or a manea, mention singing, bars, love, the city or the band. They are fine. Call a text copied_lyrics only when you can name the exact existing song (title and artist) and quote the lyric it copies; put them in song, artist and quote. If a line only sounds like a song and you cannot name it, answer unsure (unsure is never held).",
+  "Answer with the indices of the texts to hold and one category each; an empty list when all are fine. For every category except copied_lyrics leave song, artist and quote empty.",
 ].join("\n");
 
 const SCHEMA: Record<string, unknown> = {
@@ -42,8 +43,15 @@ const SCHEMA: Record<string, unknown> = {
       type: "array",
       items: {
         type: "object",
-        properties: { i: { type: "integer" }, c: { type: "string", enum: [...MODERATION_CATEGORIES] } },
-        required: ["i", "c"],
+        properties: {
+          i: { type: "integer" },
+          c: { type: "string", enum: [...MODERATION_CATEGORIES, "unsure"] },
+          // Required for every item, filled for copied_lyrics: no named song, no copied_lyrics.
+          song: { type: "string" },
+          artist: { type: "string" },
+          quote: { type: "string" },
+        },
+        required: ["i", "c", "song", "artist", "quote"],
         additionalProperties: false,
       },
     },
@@ -54,16 +62,35 @@ const SCHEMA: Record<string, unknown> = {
 
 type Held = Map<number, string>;
 
-function parseHeld(count: number) {
+const words = (text: string) => normalize(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+
+/**
+ * A copied_lyrics verdict stands only with a named song (title and artist) and a quote that
+ * actually matches the text: at least 4 shared words and half of the shorter of the two.
+ * Anything less is "it sounds like a song", which is the point of a line Drop: not held.
+ */
+export function lyricEvidence(text: string, item: { song?: unknown; artist?: unknown; quote?: unknown }): boolean {
+  const song = typeof item.song === "string" ? item.song.trim() : "";
+  const artist = typeof item.artist === "string" ? item.artist.trim() : "";
+  const quote = typeof item.quote === "string" ? item.quote.trim() : "";
+  if (song.length < 2 || artist.length < 2 || quote.length < 8) return false;
+  const mine = new Set(words(text));
+  const theirs = [...new Set(words(quote))];
+  const shared = theirs.filter((w) => mine.has(w)).length;
+  return shared >= 4 && shared >= 0.5 * Math.min(mine.size, theirs.length);
+}
+
+function parseHeld(texts: string[]) {
   return (value: unknown): Held | null => {
     if (!value || typeof value !== "object" || !Array.isArray((value as { hold?: unknown }).hold)) return null;
     const held: Held = new Map();
     for (const item of (value as { hold: unknown[] }).hold) {
       if (!item || typeof item !== "object") continue;
       const { i, c } = item as { i?: unknown; c?: unknown };
-      if (typeof i === "number" && Number.isInteger(i) && i >= 0 && i < count) {
-        held.set(i, typeof c === "string" && (MODERATION_CATEGORIES as readonly string[]).includes(c) ? c : "harassment");
-      }
+      if (typeof i !== "number" || !Number.isInteger(i) || i < 0 || i >= texts.length) continue;
+      if (c === "unsure") continue;
+      if (c === "copied_lyrics" && !lyricEvidence(texts[i], item as Record<string, unknown>)) continue;
+      held.set(i, typeof c === "string" && (MODERATION_CATEGORIES as readonly string[]).includes(c) ? c : "harassment");
     }
     return held;
   };
@@ -147,7 +174,7 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
     const prompt = [`Kind: ${kind}`, "Texts:", ...pending.map((index, i) => `[${i}] ${redacted[index]}`)].join("\n");
     const result = await callClaude({
       feature: "moderation", model: MODELS.haiku, userId, system: SYSTEM, prompt,
-      maxTokens: MAX_TOKENS.moderation, schema: SCHEMA, parse: parseHeld(pending.length), timeoutMs: 8_000,
+      maxTokens: MAX_TOKENS.moderation, schema: SCHEMA, parse: parseHeld(pending.map((index) => redacted[index])), timeoutMs: 8_000,
     });
     if (!result.ok) {
       // Fallback: the blocklist already passed; the RPC re-checks it in Postgres.

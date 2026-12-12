@@ -3,7 +3,8 @@
 import clsx from "clsx";
 import { BadgeCheck, Check, Droplet } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { Avatar } from "@/components/ui/Bits";
 import { Stamp } from "@/components/ui/Stamp";
 import { useSession } from "@/lib/auth/session";
@@ -53,11 +54,62 @@ export function FirstRun() {
   const [dismissed, setDismissed] = useState(false);
   const show = !dismissed && stored !== "done" && pathname === "/" && session.status === "signed_out";
   if (!show) return null;
-  return <Cards onDone={() => { markDone(); setDismissed(true); }} />;
+  // A portal to <body>, above the header, the bottom nav and sheets: the shell's own stacking
+  // contexts can never paint over it. Only ever rendered on the client (the server snapshot is "done").
+  return createPortal(<Cards onDone={() => { markDone(); setDismissed(true); }} />, document.body);
+}
+
+/** While the intro shows, everything else on the page is inert and hidden from assistive tech. */
+function useInertBackground(dialog: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const own = dialog.current;
+    if (!own) return;
+    const others = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== own && !el.contains(own) && !el.inert);
+    for (const el of others) {
+      el.inert = true;
+      el.setAttribute("aria-hidden", "true");
+    }
+    return () => {
+      for (const el of others) {
+        el.inert = false;
+        el.removeAttribute("aria-hidden");
+      }
+    };
+  }, [dialog]);
+}
+
+/**
+ * The card art is drawn at 350×400 and scaled to fit the space left after the words and the
+ * buttons: on short phones the art shrinks first, never the controls.
+ */
+function FitArt({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const art = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const outer = box.current;
+    const inner = art.current;
+    if (!outer || !inner) return;
+    const fit = () => {
+      const { width, height } = outer.getBoundingClientRect();
+      const scale = Math.max(0.1, Math.min(1, width / 350, height / 400));
+      inner.style.transform = `translateX(-50%) scale(${scale})`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(outer);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="relative min-h-[132px] w-full shrink basis-[min(400px,calc(100cqw*8/7))] overflow-hidden">
+      <div ref={art} className="absolute left-1/2 top-0 h-[400px] w-[350px] origin-top overflow-hidden rounded-[28px]">{children}</div>
+    </div>
+  );
 }
 
 function Cards({ onDone }: { onDone: () => void }) {
+  const dialog = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  useInertBackground(dialog);
   const [index, setIndex] = useState(0);
   const go = (to: number) => {
     const el = track.current;
@@ -84,8 +136,8 @@ function Cards({ onDone }: { onDone: () => void }) {
   const last = index === slides.length - 1;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="How Drops works" data-testid="first-run"
-      className="fixed inset-0 z-[60] flex justify-center bg-paper">
+    <div ref={dialog} role="dialog" aria-modal="true" aria-label="How Drops works" data-testid="first-run"
+      className="fixed inset-0 z-[65] flex justify-center bg-paper">
       <div className="flex h-full w-full max-w-app flex-col pb-[calc(env(safe-area-inset-bottom)+20px)] pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 shrink-0 items-center justify-end px-gutter">
           <button type="button" onClick={onDone} data-testid="first-run-skip" className="-mr-2 flex h-11 items-center px-2 text-[14px] font-semibold text-ink-2">Skip</button>
@@ -94,11 +146,11 @@ function Cards({ onDone }: { onDone: () => void }) {
           className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {slides.map((slide, i) => (
             <section key={slide.title} aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} data-testid="first-run-card"
-              className="flex w-full shrink-0 snap-center flex-col overflow-y-auto px-gutter motion-reduce:transition-opacity">
-              <div className="mx-auto aspect-[350/400] w-full max-w-[350px] shrink-0 overflow-hidden rounded-[28px]">{slide.visual}</div>
-              <p className="mt-7 text-micro text-ink-2">{i + 1} OF {slides.length}</p>
-              <h2 className="mt-2 font-display text-display uppercase [text-wrap:balance]">{slide.title}</h2>
-              <p className="mt-3 text-body text-ink-2">{slide.body}</p>
+              className="@container flex w-full shrink-0 snap-center flex-col overflow-y-auto px-gutter motion-reduce:transition-opacity">
+              <FitArt>{slide.visual}</FitArt>
+              <p className="mt-6 shrink-0 text-micro text-ink-2">{i + 1} OF {slides.length}</p>
+              <h2 className="mt-2 shrink-0 font-display text-display uppercase [text-wrap:balance]">{slide.title}</h2>
+              <p className="mt-3 shrink-0 text-body text-ink-2">{slide.body}</p>
             </section>
           ))}
         </div>

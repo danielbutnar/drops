@@ -9,6 +9,7 @@
 import clsx from "clsx";
 import type { CSSProperties, ReactNode } from "react";
 import { hash } from "@/drops/types/shared/text";
+import { STAMP_ZONE } from "@/drops/types/shared/ui";
 import { styleKey, supportingActs, type LineupConfig, type Poster } from "./model";
 
 function rgb(hex: string): [number, number, number] {
@@ -131,8 +132,10 @@ function Ink({ children, style, ink, accent, riso, chrome, className }: { childr
   );
 }
 
-export function PosterArt({ config, poster, artist, author, demo, className, compact }: {
+export function PosterArt({ config, poster, artist, author, demo, className, compact, stamped }: {
   config: LineupConfig; poster: Poster; artist: string; author?: string | null; demo?: boolean; className?: string; compact?: boolean;
+  /** The host's MADE REAL stamp sits on the top-right corner: the festival header stays clear of it. */
+  stamped?: boolean;
 }) {
   const set = inks(poster);
   const { style, ink, accent } = set;
@@ -153,7 +156,7 @@ export function PosterArt({ config, poster, artist, author, demo, className, com
       <Backdrop {...set} seed={seed} />
       <div aria-hidden className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ backgroundImage: "var(--grain)", backgroundSize: "120px 120px", opacity: riso || style === "halftone" ? 0.9 : 0.55 }} />
       <div className={clsx("relative flex h-full flex-col gap-[2.2cqmin] p-[6cqmin]", left ? "items-start text-left" : "items-center text-center")}>
-        <div className={clsx("flex w-full flex-col gap-[0.6cqmin]", left && "border-b-[0.9cqmin] pb-[1.6cqmin]")} style={{ borderColor: ink }}>
+        <div className={clsx("flex w-full flex-col gap-[0.6cqmin]", left && "border-b-[0.9cqmin] pb-[1.6cqmin]", stamped && STAMP_ZONE)} style={{ borderColor: ink }}>
           <Ink {...textProps} className="font-display uppercase leading-[0.9]" style={fs(compact ? 9 : 7.2, 13)}>{config.festival || "The festival"}</Ink>
           {config.location || config.dates ? (
             <Ink {...textProps} riso={false} className="font-mono uppercase leading-tight tracking-[0.06em] @max-[220px]:hidden" style={fs(2.7)}>
