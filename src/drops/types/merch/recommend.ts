@@ -245,6 +245,8 @@ export function colourways(input: RecoInput, limit = 3): Suggestion[] {
       const placement = hasSleeves(garment) ? design.placement : design.placement.filter((a) => !a.startsWith("sleeve"));
       const patch: Partial<MerchEntry> = { garment, color, print, placement: (placement.length ? placement : ["front_center"]) as Area[] };
       const read = readability(print, color.hex);
+      // A colourway is offered only with a clear margin over the rule (the tools' "≥ 3:1" bar).
+      if (read < KEEP) continue;
       const colourShare = byColour.get(color.hex.toLowerCase())?.share ?? 0;
       const garmentShare = byGarment.get(garment)?.share ?? 0;
       const ink = print.colors[0];

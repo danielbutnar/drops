@@ -14,7 +14,7 @@
  * "Try" applies one suggestion; "Back to my design" undoes every try. Nothing is ever posted.
  */
 import clsx from "clsx";
-import { Coffee, Loader2, MapPin, Sparkles, Undo2 } from "lucide-react";
+import { ArrowUp, Coffee, Loader2, MapPin, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { askSpark, type SparkResult } from "@/drops/spark";
@@ -175,6 +175,8 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
     if (viaAi) ai?.set(true);
     setTried({ title: s.title, ai: viaAi });
   };
+  // The live garment sits at the top of the sheet: one tap brings it into view.
+  const seeIt = () => document.querySelector('[data-testid="create-preview"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
   const backToMine = () => {
     if (!saved) return;
     onApply(saved.design);
@@ -218,7 +220,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
   return (
     <div data-testid="merch-reco" className="flex flex-col gap-3">
       {tabs.length > 0 ? (
-        <section aria-labelledby="merch-reco-title" className="overflow-hidden rounded-card bg-surface shadow-1">
+        <section aria-labelledby="merch-reco-title" className="overflow-hidden rounded-card bg-paper shadow-1">
           <header className="flex items-center gap-2 px-3.5 pb-2 pt-3">
             <h3 id="merch-reco-title" className="text-micro uppercase text-ink-2">Make it land</h3>
             <span className="ml-auto text-caption text-ink-3">Your design</span>
@@ -228,8 +230,12 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
           {saved ? (
             <div data-testid="merch-reco-trying" className="flex items-center gap-2 border-t border-line bg-sunken/60 px-3.5 py-1.5">
               <p className="min-w-0 flex-1 truncate text-caption text-ink-2" title={tried?.title}>
-                {tried ? <>Trying <span className="font-semibold text-ink">{tried.title}</span></> : "Edited from a suggestion"}
+                {tried ? <>Trying: <span className="font-semibold text-ink">{tried.title}</span></> : "Edited from a suggestion"}
               </p>
+              <button type="button" data-testid="merch-reco-see" onClick={seeIt}
+                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-pill px-2 text-chip text-ink-2 hover:text-ink">
+                <ArrowUp size={14} aria-hidden /> See it
+              </button>
               <button type="button" data-testid="merch-reco-back" onClick={backToMine}
                 className="-mr-1.5 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-pill px-2.5 text-chip text-ink hover:bg-raised">
                 <Undo2 size={15} aria-hidden /> Back to my design
@@ -290,7 +296,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
       ) : null}
 
       {show("spark") ? (
-        <section aria-label="Spark" data-testid="merch-spark" className="overflow-hidden rounded-card bg-surface shadow-1">
+        <section aria-label="Spark" data-testid="merch-spark" className="overflow-hidden rounded-card bg-paper shadow-1">
           {spark.result === null && !spark.loading ? (
             <button type="button" data-testid="merch-spark-ask" onClick={onSpark}
               className="flex min-h-12 w-full items-center gap-2.5 px-3.5 py-2 text-left transition-colors hover:bg-sunken">

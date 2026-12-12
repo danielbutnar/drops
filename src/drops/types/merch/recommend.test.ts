@@ -67,7 +67,7 @@ describe("colourways", () => {
     for (const s of out) {
       assert.ok(inRange(s.entry));
       assert.ok(!(s.entry.garment === d.garment && s.entry.color.hex === d.color.hex));
-      assert.ok(readability(s.entry.print, s.entry.color.hex) >= READABLE, s.title);
+      assert.ok(readability(s.entry.print, s.entry.color.hex) >= 3, `${s.title} reads with a margin`);
       assert.ok(s.why.length > 0 && s.why.length <= 110, s.why);
     }
   });
