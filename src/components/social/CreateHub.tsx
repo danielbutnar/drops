@@ -6,17 +6,23 @@ import { ScreenHeader } from "@/components/shell/AppFrame";
 import { Chip, plural } from "@/components/ui/Bits";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/States";
 import { dropVerb, getDropType } from "@/drops/registry";
+import { isExpired } from "@/components/social/social-utils";
 import { useDrops } from "@/lib/api/drops";
+import { useNow } from "@/lib/useNow";
 
 /** The + tab: pick a live Drop to enter, or open your own. */
 export function CreateHub() {
   const live = useDrops("live", { limit: 20 });
-  const open = (live.data ?? []).filter((d) => d.status === "live" && d.entries_lock_at === null);
+  const now = useNow(60_000);
+  // Taking entries now: live, not locked, deadline not passed (expired Drops are never offered).
+  const open = now === null ? [] : (live.data ?? []).filter((d) =>
+    d.status === "live" && d.phase === "open" && !isExpired(d, now)
+    && (d.entries_lock_at === null || new Date(d.entries_lock_at).getTime() > now));
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader title="Create" caption="Enter a live Drop, or open your own." />
       <section aria-label="Live Drops" className="flex flex-col gap-2 px-gutter">
-        {live.isLoading ? <SkeletonRows rows={4} /> : live.isError ? <ErrorState error={live.error} onRetry={() => void live.refetch()} /> : open.length === 0 ? (
+        {live.isLoading || now === null ? <SkeletonRows rows={4} /> : live.isError ? <ErrorState error={live.error} onRetry={() => void live.refetch()} /> : open.length === 0 ? (
           <EmptyState title="No Drops are taking entries right now" body="Open one yourself: it takes a minute." />
         ) : (
           <ul className="flex flex-col gap-2">
