@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { trackPath } from "@/components/auth/back";
+import { FirstRun } from "@/components/auth/FirstRun";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
@@ -195,6 +196,7 @@ export function JoinSheetProvider({ children }: { children: ReactNode }) {
     <JoinSheetContext value={api}>
       {children}
       <Suspense fallback={null}><PathWatcher onPath={onPath} /></Suspense>
+      <Suspense fallback={null}><FirstRun /></Suspense>
       {copy ? (
         <Sheet title={copy.title} caption={copy.caption} onClose={dismiss} testId="join-sheet">
           <div className="flex flex-col gap-3 pt-2" data-intent={sheet}>

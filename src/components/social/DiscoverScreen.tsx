@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/shell/AppFrame";
 import { typeLabel } from "@/components/social/FeedCards";
 import { artProps } from "@/components/social/social-utils";
 import { Avatar, VerifiedTick, formatCount, plural } from "@/components/ui/Bits";
+import { DeskDropGrid } from "@/components/ui/DeskDropCard";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { EntryPreview } from "@/drops/components/EntryRender";
@@ -29,6 +30,7 @@ function TrendingShelf({ type }: { type: string | null }) {
   const drops = trending.data ?? [];
   if (drops.length === 0) return <div className="px-gutter"><EmptyState title="Nothing here yet" body="When someone opens a Drop of this type, it shows up here." /></div>;
   return (
+    <DeskDropGrid drops={drops} testId="trending-drop">
     <ul className="flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none]">
       {drops.map((d) => (
         <li key={d.id} className="shrink-0 snap-start">
@@ -44,6 +46,7 @@ function TrendingShelf({ type }: { type: string | null }) {
         </li>
       ))}
     </ul>
+    </DeskDropGrid>
   );
 }
 
