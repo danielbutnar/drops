@@ -12,7 +12,10 @@ import { safeNext } from "@/lib/auth/next";
 import { useSession } from "@/lib/auth/session";
 import { errorCode, friendlyError } from "@/lib/errors";
 
-/** /login: email + password, "Forgot password?", "New here? Sign up". Returns to ?next=. */
+/**
+ * /login: email + password, "Forgot password?", "New here? Sign up". Returns to ?next=.
+ * Auth forms say method="post": a tap before hydration must never put a password in the URL.
+ */
 export function LoginScreen() {
   const router = useRouter();
   const params = useSearchParams();
@@ -73,7 +76,7 @@ export function LoginScreen() {
 
   return (
     <AuthPage backHref={next} testId="login-page">
-      <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-1 flex-col animate-rise">
+      <form method="post" onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-1 flex-col animate-rise">
         <AuthHeading title="Log in to Drops" caption={session.isGuest && session.profile ? <>You&rsquo;re browsing as guest @{session.profile.handle}. Logging in switches to your account.</> : "Vote, create and get credited with the artists you love."} />
         {googleEnabled ? (
           <>
