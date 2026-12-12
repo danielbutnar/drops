@@ -8,6 +8,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { DeskHeroSleeve } from "@/components/social/DeskLead";
+import { artPhotoProps } from "@/components/social/social-utils";
+import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { Avatar, Segmented, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -16,7 +18,7 @@ import { EmptyState, ErrorState, ScreenSkeleton, SkeletonRows } from "@/componen
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
 import { CtaButton, Deal, ENDED_ART, EndedRibbon, OwnerRow, StatusChip, StepsStrip, WinnerRow } from "@/drops/components/Clarity";
-import { dropStatus, leaderRows, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type LeaderRow, type OwnerStep } from "@/drops/clarity";
+import { dropStatus, isEntriesLocked, leaderRows, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type LeaderRow, type OwnerStep } from "@/drops/clarity";
 import { YoureIn } from "@/drops/components/YoureIn";
 import { RunPanel } from "@/drops/components/RunPanel";
 import { TrackPlay } from "@/drops/components/TrackPlay";
@@ -41,6 +43,7 @@ import { useRoomCounts } from "@/lib/api/roomVote";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
 import { resultNote } from "@/lib/resultNote";
 import { goBack } from "@/components/auth/back";
+import { qualityBar } from "@/drops/quality";
 
 const PROOF_LABELS: Record<ProofKind, string> = {
   release: "Released", booking: "Booked", filming: "Filmed", install: "Installed", on_sale: "On sale", announcement: "Announced",
@@ -410,7 +413,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const openVoting = status === "live" && drop.phase === "open" && !expired && type !== undefined;
   const inFinal = status === "finalists" && drop.phase === "final";
   const picking = status === "finalists" && drop.phase === "open";
-  const entriesLocked = drop.entries_lock_at !== null;
+  const entriesLocked = isEntriesLocked(drop.entries_lock_at, now);
   const canEnter = openVoting && !entriesLocked && typed !== null;
   const votesOf = (entry: EntryWithAuthor) => (tally?.entry_votes[entry.id] ?? entry.votes_count) + (room.open_by_entry[entry.id] ?? 0);
   const shortlist = drop.final_shortlist.map((id) => byId.get(id)).filter((e): e is EntryWithAuthor => e !== undefined);
@@ -531,8 +534,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
         <div data-slot="drop-hero" className="contents"><div data-slot="drop-hero-panel" className="contents">
         {/* Cover slot: art, or the owner's short video (slice 11) when cleared. Ended art is desaturated. */}
         <div aria-hidden className={clsx("pointer-events-none absolute inset-0", clarity.state === "ended" && ENDED_ART)}>
-          <div className="art h-full w-full">
-            <svg className={clsx("absolute inset-x-0 top-0 h-[46%] w-full", coverVideo && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
+          <div className="art h-full w-full max-lg:[--art-logo-inset:6px_30%_calc(100%_-_58px)] lg:[--art-logo-inset:3%_30%_75%]" {...artPhotoProps(drop.owner)}>
+            <svg className={clsx("absolute inset-x-0 top-0 h-[46%] w-full", (coverVideo || avatarPhotoUrl(drop.owner?.avatar)) && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
               <defs>
                 <linearGradient id="drop-sun" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="var(--cream)" stopOpacity=".95" />
@@ -796,7 +799,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           termsAccepted onClose={closeCreate} onPosted={setPosted} />
       ) : null}
       {posted ? (
-        <YoureIn entryId={posted.id} held={posted.status !== "published"} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
+        <YoureIn entryId={posted.id} held={posted.status !== "published"} reviewBy={qualityBar(drop.config) === "curated" ? drop.owner.handle : null} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
           onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} />
       ) : null}
       {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (

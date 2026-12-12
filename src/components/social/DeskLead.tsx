@@ -121,7 +121,7 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
 
   return (
     <div {...artProps(drop)} data-slot="lead-art" onClickCapture={onClickCapture}
-      className="art on-art relative isolate flex min-h-0 flex-col gap-3.5 overflow-hidden p-5 [container-type:size]">
+      className="art on-art relative isolate flex min-h-0 flex-col gap-3.5 overflow-hidden p-5 [container-type:size] [--art-logo-inset:3%_30%_75%] [--art-photo-inset:0_0_45%_0] [--art-photo-mask:linear-gradient(180deg,#000_55%,transparent)]">
       <Link href={`/d/${drop.id}`} aria-label={`Open ${drop.title}`} tabIndex={-1} data-dbltap className="absolute inset-0 -z-10" />
       <div className="flex items-center justify-between gap-3">
         <span className="text-micro uppercase opacity-90">{TAB_LABEL[tab]}</span>

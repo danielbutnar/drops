@@ -569,7 +569,7 @@ function RulesStep({ deal, setDeal, profile, onBack, onNext }: BodyProps) {
   const terms = buildTerms({ ownerName, context: "the result of this Drop", rules });
   return (
     <div data-testid="open-rules" className="flex flex-col gap-5">
-      <Section title="Quality bar" hint="What it takes for an entry to go live. You can't change it for entries already in." testId="open-quality-section">
+      <Section title="Quality bar" hint="What it takes for an entry to go live. You can switch it later in the Run panel; a switch applies to new entries." testId="open-quality-section">
         <div role="radiogroup" aria-label="Quality bar" className="flex flex-col gap-2">
           {QUALITY_BARS.map((q) => {
             const on = (deal.quality ?? "open") === q;
