@@ -116,17 +116,19 @@ function QualitySwitch({ drop }: { drop: DropWithOwner }) {
   const action = useOwnerAction(drop.id);
   const { toast, toastError } = useToast();
   const saved = qualityBar(drop.config);
-  const [choosing, setChoosing] = useState<QualityBar | null>(null);
-  const current = action.isPending && choosing ? choosing : saved;
+  // The bar being saved and the one it replaces: it shows until the refetched Drop catches up.
+  const [choosing, setChoosing] = useState<{ bar: QualityBar; from: QualityBar } | null>(null);
+  if (choosing && choosing.from !== saved) setChoosing(null);
+  const current = choosing && choosing.from === saved ? choosing.bar : saved;
   const choose = (bar: QualityBar) => {
-    if (bar === saved || action.isPending) return;
-    setChoosing(bar);
+    if (bar === current || action.isPending) return;
+    setChoosing({ bar, from: saved });
     action.mutate({ kind: "quality_bar", bar }, {
       onSuccess: () => {
         toast(`Quality bar: ${QUALITY_COPY[bar].label}. It applies to new entries.`);
         void queryClient.invalidateQueries({ queryKey: ["drop", drop.id] });
       },
-      onError: toastError,
+      onError: (error) => { setChoosing(null); toastError(error); },
     });
   };
   return (
