@@ -80,8 +80,7 @@ function bestView(cities: MapCity[]): ViewKey {
   return "world";
 }
 
-export function TasteMap({ filters }: { filters: InsightFilters }) {
-  const [country, setCountry] = useState<string | null>(null);
+export function TasteMap({ filters, country, onCountry }: { filters: InsightFilters; country: string | null; onCountry: (country: string | null) => void }) {
   const [picked, setPicked] = useState<ViewKey | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const map = useTasteMap(filters, country);
@@ -118,7 +117,7 @@ export function TasteMap({ filters }: { filters: InsightFilters }) {
         {[...SEGMENT_FILTERS.map((s) => ({ value: s.value as string | null, label: s.label })),
           ...countries.map((c) => ({ value: c.country_code as string | null, label: countryName(c.country_code) }))].map((opt) => (
           <button key={opt.value ?? "all"} type="button" aria-pressed={country === opt.value}
-            onClick={() => { setCountry(opt.value); setPicked(null); setSelectedKey(null); }}
+            onClick={() => { onCountry(opt.value); setPicked(null); setSelectedKey(null); }}
             className={clsx("h-[30px] shrink-0 rounded-pill px-3 text-chip", country === opt.value ? "bg-ink text-paper" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
             {opt.label}
           </button>

@@ -42,6 +42,8 @@ export function InsightsScreen() {
   const mode: Mode = as ? (profile?.handle === as ? "mine" : "brand") : view === "me" ? "me" : view === "all" ? "platform" : ownsDrops ? "mine" : "platform";
   const owner = mode === "brand" ? as : mode === "mine" ? (as ?? profile?.handle ?? null) : null;
   const win = (WINDOWS.some((w) => w.value === params.get("window")) ? params.get("window") : "all") as TimeWindow;
+  const countryParam = params.get("country");
+  const country = countryParam && /^([A-Z]{2}|diaspora|global)$/.test(countryParam) ? countryParam : null;
   const filters: InsightFilters = { owner, drop: params.get("drop"), type: params.get("type"), window: win };
   // Signed in with no explicit view: wait until we know whether this account owns Drops.
   const deciding = !as && !view && (status === "loading" || (status === "signed_in" && owned.isLoading));
@@ -112,7 +114,7 @@ export function InsightsScreen() {
           {data.kpis.votes === 0 && data.kpis.entries === 0 ? (
             <div className="px-gutter">
               <EmptyState title="No votes in this view yet" body="Widen the time window or pick another Drop. Every entry, remix and vote shows up here."
-                action={<button type="button" className="text-chip underline underline-offset-4" onClick={() => setParams({ drop: null, type: null, window: null })}>Clear filters</button>} />
+                action={<button type="button" className="text-chip underline underline-offset-4" onClick={() => setParams({ drop: null, type: null, window: null, country: null })}>Clear filters</button>} />
             </div>
           ) : (
             <>
@@ -125,7 +127,7 @@ export function InsightsScreen() {
                   <h2 className="font-display text-title">Votes over time</h2>
                   <TimeCurve points={data.curve.points} bucket={data.curve.bucket} />
                 </section>
-                <TasteMap filters={filters} />
+                <TasteMap filters={filters} country={country} onCountry={(c) => setParams({ country: c })} />
                 <Audience data={data} />
                 <section aria-label="What it means" className="flex flex-col gap-3">
                   <div>

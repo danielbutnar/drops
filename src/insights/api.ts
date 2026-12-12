@@ -116,11 +116,11 @@ export type CityTop = {
 type CardDrop = { id: string; title: string; type: string; status?: string; owner_handle: string; owner_name: string; is_live_real?: boolean };
 export type InsightCardData =
   | { key: "fan_clips"; drop: CardDrop; entry: { id: string; label: string; author_handle: string }; via: number; total: number; joins: number; scope_ref_votes: number; scope_votes: number; scope_joins: number }
-  | { key: "remixes_win"; remixes: number; entries: number; remix_votes: number; votes: number; decided: number; by_remix: number; platform_decided: number; platform_by_remix: number }
+  | { key: "remixes_win"; remixes: number; entries: number; remix_votes: number; votes: number; decided: number; by_remix: number }
   | { key: "audience_over_index"; drop: CardDrop; segment: Segment; share: number; baseline: number; lift: number; top_city: { city: string; rank: number } | null; favourite: { id: string; label: string; segment_share: number; ro_share: number | null } }
   | { key: "languages"; drop: CardDrop; diaspora_share: number; ro_share: number; langs: string[] | null }
   | { key: "city_split"; drop: CardDrop; leaders: number; overall: { pick: string; share: number } | null; cities: { city: string; pick: string; share: number }[] }
-  | { key: "timing"; platform: boolean; fast: { drop: CardDrop; opens_at: string; share_2h: number; votes: number }; slow: { drop: CardDrop; opens_at: string; share_24h: number; votes: number } }
+  | { key: "timing"; fast: { drop: CardDrop; opens_at: string; share_2h: number; votes: number }; slow: { drop: CardDrop; opens_at: string; share_24h: number; votes: number } }
   | { key: "chain_abroad"; drop: CardDrop; links: number; leader: { id: string; label: string; generation: number } | null; diaspora_share: number; ro_share: number };
 
 export type MyImpact = {

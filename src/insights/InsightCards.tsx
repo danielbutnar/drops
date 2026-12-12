@@ -73,16 +73,13 @@ export function InsightCard({ card, live, scopeDropHref }: { card: InsightCardDa
           </p>
         </Card>
       );
-    case "remixes_win": {
-      const own = card.decided > 0;
-      const decided = own ? card.decided : card.platform_decided;
-      const byRemix = own ? card.by_remix : card.platform_by_remix;
+    case "remixes_win":
       return (
         <Card label="Remixes win" live={live} kpi={pct(card.remix_votes, card.votes)} kpiCaption="of votes go to remixes"
           verb="Keep remixing open" href={scopeDropHref}>
           <p className="text-body">
             Remixes are {pct(card.remixes, card.entries)} of the entries ({formatCount(card.remixes)} of {formatCount(card.entries)}) but take {pct(card.remix_votes, card.votes)} of the votes.
-            {decided > 0 ? ` ${own ? "They" : "Across all Drops, remixes"} won ${byRemix} of the ${decided} decided Drops with 50+ votes.` : ""}
+            {card.decided > 0 ? ` They won ${card.by_remix} of the ${card.decided} decided Drops with 50+ votes.` : ""}
             {" "}The winner is often still being written: never close entries early.
           </p>
           <BarList rows={[
@@ -91,7 +88,6 @@ export function InsightCard({ card, live, scopeDropHref }: { card: InsightCardDa
           ]} max={1} />
         </Card>
       );
-    }
     case "audience_over_index": {
       const city = card.top_city;
       return (
@@ -144,7 +140,7 @@ export function InsightCard({ card, live, scopeDropHref }: { card: InsightCardDa
       );
     case "timing":
       return (
-        <Card label={`Open at the moment${card.platform ? " · across all Drops" : ""}`} live={live} kpi={pct(card.fast.share_2h)} kpiCaption="of all votes in the first 2 hours"
+        <Card label="Open at the moment" live={live} kpi={pct(card.fast.share_2h)} kpiCaption="of all votes in the first 2 hours"
           verb="Open a Drop at a live moment" href="/open">
           <p className="text-body">
             {dropName(card.fast.drop)} opened {openedAt(card.fast.opens_at)} and took {pct(card.fast.share_2h)} of its {formatCount(card.fast.votes)} votes in the first 2 hours.
