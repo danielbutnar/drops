@@ -349,6 +349,7 @@ export type Database = {
         Returns: CommentRow;
       };
       hide_entry: { Args: { p_entry_id: string; p_hidden?: boolean }; Returns: EntryRow };
+      set_drop_quality_bar: { Args: { p_drop_id: string; p_bar: string }; Returns: DropRow };
       start_final: { Args: { p_drop_id: string; p_duration_seconds?: number | null }; Returns: DropRow };
       lock_entries: { Args: { p_drop_id: string; p_at?: string | null }; Returns: DropRow };
       close_drop: { Args: { p_drop_id: string; p_winner_entry_id?: string | null }; Returns: DropRow };
