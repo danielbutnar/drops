@@ -26,7 +26,9 @@ export function useWordClamp<T extends HTMLElement>(text: string) {
       probe.setAttribute("aria-hidden", "true");
       probe.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;display:block;width:${el.clientWidth}px;height:auto;max-height:none;overflow:visible;-webkit-line-clamp:unset`;
       band.appendChild(probe);
-      const fits = (t: string) => { probe.textContent = `„${t}”`; return probe.scrollHeight <= lh * lines + pad + 1; };
+      // half a line of slack: a line box can run a few px past line-height (the quote glyphs, the italic face), and
+      // a whole extra line always adds a full line-height, so N lines and N+1 never get confused
+      const fits = (t: string) => { probe.textContent = `„${t}”`; return probe.scrollHeight <= lh * (lines + 0.5) + pad; };
       let next = text;
       if (!fits(text)) {
         let lo = 1, hi = words.length - 1, best = 1;

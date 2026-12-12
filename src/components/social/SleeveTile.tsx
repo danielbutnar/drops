@@ -17,6 +17,7 @@ import type { LineConfig, LineEntry } from "@/drops/types/line/model";
 import type { LineupConfig, LineupEntry } from "@/drops/types/lineup/model";
 import { PosterArt } from "@/drops/types/lineup/poster";
 import { FlatLay } from "@/drops/types/merch/flat";
+import { primarySide } from "@/drops/types/merch/garment";
 import type { MerchEntry } from "@/drops/types/merch/model";
 import { hash, syllabify } from "@/drops/types/shared/text";
 import { CoverArt } from "@/drops/types/song_title/cover";
@@ -51,7 +52,8 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
     : drop.type === "merch" ? "merch" : drop.type === "choice" ? "choice" : "text";
   const lang = langOf(text, line?.c.language);
   const tier = tierOf(text);
-  const voice = real ? clsx("font-voice font-normal italic leading-[1.12] tracking-[-0.005em] [font-synthesis:none]", REAL_SIZE[tier])
+  // pb: the serif's glyphs run ~0.1em below a 1.12 line box; the padding keeps the last line's descenders inside the clamp box
+  const voice = real ? clsx("font-voice font-normal italic leading-[1.12] pb-[0.1em] tracking-[-0.005em] [font-synthesis:none]", REAL_SIZE[tier])
     : clsx("font-sans font-semibold leading-[1.2] tracking-[-0.012em]", FAN_SIZE[tier]);
   const who = kind === "script" && line?.c.episode ? line.c.episode : drop.owner.display_name;
   const syl = kind === "lyric" || kind === "text" ? syllabify(text, line?.c.language ?? lang ?? "en") : [];
@@ -61,9 +63,10 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
 
   return (
     <Link href={`/e/${entry.id}`} data-testid="entry-tile" data-entry-id={entry.id} data-real={real ? "" : undefined} {...artProps(drop)}
-      // the sleeve is the entry's own picture: no owner photo or type motif under it (the source band has the photo)
+      // the sleeve + band 2 are the entry's own picture: no owner photo or type motif drawn under them
+      // (the same photo on every card of a Drop would make its entries look alike; the source band shows it)
       data-art-photo={undefined} style={sleeveStyle(hash(entry.id))}
-      className="art [--art-motif:none] @container grid aspect-[4/5] grid-rows-[auto_minmax(0,1fr)_auto_auto] rounded-card shadow-[0_0_0_1px_var(--line),0_18px_40px_rgba(0,0,0,0.35)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_var(--line-2),0_24px_48px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+      className="art before:hidden @container grid aspect-[4/5] grid-rows-[auto_minmax(0,1fr)_auto_auto] rounded-card shadow-[0_0_0_1px_var(--line),0_18px_40px_rgba(0,0,0,0.35)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_var(--line-2),0_24px_48px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       {/* 1 · source: the owner's photo + the song in the owner's voice (serif) + who; "Demo" is a quiet word, never a chip */}
       <div data-slot="tile-src" className="flex h-[42px] min-w-0 items-center gap-2 px-3 pt-3 @max-[210px]:h-[34px] @max-[210px]:gap-1.5 @max-[210px]:px-2.5 @max-[210px]:pt-2.5">
         <Avatar name={drop.owner.display_name} avatar={drop.owner.avatar} kind={drop.owner.kind} size={22} />
@@ -82,9 +85,10 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
               className="aspect-square h-full max-w-full rounded-[10px] shadow-[0_12px_28px_rgba(0,0,0,0.45),0_0_0_1px_rgba(244,241,234,0.08)]" />
           </div>
         ) : kind === "lineup" ? (
+          // not `compact`: its 1.25x headliner overruns the poster's own fit (a grotesk "ZORMAR" broke mid-word at 1280)
           <div aria-hidden data-layout-ignore className="flex h-full items-center justify-center pt-2">
             <div className="aspect-[4/5] h-full max-w-full overflow-hidden rounded-[8px] shadow-[0_12px_28px_rgba(0,0,0,0.45),0_0_0_1px_rgba(244,241,234,0.08)]">
-              <PosterArt config={typed!.drop.config as LineupConfig} poster={{ ...(payload as LineupEntry).poster, palette: (payload as LineupEntry).poster.palette.map((h) => muteHex(h)) }} artist={(payload as LineupEntry).artist} compact className="h-full w-full" />
+              <PosterArt config={typed!.drop.config as LineupConfig} poster={{ ...(payload as LineupEntry).poster, palette: (payload as LineupEntry).poster.palette.map((h) => muteHex(h)) }} artist={(payload as LineupEntry).artist} className="h-full w-full" />
             </div>
           </div>
         ) : kind === "design" ? (
@@ -95,10 +99,10 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
             </div>
           </div>
         ) : kind === "merch" ? (
-          // the fan's garment, pressed flat under a soft light
+          // the fan's garment pressed flat, the printed side only (front + back side by side made the print too small to read)
           <div aria-hidden className="flex h-full items-center justify-center px-3.5 pt-2 @max-[210px]:px-2.5">
             <div className="relative h-full w-full overflow-hidden rounded-[10px] bg-paper shadow-[0_12px_28px_rgba(0,0,0,0.45),0_0_0_1px_rgba(244,241,234,0.08)]">
-              <FlatLay entry={payload as MerchEntry} className="absolute inset-0 h-full w-full" />
+              <FlatLay entry={payload as MerchEntry} sides={[primarySide(payload as MerchEntry)]} className="absolute inset-0 h-full w-full" />
             </div>
           </div>
         ) : kind === "choice" ? (
