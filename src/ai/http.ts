@@ -1,0 +1,34 @@
+import "server-only";
+
+import type { AiFailure } from "@/ai/client";
+import { getServerClaims } from "@/lib/supabase/server";
+import { takeToken } from "@/lib/server/rate-limit";
+
+/** Calm, product-voice messages for every AI failure (the product keeps working). */
+export const RESTING: Record<"spark" | "draft", string> = {
+  spark: "Spark is resting — you can keep creating.",
+  draft: "The drafting helper is resting — pick a type below and fill it in yourself.",
+};
+
+export function json(body: Record<string, unknown>, status = 200): Response {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+/** AI routes need a signed-in caller (guests included): no unauthenticated AI endpoint. */
+export async function aiCaller(feature: string, burst: number, perSecond: number): Promise<{ userId: string } | Response> {
+  let claims: Awaited<ReturnType<typeof getServerClaims>> = null;
+  try {
+    claims = await getServerClaims();
+  } catch {
+    claims = null;
+  }
+  if (!claims) return json({ error: "not_authenticated" }, 401);
+  // Cheap first line in memory; the real limits are in Postgres (ai_reserve).
+  if (!takeToken(`ai:${feature}:${claims.userId}`, burst, perSecond)) return json({ error: "ai_resting" }, 429);
+  return { userId: claims.userId };
+}
+
+export function failureResponse(reason: AiFailure, message: string): Response {
+  const status = reason === "resting" ? 429 : 503;
+  return json({ error: reason === "resting" || reason === "disabled" ? "ai_resting" : "ai_unavailable", message }, status);
+}
