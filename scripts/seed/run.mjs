@@ -8,7 +8,8 @@
 //   --types=a,b         load only Drops of these types
 //   --all-types         load every Drop, registered type or not
 //                       (default: the types registered in src/drops/registry.ts — N-21)
-//   --seed=N            random seed (default 20261213; on a failed check the next seeds are tried)
+//   --seed=N            random seed (default 20261214: the first that passes every check with the
+//                       12 Dec content; on a failed check the next seeds are tried)
 //   --attempts=N        how many seeds to try before giving up (default 4)
 //   SEED_NOW=<iso>      the moment live Drops are measured from (default: now)
 //   SEED_MIN_CLOSE=<iso> no live Drop closes before this (default 2026-12-14T10:00:00Z,
@@ -277,7 +278,7 @@ try {
   console.log(`now ${iso(now)} · live Drops close no earlier than ${iso(minCloseAt)}`);
   console.log(`types: ${enabledTypes ? [...enabledTypes].join(", ") : "all"}`);
 
-  const baseSeed = Number(args.seed ?? 20261213);
+  const baseSeed = Number(args.seed ?? 20261214);
   const attempts = args.dry || args.checks ? 1 : Number(args.attempts ?? 4);
   let failed = 0;
   for (let attempt = 0; attempt < attempts; attempt++) {
