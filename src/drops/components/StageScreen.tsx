@@ -147,8 +147,11 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const remixes = drop.data?.remixes_count ?? null;
   const liveUrl = origin ? `${origin}/live/${dropId}` : "";
   const revealing = status === "closed" || status === "made_real";
-  const act = (action: Parameters<typeof owner.mutate>[0], done: string) =>
+  // Every owner tap also unlocks audio, so the winner clip that follows Close plays with sound.
+  const act = (action: Parameters<typeof owner.mutate>[0], done: string) => {
+    unlockAudio();
     owner.mutate(action, { onSuccess: () => { toast(done); void refetch(); }, onError: toastError });
+  };
 
   const canStartFinal = status === "live" && state.decision === "live_final";
   const canClose = status === "live" || inFinal;
