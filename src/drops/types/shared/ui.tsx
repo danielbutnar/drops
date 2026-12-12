@@ -2,9 +2,9 @@
 
 /** Small pieces shared by the Drop types (tokens only, DESIGN §8). */
 import clsx from "clsx";
-import { Minus, Pause, Play, Plus } from "lucide-react";
+import { AlertTriangle, Check, Minus, Pause, Play, Plus, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
-import type { ChainLink } from "@/drops/types/types";
+import type { ChainLink, FeedbackCheck } from "@/drops/types/types";
 import { orderChain } from "./credits";
 
 export { creditRoll, orderChain } from "./credits";
@@ -118,3 +118,91 @@ export function ChoiceChips<T extends string>({ options, value, onChange, label,
 
 /** Lines of a textarea ⇄ string[] (owner editors). */
 export const toLines = (text: string) => text.split("\n").slice(0, 6);
+
+/**
+ * The maker's checks, written in words (Studio sheet, VERDICTS "tools"): one row per check, a green
+ * tick when it passes, a dashed ring while it is still to do. Every Drop type's sheet uses it.
+ */
+export function Checklist({ checks }: { checks: FeedbackCheck[] }) {
+  return (
+    <ul aria-label="Checks" data-testid="checks" className="flex flex-col rounded-card bg-paper shadow-1">
+      {checks.map((c) => (
+        <li key={c.label} data-testid="feedback-check" data-ok={c.ok}
+          className="flex min-h-11 items-center gap-3 border-t border-line px-3.5 py-2 text-[0.875rem] leading-5 first:border-t-0">
+          {c.ok
+            ? <span aria-hidden className="grid size-[18px] shrink-0 place-items-center rounded-pill bg-ok text-paper"><Check size={12} strokeWidth={3} /></span>
+            : <span aria-hidden className="size-[18px] shrink-0 rounded-pill border-[1.5px] border-dashed border-ink-3" />}
+          <span className="w-[84px] shrink-0 text-ink-2">{c.label}</span>
+          <span className={clsx("min-w-0 break-words", c.ok ? "text-ink" : "text-ink-2")}>{c.hint}</span>
+          <span className="sr-only">{c.ok ? "passes" : "not yet"}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The lilac AI tag (PALETTE_FINAL §3): lilac means AI and nothing else. */
+export function AiTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-tag bg-ai-soft px-1.5 text-[11px] font-semibold leading-5 text-ai shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ai)_40%,transparent)]">
+      <Sparkles size={11} aria-hidden />{children}
+    </span>
+  );
+}
+
+/** One beat of a BeatStrip: its text, and the index the karaoke player steps through. */
+export type BeatCell = { text: string; at: number };
+
+/**
+ * A beat strip: one cell per beat of the target, a status in words, and a transport row (children).
+ * Playing lights the cell under `step` with the focus ring; the next empty beat is ringed; beats past
+ * target + tolerance turn amber; the last target beat can show a ghost ending (a rhyme's "-ol") that
+ * turns green holding the last word once `landed`. A row holds the target's bar (half of it past 10
+ * beats); extra beats wrap below, so it never squeezes or overflows at 360 px.
+ */
+export function BeatStrip({ cells, target, tolerance = 0, step = -1, ghost = "", landed = false, label = "Syllables on the beat", unit = "BEATS", children, testId }: {
+  cells: BeatCell[]; target: number; tolerance?: number; step?: number;
+  ghost?: string; landed?: boolean; label?: string; unit?: string; children?: ReactNode; testId?: string;
+}) {
+  const slots = Math.max(target, cells.length);
+  const diff = cells.length - target;
+  const empty = cells.length === 0;
+  const onBeat = !empty && Math.abs(diff) <= tolerance;
+  // One row is the bar: up to 10 beats fit a 360 px phone; longer targets split into two half-bars.
+  // Beats past the target wrap below it, so a long line reads as spilling over, never as squeezed.
+  const cols = target <= 10 ? target : Math.ceil(target / 2);
+  return (
+    <div data-testid={testId} className="mt-2 flex flex-col gap-2.5 border-t border-line pt-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-micro uppercase text-ink-2">{label}</span>
+        <span aria-live="polite" data-testid="beat-status" className={clsx("nums inline-flex items-center gap-1 font-mono text-mono", empty ? "text-ink-2" : onBeat ? "text-ok" : diff > 0 ? "text-warn" : "text-ink-2")}>
+          {empty ? `${target} ${unit} TO FILL`
+            : onBeat ? <><Check size={12} strokeWidth={3} aria-hidden /> ON THE BEAT</>
+              : diff > 0 ? <><AlertTriangle size={12} aria-hidden /> {diff} TOO MANY</>
+                : `${-diff} TO GO`}
+        </span>
+      </div>
+      <div aria-hidden className="grid gap-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {Array.from({ length: slots }, (_, i) => {
+          const c = cells[i];
+          const last = c !== undefined && i === cells.length - 1;
+          const ghostHere = !c && i === target - 1 && ghost !== "";
+          return (
+            <span key={i} data-cell={i} data-state={c && c.at === step ? "now" : c && landed && last ? "landed" : c && i >= target + tolerance ? "over" : c ? "filled" : i === cells.length ? "next" : "empty"}
+              className={clsx(
+                "flex h-9 min-w-0 items-center justify-center overflow-hidden rounded-tag px-0.5 text-[0.75rem] font-bold transition-colors duration-[80ms]",
+                c && c.at === step ? "bg-raised text-ink shadow-[inset_0_0_0_2px_var(--focus)]"
+                  : c && landed && last ? "bg-ok-soft text-ok shadow-[inset_0_0_0_1.5px_var(--ok)]"
+                    : c && i >= target + tolerance ? "bg-warn-soft text-warn"
+                      : c ? "bg-raised text-ink"
+                        : clsx("font-mono font-medium text-ink-3", i === cells.length ? "shadow-[inset_0_0_0_1.5px_var(--focus)]" : "slot", ghostHere && "italic"),
+              )}>
+              <span className="truncate">{c ? c.text.replace(/[,.;:!?„”"“]+$/g, "") : ghostHere ? ghost : i + 1}</span>
+            </span>
+          );
+        })}
+      </div>
+      {children ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{children}</div> : null}
+    </div>
+  );
+}

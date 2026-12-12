@@ -29,6 +29,8 @@ export const configSchema = z.object({
   rhyme_target: text(40).default(""),
   /** Optional endings that count as a rhyme, "|"-separated: "-ol", "-ight|-ite". */
   rhyme_sound: text(40).nullish(),
+  /** The verse's rhyme scheme ("ABAB", "AABB"): letters in the composer's gutter (numbers if it doesn't fit). */
+  rhyme_scheme: text(16).nullish().catch(null),
   /** Who wrote the surrounding lines (demo concepts: our text, not the artist's lyrics). */
   concept_note: z.string().trim().max(300).nullish().catch(null),
   bpm: z.number().int().min(50).max(200).catch(96).default(96),
