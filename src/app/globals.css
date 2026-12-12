@@ -170,6 +170,8 @@
 /* The type motif (Daniel 12 Dec 21:52: never a bare gradient): drawn in the art when the Drop has no
    cover and its owner no photo. One line drawing per type, in bone. */
 :root { --art-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23F4F1EA' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M40 64h120M40 90h120M40 116h96M40 142h58'/%3E%3Cpath d='M112 128v28'/%3E%3C/svg%3E"); }
+/* the logo tile's soft-edged square (mask for [data-art-photo="logo"]) */
+:root { --art-logo-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cfilter id='f' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='3.5'/%3E%3C/filter%3E%3Crect x='7' y='7' width='86' height='86' rx='16' filter='url(%23f)'/%3E%3C/svg%3E"); }
 [data-type="line"] { --art-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23F4F1EA' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M40 64h120M40 90h120M40 116h96M40 142h58'/%3E%3Cpath d='M112 128v28'/%3E%3C/svg%3E"); }
 [data-type="song_title"] { --art-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23F4F1EA' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='100' cy='100' r='70'/%3E%3Ccircle cx='100' cy='100' r='52'/%3E%3Ccircle cx='100' cy='100' r='34'/%3E%3Ccircle cx='100' cy='100' r='8'/%3E%3Cpath d='M168 34l-34 46'/%3E%3C/svg%3E"); }
 [data-type="lineup"] { --art-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23F4F1EA' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M40 58h120' stroke-width='9'/%3E%3Cpath d='M52 84h96' stroke-width='7'/%3E%3Cpath d='M60 106h80' stroke-width='5'/%3E%3Cpath d='M68 126h64' stroke-width='4'/%3E%3Cpath d='M76 144h48' stroke-width='3'/%3E%3Cpath d='M84 160h32' stroke-width='2'/%3E%3C/svg%3E"); }
@@ -496,15 +498,32 @@ body {
     z-index: -1;
     border-radius: inherit;
     background: var(--art-motif) center 44% / min(64%, 320px) auto no-repeat;
-    opacity: 0.2;
+    opacity: 0.16;
     pointer-events: none;
   }
-  /* dimmed so bone text over the art keeps its contrast (a white logo must not light up the card) */
+  /* A portrait: cover-cropped in the type's duotone, a bottom scrim (in the same layer, so it
+     darkens the duotone) keeps bone text readable. A surface can box it (--art-photo-inset) and
+     fade its edge (--art-photo-mask). */
   &[data-art-photo]::before {
-    background: var(--art-photo) center 30% / cover no-repeat;
+    inset: var(--art-photo-inset, 0);
+    background:
+      linear-gradient(180deg, transparent 60%, rgb(0 0 0 / 0.6) 100%),
+      var(--art-photo) center 30% / cover no-repeat;
+    mask-image: var(--art-photo-mask, none);
     mix-blend-mode: luminosity;
-    filter: brightness(0.6) contrast(1.1);
-    opacity: 0.8;
+    filter: brightness(0.7) contrast(1.1);
+    opacity: 0.85;
+  }
+  /* A logo: whole (contain), centred in the top of the panel, never cropped or dimmed. Screen lets
+     its dark tile fall away into the duotone field; the soft mask hides the tile's square. */
+  &[data-art-photo="logo"]::before {
+    inset: var(--art-logo-inset, 9% 20% 46%);
+    border-radius: 0;
+    background: var(--art-photo) center / contain no-repeat;
+    mask: var(--art-logo-mask) center / contain no-repeat;
+    mix-blend-mode: screen;
+    filter: none;
+    opacity: 0.92;
   }
   &::after {
     content: "";

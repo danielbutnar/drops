@@ -254,7 +254,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
     <article ref={cardRef} data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
-      {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
+      {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full max-lg:[--art-logo-inset:19%_5%_58%_50%] shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
       {media}
       {/* Decoration only, under the content: the scrims, the ENDED tint, the poster words, the tap target. */}
       <div aria-hidden className="scrim-t pointer-events-none absolute inset-x-0 top-0 z-0 h-[160px] lg:h-[120px] lg:rounded-t-card" />

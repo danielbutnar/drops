@@ -14,13 +14,25 @@ export function ownerPalette(owner: Pick<ProfileLite, "handle"> | null | undefin
 }
 
 /**
- * The owner's photo drawn inside a Drop's art (globals.css @utility art): large, cropped, in the
- * type's duotone. Fictional owners wear their logo as their photo, so every account brings a
- * picture; without one the art draws the type's motif. Spread on the element with the `art` class.
+ * Logos and marks, not portraits: the fictional owners' marks (scripts/seed/logos.mjs names them
+ * "<handle>-<md5 8>.webp") and the real labels and festivals among ops/brand-avatars.mjs. An
+ * explicit `avatar.logo` boolean wins over the file name.
  */
-export function artPhotoProps(owner: Pick<ProfileLite, "avatar"> | null | undefined): { "data-art-photo"?: ""; style?: CSSProperties } {
+const LOGO_PHOTO = /(?:-[0-9a-f]{8}|\/(?:beachplease|globalrecords|nibiru))\.webp$/i;
+export function photoIsLogo(avatar: ProfileLite["avatar"] | null | undefined): boolean {
+  if (typeof avatar?.logo === "boolean") return avatar.logo;
+  return typeof avatar?.photo === "string" && LOGO_PHOTO.test(avatar.photo);
+}
+
+/**
+ * The owner's picture drawn inside a Drop's art (globals.css @utility art), so every account
+ * brings one: a portrait cover-cropped in the type's duotone, a logo shown whole (never cropped);
+ * without a photo the art draws the type's motif. Spread on the element with the `art` class.
+ */
+export function artPhotoProps(owner: Pick<ProfileLite, "avatar"> | null | undefined): { "data-art-photo"?: "" | "logo"; style?: CSSProperties } {
   const photo = avatarPhotoUrl(owner?.avatar);
-  return photo ? { "data-art-photo": "", style: { "--art-photo": `url("${photo}")` } as CSSProperties } : {};
+  if (!photo) return {};
+  return { "data-art-photo": photoIsLogo(owner?.avatar) ? "logo" : "", style: { "--art-photo": `url("${photo}")` } as CSSProperties };
 }
 
 /** Art attributes for anything drawn in a Drop's colours (with the owner's photo in it). */
