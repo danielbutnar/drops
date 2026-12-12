@@ -21,11 +21,13 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || JSON.stringify(parsed.data.types).length > 20_000) return json({ error: "invalid_input" }, 400);
 
-  const { data: profile } = await getSupabaseAdmin().from("profiles").select("kind").eq("id", caller.userId).maybeSingle();
+  const { data: profile } = await getSupabaseAdmin().from("profiles").select("kind, display_name, handle").eq("id", caller.userId).maybeSingle();
   const result = await draftDrop({
     userId: caller.userId,
     sentence: parsed.data.sentence,
     ownerKind: profile?.kind ?? "fan",
+    ownerName: profile?.display_name ?? "",
+    ownerHandle: profile?.handle ?? "",
     types: parsed.data.types,
   });
   if (!result.ok) return failureResponse(result.reason, RESTING.draft);

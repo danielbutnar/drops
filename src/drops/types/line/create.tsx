@@ -94,7 +94,7 @@ function LyricCreate({ drop, value, onChange, parent }: CreateProps<LineConfig, 
           {value.line.trim() === "" ? "WRITE, THEN PLAY" : playing ? (snapshot.phase === "count" ? `COUNT-IN ${snapshot.count}` : "SINGING YOUR LINE") : `${config.audio ? Math.round(config.audio.bpm) : config.bpm} BPM`}
         </span>
         <span className="w-full text-caption text-ink-2">
-          {config.audio ? `Over the official instrumental of „${config.audio.title}”.` : "Our own beat, made in your browser: no samples, no AI music."}
+          {config.audio ? `Over the official track „${config.audio.title}”.` : "Our own beat, made in your browser: no samples, no AI music."}
         </span>
         {config.concept_note ? <span className="w-full text-caption text-ink-2">{config.concept_note}</span> : null}
       </div>
@@ -163,7 +163,7 @@ export function Create(props: CreateProps<LineConfig, LineEntry>) {
 type Track = { path: string; title: string; artist: string; bpm?: number };
 
 /**
- * The artist's official instrumental under the karaoke (SPEC §10). Tracks are listed by
+ * The artist's official track excerpt under the karaoke (SPEC §10). Tracks are listed by
  * GET /api/media (clip slice: { tracks: [{ path, title, artist, bpm? }] }); without that list
  * the owner can still type the storage path.
  */
@@ -185,15 +185,15 @@ function TrackPicker({ value, onChange }: { value: LineAudio | null; onChange: (
     return (
       <button type="button" onClick={() => setOpen(true)} data-testid="line-config-audio-open"
         className="flex min-h-11 items-center justify-between gap-3 rounded-field bg-paper px-3 py-2 text-left text-body shadow-1">
-        <span>Use the artist&rsquo;s official instrumental</span>
+        <span>Use the artist&rsquo;s official track</span>
         <span className="font-mono text-mono text-ink-2">OPTIONAL</span>
       </button>
     );
   }
   return (
     <fieldset className="flex flex-col gap-3 rounded-field bg-paper p-3 shadow-1" data-testid="line-config-audio">
-      <legend className="sr-only">Instrumental</legend>
-      <span className="text-caption text-ink-2">Instrumental (optional): the artist&rsquo;s official track instead of our beat</span>
+      <legend className="sr-only">Official track</legend>
+      <span className="text-caption text-ink-2">Official track (optional): a 30-second excerpt of the artist&rsquo;s song instead of our beat</span>
       {tracks && tracks.length > 0 ? (
         <select value={value?.path ?? ""} aria-label="Track"
           onChange={(e) => {

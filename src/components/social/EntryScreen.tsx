@@ -7,9 +7,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { Comments } from "@/components/social/Comments";
+import { EntryMenu } from "@/components/social/ContentMenu";
 import { LikeButton } from "@/components/social/LikeButton";
+import { useDoubleTap, useHeartBursts, useLikeState } from "@/components/social/likes";
 import { RemixTree } from "@/components/social/RemixTree";
-import { artProps, isDemoConcept, isDemoData, shareLink } from "@/components/social/social-utils";
+import { artProps, isDemoConcept, isDemoData, langOf, shareLink } from "@/components/social/social-utils";
 import { Avatar, Chip, SourceBadge, VerifiedTick, formatCount, timeAgo } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
@@ -23,6 +25,7 @@ import { rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
+import { goBack } from "@/components/auth/back";
 
 /** The vote control on paper: ink disc, "Vote · 3 left" (`votes-left`), the entry's count. */
 function EntryVote({ drop, entry }: { drop: DropWithOwner; entry: EntryWithAuthor }) {
@@ -162,6 +165,13 @@ export function EntryScreen({ entryId }: { entryId: string }) {
   const entry = entryQuery.data;
   const dropQuery = useDrop(entry?.drop_id ?? "");
   const chain = useEntryChain(entry);
+  const like = useLikeState("entry", entryId, entry?.likes_count ?? 0);
+  const bursts = useHeartBursts();
+  const onRenderClick = useDoubleTap((x, y) => {
+    bursts.add(x, y);
+    if (!like.liked) navigator.vibrate?.(10);
+    like.like();
+  });
 
   useEffect(() => {
     rememberArrival(`entry:${entryId}`);
@@ -184,6 +194,15 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     );
   }
 
+  if (entry.status === "hidden") {
+    return (
+      <div className="px-gutter py-6">
+        <EmptyState testId="entry-removed" title="This entry was removed" body={entry.author_id === userId ? "You deleted it, or the Drop's owner hid it. It no longer counts in the Drop." : "Its author or the Drop's owner took it down."}
+          action={<LinkButton href={`/d/${drop.id}`} variant="secondary" size="sm">Back to the Drop</LinkButton>} />
+      </div>
+    );
+  }
+
   const title = entryText(drop.type, entry.payload);
   const canRemix = drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && drop.entries_lock_at === null;
   const isWinner = drop.winner_entry_id === entry.id && (drop.status === "closed" || drop.status === "made_real");
@@ -202,14 +221,15 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     <article className="flex flex-col gap-5 pb-8" data-testid="entry-page" data-entry-id={entry.id}>
       <div {...artProps(drop)} className="art on-art relative -mb-2 flex flex-col gap-4 px-gutter pb-6 pt-3">
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-1">
+          <button type="button" onClick={() => goBack(router, `/d/${entry.drop_id}`)} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-1">
             <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
           </button>
           <Link href={`/d/${drop.id}`} className="min-w-0 truncate rounded-pill bg-art-chip px-3 py-1.5 text-chip">in {drop.title}</Link>
         </div>
         <span aria-hidden className="pointer-events-none absolute -right-6 top-10 -z-0 select-none whitespace-nowrap font-poster text-[96px] uppercase leading-none opacity-[0.16]">{drop.owner.display_name}</span>
-        <div className="relative mx-auto w-full max-w-[340px]">
+        <div className="relative mx-auto w-full max-w-[340px] touch-manipulation" onClick={onRenderClick} data-testid="entry-render">
           <EntryFull drop={drop} entry={entry} author={entry.author} />
+          {bursts.layer}
           {madeReal ? (
             <span className="absolute -right-3 -top-3 flex h-[104px] w-[104px] items-center justify-center rounded-pill bg-surface shadow-1"><Stamp size={96} /></span>
           ) : null}
@@ -217,14 +237,17 @@ export function EntryScreen({ entryId }: { entryId: string }) {
       </div>
 
       <header className="flex flex-col gap-3 px-gutter">
-        <Link href={`/u/${entry.author.handle}`} className="flex items-center gap-3">
-          <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={40} />
-          <span className="min-w-0">
-            <span className="flex items-center gap-1 text-label"><span className="truncate">{entry.author.display_name}</span>{entry.author.verified ? <VerifiedTick /> : null}</span>
-            <span className="block truncate text-caption text-ink-2">@{entry.author.handle}{now ? ` · ${timeAgo(entry.created_at, now)}` : ""}</span>
-          </span>
-        </Link>
-        <h1 data-testid="entry-title" className="font-serif text-display">{title}</h1>
+        <div className="flex items-center gap-2">
+          <Link href={`/u/${entry.author.handle}`} className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={40} />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1 text-label"><span className="truncate">{entry.author.display_name}</span>{entry.author.verified ? <VerifiedTick /> : null}</span>
+              <span className="block truncate text-caption text-ink-2">@{entry.author.handle}{now ? ` · ${timeAgo(entry.created_at, now)}` : ""}</span>
+            </span>
+          </Link>
+          <EntryMenu drop={drop} entry={entry} />
+        </div>
+        <h1 data-testid="entry-title" lang={langOf(title, drop.config.language ?? entry.payload.lang)} className="font-serif text-display">{title}</h1>
         <div className="flex flex-wrap gap-2">
           {isWinner ? <Chip tone="outline" className="uppercase">Winner</Chip> : null}
           {entry.generation > 0 ? <Chip>Remix &middot; gen {entry.generation}</Chip> : <Chip>Original</Chip>}
@@ -232,7 +255,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           {isDemoConcept(drop.owner) ? <Chip>demo concept</Chip> : null}
           <SourceBadge live={!isDemoData(drop)} />
         </div>
-        {entry.caption ? <p className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
+        {entry.caption ? <p lang={langOf(entry.caption)} className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
         {madeReal ? (
           <div className="flex items-center gap-3 rounded-card bg-seal-soft p-4">
             <Stamp size={40} />
@@ -248,7 +271,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
       <section aria-label="Vote and actions" className="flex flex-col gap-4 px-gutter">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface p-4 shadow-1">
           <EntryVote drop={drop} entry={entry} />
-          <LikeButton kind="entry" targetId={entry.id} count={entry.likes_count} />
+          <LikeButton kind="entry" targetId={entry.id} count={entry.likes_count} state={like} />
         </div>
         <div className="flex gap-2">
           {canRemix ? (

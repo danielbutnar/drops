@@ -65,7 +65,7 @@ export function ForgotScreen() {
 
   return (
     <AuthPage backHref={loginHref} testId="forgot-page">
-      <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col animate-rise">
+      <form method="post" onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col animate-rise">
         <AuthHeading title="Reset your password" caption="Enter the email you signed up with. We'll send you a link to choose a new password." />
         <TextField label="Email" type="email" name="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="forgot-email"
@@ -115,7 +115,7 @@ export function ResetScreen() {
 
   return (
     <AuthPage backHref="/" testId="reset-page">
-      <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col animate-rise">
+      <form method="post" onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col animate-rise">
         <AuthHeading title="Choose a new password" caption={session.profile ? <>For @{session.profile.handle}</> : undefined} />
         <PasswordField label="New password" name="new-password" autoComplete="new-password" autoFocus required maxLength={72} value={password}
           onChange={(e) => setPassword(e.target.value)} data-testid="reset-password" error={messageFor(error)} />
@@ -145,7 +145,7 @@ export function SecureScreen() {
   if (session.status === "signed_out") {
     return (
       <AuthPage backHref={next} testId="secure-page">
-        <AuthHeading title="Log in first" caption="Securing an account works for the account you're using on this phone." />
+        <AuthHeading title="Log in first" caption="Securing an account works for the account you're using on this device." />
         <div className="flex flex-col gap-3">
           <LinkButton href={`/login?next=${encodeURIComponent(next)}`} block>Log in</LinkButton>
           <LinkButton href={`/signup?next=${encodeURIComponent(next)}`} block variant="secondary">Sign up</LinkButton>
@@ -184,7 +184,7 @@ export function SecureScreen() {
 
   return (
     <AuthPage backHref={next} testId="secure-page">
-      <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col animate-rise">
+      <form method="post" onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col animate-rise">
         <AuthHeading title="Secure your account" caption={<>Add an email and password to @{session.profile?.handle}. You keep your handle, entries, votes and credits, and can log in on any device.</>} />
         <div className="flex flex-col gap-4">
           <TextField label="Email" type="email" name="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}

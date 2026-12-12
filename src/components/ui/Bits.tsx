@@ -1,31 +1,43 @@
 import clsx from "clsx";
 import { BadgeCheck, FlaskConical } from "lucide-react";
 import type { ReactNode } from "react";
+import { avatarPalette, avatarPhotoUrl, faceBackground, illustratedFace, initialsOf, isLight } from "@/components/ui/avatarArt";
 import type { AvatarParams } from "@/lib/types";
 
-/** Stable 0..359 hue from any string (avatars are generated, never uploaded). */
-function hueOf(seed: string): number {
-  let h = 0;
-  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) % 360;
-  return h;
-}
-
-/** Generated avatar: a saturated two-stop disc with the initial. Content, so colour is allowed. */
-export function Avatar({ name, avatar, size = 36, className }: { name: string; avatar?: AvatarParams | null; size?: number; className?: string }) {
+/**
+ * Every account has a picture (PRODUCT_MODEL §2): the uploaded photo, else a designed mark for
+ * organisers (initials in the display face on their palette, with a ring), else an illustrated
+ * face generated from the seed (src/components/ui/avatarArt.ts). Never a bare initial.
+ * `kind` is optional: organisers are also recognised by avatar.mark.
+ */
+export function Avatar({ name, avatar, size = 36, kind, className }: { name: string; avatar?: AvatarParams | null; size?: number; kind?: string | null; className?: string }) {
   const seed = typeof avatar?.seed === "string" && avatar.seed !== "" ? avatar.seed : name;
-  const hue = hueOf(seed);
-  const initial = (name.trim()[0] ?? "d").toUpperCase();
-  // Generated params may carry a palette (seed accounts): darkest-to-accent gradient, the light
-  // stop as the glow; the initial keeps a shadow so it reads on any stop.
-  const palette = Array.isArray(avatar?.palette) ? avatar.palette.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) : [];
-  const background = palette.length >= 2
-    ? `radial-gradient(70% 60% at 75% 20%, ${palette[1]}AA 0%, transparent 70%), linear-gradient(160deg, ${palette[0]}, ${palette[2] ?? palette[1]})`
-    : `linear-gradient(160deg, hsl(${hue} 82% 42%), hsl(${(hue + 48) % 360} 88% 34%))`;
+  const photo = avatarPhotoUrl(avatar);
+  const palette = avatarPalette(avatar);
+  const organiser = avatar?.mark === true || (typeof kind === "string" && kind !== "fan");
+  if (organiser && palette.length >= 2) {
+    const [base, second, third] = palette;
+    const accent = third ?? second;
+    const ink = isLight(base) ? "#0B0B0F" : "#F7F5F0";
+    const ring = Math.max(1.5, Math.round(size * 0.055 * 2) / 2);
+    const initials = initialsOf(name);
+    return (
+      <span aria-hidden data-avatar="mark" className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-pill font-display font-black uppercase leading-none", className)}
+        style={{
+          width: size, height: size, color: ink,
+          fontSize: Math.round(size * (initials.length > 1 ? 0.4 : 0.5)), letterSpacing: initials.length > 1 ? "-0.02em" : undefined,
+          background: photo ? `center / cover no-repeat url("${photo}"), ${base}` : `radial-gradient(80% 70% at 80% 10%, ${second}55 0%, transparent 70%), ${base}`,
+          boxShadow: `inset 0 0 0 ${ring}px ${accent}`,
+        }}>
+        {photo ? null : initials}
+      </span>
+    );
+  }
+  const face = illustratedFace(seed);
+  const layers = photo ? `center / cover no-repeat url("${photo}"), center / cover no-repeat url("${face}"), ${faceBackground(seed)}` : `center / cover no-repeat url("${face}"), ${faceBackground(seed)}`;
   return (
-    <span aria-hidden className={clsx("inline-flex shrink-0 items-center justify-center rounded-pill font-serif font-semibold text-cream", className)}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background, textShadow: "0 1px 2px rgba(20,16,12,.55)" }}>
-      {initial}
-    </span>
+    <span aria-hidden data-avatar={photo ? "photo" : "face"} className={clsx("inline-flex shrink-0 overflow-hidden rounded-pill", className)}
+      style={{ width: size, height: size, background: layers }} />
   );
 }
 

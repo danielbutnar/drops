@@ -2,20 +2,20 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, FileText, LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { BarChart3, ChevronRight, FileText, KeyRound, LogOut, Mail, PlusSquare, ShieldCheck, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { SecureRow } from "@/components/auth/AccountNotices";
-import { AuthHeading, AuthPage, InlineError, inputClass } from "@/components/auth/ui";
+import { AuthHeading, AuthPage, InlineError, PasswordField, Rule, TextField, inputClass } from "@/components/auth/ui";
 import { Avatar } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
-import { deleteAccount, logOut } from "@/lib/auth/actions";
+import { changeEmail, changePassword, deleteAccount, logOut } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
-import { friendlyError } from "@/lib/errors";
+import { errorCode, friendlyError } from "@/lib/errors";
 import { qk } from "@/lib/query/keys";
 import { getSupabase } from "@/lib/supabase/browser";
 
@@ -36,13 +36,17 @@ export function SettingsScreen() {
   const session = useSession();
   const queryClient = useQueryClient();
   const { toast, toastError } = useToast();
-  const [sheet, setSheet] = useState<"logout" | "delete" | null>(null);
+  const [sheet, setSheet] = useState<"logout" | "delete" | "email" | "password" | null>(null);
   const [consentOverride, setConsentOverride] = useState<boolean | null>(null);
   const [savingConsent, setSavingConsent] = useState(false);
-  const email = useQuery({
-    queryKey: qk.profileTab(session.userId ?? "", "settings-email"),
+  const login = useQuery({
+    queryKey: qk.profileTab(session.userId ?? "", "settings-login"),
     enabled: session.userId !== null && !session.isGuest,
-    queryFn: async () => (await getSupabase().auth.getUser()).data.user?.email ?? null,
+    queryFn: async () => {
+      const user = (await getSupabase().auth.getUser()).data.user;
+      const providers = Array.isArray(user?.app_metadata?.providers) ? (user.app_metadata.providers as string[]) : [];
+      return { email: user?.email ?? null, hasPassword: providers.includes("email") };
+    },
   });
 
   if (session.status === "loading" || (session.status === "signed_in" && !session.profile)) return <ScreenSkeleton />;
@@ -85,12 +89,36 @@ export function SettingsScreen() {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-label">@{profile.handle}</span>
               <span className="block truncate text-caption text-ink-2" data-testid="settings-account-kind">
-                {session.isGuest ? "Guest account, not secured yet" : email.data ?? "Email and password"}
+                {session.isGuest ? "Guest account, not secured yet" : profile.display_name || profile.handle}
               </span>
             </span>
           </div>
+          {session.isGuest ? null : (
+            <>
+              <button type="button" onClick={() => setSheet("email")} disabled={!login.data?.hasPassword} className={clsx(rowClass, "disabled:opacity-100")} data-testid="settings-email">
+                <Mail size={20} strokeWidth={1.75} className="text-ink-2" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-label">Email</span>
+                  <span className="block truncate text-caption text-ink-2">{login.data ? (login.data.hasPassword ? login.data.email : "Managed by Google") : "–"}</span>
+                </span>
+                {login.data?.hasPassword ? <ChevronRight size={18} className="text-ink-3" aria-hidden /> : null}
+              </button>
+              <button type="button" onClick={() => setSheet("password")} className={rowClass} data-testid="settings-password">
+                <KeyRound size={20} strokeWidth={1.75} className="text-ink-2" aria-hidden />
+                <span className="flex-1 text-label">{login.data && !login.data.hasPassword ? "Set a password" : "Change password"}</span>
+                <ChevronRight size={18} className="text-ink-3" aria-hidden />
+              </button>
+            </>
+          )}
         </Group>
         <SecureRow profileId={profile.id} />
+
+        <Group title="Create">
+          <Link href="/open" className={rowClass} data-testid="settings-open-drop"><PlusSquare size={20} strokeWidth={1.75} className="text-ink-2" aria-hidden /><span className="flex-1 text-label">Open a Drop</span><ChevronRight size={18} className="text-ink-3" aria-hidden /></Link>
+          {profile.kind !== "fan" ? (
+            <Link href="/insights" className={rowClass} data-testid="settings-insights"><BarChart3 size={20} strokeWidth={1.75} className="text-ink-2" aria-hidden /><span className="flex-1 text-label">Insights</span><ChevronRight size={18} className="text-ink-3" aria-hidden /></Link>
+          ) : null}
+        </Group>
 
         <Group title="Privacy">
           <button type="button" role="switch" aria-checked={consent} disabled={savingConsent} onClick={() => void toggleConsent()} data-testid="settings-consent" className={rowClass}>
@@ -120,7 +148,7 @@ export function SettingsScreen() {
       </div>
 
       {sheet === "logout" ? (
-        <Sheet title={`Log out of @${profile.handle}?`} caption={session.isGuest ? "You're a guest: on this phone, Continue as guest brings you back. Secure the account to use it anywhere." : "You can log back in any time with your email and password."}
+        <Sheet title={`Log out of @${profile.handle}?`} caption={session.isGuest ? "You're a guest: on this device, Continue as guest brings you back. Secure the account to use it anywhere." : login.data && !login.data.hasPassword ? "You can log back in any time with Google." : "You can log back in any time with your email and password."}
           onClose={() => setSheet(null)} testId="logout-sheet">
           <div className="flex flex-col gap-3 pt-2">
             <Button block variant="secondary" data-testid="logout-confirm" onClick={() => void (async () => {
@@ -137,6 +165,12 @@ export function SettingsScreen() {
         </Sheet>
       ) : null}
       {sheet === "delete" ? <DeleteSheet handle={profile.handle} onClose={() => setSheet(null)} /> : null}
+      {sheet === "email" && login.data?.email ? (
+        <EmailSheet current={login.data.email} onClose={() => setSheet(null)} onDone={() => { setSheet(null); void login.refetch(); toast("Email changed. Use it next time you log in."); }} />
+      ) : null}
+      {sheet === "password" && login.data ? (
+        <PasswordSheet email={login.data.hasPassword ? login.data.email : null} onClose={() => setSheet(null)} onDone={() => { setSheet(null); void login.refetch(); toast("Password changed."); }} />
+      ) : null}
     </AuthPage>
   );
 }
@@ -181,6 +215,72 @@ function DeleteSheet({ handle, onClose }: { handle: string; onClose: () => void 
         {error ? <InlineError>{error}</InlineError> : null}
         <Button type="submit" block variant="secondary" loading={busy} disabled={!ok} data-testid="delete-confirm" className="text-amber">Delete account</Button>
         <Button block variant="tertiary" onClick={onClose}>Keep my account</Button>
+      </form>
+    </Sheet>
+  );
+}
+
+function EmailSheet({ current, onClose, onDone }: { current: string; onClose: () => void; onDone: () => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && password !== "";
+  const onSubmit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await changeEmail({ email, currentPassword: password });
+      onDone();
+    } catch (e) {
+      setBusy(false);
+      const code = errorCode(e);
+      setError(code === "invalid_credentials" ? "That's not your current password." : friendlyError(e));
+    }
+  };
+  return (
+    <Sheet title="Change email" caption={`Now: ${current}`} onClose={onClose} testId="email-sheet">
+      <form onSubmit={(e) => { e.preventDefault(); void onSubmit(); }} noValidate className="flex flex-col gap-4 pt-2">
+        <TextField label="New email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          value={email} onChange={(e) => setEmail(e.target.value)} data-testid="change-email" />
+        <PasswordField label="Current password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="change-email-password" />
+        {error ? <InlineError>{error}</InlineError> : null}
+        <Button type="submit" block loading={busy} disabled={!valid} data-testid="change-email-submit">Save email</Button>
+      </form>
+    </Sheet>
+  );
+}
+
+function PasswordSheet({ email, onClose, onDone }: { email: string | null; onClose: () => void; onDone: () => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = next.length >= 8 && next.length <= 72 && (email === null || current !== "");
+  const onSubmit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await changePassword({ email, current: email ? current : null, next });
+      onDone();
+    } catch (e) {
+      setBusy(false);
+      setError(friendlyError(e));
+    }
+  };
+  return (
+    <Sheet title={email ? "Change password" : "Set a password"} caption={email ? undefined : "Then you can also log in with your email and this password."} onClose={onClose} testId="password-sheet">
+      <form onSubmit={(e) => { e.preventDefault(); void onSubmit(); }} noValidate className="flex flex-col gap-4 pt-2">
+        {email ? <input type="email" name="username" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden className="sr-only" /> : null}
+        {email ? <PasswordField label="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} data-testid="change-password-current" /> : null}
+        <div className="flex flex-col gap-2">
+          <PasswordField label="New password" autoComplete="new-password" maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} data-testid="change-password-new" />
+          <ul aria-label="Password rules"><Rule ok={next.length >= 8}>At least 8 characters</Rule></ul>
+        </div>
+        {error ? <InlineError>{error}</InlineError> : null}
+        <Button type="submit" block loading={busy} disabled={!valid} data-testid="change-password-submit">Save password</Button>
       </form>
     </Sheet>
   );

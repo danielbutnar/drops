@@ -25,17 +25,22 @@ export function AccountStrip() {
   };
 
   return (
-    <div className="flex h-[52px] items-center justify-between gap-3 px-gutter">
-      <Link href="/" aria-label="Drops, home" className="font-display text-title leading-none">Drops</Link>
+    <div className="flex h-[52px] items-center justify-between gap-3 px-gutter lg:justify-end lg:px-6">
+      <Link href="/" aria-label="Drops, home" className="font-display text-title leading-none lg:hidden">Drops</Link>
       {status === "loading" ? (
         <span aria-hidden className="h-11 w-11" />
       ) : status === "signed_in" ? (
         <HeaderAvatar className="-mr-1.5" />
       ) : (
+        <span className="flex items-center gap-2">
+        <Link href="/signup?as=brand" className="hidden h-11 items-center rounded-pill px-4 text-label text-ink-2 transition-colors hover:bg-surface hover:text-ink lg:flex">
+          For artists &amp; brands
+        </Link>
         <Link href="/login" onClick={toLogin} data-testid="login-open"
-          className="-mr-1 flex h-11 items-center rounded-pill px-4 text-label text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)] active:scale-[0.97]">
+          className="-mr-1 flex h-11 items-center rounded-pill px-4 text-label text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)] active:scale-[0.97] lg:transition-colors lg:hover:bg-surface">
           Log in
         </Link>
+        </span>
       )}
     </div>
   );

@@ -18,7 +18,7 @@ export const songKey = (drop: Drop<SongConfig>, title: string) => `song:${drop.i
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-/** Plays the official instrumental when the Drop has one, else our beat, under the card. */
+/** Plays the official track excerpt when the Drop has one, else our beat, under the card. */
 export function useSongPlayer(drop: Drop<SongConfig>, title: string) {
   const k = useKaraoke();
   const key = songKey(drop, title);

@@ -44,7 +44,7 @@ const SYSTEM = [
   "From the owner's one sentence, draft the whole Drop. Pick the best type from the catalogue; if none fits, use the closest general type (choice or line when available). Title: short and inviting, at most 70 characters. Brief: the ask in 1 to 3 sentences, saying what becomes real. config_json: a JSON object for the chosen type that follows the example's exact keys and value types, filled for this Drop (keep the example's values where the sentence says nothing). allowed: one sentence on what entries may contain.",
   "Rules: decision is crowd (most votes wins), artist_pick (fans shortlist, the owner picks) or live_final (a live final vote on the top entries); prefer artist_pick for artists' own work. votes_per_user 1 to 5 (default 3). vote_threshold: minimum votes for a winner (default 10). open_hours between 1 and 168 (default 72).",
   "Rewards: always start with {label: 'Credit + the Moment', kind: 'credit', shared_along_chain: true}; add a cash, ticket, merch or meet reward only if the sentence offers one (amount as text, e.g. '€400'). Never invent money the owner did not offer. credit: how the winner is credited, with @handle as the placeholder (e.g. 'Title by @handle').",
-  "Safety: never quote or adapt lyrics of existing songs; any lines around the fans' part are new text you write. If the Drop names real artists, brands or people the owner does not speak for, set names_real_people true and keep the brief respectful, with no claim made on their behalf. Write in the language of the sentence (Romanian with diacritics, or English). why: one short sentence on the choices you made.",
+  "Safety: never quote or adapt lyrics of existing songs; any lines around the fans' part are new text you write. The owner is named in the prompt: the owner's own name, brand, festival, venue or handle is never a third party. List in named_parties every real artist, brand or person the Drop names OTHER than the owner (empty when there are none); set names_real_people true only when that list is not empty, and then keep the brief respectful, with no claim made on their behalf. Write in the language of the sentence (Romanian with diacritics, or English). why: one short sentence on the choices you made.",
 ].join("\n");
 
 function schemaFor(types: DraftType[]): Record<string, unknown> {
@@ -75,10 +75,11 @@ function schemaFor(types: DraftType[]): Record<string, unknown> {
         },
       },
       credit: { type: "string" },
+      named_parties: { type: "array", items: { type: "string" } },
       names_real_people: { type: "boolean" },
       why: { type: "string" },
     },
-    required: ["type", "title", "brief", "config_json", "decision", "votes_per_user", "vote_threshold", "open_hours", "allowed", "rewards", "credit", "names_real_people", "why"],
+    required: ["type", "title", "brief", "config_json", "decision", "votes_per_user", "vote_threshold", "open_hours", "allowed", "rewards", "credit", "named_parties", "names_real_people", "why"],
     additionalProperties: false,
   };
 }
@@ -87,7 +88,19 @@ const clamp = (n: unknown, min: number, max: number, fallback: number) =>
   typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-function parseDraft(types: DraftType[]) {
+/** Lowercase letters and digits only, diacritics folded ("Beach, Please!" → "beachplease"). */
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** True when a named party is the owner itself (its name or handle), never a third party. */
+function isOwner(party: string, owner: { name: string; handle: string }): boolean {
+  const p = fold(party);
+  if (p.length < 3) return false;
+  return [fold(owner.name), fold(owner.handle)].some((o) => o.length >= 3 && (p.includes(o) || o.includes(p)));
+}
+
+function parseDraft(types: DraftType[], owner: { name: string; handle: string }) {
   return (value: unknown): DropDraft | null => {
     if (!value || typeof value !== "object") return null;
     const v = value as Record<string, unknown>;
@@ -124,17 +137,23 @@ function parseDraft(types: DraftType[]) {
       allowed: str(v.allowed, 300),
       rewards,
       credit: str(v.credit, 200),
-      names_real_people: v.names_real_people === true,
+      // "Unofficial fan Drop" only when the Drop names real people or brands other than the owner.
+      names_real_people: v.names_real_people === true
+        && (Array.isArray(v.named_parties) ? v.named_parties : []).some((p) => typeof p === "string" && p.trim() !== "" && !isOwner(p, owner)),
       why: str(v.why, 200),
     };
   };
 }
 
-export async function draftDrop(input: { userId: string; sentence: string; ownerKind: string; types: DraftType[] }):
+export async function draftDrop(input: { userId: string; sentence: string; ownerKind: string; ownerName: string; ownerHandle: string; types: DraftType[] }):
   Promise<{ ok: true; draft: DropDraft } | { ok: false; reason: AiFailure }> {
   const catalogue = input.types.map((t) => `- ${t.key} (${redact(t.label, 60)}): ${redact(t.blurb, 200)}\n  example config_json: ${JSON.stringify(t.example).slice(0, 1_500)}`);
   const prompt = [
-    `The owner is a ${input.ownerKind} account.`,
+    // Official accounts (artists, festivals, brands) are public names, so Claude can tell the owner
+    // from third parties; a fan's name never leaves (the owner check after the call uses it locally).
+    input.ownerKind !== "fan" && input.ownerName.trim() !== ""
+      ? `The owner is ${redact(input.ownerName, 60)}, a ${input.ownerKind} account. Naming the owner is not naming a third party.`
+      : `The owner is a ${input.ownerKind} account.`,
     "Types:",
     ...catalogue,
     "",
@@ -148,7 +167,7 @@ export async function draftDrop(input: { userId: string; sentence: string; owner
     prompt,
     maxTokens: MAX_TOKENS.draft,
     schema: schemaFor(input.types),
-    parse: parseDraft(input.types),
+    parse: parseDraft(input.types, { name: input.ownerName, handle: input.ownerHandle }),
     timeoutMs: 30_000,
   });
   if (!result.ok) return { ok: false, reason: result.reason };
