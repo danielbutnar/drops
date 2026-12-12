@@ -44,7 +44,9 @@ export default function HelpedCardButton({ winnerId, dropId, status, participant
       winnerText: clipEntryText(source.drop.type, source.entry.payload),
     }).then((blob) => {
       if (alive) setFile(new File([blob], `drops-i-helped-make-this.png`, { type: "image/png" }));
-    }, () => {});
+    }, (error: unknown) => {
+      console.warn("helped card failed", error);
+    });
     return () => {
       alive = false;
     };

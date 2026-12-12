@@ -2,28 +2,48 @@
 
 import clsx from "clsx";
 import { Check, Droplet, RefreshCw } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { JoinOneTap } from "@/components/auth/JoinOneTap";
-import { Chip, SourceBadge, formatCount } from "@/components/ui/Bits";
-import { LinkButton } from "@/components/ui/Button";
+import { useAuthSheet } from "@/components/shell/AuthSheet";
+import { SourceBadge, formatCount } from "@/components/ui/Bits";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { entryText } from "@/drops/registry";
-import { useDropEntries, useIsParticipant, useMyVotes, useVote } from "@/lib/api/drops";
+import { useDrop, useDropEntries, useIsParticipant, useMyVotes, useVote } from "@/lib/api/drops";
 import { rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
+import { qk } from "@/lib/query/keys";
 import { useDropState } from "@/lib/realtime/useDropState";
 import { getSupabase } from "@/lib/supabase/browser";
+import type { DropState } from "@/lib/types";
+
+// The card renderer loads only when there is something to celebrate: /live stays light.
+const HelpedCardButton = dynamic(() => import("@/clip/HelpedCardButton"), {
+  ssr: false,
+  loading: () => <Button block loading>Share my card</Button>,
+});
 
 /**
  * /live/[id]: the light vote page a room opens from the QR. No feed, no nav, no realtime
- * connection: it polls the cached state every 1.5 s and says so. Signed out, "Join and vote"
- * (JoinOneTap) makes the guest in one explicit tap; a vote tap opens the join sheet.
+ * connection, no images or grain: it polls the cached state every 1.5 s and says so. Signed out,
+ * "Join and vote" (JoinOneTap) makes the guest in one explicit tap; a vote tap opens the join
+ * sheet. After close it shows the result; when the owner makes it real, the celebration (the one
+ * big moment) with the "I helped make this" card.
  */
-export function LiveScreen({ dropId }: { dropId: string }) {
+export function LiveScreen({ dropId, initialState = null }: { dropId: string; initialState?: DropState | null }) {
+  // The server read the state for the first HTML: seed the poll with it (once, before it runs).
+  const queryClient = useQueryClient();
+  useState(() => {
+    if (initialState && queryClient.getQueryData(qk.dropState(dropId)) === undefined) queryClient.setQueryData(qk.dropState(dropId), initialState);
+    return null;
+  });
   const { userId, profile, isGuest } = useSession();
+  const sheet = useAuthSheet();
   const { toast, toastError } = useToast();
   const { state, notFound, isLoading, fresh, failed, refetch } = useDropState(dropId);
   const status = state?.status;
@@ -32,14 +52,22 @@ export function LiveScreen({ dropId }: { dropId: string }) {
   const top = useDropEntries(dropId, "top");
   const myVotes = useMyVotes(dropId);
   const vote = useVote(dropId);
+  const drop = useDrop(dropId);
   const participant = useIsParticipant(dropId, status === "made_real");
 
   useEffect(() => {
     rememberArrival(`drop:${dropId}`);
   }, [dropId]);
 
+  // Real artists' Drops are a demo concept: never shown as made real (DESIGN rule 8).
+  const demoNote = drop.data?.owner?.demo_note;
+  const demoConcept = typeof demoNote === "string" && demoNote.trim() !== "";
+  const rules = (drop.data?.rules ?? {}) as Record<string, unknown>;
+  const votesPerUser = Number.isInteger(rules.votes_per_user) ? Number(rules.votes_per_user) : 3;
+
   // The made-real moment reached this phone: record it so the stage can count "N phones got it".
   const isParticipant = participant.data === true;
+  const celebrating = status === "made_real" && isParticipant && !demoConcept;
   useEffect(() => {
     if (status !== "made_real" || !userId || !isParticipant) return;
     void (async () => {
@@ -49,6 +77,14 @@ export function LiveScreen({ dropId }: { dropId: string }) {
       if (ids.length > 0) await supabase.rpc("mark_notifications_seen", { p_ids: ids });
     })();
   }, [status, userId, isParticipant, dropId]);
+  useEffect(() => {
+    if (!celebrating) return;
+    // Only after a tap on this page: browsers refuse (and log) vibrate before one.
+    const id = window.setTimeout(() => {
+      if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(30);
+    }, 440);
+    return () => window.clearTimeout(id);
+  }, [celebrating]);
 
   if (isLoading) return <ScreenSkeleton />;
   if (failed) return <div className="px-gutter py-6"><ErrorState message="Couldn't reach the Drop. Check your connection." onRetry={() => void refetch()} /></div>;
@@ -58,6 +94,8 @@ export function LiveScreen({ dropId }: { dropId: string }) {
 
   const mine = myVotes.data ?? { open: [], final: null };
   const total = inFinal ? state.final_votes_count : state.votes_count;
+  const votesLeft = Math.max(votesPerUser - mine.open.length, 0);
+  const others = Math.max(state.participants_count - 1, 0);
 
   const cast = (entryId: string, phase: "open" | "final") => {
     const already = phase === "final" ? mine.final === entryId : mine.open.includes(entryId);
@@ -78,14 +116,14 @@ export function LiveScreen({ dropId }: { dropId: string }) {
     return (
       <li key={entry.id} data-testid="live-entry" data-entry-id={entry.id}>
         <button type="button" data-testid={phase === "final" ? "final-vote" : "vote-button"} aria-pressed={pressed} disabled={disabled} onClick={() => cast(entry.id, phase)}
-          className={clsx("flex min-h-[72px] w-full items-center gap-3 rounded-field p-4 text-left transition-transform duration-[120ms] ease-drop active:scale-[0.98]", pressed ? "bg-ink text-surface" : "bg-surface text-ink shadow-1")}>
+          className={clsx("flex min-h-16 w-full items-center gap-3 rounded-field bg-surface py-3 pl-4 pr-3 text-left transition-transform duration-[120ms] ease-drop active:scale-[0.98] disabled:opacity-100", pressed ? "shadow-ring-volt" : "shadow-1")}>
           <span className="min-w-0 flex-1">
             <span className="block font-serif text-quote font-semibold">{entry.text}</span>
-            <span className={clsx("block text-caption", pressed ? "opacity-80" : "text-ink-2")}>@{entry.handle}{entry.mineEntry ? " · yours" : pressed ? " · your vote" : ""}</span>
+            <span className="block text-caption text-ink-2">@{entry.handle}{entry.mineEntry ? " · yours" : pressed ? " · your vote" : ""}</span>
           </span>
-          {entry.votes !== null ? <span data-testid="vote-count" className="nums font-serif text-numeral">{formatCount(entry.votes)}</span> : null}
-          <span className={clsx("flex h-11 w-11 shrink-0 items-center justify-center rounded-pill", pressed ? "bg-surface text-ink" : "shadow-[inset_0_0_0_2px_var(--ink)]")}>
-            {pressed ? <Check size={22} strokeWidth={2.25} aria-hidden /> : <Droplet size={22} strokeWidth={1.75} aria-hidden />}
+          {entry.votes !== null ? <span data-testid="vote-count" className="nums font-mono text-label text-ink-2">{formatCount(entry.votes)}</span> : null}
+          <span className={clsx("flex size-11 shrink-0 items-center justify-center rounded-pill", pressed ? "animate-vote bg-volt text-volt-ink shadow-volt" : entry.mineEntry ? "bg-sunken text-ink-3" : "text-ink shadow-[inset_0_0_0_2px_var(--ink-3)]")}>
+            {pressed ? <Check size={22} strokeWidth={2.5} aria-hidden /> : <Droplet size={22} strokeWidth={1.75} aria-hidden />}
           </span>
         </button>
       </li>
@@ -93,82 +131,116 @@ export function LiveScreen({ dropId }: { dropId: string }) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col gap-4 px-gutter pb-8 pt-4" data-testid="live-page" data-status={status} data-phase={state.phase}>
-      <header className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-serif text-heading">Drops</span>
-          <span className="flex items-center gap-1.5">
-            <SourceBadge live={state.is_live_real} />
-            <span data-testid="live-indicator" data-mode={fresh ? "polling" : "reconnecting"} className="inline-flex h-[30px] items-center gap-1.5 rounded-pill bg-sunken px-3 text-chip text-ink-2">
-              <RefreshCw size={14} strokeWidth={1.75} aria-hidden />
-              {fresh ? "Polling" : "Reconnecting"}
+    <div className="flex min-h-dvh flex-col" data-testid="live-page" data-status={status} data-phase={state.phase} data-type={state.type}>
+      {/* One flat type-gradient band: no grain, no images, no blur (DESIGN §8 /live). */}
+      <header className="relative bg-[linear-gradient(160deg,var(--art-a),var(--art-b))] text-cream">
+        <div className="flex min-h-[120px] flex-col justify-between gap-3 px-gutter pb-3 pt-3 scrim-b">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1 font-serif text-heading"><Droplet size={20} strokeWidth={1.75} className="fill-current" aria-hidden />Drops</span>
+            <span className="flex flex-wrap items-center justify-end gap-1.5">
+              {demoConcept ? <span data-testid="demo-concept" className="inline-flex h-[30px] items-center rounded-pill bg-art-chip px-3 text-chip">Demo concept</span> : null}
+              <SourceBadge live={state.is_live_real} />
+              <span data-testid="live-indicator" data-mode={fresh ? "polling" : "reconnecting"} className="inline-flex h-[30px] items-center gap-1.5 rounded-pill bg-art-chip px-3 text-chip">
+                <RefreshCw size={14} strokeWidth={1.75} aria-hidden />
+                {fresh ? "Polling" : "Reconnecting"}
+              </span>
             </span>
-          </span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            {state.owner ? <p className="text-caption">{state.owner.display_name} asks</p> : null}
+            <h1 data-testid="drop-title" className="font-serif text-display-m [text-wrap:balance]">{state.title}</h1>
+          </div>
         </div>
-        {state.owner ? <p className="text-caption text-ink-2">{state.owner.display_name} asks</p> : null}
-        <h1 data-testid="drop-title" className="font-serif text-display">{state.title}</h1>
-        {profile && isGuest ? <Chip testId="guest-chip">You&rsquo;re @{profile.handle}</Chip> : null}
-        <JoinOneTap />
       </header>
 
-      <p className="flex items-baseline gap-2">
-        <span data-testid="live-total" className="nums font-serif text-kpi">{formatCount(total)}</span>
-        <span className="text-body text-ink-2">{inFinal ? "final votes · split hidden until close" : total === 1 ? "vote" : "votes"} &middot; {formatCount(state.participants_count)} in</span>
-      </p>
+      <div className="flex flex-1 flex-col gap-4 px-gutter pb-8 pt-4">
+        <JoinOneTap />
 
-      {status === "made_real" ? (
-        <section data-testid={isParticipant ? "celebration" : "made-real-note"} className="flex flex-col items-center gap-3 rounded-card bg-seal-soft p-6 text-center">
-          <Stamp size={120} animate />
-          <h2 className="font-serif text-display">{isParticipant ? "You helped make this. It's real now." : "The fans made this. It's real now."}</h2>
-          {state.winner ? <p className="font-serif text-title">{entryText(state.type, state.winner.payload)}</p> : null}
-          <p className="animate-write font-hand text-hand text-seal">we did that</p>
-          {state.made_real?.text ? <p className="text-body">{state.made_real.text}</p> : null}
-          <LinkButton href={`/d/${dropId}`} variant="secondary" size="sm">See the credits</LinkButton>
-        </section>
-      ) : status === "closed" ? (
-        <section data-testid="live-result" className="flex flex-col gap-2 rounded-card bg-surface p-5 shadow-1">
-          <span className="text-micro uppercase text-ink-2">{state.winner ? "The winner" : "Closed"}</span>
-          {state.winner ? (
-            <>
-              <h2 className="font-serif text-display">{entryText(state.type, state.winner.payload)}</h2>
-              <p className="text-body text-ink-2">by @{state.winner.author_handle}</p>
-            </>
-          ) : <h2 className="font-serif text-title">No winner this time</h2>}
-          {state.result_note ? <p className="text-body">{state.result_note}</p> : null}
-        </section>
-      ) : inFinal ? (
-        <section aria-label="Final vote" className="flex flex-col gap-3">
-          <h2 className="font-serif text-title">{mine.final ? "Your final vote is in" : "The final: pick one"}</h2>
-          <ul className="flex flex-col gap-2">
-            {state.shortlist_entries.map((e) => row({ id: e.id, text: entryText(state.type, e.payload), handle: e.author_handle, votes: null, mineEntry: profile?.handle === e.author_handle }, "final"))}
-          </ul>
-          <p className="text-caption text-ink-2">One vote each. The split stays hidden until the owner closes.</p>
-        </section>
-      ) : status === "finalists" ? (
-        <section className="rounded-card bg-surface p-5 shadow-1">
-          <h2 className="font-serif text-title">Voting is closed</h2>
-          <p className="text-body text-ink-2">{state.owner?.display_name ?? "The owner"} is picking from the finalists.</p>
-        </section>
-      ) : (
-        <section aria-label="Vote" className="flex flex-col gap-3">
-          <div className="flex items-end justify-between">
-            <h2 className="font-serif text-title">Vote for your favourites</h2>
-            <span data-testid="votes-used" className="text-chip text-ink-2">{mine.open.length} used</span>
-          </div>
-          {top.isLoading ? <ScreenSkeleton /> : top.isError ? <ErrorState error={top.error} onRetry={() => void top.refetch()} /> : (top.data ?? []).length === 0 ? (
-            <EmptyState title="No entries yet. Be the first." action={<LinkButton href={`/d/${dropId}`} variant="secondary" size="sm">Enter the Drop</LinkButton>} />
-          ) : (
+        <p className="flex items-baseline gap-2">
+          <span key={total} data-testid="live-total" className="nums animate-tick font-serif text-kpi">{formatCount(total)}</span>
+          <span className="text-body text-ink-2">{inFinal ? "final votes · split hidden until close" : total === 1 ? "vote" : "votes"} &middot; {formatCount(state.participants_count)} in</span>
+        </p>
+
+        {celebrating ? (
+          <section data-testid="celebration" className="relative flex flex-col items-center gap-3 overflow-hidden rounded-card bg-paper px-2 py-6 text-center">
+            <div aria-hidden className="pointer-events-none absolute inset-0 animate-flash bg-volt opacity-0 motion-reduce:hidden" />
+            <div className="relative size-40">
+              <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-4 border-volt opacity-0 motion-reduce:hidden" />
+              <Stamp size={160} animate />
+            </div>
+            <h2 className="font-serif text-display [text-wrap:balance]">{"You helped make this. It's real now."}</h2>
+            {state.winner ? <p className="font-serif text-display-m leading-[1.08] text-ink-2 [text-wrap:balance]">{entryText(state.type, state.winner.payload)}</p> : null}
+            <p className="animate-write font-hand text-hand text-seal">we did that</p>
+            <p data-testid="room-count" className="animate-rise text-label" style={{ animationDelay: "1100ms" }}>
+              {others > 0 ? `you + ${formatCount(others)} ${others === 1 ? "person" : "people"} in this room` : "you, in this room"}
+            </p>
+            {state.made_real?.text ? <p className="text-body text-ink-2">{state.made_real.text}</p> : null}
+            <div className="mt-2 flex w-full flex-col gap-2">
+              {state.winner ? (
+                <HelpedCardButton winnerId={state.winner.id} dropId={dropId} status={state.status} participants={state.participants_count} madeRealText={state.made_real?.text ?? null} />
+              ) : null}
+              {isGuest ? (
+                <Button block variant="secondary" data-testid="celebration-secure" onClick={() => sheet.open("secure")}>Secure account</Button>
+              ) : (
+                <LinkButton block href={`/d/${dropId}`} variant="secondary">See the credits</LinkButton>
+              )}
+            </div>
+          </section>
+        ) : status === "made_real" && !demoConcept ? (
+          <section data-testid="made-real-note" className="flex flex-col items-center gap-3 rounded-card bg-surface p-6 text-center shadow-1">
+            <Stamp size={96} animate />
+            <h2 className="font-serif text-display [text-wrap:balance]">The fans made this. It&rsquo;s real now.</h2>
+            {state.winner ? <p className="font-serif text-display-m leading-[1.08] text-ink-2">{entryText(state.type, state.winner.payload)}</p> : null}
+            {state.made_real?.text ? <p className="text-body">{state.made_real.text}</p> : null}
+            <LinkButton href={`/d/${dropId}`} variant="secondary" size="sm">See the credits</LinkButton>
+          </section>
+        ) : status === "closed" || status === "made_real" ? (
+          <section data-testid="live-result" className="flex flex-col gap-2 rounded-card bg-surface p-5 shadow-1">
+            <span className="text-micro uppercase text-ink-2">{state.winner ? (demoConcept ? "The fans' pick" : "The winner") : "Closed"}</span>
+            {state.winner ? (
+              <>
+                <h2 className="font-serif text-display leading-[1.08] [text-wrap:balance]">{entryText(state.type, state.winner.payload)}</h2>
+                <p className="text-body text-ink-2">by @{state.winner.author_handle}</p>
+              </>
+            ) : <h2 className="font-serif text-title">No winner this time</h2>}
+            {state.result_note ? <p className="text-body">{state.result_note}</p> : null}
+            {demoConcept ? <p className="text-caption text-ink-2">A demo concept: the fans&rsquo; pick, not a release.</p> : null}
+            <LinkButton href={`/d/${dropId}`} variant="secondary" size="sm" className="mt-1 self-start">See the credits</LinkButton>
+          </section>
+        ) : inFinal ? (
+          <section aria-label="Final vote" className="flex flex-col gap-3">
+            <h2 className="font-serif text-title">{mine.final ? "Your final vote is in" : "The final: pick one"}</h2>
             <ul className="flex flex-col gap-2">
-              {(top.data ?? []).slice(0, 12).map((e) => row({ id: e.id, text: entryText(state.type, e.payload), handle: e.author.handle, votes: e.votes_count, mineEntry: e.author_id === userId }, "open"))}
+              {state.shortlist_entries.map((e) => row({ id: e.id, text: entryText(state.type, e.payload), handle: e.author_handle, votes: null, mineEntry: profile?.handle === e.author_handle }, "final"))}
             </ul>
-          )}
-        </section>
-      )}
+            <p className="text-caption text-ink-2">One vote each. The split stays hidden until the owner closes.</p>
+          </section>
+        ) : status === "finalists" ? (
+          <section className="rounded-card bg-surface p-5 shadow-1">
+            <h2 className="font-serif text-title">Voting is closed</h2>
+            <p className="text-body text-ink-2">{state.owner?.display_name ?? "The owner"} is picking from the finalists.</p>
+          </section>
+        ) : (
+          <section aria-label="Vote" className="flex flex-col gap-3">
+            <div className="flex items-end justify-between gap-2">
+              <h2 className="font-serif text-title">Vote for your favourites</h2>
+              <span data-testid="votes-left" className="nums shrink-0 rounded-pill bg-sunken px-3 py-1 text-chip">{votesLeft} of {votesPerUser} left</span>
+            </div>
+            {top.isLoading ? <ScreenSkeleton /> : top.isError ? <ErrorState error={top.error} onRetry={() => void top.refetch()} /> : (top.data ?? []).length === 0 ? (
+              <EmptyState title="No entries yet. Be the first." action={<LinkButton href={`/d/${dropId}`} variant="secondary" size="sm">Enter the Drop</LinkButton>} />
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {(top.data ?? []).slice(0, 12).map((e) => row({ id: e.id, text: entryText(state.type, e.payload), handle: e.author.handle, votes: e.votes_count, mineEntry: e.author_id === userId }, "open"))}
+              </ul>
+            )}
+          </section>
+        )}
 
-      <footer className="mt-auto flex flex-col items-center gap-2 pt-4 text-center">
-        {inOpen ? <Link href={`/d/${dropId}`} className="flex h-11 items-center text-chip underline">Write your own entry</Link> : null}
-        <p className="text-caption text-ink-2">Numbers refresh every second or two.</p>
-      </footer>
+        <footer className="mt-auto flex flex-col items-center gap-2 pt-4 text-center">
+          {inOpen ? <Link href={`/d/${dropId}`} className="flex h-11 items-center text-chip underline">Write your own entry</Link> : null}
+          <p className="text-caption text-ink-2">Numbers refresh every second or two.</p>
+        </footer>
+      </div>
     </div>
   );
 }

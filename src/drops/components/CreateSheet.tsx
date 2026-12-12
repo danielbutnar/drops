@@ -1,8 +1,7 @@
 "use client";
 
-import clsx from "clsx";
 import { AlertCircle, Check, Coffee, MessageSquareQuote, Sparkles } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Chip } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -21,15 +20,15 @@ import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
  * Create, deterministic feedback chips, Spark, the terms tick, then Post.
  * `drop.config` has already been validated for `type` by the caller (typedDrop).
  */
-export function CreateSheet({ drop, type, parent, others, termsAccepted, onTermsChange, onClose }: {
+export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose }: {
   drop: DropWithOwner;
   type: RegisteredDropType;
   /** The entry being remixed, if any. */
   parent: EntryWithAuthor | null;
   /** Published entries of the Drop, for uniqueness checks. */
   others: EntryWithAuthor[];
+  /** The viewer accepted the Drop's rules on the full-page rules screen (RulesScreen). */
   termsAccepted: boolean;
-  onTermsChange: (accepted: boolean) => void;
   onClose: () => void;
 }) {
   const { profile } = useSession();
@@ -50,17 +49,6 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onTerms
   const valid = type.entrySchema.safeParse(draft);
   const differs = !parentPayload || type.differs(parentPayload, draft);
   const ready = valid.success && differs;
-  // Post stays pressable when only the terms are missing: pressing it points at the checkbox.
-  const termsRef = useRef<HTMLLabelElement>(null);
-  const [termsNudge, setTermsNudge] = useState(false);
-  const nudgeTerms = () => {
-    setTermsNudge(true);
-    const label = termsRef.current;
-    label?.querySelector("input")?.focus();
-    if (label && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      label.animate([{ transform: "translateX(0)" }, { transform: "translateX(-8px)" }, { transform: "translateX(7px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(0)" }], { duration: 360, easing: "ease-out" });
-    }
-  };
   const rootAuthor = parent ? (parent.root_id && parent.root_id !== parent.id ? others.find((e) => e.id === parent.root_id)?.author.handle : parent.author.handle) : null;
   const credit = fillHandle(drop.rules.credit, profile?.handle, { parent: parent?.author.handle, root: rootAuthor });
   const terms = buildTerms({ ownerName: drop.owner.display_name, context: type.termsContext(drop), rules: { ...drop.rules, credit } });
@@ -71,8 +59,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onTerms
   };
 
   const onPost = () => {
-    if (!termsAccepted) return nudgeTerms();
-    if (!valid.success) return;
+    if (!termsAccepted || !valid.success) return;
     create.mutate(
       { payload: valid.data, parentId: parent?.id ?? null, termsAccepted, aiAssisted },
       {
@@ -91,16 +78,11 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onTerms
       caption={`${drop.owner.display_name} · ${drop.title}`}
       footer={
         <div className="flex flex-col gap-3">
-          <label ref={termsRef} className={clsx("flex min-h-11 items-start gap-3 rounded-field transition-[background-color,box-shadow] duration-[180ms]", termsNudge && !termsAccepted && "-mx-2 bg-warn-soft px-2 py-1.5 shadow-[inset_0_0_0_1px_var(--warn)]")}>
-            <input type="checkbox" checked={termsAccepted} onChange={(e) => { onTermsChange(e.target.checked); if (e.target.checked) setTermsNudge(false); }} data-testid="drop-terms-accept" className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--ink)]" />
-            <span className="text-caption text-ink-2">
-              I accept the terms. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{credit}&rdquo;</span>
-            </span>
-          </label>
-          {termsNudge && !termsAccepted ? (
-            <p role="alert" data-testid="terms-nudge" className="-mt-1 flex items-center gap-1.5 text-chip text-warn"><AlertCircle size={16} aria-hidden /> Tick the terms to post</p>
-          ) : null}
-          <Button block loading={create.isPending} disabled={!ready} onClick={onPost} data-testid="create-submit">
+          <p className="flex items-start gap-2 text-caption text-ink-2">
+            <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-volt" />
+            <span>Rules accepted. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{credit}&rdquo;</span></span>
+          </p>
+          <Button block loading={create.isPending} disabled={!ready || !termsAccepted} onClick={onPost} data-testid="create-submit">
             Post {type.noun}
           </Button>
         </div>

@@ -142,7 +142,8 @@ function PosterWord({ word, className }: { word: string; className?: string }) {
 
 /**
  * Shows the poster word only when it fits whole above the lyrics: a zero-height first item plus
- * column wrapping pushes a word that does not fit into a second column, out of view. The word
+ * column wrapping pushes a word that does not fit into a second column, out of view (so the
+ * slot itself has no horizontal padding: the child carries it). The word
  * never overlaps the lines and is never cut in half, whatever the box height or line length.
  */
 function FitOrHide({ children, className }: { children: ReactNode; className?: string }) {
@@ -180,8 +181,10 @@ function LyricPreview({ drop, payload, author }: EntryViewProps<LineConfig, Line
             {active && k.phase === "count" ? `${k.count}…` : config.audio ? `♪ ${Math.round(config.audio.bpm)} BPM` : `${config.bpm} BPM`}
           </span>
         </div>
-        <FitOrHide className="px-3 pt-2 @max-[220px]:pt-3">
-          <PosterWord word={poster} className="relative w-full shrink-0 truncate text-[3rem] @max-[220px]:text-[2rem] @min-[340px]:text-[4.25rem]" />
+        <FitOrHide className="pt-2 @max-[220px]:pt-3">
+          <div className="w-full shrink-0 px-3">
+            <PosterWord word={poster} className="relative truncate text-[3rem] @max-[220px]:text-[2rem] @min-[340px]:text-[4.25rem]" />
+          </div>
         </FitOrHide>
         <div className="flex shrink-0 flex-col gap-1 scrim-b px-3 pb-3 pt-8 [text-shadow:0_1px_10px_var(--paper)] @min-[300px]:gap-1.5 @min-[300px]:px-4 @min-[300px]:pb-4">
           {before.length > 0 ? <p className="line-clamp-1 text-[0.8125rem] leading-5 text-cream/80 @max-[220px]:hidden @min-[300px]:text-body">{before[before.length - 1]}</p> : null}
@@ -229,8 +232,10 @@ function ScriptPreview({ drop, payload, author }: EntryViewProps<LineConfig, Lin
           {demo ? <DemoTag /> : null}
           <span className="max-w-[60%] truncate rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] leading-4 text-cream">{config.episode || config.production || "Scene"}</span>
         </div>
-        <FitOrHide className="px-3 pt-1">
-          <PosterWord word={config.character || "Scene"} className="relative w-full shrink-0 truncate text-[3rem] @max-[220px]:text-[1.75rem] @min-[340px]:text-[4.5rem]" />
+        <FitOrHide className="pt-1">
+          <div className="w-full shrink-0 px-3">
+            <PosterWord word={config.character || "Scene"} className="relative truncate text-[3rem] @max-[220px]:text-[1.75rem] @min-[340px]:text-[4.5rem]" />
+          </div>
         </FitOrHide>
         <div className="flex shrink-0 flex-col items-center gap-2 px-3 pb-3 text-center">
           {config.cue.line ? (
