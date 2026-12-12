@@ -13,15 +13,15 @@ const sizes: Record<Size, string> = { lg: "h-14 px-6 text-[1.375rem]", sm: "h-11
 function variantClass(variant: Variant, onArt: boolean): string {
   if (variant === "primary") {
     return onArt
-      ? "bg-volt text-volt-ink shadow-volt disabled:opacity-70"
-      : "bg-volt text-volt-ink shadow-volt disabled:bg-sunken disabled:text-ink-2 disabled:shadow-none";
+      ? "bg-volt text-volt-ink shadow-volt hover:brightness-110 disabled:opacity-70"
+      : "bg-volt text-volt-ink shadow-volt hover:brightness-110 disabled:bg-sunken disabled:text-ink-2 disabled:shadow-none";
   }
   if (variant === "secondary") {
     return onArt
-      ? "text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]"
-      : "bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)] disabled:text-ink-2";
+      ? "text-cream shadow-[inset_0_0_0_1.5px_var(--cream)] hover:bg-art-chip"
+      : "bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)] hover:bg-sunken disabled:text-ink-2";
   }
-  return "bg-sunken text-ink disabled:text-ink-2";
+  return "bg-sunken text-ink hover:bg-raised disabled:text-ink-2";
 }
 
 export function buttonClass(opts: { variant?: Variant; size?: Size; onArt?: boolean; block?: boolean; className?: string } = {}): string {

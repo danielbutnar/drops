@@ -21,7 +21,7 @@ export function Rail({ children }: { children: ReactNode }) {
   return <div className="pointer-events-auto flex flex-col items-center gap-3">{children}</div>;
 }
 
-const disc = "glass relative flex h-[46px] w-[46px] items-center justify-center rounded-pill text-ink transition-transform duration-[120ms] ease-drop active:scale-[0.92]";
+const disc = "glass relative flex h-[46px] w-[46px] items-center justify-center rounded-pill text-ink transition-transform duration-[120ms] ease-drop active:scale-[0.92] hover:bg-raised";
 
 function Count({ children, testId }: { children: ReactNode; testId?: string }) {
   return <span data-testid={testId} className="nums mt-1 rounded-pill bg-art-chip px-2 py-0.5 font-mono text-[12px] font-semibold leading-4 text-cream">{children}</span>;
