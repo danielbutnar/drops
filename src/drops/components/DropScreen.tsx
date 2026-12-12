@@ -20,6 +20,7 @@ import { CreateSheet } from "@/drops/components/CreateSheet";
 import { RulesScreen, hasAcceptedRules, rememberRules } from "@/drops/components/RulesScreen";
 import { EntryPreview, EntryReal } from "@/drops/components/EntryRender";
 import { dropVerb, entryText, getDropType, typedDrop } from "@/drops/registry";
+import { precheck } from "@/ai/precheck";
 import { fillHandle } from "@/drops/components/credit";
 import {
   useDrop, useDropCredits, useDropEntries, useEntry, useIsParticipant, useMyVotes, useOwnerAction, useVote, type EntrySort,
@@ -132,15 +133,24 @@ export function MadeRealSheet({ dropId, onClose }: { dropId: string; onClose: ()
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
   const urlOk = url.trim() === "" || /^https?:\/\/\S+$/.test(url.trim());
-  const submit = () =>
+  const [checking, setChecking] = useState(false);
+  const [held, setHeld] = useState(false);
+  // The proof goes to every participant: the sentence and the link pass the same moderation as entries.
+  const submit = async () => {
+    setChecking(true);
+    setHeld(false);
+    const check = await precheck("drop", [text.trim(), url.trim()]);
+    setChecking(false);
+    if (check.verdict === "hold") { setHeld(true); return; }
     owner.mutate(
       { kind: "made_real", proof: { kind, text: text.trim(), ...(url.trim() !== "" ? { url: url.trim() } : {}) } },
       { onSuccess: () => { toast("Made real. Everyone who shaped it has been told."); onClose(); }, onError: toastError },
     );
+  };
   const field = "rounded-field bg-surface px-4 text-body shadow-[inset_0_0_0_1.5px_var(--line)] focus:shadow-[inset_0_0_0_2px_var(--ink)] focus:outline-none";
   return (
     <Sheet title="Make it real" caption="Say what happened in the world. Every participant gets the news." onClose={onClose} testId="made-real-sheet"
-      footer={<Button block loading={owner.isPending} disabled={text.trim() === "" || !urlOk} onClick={submit} data-testid="made-real-submit">Confirm: it&rsquo;s real</Button>}>
+      footer={<Button block loading={owner.isPending || checking} disabled={text.trim() === "" || !urlOk} onClick={() => void submit()} data-testid="made-real-submit">Confirm: it&rsquo;s real</Button>}>
       <div className="flex flex-col gap-3">
         <label className="flex flex-col gap-1.5">
           <span className="text-caption text-ink-2">What happened</span>
@@ -157,6 +167,11 @@ export function MadeRealSheet({ dropId, onClose }: { dropId: string; onClose: ()
           <input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} data-testid="made-real-url" className={clsx(field, "h-14")} />
           {!urlOk ? <span className="text-caption text-warn">Start the link with https://</span> : null}
         </label>
+        {held ? (
+          <p role="status" data-testid="made-real-held" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">
+            This needs a second look before it goes to everyone. Reword the sentence or check the link, then confirm again.
+          </p>
+        ) : null}
       </div>
     </Sheet>
   );
