@@ -18,7 +18,7 @@ import { useToast } from "@/components/ui/Toast";
 import { MadeRealSheet } from "@/drops/components/DropScreen";
 import { entryText } from "@/drops/registry";
 import { useClipSource } from "@/lib/api/clip";
-import { useDrop, useDropEntries, useOwnerAction } from "@/lib/api/drops";
+import { useDrop, useOwnerAction } from "@/lib/api/drops";
 import { useSession } from "@/lib/auth/session";
 import { SITE_URL } from "@/lib/env";
 import { useDropState } from "@/lib/realtime/useDropState";
@@ -231,7 +231,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const { profile } = useSession();
   const origin = useOrigin();
   const { toastError } = useToast();
-  const { state, notFound, isLoading, failed, fresh, refetch } = useDropState(dropId);
+  const { state, notFound, isLoading, failed, fresh, refetch } = useDropState(dropId, { intervalMs: 1000, origin: true });
   const { tally, mode } = useDropTally(dropId, { enabled: state !== null });
   const owner = useOwnerAction(dropId);
   const drop = useDrop(dropId);
@@ -305,25 +305,20 @@ export function StageScreen({ dropId }: { dropId: string }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // Remixes and the demo-concept mark come from the Drop row; it changes slowly. The race reads
-  // the entries (text, author) every 10 s; their live counts come from the polled tally. Reads only.
+  // Remixes and the demo-concept mark come from the Drop row; it changes slowly.
   const refetchDrop = drop.refetch;
-  const entries = useDropEntries(dropId, "top");
-  const refetchEntries = entries.refetch;
-  const raceOpen = state?.status === "live" || state?.status === "finalists";
   useEffect(() => {
-    const id = window.setInterval(() => {
-      void refetchDrop();
-      if (raceOpen) void refetchEntries();
-    }, 10_000);
+    const id = window.setInterval(() => void refetchDrop(), 10_000);
     return () => window.clearInterval(id);
-  }, [refetchDrop, refetchEntries, raceOpen]);
+  }, [refetchDrop]);
 
   if (isLoading) return <ScreenSkeleton />;
   if (failed) return <div className="mx-auto max-w-app px-gutter py-6"><ErrorState message="Couldn't reach the Drop. Check the connection." onRetry={() => void refetch()} /></div>;
   if (notFound || !state) return <div className="mx-auto max-w-app px-gutter py-6"><EmptyState title="This Drop isn't here" body="Check the link to the stage view." /></div>;
 
-  const live = tally && tally.version >= state.version ? tally : state;
+  // The polled state carries the room's device votes (the realtime tally only sees account
+  // votes): its numbers are the truth. A newer tally only moves the status forward sooner.
+  const live = tally && tally.version > state.version ? { ...state, status: tally.status, phase: tally.phase } : state;
   const status = live.status;
   const inFinal = status === "finalists" && live.phase === "final";
   const total = inFinal ? live.final_votes_count : live.votes_count;
@@ -336,8 +331,9 @@ export function StageScreen({ dropId }: { dropId: string }) {
     code: joinCode,
   };
   const revealing = status === "closed" || status === "made_real";
-  const race: RaceRow[] = (entries.data ?? [])
-    .map((e) => ({ id: e.id, text: entryText(state.type, e.payload), handle: e.author.handle, votes: tally?.entry_votes?.[e.id] ?? e.votes_count }))
+  // The race: the top 3 of the state's ballot (account + room votes), refreshed with every poll.
+  const race: RaceRow[] = (state.entries ?? [])
+    .map((e) => ({ id: e.id, text: entryText(state.type, e.payload), handle: e.author_handle, votes: e.votes_count }))
     .sort((a, b) => b.votes - a.votes)
     .slice(0, 3);
   // Every owner tap also unlocks audio, so the winner clip that follows Close plays with sound.
@@ -359,7 +355,6 @@ export function StageScreen({ dropId }: { dropId: string }) {
           <Droplet aria-hidden className="size-12 shrink-0 fill-current" strokeWidth={1.5} />
           <span className="font-serif text-[56px] leading-none">Drops</span>
           {state.owner ? <span className={clsx(T.body, "shrink-0 text-ink-2")}>{state.owner.display_name} asks</span> : null}
-          {track ? <span data-testid="stage-track" className={clsx(T.body, "min-w-0 truncate text-ink-2")}>&#9834; {track.title}{track.artist ? ` · ${track.artist}` : ""}</span> : null}
         </div>
         <Indicators state={state} mode={mode} fresh={fresh} label={phaseLabel(status, inFinal, demoConcept)} demoConcept={demoConcept} />
         <button type="button" data-testid="stage-fullscreen" onClick={toggleFullscreen} aria-pressed={fullscreen}
@@ -377,7 +372,8 @@ export function StageScreen({ dropId }: { dropId: string }) {
       {revealing ? (
         <Reveal state={state} status={status} dropId={dropId} join={join} demoConcept={demoConcept} />
       ) : (
-        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} join={join} race={race} />
+        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} join={join} race={race}
+          track={track ? `${track.title}${track.artist ? ` · ${track.artist}` : ""}` : null} />
       )}
 
       {isOwner ? (
@@ -422,14 +418,14 @@ export function StageScreen({ dropId }: { dropId: string }) {
 /** Open or in the final: the QR to join, the live total, the room, and the shortlist or the wall. */
 type RaceRow = { id: string; text: string; handle: string; votes: number };
 
-function Lobby({ state, live, status, inFinal, total, remixes, join, race }: {
-  state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; join: Join; race: RaceRow[];
+function Lobby({ state, live, status, inFinal, total, remixes, join, race, track }: {
+  state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; join: Join; race: RaceRow[]; track: string | null;
 }) {
   // The finalists show once their rows have arrived (the status can land a moment before them);
   // until then, and while the room votes, the live race (top 3) holds the space.
   const finalists = status === "finalists" && state.shortlist_entries.length > 0;
   const showRace = !finalists && race.length > 0 && race[0].votes > 0;
-  const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${state.shortlist_entries.map((e) => e.id).join(",")}|${remixes !== null}|${formatCount(total).length}|${showRace ? race.map((r) => r.id).join(",") : ""}`);
+  const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${state.shortlist_entries.map((e) => e.id).join(",")}|${remixes !== null}|${formatCount(total).length}|${showRace ? race.map((r) => r.id).join(",") : ""}|${track ?? ""}`);
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-[4vh]">
       {/* The QR takes whatever height is left (about 36vh at 720p, 46vh at 1080p); nothing else shrinks. */}
@@ -452,6 +448,8 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race }: {
 
       <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2.6vh] overflow-hidden [&>*]:shrink-0">
         <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [text-wrap:balance]")}>{state.title}</h1>
+        {/* The Drop's official track, credited under the ask (wraps, never cut). */}
+        {track ? <p data-testid="stage-track" className={clsx(T.body, "-mt-[1.4vh] text-ink-2")}>&#9834; {track}</p> : null}
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
           <span key={total} data-testid="stage-total" className={clsx(T.total, "nums animate-tick font-serif")}>{formatCount(total)}</span>
           <span className="flex flex-col gap-2 pb-[0.6vh]">
@@ -479,10 +477,8 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race }: {
             </ol>
           </div>
         ) : showRace ? (
-          <>
-            <Race rows={race} />
-            <JoinedWall joined={state.joined} compact />
-          </>
+          // The room count is in the stats above; the race takes the wall's place.
+          <Race rows={race} />
         ) : (
           <JoinedWall joined={state.joined} />
         )}
@@ -527,19 +523,19 @@ function Race({ rows }: { rows: RaceRow[] }) {
   );
 }
 
-function JoinedWall({ joined, compact = false }: { joined: string[]; compact?: boolean }) {
+function JoinedWall({ joined }: { joined: string[] }) {
   return (
     <div data-testid="stage-joined" aria-label="Joined" className="mt-auto flex min-h-0 flex-col gap-[1.6vh]">
       <p className={clsx(T.body, "text-ink-2")}>
         {joined.length === 0 ? "The first phone to scan shows up here." : <>Just joined: <span className="font-semibold text-ink">@{joined[0]}</span></>}
       </p>
-      {compact ? null : <ul className="flex max-h-[26vh] flex-wrap gap-3 overflow-hidden">
+      <ul className="flex max-h-[26vh] flex-wrap gap-3 overflow-hidden">
         {joined.slice(0, 40).map((handle) => (
           <li key={handle} title={`@${handle}`} className={clsx("flex size-14 animate-rise items-center justify-center rounded-pill font-serif text-[28px] text-paper", wallColor(handle))}>
             {handle.slice(0, 1).toLocaleUpperCase("ro-RO")}
           </li>
         ))}
-      </ul>}
+      </ul>
     </div>
   );
 }
@@ -657,7 +653,7 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
       </section>
 
       <aside aria-label="Join" className="flex flex-col items-center justify-end gap-3">
-        <div className="size-[min(380px,35vh)]">
+        <div className="size-[clamp(220px,35vh,520px)]">
           {join.url ? <QrCode value={join.url} label={`QR code for the result: ${join.url}`} /> : null}
         </div>
         <p className={clsx(T.micro, "text-ink-2")}>Scan for the result</p>

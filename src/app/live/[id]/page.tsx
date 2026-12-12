@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { dropMetadata } from "@/components/social/meta";
 import { ScreenSkeleton } from "@/components/ui/States";
 import { LiveScreen } from "@/drops/components/LiveScreen";
 import { readDropState } from "@/lib/server/dropState";
 
-export const metadata: Metadata = { title: "Vote live" };
+/** The link the room shares (WhatsApp, iMessage): the Drop's ask and its card, like /d/<id>. */
+export async function generateMetadata({ params }: PageProps<"/live/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  return dropMetadata(decodeURIComponent(id));
+}
 
 /**
  * The light vote page a room opens from the QR code: no feed, no nav, one job. The Drop's
