@@ -8,7 +8,10 @@
 import clsx from "clsx";
 import { useId, useMemo, useSyncExternalStore } from "react";
 import { hash } from "@/drops/types/shared/text";
-import type { DesignEntry } from "./model";
+import { lattice, latticeKind } from "./globe";
+import { aspectOf, type DesignEntry } from "./model";
+
+export { aspectOf } from "./model";
 
 const subscribe = (cb: () => void) => {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -19,11 +22,6 @@ function useReducedMotion(): boolean {
   return useSyncExternalStore(subscribe, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => true);
 }
 
-export function aspectOf(aspect: string): number {
-  const m = aspect.match(/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/);
-  const r = m ? Number(m[1]) / Number(m[2]) : 5;
-  return Math.min(8, Math.max(1, r));
-}
 
 const FONT: Record<string, { className: string; weight: number; italic?: boolean; width: number }> = {
   wide_geometric: { className: "font-sans", weight: 800, width: 0.72 },
@@ -222,5 +220,66 @@ export function SignPoster({ design, text, aspect, className, place = "Costineș
       <SignArt design={design} text={text} aspect={aspect} animate={false} className="w-full" />
       <span className="font-display text-[max(13px,11cqw)] uppercase leading-none" style={{ color: colors.accent }}>{line}</span>
     </div>
+  );
+}
+
+/**
+ * The lattice globe in 2D (feed tiles, the entry page without WebGL, the 3D stage while it loads):
+ * the same struts as the 3D globe, projected; the far half dim, the near half bright; the letter
+ * band across the middle at the ring's tilt.
+ */
+export function GlobeAtNight({ design, text, aspect, animate = true, className }: { design: DesignEntry; text: string; aspect?: string; animate?: boolean; className?: string }) {
+  const { colors } = design;
+  const kind = latticeKind(design.pattern.kind);
+  const paths = useMemo(() => {
+    const { struts, joints } = lattice(kind, design.pattern.density);
+    const tiltX = 0.22; // seen from a little above
+    const P = ([x, y, z]: [number, number, number]) => {
+      const yy = y * Math.cos(tiltX) - z * Math.sin(tiltX);
+      const zz = y * Math.sin(tiltX) + z * Math.cos(tiltX);
+      return [50 + x * 30, 46 - yy * 30, zz] as const;
+    };
+    let back = ""; let front = ""; let dots = "";
+    for (const [a, b] of struts) {
+      const p = P(a); const q = P(b);
+      const seg = `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+      if (p[2] + q[2] < 0) back += seg; else front += seg;
+    }
+    for (const j of joints) { const p = P(j); if (p[2] > 0) dots += `M${p[0].toFixed(1)} ${p[1].toFixed(1)}h0`; }
+    return { back, front, dots };
+  }, [kind, design.pattern.density]);
+  const tilt = design.shape.kind === "ellipse_ring" ? design.shape.tilt_deg * 0.8 : 0;
+  return (
+    <div className={clsx("relative isolate overflow-hidden", className)}
+      style={{ background: `radial-gradient(70% 60% at 50% 44%, color-mix(in srgb, ${colors.glow} 22%, var(--paper)), var(--paper) 70%)` }}>
+      <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full">
+        <path d="M38 78h24l3 8H35z" fill="#1a1a20" />
+        <path d={paths.back} stroke={colors.accent} strokeWidth="0.45" strokeOpacity="0.28" fill="none" />
+        <path d={paths.front} stroke={colors.accent} strokeWidth="0.6" strokeOpacity="0.9" fill="none" />
+        {design.pattern.kind !== "none" ? <path d={paths.dots} stroke={colors.glow} strokeWidth="1.3" strokeLinecap="round" /> : null}
+      </svg>
+      <div className="absolute left-1/2 top-[46%] w-[74%] -translate-x-1/2 -translate-y-1/2" style={{ transform: `translate(-50%, -50%) rotate(${-tilt}deg)` }}>
+        <SignArt design={design} text={text} aspect={aspect} animate={animate} className="w-full rounded-[3px]" />
+      </div>
+      <div aria-hidden className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ backgroundImage: "var(--grain)", backgroundSize: "120px 120px", opacity: 0.5 }} />
+    </div>
+  );
+}
+
+/** A lattice weave as a small line drawing (the Pattern tiles on the globe): the front half of the real struts. */
+export function LatticeGlyph({ pattern, density = 0.5, className }: { pattern: string; density?: number; className?: string }) {
+  const d = useMemo(() => {
+    const { struts } = lattice(latticeKind(pattern), density);
+    let out = "";
+    for (const [a, b] of struts) {
+      if (a[2] + b[2] < 0) continue;
+      out += `M${(15 + a[0] * 13).toFixed(1)} ${(15 - a[1] * 13).toFixed(1)}L${(15 + b[0] * 13).toFixed(1)} ${(15 - b[1] * 13).toFixed(1)}`;
+    }
+    return out;
+  }, [pattern, density]);
+  return (
+    <svg aria-hidden viewBox="0 0 30 30" className={className} fill="none" stroke="currentColor" strokeWidth="0.7" strokeLinecap="round">
+      <path d={d} />
+    </svg>
   );
 }
