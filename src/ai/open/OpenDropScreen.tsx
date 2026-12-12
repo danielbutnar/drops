@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowLeft, Bookmark, ChevronRight, FileText, Gift, Loade
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { StickyBar } from "@/components/shell/AppFrame";
+import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { Avatar, Chip, Segmented } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/States";
@@ -419,11 +420,18 @@ function DealStep({ type, deal, onChange, onBack, onPreview }: {
 
 // --- step 3: preview, terms, publish -------------------------------------------------------------
 
+/** Rewards that promise something to a person (anything but the credit). */
+function hasPrize(rules: Partial<DropRules>): boolean {
+  return (rules.rewards ?? []).some((r) => r.kind !== "credit");
+}
+
 function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: Deal; onEdit: () => void }) {
   const router = useRouter();
-  const { profile } = useSession();
+  const { profile, isGuest } = useSession();
+  const sheet = useAuthSheet();
   const { toast, toastError } = useToast();
   const publish = usePublishDrop();
+  const [ownerTerms, setOwnerTerms] = useState(false);
   // null = not held; "blocklist" = words Drops never publishes (the database refuses even a draft).
   const [held, setHeld] = useState<string | null>(null);
   const draftable = held !== null && held !== "blocklist";
@@ -433,11 +441,14 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
   const duration = DURATIONS.find((d) => d.value === deal.hours)?.label ?? "3 days";
   const terms = buildTerms({ ownerName, context: "the result of this Drop", rules: fullRules });
   const config = type.configSchema.safeParse(deal.config);
+  // Cash, tickets, merch and meet-ups are promises to people: a guest account can't make them.
+  const needsFullAccount = isGuest && hasPrize(rules);
+  const ready = config.success && ownerTerms && !needsFullAccount;
 
   const go = (asDraft: boolean) => {
-    if (!config.success) return;
+    if (!config.success || !ready) return;
     publish.mutate(
-      { type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), config: config.data, rules, closesInHours: Number(deal.hours), asDraft },
+      { type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), config: config.data, rules, closesInHours: Number(deal.hours), asDraft, ownerTerms },
       {
         onSuccess: (result) => {
           if (result.held) { setHeld(result.category ?? "hold"); return; }
@@ -455,12 +466,12 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
       bar={
         <div className="flex items-center gap-3">
           {draftable ? (
-            <button type="button" aria-label="Save as a private draft" onClick={() => go(true)} disabled={publish.isPending} data-testid="open-save-draft"
+            <button type="button" aria-label="Save as a private draft" onClick={() => go(true)} disabled={publish.isPending || !ready} data-testid="open-save-draft"
               className="flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)]">
               <Bookmark size={22} strokeWidth={1.75} aria-hidden />
             </button>
           ) : null}
-          <Button block loading={publish.isPending} disabled={!config.success || held !== null} onClick={() => go(false)} data-testid="open-publish">Publish Drop</Button>
+          <Button block loading={publish.isPending} disabled={!ready || held !== null} onClick={() => go(false)} data-testid="open-publish">Publish Drop</Button>
         </div>
       }>
       <article data-type={type.key} className="overflow-hidden rounded-card shadow-1">
@@ -500,6 +511,29 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
           </details>
         </div>
       </article>
+
+      <section aria-label="Owner terms" className="flex flex-col gap-3 rounded-card bg-paper p-4 shadow-1">
+        <h3 className="font-serif text-heading uppercase">Your side of the deal</h3>
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-caption text-ink-2">
+          <li>You fund and deliver every reward listed above to the winner{fullRules.rewards.some((r) => r.shared_along_chain) ? " and, where marked, along the remix chain" : ""}. Drops never holds money.</li>
+          <li>You credit the winner exactly as promised: &ldquo;{fullRules.credit}&rdquo;.</li>
+          <li>You use the winning entry only within the licence fans grant, and you speak only for yourself: no claims on behalf of artists or brands you don&rsquo;t represent.</li>
+          <li>You read entries for offence and hide what breaks the rules; you never pick against the rules you set.</li>
+        </ul>
+        <label className="flex min-h-11 items-start gap-3">
+          <input type="checkbox" checked={ownerTerms} onChange={(e) => setOwnerTerms(e.target.checked)} data-testid="open-owner-terms"
+            className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--volt)]" />
+          <span className="text-body">I&rsquo;ll fund and deliver these rewards and keep to these owner terms.</span>
+        </label>
+      </section>
+
+      {needsFullAccount ? (
+        <div role="status" data-testid="open-needs-account" className="flex flex-col gap-3 rounded-card bg-warn-soft p-4">
+          <p className="flex items-start gap-2 text-body text-warn"><AlertTriangle size={18} aria-hidden className="mt-0.5 shrink-0" />
+            Prizes like cash, tickets or merch need a full account, so winners know who to ask. Secure your account with an email and password, or keep only the credit.</p>
+          <Button size="sm" variant="secondary" className="self-start" onClick={() => sheet.open("secure")} data-testid="open-secure">Secure my account</Button>
+        </div>
+      ) : null}
 
       {held !== null ? (
         <div role="status" data-testid="open-held" className="flex flex-col gap-3 rounded-card bg-warn-soft p-4">

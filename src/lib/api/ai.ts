@@ -55,6 +55,8 @@ export type PublishInput = {
   closesInHours: number;
   /** Save without publishing (used after a moderation hold). */
   asDraft?: boolean;
+  /** The owner ticked the owner terms (open_drop refuses without it). */
+  ownerTerms: boolean;
 };
 export type PublishResult = { held: true; category: string | null } | { held: false; drop: Drop };
 
@@ -86,7 +88,7 @@ export function usePublishDrop() {
       const closesAt = new Date(Date.now() + input.closesInHours * 3_600_000).toISOString();
       const { data, error } = await getSupabase().rpc("open_drop", {
         p_type: input.type, p_title: input.title, p_brief: input.brief,
-        p_config: input.config as Json, p_rules: input.rules as Json, p_cover: {} as Json,
+        p_config: input.config as Json, p_rules: { ...input.rules, owner_terms_accepted: input.ownerTerms } as Json, p_cover: {} as Json,
         p_closes_at: closesAt, p_publish: !input.asDraft,
       });
       if (error) throw error;

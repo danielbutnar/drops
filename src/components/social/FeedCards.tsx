@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { Clock, GitFork, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CommentDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
+import { CommentDisc, LeaderboardDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
 import { artProps, burstHours, isDemoConcept, leftLabel, sourceLabel, statusLabel } from "@/components/social/social-utils";
 import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { buttonClass } from "@/components/ui/Button";
@@ -211,7 +211,6 @@ function Numeral({ value, label }: { value: number; label: string }) {
 function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "drop" }>; onComments: OpenComments }) {
   const now = useNow(30_000);
   const { drop, lead } = item;
-  const [leadVotes, setLeadVotes] = useState<number | null>(null);
   const left = drop.status === "live" ? leftLabel(drop.closes_at, now) : null;
   const verb = drop.status === "live" ? dropVerb(drop.type) : drop.status === "finalists" && drop.phase === "final" ? "Vote in the final" : "See the Drop";
   return (
@@ -220,9 +219,8 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         <Rail>
           <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} />
           <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title })} />
-          <RemixDisc drop={drop} entry={lead} />
-          <VoteDisc drop={drop} entry={lead} onVoted={setLeadVotes} />
-          <ShareDisc path={`/d/${drop.id}`} title={drop.title} text={`${drop.title} · on Drops`} dropId={drop.id} entryId={lead?.id ?? null} />
+          <LeaderboardDisc drop={drop} />
+          <ShareDisc path={`/d/${drop.id}`} title={drop.title} text={`${drop.title} · on Drops`} dropId={drop.id} />
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
@@ -234,7 +232,7 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
           <Link href={`/e/${lead.id}`} className="pointer-events-auto mt-1 flex max-w-full items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
             <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={22} />
             <span className="truncate">@{lead.author.handle}</span>
-            <span data-testid="vote-count" className="nums shrink-0 font-mono text-volt">{formatCount(leadVotes ?? lead.votes_count, { compact: true })} votes</span>
+            <span data-testid="vote-count" className="nums shrink-0 font-mono text-volt">{formatCount(lead.votes_count, { compact: true })} votes</span>
             {lead.remixes_count > 0 ? <span className="shrink-0 text-ink-2">&middot; {formatCount(lead.remixes_count)} {lead.remixes_count === 1 ? "remix" : "remixes"}</span> : null}
           </Link>
         ) : (
