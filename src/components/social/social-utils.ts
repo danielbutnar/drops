@@ -21,6 +21,17 @@ export function isDemoConcept(owner: Pick<ProfileLite, "demo_note"> | null | und
   return !!owner?.demo_note;
 }
 
+const ROMANIAN = /[ăâîșțşţĂÂÎȘȚŞŢ]/;
+
+/**
+ * lang="ro" for Romanian fan content (WCAG 3.1.2), so screen readers pronounce it: the type's
+ * language setting when there is one, else Romanian letters in the text.
+ */
+export function langOf(text: string | null | undefined, hint?: unknown): "ro" | "en" | undefined {
+  if (hint === "ro" || hint === "en") return hint;
+  return text && ROMANIAN.test(text) ? "ro" : undefined;
+}
+
 /** "2d 14h", "3h 12m", "9m"; null when there is no deadline or it passed. */
 export function leftLabel(closesAt: string | null, now: number | null): string | null {
   if (!closesAt || now === null) return null;

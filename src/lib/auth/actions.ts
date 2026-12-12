@@ -69,7 +69,7 @@ async function signIn(email: string, password: string): Promise<string> {
   return data.user.id;
 }
 
-export async function signUp(input: { email: string; password: string; handle: string }): Promise<string> {
+export async function signUp(input: { email: string; password: string; handle: string; kind?: "fan" | "artist" | "brand" }): Promise<string> {
   await postJson("/api/auth/signup", { ...input, joined_via: arrival() });
   // A real account replaces any guest this browser kept.
   forgetGuest();
@@ -88,8 +88,10 @@ export async function logOut(): Promise<void> {
 
 /** Is there an account with this email? (Sign-up step 1: "Log in instead?") */
 export async function isEmailTaken(email: string): Promise<boolean> {
-  const data = await postJson("/api/auth/check", { email: email.trim().toLowerCase() });
-  return data.taken === true;
+  // A courtesy check: after 4 s, go on (the sign-up itself still refuses a taken email).
+  const timeout = new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 4_000));
+  const check = postJson("/api/auth/check", { email: email.trim().toLowerCase() }).then((data) => data.taken === true);
+  return Promise.race([check, timeout]);
 }
 
 /** "Forgot password?": Supabase mails a link that lands on /auth/callback, then /reset. */
@@ -115,8 +117,9 @@ export async function setNewPassword(password: string): Promise<void> {
 }
 
 /** Google sign-in (behind NEXT_PUBLIC_AUTH_GOOGLE=1). New Google users pick a username next. */
-export async function signInWithGoogle(next: string): Promise<void> {
-  const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext(next))}`;
+export async function signInWithGoogle(next: string, as?: "fan" | "artist" | "brand"): Promise<void> {
+  // The role picked before Google ("I'm here as") rides along, so the username step keeps it.
+  const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext(next))}${as ? `&as=${as}` : ""}`;
   const { error } = await getSupabase().auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
   if (error) throw error;
 }
@@ -195,6 +198,27 @@ export async function ensureAccount(intent?: JoinIntent): Promise<AccountResult>
   if (!gate) throw new AppError("not_authenticated");
   const recent = lastIntent && Date.now() - lastIntent.at < 4000 ? lastIntent.intent : "default";
   return gate(intent ?? recent);
+}
+
+/** Settings → Change password. With an email login, the current password is checked first. */
+export async function changePassword(input: { email: string | null; current: string | null; next: string }): Promise<void> {
+  const supabase = getSupabase();
+  if (input.email && input.current !== null) {
+    const { error } = await supabase.auth.signInWithPassword({ email: input.email, password: input.current });
+    if (error) throw new AppError("wrong_current_password");
+  }
+  const { error } = await supabase.auth.updateUser({ password: input.next });
+  if (error) {
+    if (/should be different|same/i.test(error.message)) throw new AppError("same_password");
+    throw error;
+  }
+}
+
+/** Settings → Change email (the server checks the current password). */
+export async function changeEmail(input: { email: string; currentPassword: string }): Promise<void> {
+  await postJson("/api/auth/email", { email: input.email.trim().toLowerCase(), current_password: input.currentPassword });
+  // New JWT, so the new address shows everywhere.
+  await getSupabase().auth.refreshSession();
 }
 
 /**

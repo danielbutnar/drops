@@ -72,7 +72,11 @@ export async function GET(request: NextRequest) {
     if (type !== "recovery") {
       const outcome = await ensureProfile(user);
       if (outcome === "failed") return failed();
-      if (outcome === "created") return to(`/signup?via=google&step=username&next=${encodeURIComponent(next)}`);
+      if (outcome === "created") {
+        const as = url.searchParams.get("as");
+        const role = as === "fan" || as === "artist" || as === "brand" ? `&as=${as}` : "";
+        return to(`/signup?via=google${role}&step=role&next=${encodeURIComponent(next)}`);
+      }
     }
     return to(next);
   } catch {

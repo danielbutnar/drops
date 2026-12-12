@@ -1,11 +1,12 @@
 "use client";
 
 import clsx from "clsx";
-import { Compass, Home, Inbox, Plus, User } from "lucide-react";
+import { ChartNoAxesColumn, Compass, Droplet, Home, Inbox, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar } from "@/components/ui/Bits";
+import { buttonClass } from "@/components/ui/Button";
 import { useUnreadCount } from "@/lib/api/social";
 import { useSession } from "@/lib/auth/session";
 
@@ -19,8 +20,11 @@ function isActive(key: Item["key"], pathname: string | null): boolean {
   return pathname.startsWith("/u/");
 }
 
+/** Desktop row look (from 1024 px): icon + label in a 48 px row, hover and active fills. */
+const ROW = "lg:h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-4 lg:rounded-field lg:px-3 lg:transition-colors lg:duration-150 lg:hover:bg-surface";
+
 function NavBar({ pathname }: { pathname: string | null }) {
-  const { profile, userId } = useSession();
+  const { profile, userId, status } = useSession();
   const unread = useUnreadCount();
   const count = userId ? (unread.data ?? 0) : 0;
   const items: Item[] = [
@@ -29,14 +33,15 @@ function NavBar({ pathname }: { pathname: string | null }) {
     { key: "inbox", label: "Inbox", href: "/inbox", icon: Inbox },
     { key: "profile", label: "Profile", href: `/u/${profile?.handle ?? "me"}`, icon: User },
   ];
+  const creating = pathname?.startsWith("/create") || pathname?.startsWith("/open");
 
   const link = (item: Item) => {
     const active = isActive(item.key, pathname);
     const Icon = item.icon;
     return (
       <Link key={item.key} href={item.href} data-testid={`nav-${item.key}`} aria-current={active ? "page" : undefined}
-        className={clsx("relative flex h-full flex-1 flex-col items-center justify-center gap-1", active ? "text-ink" : "text-ink-2")}>
-        <span className="relative">
+        className={clsx("relative flex h-full flex-1 flex-col items-center justify-center gap-1", ROW, active ? "text-ink lg:bg-surface" : "text-ink-2 lg:hover:text-ink")}>
+        <span className="relative lg:flex lg:w-[26px] lg:justify-center">
           {item.key === "profile" && profile ? (
             <span className={clsx("flex h-[26px] w-[26px] items-center justify-center rounded-pill", active ? "shadow-[0_0_0_2px_var(--ink)]" : "")}>
               <Avatar name={profile.display_name || profile.handle} avatar={profile.avatar} size={22} />
@@ -48,24 +53,56 @@ function NavBar({ pathname }: { pathname: string | null }) {
             </span>
           ) : null}
         </span>
-        <span className={clsx("text-[11px] leading-[14px]", active ? "font-semibold" : "font-semibold opacity-90")}>{item.label}</span>
+        <span className={clsx("text-[11px] leading-[14px] lg:text-label lg:leading-5", active ? "font-semibold" : "font-semibold opacity-90 lg:opacity-100")}>{item.label}</span>
       </Link>
     );
   };
 
+  // One element at every width, so every nav test id exists once: a bottom tab bar on phones,
+  // a left vertical nav from 1024 px (Instagram / TikTok web), with the wordmark, an "Open a
+  // Drop" button and the brand Insights link that only the desktop shows.
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-app border-t border-line bg-surface pb-safe">
-      <div className="flex h-nav items-stretch">
+    <nav aria-label="Main" className={clsx("fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-app border-t border-line bg-surface pb-safe",
+      "lg:sticky lg:inset-auto lg:top-0 lg:mx-0 lg:flex lg:h-dvh lg:w-[232px] lg:max-w-none lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-t-0 lg:bg-paper lg:px-3 lg:pb-5 lg:pt-6 lg:[scrollbar-width:none] xl:w-[248px]")}>
+      <Link href="/" aria-label="Drops, home" className="hidden items-center gap-2 px-3 font-display text-[2.125rem] leading-none tracking-[0.01em] lg:flex">
+        <Droplet size={26} strokeWidth={2} fill="currentColor" aria-hidden className="text-volt" />Drops
+      </Link>
+      <div className="flex h-nav items-stretch lg:mt-7 lg:h-auto lg:flex-col lg:gap-1">
         {link(items[0])}
         {link(items[1])}
-        <Link href="/create" data-testid="nav-create" aria-label="Create: enter a Drop or open one" aria-current={pathname?.startsWith("/create") || pathname?.startsWith("/open") ? "page" : undefined}
-          className="flex h-full flex-1 items-center justify-center">
-          <span className="flex h-10 w-[52px] items-center justify-center rounded-well bg-volt text-volt-ink">
-            <Plus size={22} strokeWidth={2.25} aria-hidden />
+        <Link href="/create" data-testid="nav-create" aria-label="Create: enter a Drop or open one" aria-current={creating ? "page" : undefined}
+          className={clsx("flex h-full flex-1 items-center justify-center", ROW, creating ? "lg:bg-surface lg:text-ink" : "lg:text-ink-2 lg:hover:text-ink")}>
+          <span className="flex h-10 w-[52px] items-center justify-center rounded-well bg-volt text-volt-ink lg:h-[26px] lg:w-[26px] lg:rounded-[8px] lg:bg-transparent lg:text-current lg:shadow-[inset_0_0_0_1.75px_currentColor]">
+            <Plus size={22} strokeWidth={2.25} aria-hidden className="lg:h-4 lg:w-4" />
           </span>
+          <span aria-hidden className="hidden text-label font-semibold lg:inline">Create</span>
         </Link>
         {link(items[2])}
         {link(items[3])}
+      </div>
+      <div className="hidden lg:mt-6 lg:block">
+        <div className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
+          <p className="text-micro uppercase text-ink-2">For artists &amp; brands</p>
+          <p className="text-body">Ask your fans to make something with you.</p>
+          <Link href="/open" className={buttonClass({ variant: "secondary", size: "sm", block: true, className: "mt-1" })}>Open a Drop</Link>
+          {status === "signed_out" ? (
+            <Link href="/signup?as=brand" className="self-start text-caption text-ink-2 underline underline-offset-2 hover:text-ink">Sign up as an artist or brand</Link>
+          ) : null}
+        </div>
+      </div>
+      <div className="hidden lg:mt-auto lg:flex lg:flex-col lg:gap-3 lg:pt-6">
+        <Link href="/insights" aria-current={pathname?.startsWith("/insights") ? "page" : undefined}
+          className={clsx("relative flex items-center", ROW, pathname?.startsWith("/insights") ? "bg-surface text-ink" : "text-ink-2 hover:text-ink")}>
+          <span className="flex w-[26px] justify-center"><ChartNoAxesColumn size={22} strokeWidth={1.75} aria-hidden /></span>
+          <span className="flex flex-col">
+            <span className="text-label">Insights</span>
+            <span className="text-caption text-ink-2">What fans make, in numbers</span>
+          </span>
+        </Link>
+        <p className="flex gap-3 px-3 text-caption text-ink-2">
+          <Link href="/terms" className="hover:text-ink hover:underline">Terms</Link>
+          <Link href="/privacy" className="hover:text-ink hover:underline">Privacy</Link>
+        </p>
       </div>
     </nav>
   );
@@ -75,7 +112,10 @@ function NavWithPath() {
   return <NavBar pathname={usePathname()} />;
 }
 
-/** Fixed order and test ids (SPEC §11): Home, Discover, +, Inbox, Profile. Always solid. */
+/**
+ * Fixed order and test ids (SPEC §11): Home, Discover, +, Inbox, Profile. Always solid. Below
+ * 1024 px a bottom tab bar, from 1024 px the app's left vertical nav.
+ */
 export function BottomNav() {
   // usePathname suspends while a dynamic route prerenders; the fallback is the same bar
   // without an active item, so the shell stays static.

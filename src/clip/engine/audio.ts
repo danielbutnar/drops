@@ -279,20 +279,75 @@ export function beatMs(bpm: number): number {
   return 60000 / b;
 }
 
+/** An official track never plays for longer than this, from its start_s (never the full song). */
+export const MAX_TRACK_S = 30;
+
+const phases = new WeakMap<AudioBuffer, Map<string, number>>();
+
 /**
- * The Drop's official track instead of the beat: the file from `start_s`, faded in over 50 ms
- * and out over the last 0.6 s, through the same destination as the beat.
+ * Where the track's beats fall near `startS`: the offset φ in [0, one beat) such that beats sit at
+ * startS + φ + k·(60/bpm). Found from an onset envelope (10 ms energy rises) over 8 s, by testing
+ * every phase in 10 ms steps against the bpm grid. Starting the track at startS + φ puts its beats
+ * on the clip's cuts, which run on the same grid from the clip's first frame. Cached per buffer.
+ */
+export function beatPhase(buffer: AudioBuffer, startS: number, bpm: number): number {
+  const key = `${startS.toFixed(3)}:${bpm}`;
+  const known = phases.get(buffer)?.get(key);
+  if (known !== undefined) return known;
+  const beat = 60 / Math.max(40, Math.min(220, bpm));
+  const rate = buffer.sampleRate;
+  const hop = Math.round(rate / 100);
+  const fps = rate / hop;
+  const from = Math.max(0, Math.floor(startS * rate));
+  const to = Math.min(buffer.length, from + 8 * rate);
+  const frames = Math.floor((to - from) / hop);
+  let phase = 0;
+  if (frames > 2 * beat * fps) {
+    const channels = Array.from({ length: Math.min(buffer.numberOfChannels, 2) }, (_, c) => buffer.getChannelData(c));
+    const energy = new Float32Array(frames);
+    for (let f = 0; f < frames; f += 1) {
+      let sum = 0;
+      const base = from + f * hop;
+      for (const data of channels) for (let i = 0; i < hop; i += 1) sum += data[base + i] * data[base + i];
+      energy[f] = Math.log1p(1000 * sum / (hop * channels.length));
+    }
+    const onset = new Float32Array(frames);
+    for (let f = 1; f < frames; f += 1) onset[f] = Math.max(0, energy[f] - energy[f - 1]);
+    let best = -1;
+    for (let p = 0; p < beat; p += 0.01) {
+      let score = 0;
+      for (let t = p; t * fps < frames - 1; t += beat) {
+        const f = Math.round(t * fps);
+        score += Math.max(onset[f], 0.5 * onset[f - 1] || 0, 0.5 * onset[f + 1] || 0);
+      }
+      if (score > best) {
+        best = score;
+        phase = p;
+      }
+    }
+  }
+  if (!phases.has(buffer)) phases.set(buffer, new Map());
+  phases.get(buffer)?.set(key, phase);
+  return phase;
+}
+
+/**
+ * The official track from `offset` for `duration` (capped at MAX_TRACK_S), with a short ramp in
+ * and a longer ramp out so it never starts or stops on a click.
  */
 export function scheduleTrack(ctx: BaseAudioContext, destination: AudioNode, options: { start: number; duration: number; buffer: AudioBuffer; offset: number }): { stop: () => void } {
-  const { start, duration, buffer } = options;
+  const { start, buffer } = options;
   const offset = Math.min(Math.max(options.offset, 0), Math.max(buffer.duration - 0.5, 0));
+  const duration = Math.min(options.duration, MAX_TRACK_S, Math.max(buffer.duration - offset, 0.5));
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   const gain = ctx.createGain();
   const end = start + duration;
+  const fadeIn = Math.min(0.25, duration / 4);
+  const fadeOut = Math.min(1, duration / 4);
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(1, start + 0.05);
-  gain.gain.setValueAtTime(1, Math.max(start + 0.06, end - 0.6));
+  gain.gain.exponentialRampToValueAtTime(0.9, start + fadeIn);
+  gain.gain.setValueAtTime(0.9, Math.max(start + fadeIn + 0.01, end - fadeOut));
   gain.gain.linearRampToValueAtTime(0.0001, end);
   source.connect(gain).connect(destination);
   source.start(start, offset, duration + 0.05);
@@ -314,6 +369,10 @@ export function scheduleTrack(ctx: BaseAudioContext, destination: AudioNode, opt
 
 /** The clip's sound: the official track when the Drop has one and it loaded, else the beat. */
 export function scheduleClipAudio(ctx: BaseAudioContext, destination: AudioNode, options: { start: number; duration: number; bpm: number; seed: number; track: AudioBuffer | null; offset: number }): { stop: () => void } {
-  if (options.track) return scheduleTrack(ctx, destination, { start: options.start, duration: options.duration, buffer: options.track, offset: options.offset });
+  if (options.track) {
+    // Start on the track's own beat so the cuts (on the bpm grid from the first frame) land on it.
+    const offset = options.offset + beatPhase(options.track, options.offset, options.bpm);
+    return scheduleTrack(ctx, destination, { start: options.start, duration: options.duration, buffer: options.track, offset });
+  }
   return scheduleBeat(ctx, destination, options);
 }

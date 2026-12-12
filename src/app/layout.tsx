@@ -19,6 +19,8 @@ export const metadata: Metadata = {
   description:
     "The artist asks, fans create and remix, everyone votes, and the winner becomes real, with every author in the credits.",
   applicationName: "Drops",
+  // Home-screen app on iOS (UX audit #23); the manifest covers Android and desktop.
+  appleWebApp: { capable: true, title: "Drops", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

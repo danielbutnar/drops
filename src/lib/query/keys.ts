@@ -31,4 +31,8 @@ export const qk = {
   unreadCount: (userId: string | null) => ["notifications", userId, "unread"] as const,
 
   insights: (scope: string) => ["insights", scope] as const,
+
+  blocks: (userId: string | null) => ["blocks", userId] as const,
+
+  videoCheck: (bucket: string, path: string) => ["video-check", bucket, path] as const,
 };

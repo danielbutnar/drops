@@ -6,12 +6,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CommentDisc, LeaderboardDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
-import { artProps, burstHours, isDemoConcept, leftLabel, sourceLabel, statusLabel } from "@/components/social/social-utils";
+import { artProps, burstHours, isDemoConcept, langOf, leftLabel, sourceLabel, statusLabel } from "@/components/social/social-utils";
 import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { buttonClass } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
 import { useToast } from "@/components/ui/Toast";
 import { EntryPreview } from "@/drops/components/EntryRender";
+import { DropCoverVideo, useVisibleVideoCover } from "@/drops/video/CoverVideo";
 import { dropVerb, entryText, getDropType } from "@/drops/registry";
 import { creditSplit, formatPct, type FeedItem } from "@/lib/api/feed";
 import { useIsFollowing, useToggleFollow } from "@/lib/api/social";
@@ -30,7 +31,7 @@ export function nounOf(type: string): string {
 }
 
 const LABELS: Record<string, string> = {
-  line: "Write the line", song_title: "Name the song", lineup: "Book the lineup", choice: "Call it", design: "Design it", merch: "Wear it", video_moment: "Shape the video",
+  line: "Write the line", song_title: "Name the song", lineup: "Book the lineup", choice: "Call the shot", design: "Design it", merch: "Wear it", video_moment: "Shape the video",
 };
 /** The printed type label on the sleeve ("NAME THE SONG"). */
 export function typeLabel(type: string): string {
@@ -64,6 +65,21 @@ function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T |
     return () => io.disconnect();
   }, [dropId]);
   return [ref, animate];
+}
+
+/**
+ * Headlines are never cut mid-word (UX audit #25): the longer the words, the smaller the size,
+ * so the whole title fits in its lines; the clamp is only a safety net.
+ */
+function fitTitle(text: string): string {
+  if (text.length <= 22) return "line-clamp-2 text-display-xl";
+  if (text.length <= 38) return "line-clamp-3 text-display";
+  return "line-clamp-4 text-display-m";
+}
+function fitSlot(text: string): string {
+  if (text.length <= 18) return "line-clamp-2 text-display-m";
+  if (text.length <= 34) return "line-clamp-3 text-[1.5rem] leading-[1.6rem]";
+  return "line-clamp-4 text-[1.25rem] leading-[1.35rem]";
 }
 
 // --- art pieces ------------------------------------------------------------------------------------------
@@ -117,7 +133,7 @@ export function Sleeve({ drop, lead, label, real = false, animateStamp = false, 
           <div className={clsx("mt-1.5 px-3 pb-2 pt-1.5", real ? "rounded-well shadow-[inset_0_0_0_1.5px_var(--volt)]" : "slot-on-art")}>
             <p className="font-mono text-[10px] uppercase leading-4 tracking-[0.08em] opacity-90">{noun} &mdash; {real || drop.winner_entry_id ? "the winner" : lead ? "leading right now" : "open slot"}</p>
             {text ? (
-              <p className="line-clamp-2 font-display text-display-m">{text}{!real && drop.status === "live" ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-volt align-baseline" /> : null}</p>
+              <p lang={langOf(text, drop.config.language ?? lead?.payload.lang)} className={clsx("font-display [text-wrap:balance]", fitSlot(text))}>{text}{!real && drop.status === "live" ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-volt align-baseline" /> : null}</p>
             ) : (
               <p className="font-display text-display-m opacity-60">Your {noun} here</p>
             )}
@@ -178,8 +194,10 @@ function PersonRow({ person, caption, follow = false, demo = false }: { person: 
 }
 
 /** The card frame: full-bleed art, a stretched link under everything, the rail on the right. */
-function CardFrame({ item, href, label, rail, poster, children, variant, like }: {
+function CardFrame({ item, href, label, rail, poster, children, variant, like, media }: {
   item: FeedItem; href: string; label: string; rail: ReactNode; poster: string | null; children: ReactNode; variant?: string; like: LikeState;
+  /** Full-bleed background under everything (a Drop posted as a short video). */
+  media?: ReactNode;
 }) {
   const kind = item.kind === "chain" ? "entry" : item.kind;
   const bursts = useHeartBursts();
@@ -193,18 +211,19 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like }:
     <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
-      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 touch-manipulation snap-start snap-always">
+      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 touch-manipulation snap-start snap-always lg:mx-auto lg:aspect-[9/16] lg:w-auto lg:min-w-[360px] lg:max-w-[560px] lg:overflow-visible lg:rounded-card">
+      {media}
       <Link href={href} aria-label={label} tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
-      <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col">{children}</div>
-      <div className="absolute bottom-5 right-3 z-20">{rail}</div>
+      <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col lg:overflow-hidden lg:rounded-card">{children}</div>
+      <div className="absolute bottom-5 right-3 z-20 lg:bottom-0 lg:left-[calc(100%+16px)] lg:right-auto">{rail}</div>
       {bursts.layer}
     </article>
   );
 }
 
 function Bottom({ children }: { children: ReactNode }) {
-  return <div className="scrim-b flex flex-col gap-2 pb-5 pl-4 pr-[92px] pt-20">{children}</div>;
+  return <div className="scrim-b flex flex-col gap-2 pb-5 pl-4 pr-[92px] pt-20 lg:pr-5">{children}</div>;
 }
 
 function Numeral({ value, label }: { value: number; label: string }) {
@@ -224,8 +243,10 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
   const like = useLikeState("drop", drop.id, drop.likes_count);
   const left = drop.status === "live" ? leftLabel(drop.closes_at, now) : null;
   const verb = drop.status === "live" ? dropVerb(drop.type) : drop.status === "finalists" && drop.phase === "final" ? "Vote in the final" : "See the Drop";
+  const video = useVisibleVideoCover(drop);
   return (
     <CardFrame item={item} href={`/d/${drop.id}`} label={drop.title} poster={null} like={like}
+      media={video ? <DropCoverVideo drop={drop} variant="feed" /> : undefined}
       rail={(
         <Rail>
           <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} state={like} />
@@ -235,10 +256,13 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 pl-6 pr-[64px]">
-        <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
-          <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
-        </Link>
+      {/* A video Drop keeps its middle clear: the lead chip sits low, just above the owner row. */}
+      <div className={clsx("flex min-h-0 flex-1 flex-col items-start gap-3 pl-6 pr-[64px] lg:pr-6", video ? "justify-end" : "justify-center")}>
+        {video ? null : (
+          <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
+            <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
+          </Link>
+        )}
         {lead ? (
           <Link href={`/e/${lead.id}`} className="pointer-events-auto mt-1 flex max-w-full items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
             <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={22} />
@@ -252,10 +276,10 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
       </div>
       <Bottom>
         <PersonRow person={drop.owner} follow caption={<>{drop.owner.kind}{isDemoConcept(drop.owner) ? " · demo concept" : ""}</>} />
-        <h2 className="line-clamp-2 font-display text-display-xl [text-wrap:balance]">
+        <h2 lang={langOf(drop.title)} className={clsx("font-display [text-wrap:balance]", fitTitle(drop.title))}>
           <Link href={`/d/${drop.id}`} className="pointer-events-auto">{drop.title}</Link>
         </h2>
-        <p className="line-clamp-2 text-body">{drop.brief}</p>
+        <p lang={langOf(drop.brief)} className="line-clamp-2 text-body">{drop.brief}</p>
         <div className="flex flex-wrap items-center gap-2">
           {left ? (
             <span className="glass inline-flex h-7 items-center gap-1.5 rounded-pill px-2.5 text-chip text-volt"><Clock size={14} strokeWidth={2} aria-hidden />{left} left</span>
@@ -294,7 +318,7 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-center justify-center pr-[58px] pl-4">
+      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-center justify-center pr-[58px] pl-4 lg:pr-4">
         <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
           <Sleeve drop={drop} lead={lead} now={now} label="Fan winner, made real" real animateStamp={animate} size={232} />
         </Link>
@@ -342,7 +366,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4 lg:pr-4">
         <Link href={`/e/${entry.id}`} aria-label={text} data-dbltap
           className="pointer-events-auto block aspect-[4/5] h-full max-h-[330px] rotate-1 overflow-hidden rounded-card shadow-art ring-[3px] ring-cream">
           <EntryPreview drop={drop} entry={entry} author={entry.author} />
@@ -350,8 +374,8 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       </div>
       <Bottom>
         <PersonRow person={entry.author} follow caption={parentAuthor ? <>remix of @{parentAuthor.handle}</> : entry.generation === 0 ? "original" : undefined} />
-        <p className="line-clamp-2 font-serif text-quote font-semibold">{text}</p>
-        {entry.caption ? <p className="line-clamp-2 text-body">{entry.caption}</p> : null}
+        <p lang={langOf(text, drop.config.language ?? entry.payload.lang)} className="line-clamp-2 font-serif text-quote font-semibold">{text}</p>
+        {entry.caption ? <p lang={langOf(entry.caption)} className="line-clamp-2 text-body">{entry.caption}</p> : null}
         <p className="truncate text-caption">
           in <Link href={`/d/${drop.id}`} className="pointer-events-auto font-semibold underline">{drop.title}</Link>
           {" · "}{sourceLabel(drop)}
@@ -392,7 +416,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4 lg:pr-4">
         <Link href={`/e/${entry.id}`} data-dbltap className="pointer-events-auto w-full max-w-[290px] rounded-card bg-art-chip p-4 shadow-art">
           <p className="text-micro uppercase">Remix chain &middot; {nodes.length} generations</p>
           <ol className="relative mt-3 flex flex-col gap-3">
@@ -408,7 +432,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
                     <span className="block truncate text-caption opacity-90">
                       <span className="text-micro uppercase">{index === 0 ? "Original" : isLeaf ? "Latest remix" : skipped > 1 ? `+ ${skipped - 1} more · remix ${index}` : `Remix ${index}`}</span> &middot; @{node.author.handle}
                     </span>
-                    <span className={clsx("block truncate font-serif", isLeaf ? "text-[18px] font-semibold leading-6" : "text-[15px] leading-5")}>{entryText(drop.type, node.payload)}</span>
+                    <span lang={langOf(entryText(drop.type, node.payload), drop.config.language)} className={clsx("block truncate font-serif", isLeaf ? "text-[18px] font-semibold leading-6" : "text-[15px] leading-5")}>{entryText(drop.type, node.payload)}</span>
                   </span>
                   <span className="nums shrink-0 font-serif text-[19px] font-semibold">{formatPct(shares[index] ?? 0)}</span>
                 </li>

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { NotConfiguredError } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { displayNameFromHandle, handleSchema, joinedViaSchema, json } from "@/lib/server/accounts";
+import { handleSchema, joinedViaSchema, json } from "@/lib/server/accounts";
 import { clientIp, takeToken } from "@/lib/server/rate-limit";
 
 const bodySchema = z.object({
@@ -10,6 +10,8 @@ const bodySchema = z.object({
   handle: handleSchema,
   display_name: z.string().trim().min(1).max(60).optional(),
   joined_via: joinedViaSchema,
+  /** "I'm here as" (sign-up step 1). Organiser kinds beyond these are set by the organisers. */
+  kind: z.enum(["fan", "artist", "brand"]).optional(),
 });
 
 /**
@@ -26,7 +28,7 @@ export async function POST(request: Request) {
     const field = parsed.error.issues[0]?.path[0];
     return json({ error: field === "password" ? "weak_password" : "invalid_input", field }, 400);
   }
-  const { email, password, handle, display_name, joined_via } = parsed.data;
+  const { email, password, handle, display_name, joined_via, kind } = parsed.data;
 
   try {
     const admin = getSupabaseAdmin();
@@ -47,8 +49,10 @@ export async function POST(request: Request) {
     const { error: profileError } = await admin.from("profiles").insert({
       id: created.user.id,
       handle,
-      display_name: display_name ?? displayNameFromHandle(handle),
+      // The name defaults to the handle as typed (UX audit #19); onboarding asks for a real one.
+      display_name: display_name ?? handle,
       avatar: { seed: handle },
+      kind: kind ?? "fan",
       joined_via: joined_via ?? null,
     });
     if (profileError) {

@@ -1,0 +1,10 @@
+/* Open a Drop on desktop (audit #24): the form beside a live preview needs more than the 720 px
+   reading column, and the global right rail would squeeze it. Scoped to the wizard by :has(). */
+@media (min-width: 1024px) {
+  [data-slot="app-column"]:has([data-testid="open-wizard"]) {
+    max-width: 1120px;
+  }
+  [data-slot="app-frame"]:has([data-testid="open-wizard"]) [data-slot="rail-right"] {
+    display: none;
+  }
+}
