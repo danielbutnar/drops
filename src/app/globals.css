@@ -457,30 +457,78 @@ body {
 
 /* ── 6b. Home feed: the header melts into the art (POLISH_SPEC festival #3) ──
    On the feed only, the account row floats over the card on its top scrim: no paper
-   bar, the Volt droplet instead of the wordmark, "Log in" as a glass pill (the link
-   keeps its 44 px tap target). The row is 60 px so it centres on the feed tabs. */
-[data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] {
-  position: absolute;
-  inset: 0 0 auto 0;
-  z-index: 40;
-  height: 60px;
-  pointer-events: none;
+   bar, the droplet instead of the wordmark, "Log in" as a glass pill (the link
+   keeps its 44 px tap target). The row is 60 px so it centres on the feed tabs.
+   Phones and tablets only: from 1024 px the strip is the desktop top bar (§7). */
+@media (max-width: 1023px) {
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 40;
+    height: 60px;
+    pointer-events: none;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] > * {
+    pointer-events: auto;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="wordmark-text"] {
+    display: none;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="login-pill"] {
+    height: 36px;
+    padding-inline: 14px;
+    font-size: 0.8125rem;
+    color: var(--cream);
+    background-color: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
 }
-[data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] > * {
-  pointer-events: auto;
+/* The feed tabs sit between the droplet and the account control, never under them (COMMON
+   "Layout integrity"). Below 1024 px the tab row reserves both widths as padding, and the
+   organiser link leaves the feed header (it stays in every other header, the + tab and the
+   nav). Under 400 px the droplet (decoration) gives its room to the tabs. */
+@media (max-width: 1023px) {
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-testid="for-artists"] {
+    display: none;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) :has(> [role="tablist"][aria-label="Feed"]) {
+    padding-left: 52px;
+    padding-right: 72px; /* signed in: the 44 px avatar */
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]):has([data-testid="login-open"]) :has(> [role="tablist"][aria-label="Feed"]) {
+    padding-right: 92px; /* signed out: the Log in pill */
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) [role="tablist"][aria-label="Feed"] {
+    gap: clamp(0.75rem, 4vw, 1.5rem);
+  }
 }
-[data-slot="app-column"]:has([data-testid="feed"]) [data-slot="wordmark-text"] {
-  display: none;
+@media (max-width: 399px) {
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] a[aria-label="Drops, home"] {
+    display: none;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] > :last-child {
+    margin-left: auto;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) :has(> [role="tablist"][aria-label="Feed"]) {
+    padding-left: 12px;
+  }
 }
-[data-slot="app-column"]:has([data-testid="feed"]) [data-slot="login-pill"] {
-  height: 36px;
-  padding-inline: 14px;
-  font-size: 0.8125rem;
-  color: var(--cream);
-  background-color: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+
+/* ── 6c. Hover for mouse users (DESKTOP_AUDIT row 3) ──
+   Unlayered on purpose, so a hover beats the resting text and background utilities.
+   Touch screens never match (hover: hover). */
+@media (hover: hover) and (pointer: fine) {
+  :is([role="tab"][aria-selected="false"], [role="radio"][aria-checked="false"], button[aria-pressed="false"]):not(:disabled):hover {
+    color: var(--ink);
+  }
+  :is([data-testid="top-creator"], [data-testid="search-result"], [data-testid="notification-item"], [data-testid="follow-list-item"], a[data-testid^="settings-"], button[data-testid^="settings-"]):hover {
+    background-color: var(--sunken);
+  }
+  :is([data-testid="open-type"], [data-testid="open-suggestion"], [data-testid="create-drop-option"]):hover {
+    background-color: var(--raised);
+  }
 }
 
 /* ── 7. Desktop layout (>= 1024 px; DESIGN §6 "Layout") ────────
@@ -495,17 +543,39 @@ body {
   :root {
     --nav-h: 0px;
     --read-w: 720px;
+    /* DESKTOP_DIRECTION §4: the desktop space and type scale. */
+    --nav-w: clamp(224px, 15.5vw, 264px); /* left nav */
+    --gutter: clamp(24px, 2.5vw, 48px);   /* page side padding */
+    --max: 1520px;                        /* widest content, centred in the main area */
+    --top: 72px;                          /* sticky top bar */
+    --d-hero: clamp(52px, 4.3vw, 88px);   /* lead ask, Drop page ask; line-height .9 */
+    --d-1: clamp(48px, 4.4vw, 88px);      /* screen titles, profile name; line-height .88 */
+    --d-2: clamp(30px, 2.2vw, 40px);      /* section titles; line-height .95 */
+    --d-3: clamp(26px, 1.9vw, 32px);      /* card asks; line-height .95 */
+    --d-section: clamp(40px, 4vw, 64px);  /* gap between home sections */
   }
-  [data-slot="app-column"] {
-    max-width: var(--read-w);
-  }
-  [data-slot="app-column"]:has([data-testid="feed"]) {
+  /* The column (top bar + main) takes the whole main area, so the top bar spans it on every
+     screen; the content width is set on <main>. The doubled attribute outranks per-screen
+     column widths set elsewhere (ai/open/open.css), which now apply to <main> below. */
+  [data-slot="app-frame"] > [data-slot="app-column"][data-slot="app-column"] {
     max-width: none;
   }
-  [data-slot="app-column"]:has([data-testid="drop-page"]) {
+  [data-slot="app-column"] > main {
+    max-width: var(--read-w);
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) > main {
+    max-width: var(--max);
+  }
+  [data-slot="app-column"]:has([data-testid="drop-page"]) > main,
+  [data-slot="app-column"]:has([data-testid="open-wizard"]) > main {
     max-width: 1120px;
   }
-  [data-slot="app-frame"]:has([data-testid="drop-page"]) [data-slot="rail-right"] {
+  /* Insights is a dashboard: the full middle (DESKTOP_AUDIT row 6). */
+  [data-slot="app-column"]:has([data-slot="insights"]) > main {
+    max-width: 1120px;
+  }
+  /* The feed's own tab row moves into the top bar (TopFeedTabs). */
+  [data-testid="feed"] :has(> [role="tablist"][aria-label="Feed"]) {
     display: none;
   }
   /* PageFrame (account pages, /live): a screen built as a full-height phone page shrinks to

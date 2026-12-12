@@ -66,15 +66,20 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
         "transition-transform duration-200 ease-drop hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
         className,
       )}>
-      <div className="relative overflow-hidden">
-        <div aria-hidden {...artProps(drop)} className={clsx("art absolute! inset-0", status.state === "ended" && ENDED_ART)} />
-        <span className="absolute left-3 top-3 z-[2] rounded-[6px] bg-ink px-2 py-[3px] font-display text-[0.9375rem] uppercase leading-[18px] tracking-[0.03em] text-paper">{label}</span>
+      {/* COMMON "Layout integrity": the art and the ENDED ribbon are decoration layers; the type
+          label, the stamp and the slot are in the column's flow (top row, bottom block), so they
+          can never sit on each other. Next to the ribbon the label wraps short of its band. */}
+      <div className="relative isolate flex min-h-0 flex-col justify-between gap-3 overflow-hidden p-3">
+        <div aria-hidden {...artProps(drop)} className={clsx("art absolute! inset-0 -z-10", status.state === "ended" && ENDED_ART)} />
         {status.state === "ended" ? <EndedRibbon className="right-[-46px]! top-[18px]!" /> : null}
-        {status.state === "made_real" ? (
-          <span className="absolute right-2.5 top-2.5 z-[3] flex h-[76px] w-[76px] items-center justify-center rounded-pill bg-paper"><Stamp size={66} /></span>
-        ) : null}
+        <div className="flex items-start justify-between gap-2">
+          <span className={clsx("min-w-0 rounded-[6px] bg-ink px-2 py-[3px] font-display text-[0.9375rem] uppercase leading-[18px] tracking-[0.03em] text-paper", status.state === "ended" && "max-w-[104px]")}>{label}</span>
+          {status.state === "made_real" ? (
+            <span className="-mr-0.5 -mt-0.5 flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-pill bg-paper"><Stamp size={66} /></span>
+          ) : null}
+        </div>
         {slot ? (
-          <div className={clsx("absolute inset-x-3 bottom-3 z-[2] rounded-[12px] bg-art-chip px-2.5 py-2 text-cream", slot.won ? "border-[1.5px] border-cream" : "border-[1.5px] border-dashed border-cream")}>
+          <div className={clsx("rounded-[12px] bg-art-chip px-2.5 py-2 text-cream", slot.won ? "border-[1.5px] border-cream" : "border-[1.5px] border-dashed border-cream")}>
             <span className="block text-micro uppercase opacity-85">{slot.label}</span>
             <span className="block break-words font-display text-[1.3125rem] uppercase leading-[1.3125rem] [text-wrap:balance]">{slot.text}</span>
           </div>

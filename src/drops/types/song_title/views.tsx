@@ -8,7 +8,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { playLoop, stopKaraoke, useKaraoke } from "@/drops/types/shared/beat";
 import { isDemoConcept, mediaUrl, proofText } from "@/drops/types/shared/credits";
 import { hash } from "@/drops/types/shared/text";
-import { CreditList, PlayButton } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel, PlayButton } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import type { Drop } from "@/lib/types";
 import { CoverArt, coverVars } from "./cover";
@@ -31,7 +31,7 @@ export function useSongPlayer(drop: Drop<SongConfig>, title: string) {
   return { playing, toggle, progress: playing ? k.progress : 0 };
 }
 
-export function Preview({ drop, payload, author }: EntryViewProps<SongConfig, SongEntry>) {
+export function Preview({ drop, payload, author, stamped }: EntryViewProps<SongConfig, SongEntry>) {
   const title = payload.title.trim();
   const artist = drop.config.artist;
   const k = useKaraoke();
@@ -49,7 +49,9 @@ export function Preview({ drop, payload, author }: EntryViewProps<SongConfig, So
           <CoverArt cover={payload.cover} title={title} artist={artist} className="h-full w-full" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-end gap-1.5 px-1 [text-shadow:0_1px_10px_var(--paper)]">
-          <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 [text-shadow:none] [@container(orientation:landscape)]:static [@container(orientation:landscape)]:mb-auto [@container(orientation:landscape)]:flex-wrap [@container(orientation:landscape)]:justify-start">
+          <div className={clsx("absolute inset-x-3 top-3 flex items-start gap-2 [text-shadow:none] [@container(orientation:landscape)]:static [@container(orientation:landscape)]:mb-auto [@container(orientation:landscape)]:flex-wrap [@container(orientation:landscape)]:justify-start",
+            // Stamped: both chips on the left, clear of the host's MADE REAL stamp on the top-right corner.
+            stamped ? "flex-wrap justify-start" : "justify-between")}>
             <span className="rounded-pill bg-art-chip px-2.5 py-1 text-micro uppercase text-cream">{playing ? "Now playing" : "Fan title"}</span>
             {demo ? <span className="rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span> : null}
           </div>
@@ -90,7 +92,8 @@ export function Full(props: EntryViewProps<SongConfig, SongEntry>) {
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
         <Preview {...props} />
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <FullPanel>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <PlayButton playing={playing} onClick={toggle} label={audio ? "Play the track" : "Play it on a beat"} testId="song-play" />
         {drop.config.official_link ? (
           <a href={drop.config.official_link} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-1.5 text-chip underline">
@@ -100,7 +103,8 @@ export function Full(props: EntryViewProps<SongConfig, SongEntry>) {
         <span className="w-full text-caption text-ink-2">
           {audio ? `Official audio: „${audio.title}”${audio.artist ? ` by ${audio.artist}` : ""}.` : "Our own beat, made in your browser. No track is claimed."}
         </span>
-      </div>
+        </div>
+      </FullPanel>
     </div>
   );
 }

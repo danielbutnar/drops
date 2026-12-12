@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { useMyLikes, useToggleLike } from "@/lib/api/social";
+import { useSession } from "@/lib/auth/session";
 import type { LikeTarget } from "@/lib/types";
 
 /**
@@ -12,9 +13,10 @@ import type { LikeTarget } from "@/lib/types";
  * the server's count replaces the guess. `like()` never un-likes (double-tap); `toggle()` does
  * (the heart). Signed out, the mutation asks for an account first (ensureAccount).
  */
-export type LikeState = { liked: boolean; count: number; pending: boolean; toggle: () => void; like: () => void };
+export type LikeState = { liked: boolean; count: number; pending: boolean; signedIn: boolean; toggle: () => void; like: () => void };
 
 export function useLikeState(kind: LikeTarget, targetId: string, count: number): LikeState {
+  const { userId } = useSession();
   const likes = useMyLikes(kind);
   const mutation = useToggleLike(kind);
   const { toastError } = useToast();
@@ -25,7 +27,9 @@ export function useLikeState(kind: LikeTarget, targetId: string, count: number):
   const toggle = () => {
     if (mutation.isPending) return;
     const before = { liked, count: shown };
-    setOverride({ liked: !liked, count: Math.max(shown + (liked ? -1 : 1), 0) });
+    // Signed out, nothing changes until the like has happened (DESKTOP_AUDIT #12): the mutation
+    // opens the join sheet, and the heart fills only once the server has counted it.
+    if (userId !== null) setOverride({ liked: !liked, count: Math.max(shown + (liked ? -1 : 1), 0) });
     mutation.mutate(targetId, {
       onSuccess: (result) => setOverride({ liked: result.liked, count: result.likes_count }),
       onError: (error) => { setOverride(before); toastError(error); },
@@ -34,7 +38,7 @@ export function useLikeState(kind: LikeTarget, targetId: string, count: number):
   const like = () => {
     if (!liked) toggle();
   };
-  return { liked, count: shown, pending: mutation.isPending, toggle, like };
+  return { liked, count: shown, pending: mutation.isPending, signedIn: userId !== null, toggle, like };
 }
 
 const DOUBLE_MS = 300;

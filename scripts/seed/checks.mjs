@@ -52,7 +52,14 @@ export async function runChecks(sql, ctx) {
       where v.created_at < e.created_at
          or (d.closes_at is not null and v.created_at > d.closes_at)
          or v.created_at > now()`;
-    add("x03", "no vote before its entry or after close/now", bad === 0, `${bad} violations`);
+    const where = bad ? (await sql`select d.title, count(*)::int as n,
+        count(*) filter (where v.created_at < e.created_at)::int as before_entry,
+        count(*) filter (where v.created_at > d.closes_at)::int as after_close,
+        count(*) filter (where v.created_at > now())::int as future
+      from ${seedVotes} v join public.entries e on e.id = v.entry_id join public.drops d on d.id = v.drop_id
+      where v.created_at < e.created_at or (d.closes_at is not null and v.created_at > d.closes_at) or v.created_at > now()
+      group by 1 order by 2 desc limit 4`).map((r) => `${r.title} ${r.n} (before entry ${r.before_entry}, after close ${r.after_close}, future ${r.future})`).join("; ") : "";
+    add("x03", "no vote before its entry or after close/now", bad === 0, `${bad} violations${where ? `: ${where}` : ""}`);
   }
 
   // x04 artist_pick finalists = top 3 by votes (as a set)
@@ -182,9 +189,9 @@ export async function runChecks(sql, ctx) {
     const buc = new Map();
     for (const r of rows.filter((x) => x.city === "Bucharest")) buc.set(r.artist, (buc.get(r.artist) ?? 0) + r.n);
     const bucTop = [...buc.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    const kosma = pct(sum((r) => r.city === "Constanța" && r.artist === "KOSMA"), sum((r) => r.city === "Constanța"));
-    add("x12", "I6: Ceață ≥ 33% in Cluj+Timișoara; ZETA 21 #1 in Bucharest; KOSMA ≥ 40% in Constanța",
-      ceata >= 33 && bucTop === "ZETA 21" && kosma >= 40, `Ceață ${f1(ceata)}, Bucharest #1 ${bucTop}, KOSMA ${f1(kosma)}`);
+    const kosma = pct(sum((r) => r.city === "Constanța" && r.artist === "ZORMAR"), sum((r) => r.city === "Constanța"));
+    add("x12", "I6: Ceață ≥ 33% in Cluj+Timișoara; ZETA 21 #1 in Bucharest; ZORMAR ≥ 40% in Constanța",
+      ceata >= 33 && bucTop === "ZETA 21" && kosma >= 40, `Ceață ${f1(ceata)}, Bucharest #1 ${bucTop}, ZORMAR ${f1(kosma)}`);
   } else skip("x12", "I6", "drop_bp_sunday_close not loaded");
 
   // x13 I7: open at the moment
@@ -195,8 +202,8 @@ export async function runChecks(sql, ctx) {
       count(*)::int as total from ${seedVotes} v join public.drops d on d.id = v.drop_id where d.id = ${D("drop_kosma_title")}`;
     const a = pct(c.early, c.total);
     const b = pct(k.early, k.total);
-    add("x13", "I7: Cometa 38–44% in the first 2 h; KOSMA ≤ 7% in the first 24 h", a >= 38 && a <= 44 && b <= 7,
-      `Cometa ${f1(a)}, KOSMA ${f1(b)}`);
+    add("x13", "I7: Cometa 38–44% in the first 2 h; ZORMAR ≤ 7% in the first 24 h", a >= 38 && a <= 44 && b <= 7,
+      `Cometa ${f1(a)}, ZORMAR ${f1(b)}`);
   } else skip("x13", "I7", "cometa/kosma not loaded");
 
   // x14 I8: the tee chain abroad vs at home
@@ -260,6 +267,37 @@ export async function runChecks(sql, ctx) {
   {
     const [r] = await sql`select count(*)::int as n from public.drops where id::text like ${like} and is_live_real`;
     add("x19", "every seeded Drop shows Demo data (is_live_real = false)", r.n === 0, `${r.n} marked live-real`);
+  }
+
+  // x20 PRODUCT_MODEL §3.6: every demo-concept Drop is OPEN for the event (live, most votes wins, no
+  //     winner, no proof, closes after 14 Dec 12:00 Bucharest)
+  {
+    const rows = await sql`select d.title, d.status, d.rules->>'decision' as decision, d.closes_at from public.drops d
+      join public.profiles p on p.id = d.owner_id
+      where d.id::text like ${like} and p.demo_note is not null
+        and (d.status <> 'live' or coalesce(d.rules->>'decision', '') <> 'crowd' or d.winner_entry_id is not null
+             or d.made_real is not null or d.closes_at is null or d.closes_at <= '2026-12-14T10:00:00Z'::timestamptz)`;
+    add("x20", "§3.6 every demo-concept Drop is OPEN, most votes wins, closes after 14 Dec 12:00", rows.length === 0,
+      rows.length ? rows.map((r) => `${r.title} (${r.status}, ${r.decision})`).join("; ") : "ok");
+  }
+
+  // x21 §6.7 / row 8: no disclaimer in a seeded title, brief or reward label ("demo concept" is the tag's)
+  {
+    const rows = await sql`select title from public.drops d where d.id::text like ${like}
+      and (d.title ~* 'demo concept' or d.brief ~* 'demo concept' or exists (
+        select 1 from jsonb_array_elements(case when jsonb_typeof(d.rules->'rewards') = 'array' then d.rules->'rewards' else '[]'::jsonb end) r
+        where r->>'label' ~* 'demo concept|royalt|%'))`;
+    add("x21", "no 'demo concept' in seeded titles or briefs; no disclaimer, royalty or % in a reward label (§0.10)", rows.length === 0,
+      rows.length ? rows.map((r) => r.title).join("; ") : "ok");
+  }
+
+  // x22 §6.7: no seeded account has the verified tick except @drops; demo notes say "with the organisers' permission"
+  {
+    const ticks = await sql`select handle from public.profiles where id::text like ${like} and verified and handle <> 'drops'`;
+    const notes = await sql`select handle from public.profiles where id::text like ${like} and demo_note is not null
+      and demo_note not like '%with the organisers'' permission%'`;
+    add("x22", "only @drops is verified; every demo note says 'with the organisers' permission'", ticks.length === 0 && notes.length === 0,
+      `ticks: ${ticks.map((r) => r.handle).join(", ") || "none"}; notes without permission: ${notes.map((r) => r.handle).join(", ") || "none"}`);
   }
 
   return out;

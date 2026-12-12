@@ -64,6 +64,11 @@ export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
  * Shares a link with the real share sheet (Web Share API); falls back to copying it. Entry and
  * moment shares are logged in `shares` and the link carries the ref code (?ref=) for attribution.
  */
+/** A phone or tablet: a coarse pointer and no hover (a touch laptop with a mouse is a laptop). */
+export function isTouchDevice(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse) and (hover: none)").matches === true;
+}
+
 export async function shareLink(input: {
   path: string;
   title: string;
@@ -73,7 +78,8 @@ export async function shareLink(input: {
   entryId?: string | null;
   kind?: "entry_clip" | "winner_clip";
 }): Promise<ShareOutcome> {
-  const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  // The OS share panel only on touch devices; a laptop copies the link (DESKTOP_AUDIT #14).
+  const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function" && isTouchDevice();
   let url = `${window.location.origin}${input.path}`;
   if (input.entryId) {
     try {

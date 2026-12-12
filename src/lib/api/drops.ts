@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { payloadTexts, precheck } from "@/ai/precheck";
+import { assertChecked, payloadTexts, precheck } from "@/ai/precheck";
 import { ensureAccount } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import type { Json } from "@/lib/database.types";
@@ -214,6 +214,10 @@ export function useVote(dropId: string) {
       return { ...(data as unknown as VoteResult), userId: account.userId, joinedAs: account.handle };
     },
     onMutate: async (input) => {
+      // Signed out, show nothing until the vote has happened (DESKTOP_AUDIT #12): the join sheet
+      // opens inside mutationFn, and the server's answer updates the tally after joining.
+      const { data: auth } = await getSupabase().auth.getSession();
+      if (!auth.session) return { previousTally: undefined, votesQueries: [] as [readonly unknown[], MyVotes | undefined][] };
       const tallyKey = qk.dropTally(dropId);
       await queryClient.cancelQueries({ queryKey: tallyKey });
       const previousTally = queryClient.getQueryData<DropTally | null>(tallyKey);
@@ -257,7 +261,7 @@ export function useCreateEntry(dropId: string) {
     mutationFn: async (input: { payload: Record<string, unknown>; caption?: string | null; parentId?: string | null; termsAccepted: boolean; aiAssisted?: boolean }): Promise<Entry> => {
       await ensureAccount();
       // AI moderation before publish: a hold makes create_entry store the entry as pending.
-      await precheck("entry", [input.caption ?? "", ...payloadTexts(input.payload)]);
+      assertChecked(await precheck("entry", [input.caption ?? "", ...payloadTexts(input.payload)]));
       const { data, error } = await getSupabase().rpc("create_entry", {
         p_drop_id: dropId,
         p_payload: input.payload as Json,

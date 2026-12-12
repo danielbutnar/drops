@@ -5,8 +5,19 @@
  * calm "held for a quick check" message. For Drop text and bios the caller decides (see
  * OpenDropScreen: a held Drop is saved as a draft).
  */
+import { AppError } from "@/lib/errors";
+
 export type PrecheckKind = "entry" | "comment" | "bio" | "drop";
-export type PrecheckResult = { verdict: "ok" | "hold" | "unchecked"; category: string | null };
+export type PrecheckResult = { verdict: "ok" | "hold" | "busy" | "unchecked"; category: string | null };
+
+/**
+ * Entries and comments never publish unchecked: "busy" (the author's AI caps) and "unchecked"
+ * (the check itself could not be reached) stop the publish with a message; the draft stays.
+ */
+export function assertChecked(check: PrecheckResult): void {
+  if (check.verdict === "busy") throw new AppError("posting_fast");
+  if (check.verdict === "unchecked") throw new AppError("check_unavailable");
+}
 
 const HEX = /^#[0-9a-f]{3,8}$/i;
 
@@ -41,8 +52,10 @@ export async function precheck(kind: PrecheckKind, texts: string[]): Promise<Pre
       body: JSON.stringify({ kind, texts: clean }),
       signal: controller.signal,
     });
+    if (response.status === 429) return { verdict: "busy", category: null };
     if (!response.ok) return { verdict: "unchecked", category: null };
     const data = (await response.json()) as { verdict?: unknown; category?: unknown };
+    if (data.verdict === "busy") return { verdict: "busy", category: null };
     return {
       verdict: data.verdict === "hold" ? "hold" : "ok",
       category: typeof data.category === "string" ? data.category : null,

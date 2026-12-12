@@ -64,6 +64,16 @@ export function Chip({ tone = "neutral", icon, children, className, testId }: { 
   );
 }
 
+/** On a card: every number on this Drop is from real people (PRODUCT_MODEL §3.5, §6.7). */
+export function RealPeopleChip({ className }: { className?: string }) {
+  return (
+    <span data-testid="real-people" className={clsx("inline-flex h-[30px] shrink-0 items-center gap-[7px] whitespace-nowrap rounded-pill bg-surface px-3 text-[0.8125rem] font-bold leading-4 text-ink shadow-[inset_0_0_0_1.5px_var(--line)]", className)}>
+      <span aria-hidden className="h-2 w-2 rounded-pill bg-seal" />
+      Real people
+    </span>
+  );
+}
+
 /** Every view says where its numbers come from (DESIGN rule 8). */
 export function SourceBadge({ live }: { live: boolean }) {
   return live ? (

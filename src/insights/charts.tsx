@@ -1,6 +1,8 @@
 "use client";
 
 import clsx from "clsx";
+import { useEffect, useState } from "react";
+import { DESKTOP, useMedia } from "@/components/shell/useMedia";
 import { formatCount } from "@/components/ui/Bits";
 import { bucketLabel } from "@/insights/format";
 
@@ -11,8 +13,21 @@ import { bucketLabel } from "@/insights/format";
 
 /** Votes over time: an area in seq tones, the peak labelled directly. */
 export function TimeCurve({ points, bucket }: { points: [string, number][]; bucket: number | null }) {
-  const W = 350;
-  const H = 132;
+  // Desktop draws the canvas at the card's real width (1 unit = 1 px) and taller, so the curve
+  // fills the card and the labels stay 12 px instead of scaling with it (DESKTOP_AUDIT row 6).
+  const wide = useMedia(DESKTOP);
+  const [figure, setFigure] = useState<HTMLElement | null>(null);
+  const [measured, setMeasured] = useState<number | null>(null);
+  useEffect(() => {
+    if (!wide || !figure) return;
+    const ro = new ResizeObserver(([e]) => setMeasured(Math.round(e.contentRect.width)));
+    ro.observe(figure);
+    return () => ro.disconnect();
+  }, [wide, figure]);
+  const desk = wide && measured !== null && measured > 0;
+  const W = desk ? measured : 350;
+  const H = desk ? Math.round(Math.min(320, Math.max(220, measured * 0.3))) : 132;
+  const label = desk ? 12 : 11;
   const top = 22;
   const bottom = 20;
   if (points.length < 2) {
@@ -28,7 +43,7 @@ export function TimeCurve({ points, bucket }: { points: [string, number][]; buck
   const anchor = px > W * 0.7 ? "end" : px < W * 0.3 ? "start" : "middle";
   const unit = (bucket ?? 86_400) < 3600 * 2 ? "hour" : (bucket ?? 86_400) < 86_400 ? "6 h" : "day";
   return (
-    <figure className="flex flex-col gap-1">
+    <figure ref={setFigure} className="flex flex-col gap-1">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img"
         aria-label={`Votes over time. Peak ${points[peakIndex][1]} votes per ${unit} on ${bucketLabel(points[peakIndex][0], bucket)}.`}>
         {[0.25, 0.5, 0.75].map((f) => (
@@ -38,11 +53,11 @@ export function TimeCurve({ points, bucket }: { points: [string, number][]; buck
         <path d={area} fill="var(--seq-2)" />
         <path d={line} fill="none" stroke="var(--seq-6)" strokeWidth={1.75} strokeLinejoin="round" />
         <circle cx={px} cy={y(points[peakIndex][1])} r={3.5} fill="var(--seq-6)" />
-        <text x={px} y={y(points[peakIndex][1]) - 8} textAnchor={anchor} fill="var(--ink)" fontSize={12} fontWeight={600} fontFamily="var(--font-inter)">
+        <text x={px} y={y(points[peakIndex][1]) - 8} textAnchor={anchor} fill="var(--ink)" fontSize={label + 1} fontWeight={600} fontFamily="var(--font-inter)">
           {`Peak ${formatCount(points[peakIndex][1])} / ${unit}`}
         </text>
-        <text x={0} y={H - 4} fill="var(--ink-2)" fontSize={11} fontFamily="var(--font-inter)">{bucketLabel(points[0][0], bucket)}</text>
-        <text x={W} y={H - 4} textAnchor="end" fill="var(--ink-2)" fontSize={11} fontFamily="var(--font-inter)">{bucketLabel(points[points.length - 1][0], bucket)}</text>
+        <text x={0} y={H - 4} fill="var(--ink-2)" fontSize={label} fontFamily="var(--font-inter)">{bucketLabel(points[0][0], bucket)}</text>
+        <text x={W} y={H - 4} textAnchor="end" fill="var(--ink-2)" fontSize={label} fontFamily="var(--font-inter)">{bucketLabel(points[points.length - 1][0], bucket)}</text>
       </svg>
       <figcaption className="text-caption text-ink-2">Votes per {unit}, Bucharest time.</figcaption>
     </figure>

@@ -234,7 +234,7 @@ const formatInt = (n: number) => new Intl.NumberFormat("en-US").format(n);
 
 const KIND_LABEL: Record<ProfileKind, string> = {
   fan: "Fan", artist: "Artist", festival: "Festival", venue: "Venue", label: "Label", brand: "Brand",
-  film: "Film", creator: "Creator", club: "Club", studio: "Studio", streamer: "Streamer", comedian: "Comedian",
+  film: "Film", creator: "Creator", club: "Club", studio: "Studio", streamer: "Streamer", comedian: "Comedian", actor: "Actor",
 };
 
 /** The kind badge's words. Unknown kinds read as "Fan" (one kind of account; everyone can take part). */
