@@ -19,7 +19,9 @@ export function useDropState(dropId: string, options: { intervalMs?: number } = 
     staleTime: 0,
     retry: 0,
     queryFn: async (): Promise<DropState | null> => {
-      const response = await fetch(`/api/drops/${dropId}/state`, { headers: { Accept: "application/json" } });
+      // no-cache: the browser would otherwise answer from its own stale-while-revalidate copy and
+      // show a change (final, close, made real) up to 2 s late; the CDN still absorbs the room.
+      const response = await fetch(`/api/drops/${dropId}/state`, { headers: { Accept: "application/json" }, cache: "no-cache" });
       if (response.status === 404) return null;
       if (!response.ok) throw new Error("state_unavailable");
       return (await response.json()) as DropState;
