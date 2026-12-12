@@ -101,6 +101,9 @@ export function LoginScreen() {
         <p className="mt-auto pt-10 text-center text-body text-ink-2">
           New here? <Link href={`/signup?next=${encodeURIComponent(next)}${emailParam}`} className={linkClass} data-testid="signup-open">Sign up</Link>
         </p>
+        <p className="mt-3 text-center text-label text-ink-2">
+          Artist or brand? <Link href="/signup?as=brand" className={linkClass} data-testid="for-artists">Open Drops for your fans</Link>
+        </p>
       </form>
     </AuthPage>
   );

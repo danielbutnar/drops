@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, Plus } from "lucide-react";
+import { Check, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import { ScreenSkeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { useToggleFollow } from "@/lib/api/social";
 import { safeNext } from "@/lib/auth/next";
+import { countryFromLocale, countryList } from "@/lib/countries";
 import { useSession } from "@/lib/auth/session";
 import { friendlyError } from "@/lib/errors";
 import { qk } from "@/lib/query/keys";
@@ -73,13 +74,19 @@ function WelcomeSignedOut({ next }: { next: string }) {
       <span className="font-display text-title">Drops</span>
       <div className="flex flex-1 flex-col justify-center gap-4 py-10">
         <h1 className="font-display text-display [text-wrap:balance]">Make it real with the artists you love</h1>
-        <p className="text-body text-ink-2">The artist asks. Fans create and remix. Everyone votes. The winner becomes real, with every author in the credits.</p>
+        {/* PRODUCT_MODEL §1, the one sentence. */}
+        <p className="text-body text-ink-2">Artists and brands post a challenge, a Drop. Fans answer it with a line, a title, a design or a video. Everyone votes. The winner is made real, and everyone who helped is credited.</p>
       </div>
       <div className="flex flex-col gap-3">
         <LinkButton href={`/signup${q}`} block data-testid="signup-open">Sign up</LinkButton>
         <LinkButton href={`/login${q}`} block variant="secondary" data-testid="welcome-login">Log in</LinkButton>
         <Link href={next} className="flex h-12 items-center justify-center text-label text-ink-2 underline decoration-line-2 underline-offset-4">Look around first</Link>
       </div>
+      <Link href="/signup?as=brand" data-testid="for-artists"
+        className="mt-4 flex min-h-14 items-center justify-between gap-3 rounded-field bg-surface px-4 py-3 shadow-[inset_0_0_0_1px_var(--line)]">
+        <span><span className="block text-label">For artists &amp; brands</span><span className="block text-caption text-ink-2">Open a Drop: ask your fans, they create, the winner is made real.</span></span>
+        <ChevronRight size={18} className="shrink-0 text-ink-3" aria-hidden />
+      </Link>
       <LegalLine className="mt-4 text-center" />
     </div>
   );
@@ -104,6 +111,10 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
   const [picked, setPicked] = useState<string[]>([]);
   const [city, setCity] = useState("");
   const [consent, setConsent] = useState(false);
+  // N-22: an optional country (the taste map needs a code, the city is free text); default from
+  // the browser's language. Saved only with the consent tick.
+  const [country, setCountry] = useState<string>(() => countryFromLocale(typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language]) ?? "");
+  const [countries] = useState(() => countryList(typeof navigator === "undefined" ? undefined : navigator.language));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const step: Step = STEPS[index];
@@ -111,10 +122,11 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
 
   // Interests are saved without the RPC's auto-follow (desktop audit #26): people choose whom
   // to follow in the next step, starting from none.
-  const onboard = async (opts: { city: string | null; consent: boolean }) => {
+  const onboard = async (opts: { city: string | null; consent: boolean; country?: string | null }) => {
     const supabase = getSupabase();
     const { error: rpcError } = await supabase.rpc("complete_onboarding", {
       p_interests: [], p_city: opts.city, p_consent_insights: opts.consent,
+      p_country_code: opts.consent && opts.country ? opts.country : undefined,
     });
     if (rpcError) throw rpcError;
     if (picked.length > 0) {
@@ -135,7 +147,7 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
     }
   };
 
-  const finish = (opts: { city: string | null; consent: boolean }) => run(async () => {
+  const finish = (opts: { city: string | null; consent: boolean; country?: string | null }) => run(async () => {
     await onboard(opts);
     await queryClient.invalidateQueries({ queryKey: qk.me(userId) });
     void queryClient.invalidateQueries({ queryKey: ["feed"] });
@@ -187,7 +199,7 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
     } else if (step === "follow") {
       setIndex(3);
     } else {
-      void finish({ city: city.trim() === "" ? null : city.trim(), consent });
+      void finish({ city: city.trim() === "" ? null : city.trim(), consent, country: country || null });
     }
   };
 
@@ -288,11 +300,18 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
               <input value={city} maxLength={80} autoComplete="address-level2" onChange={(e) => setCity(e.target.value)} data-testid="onboarding-city" className={inputClass} />
               <span className="text-caption text-ink-2">Never your address, and never shown on your profile.</span>
             </label>
+            <label className="flex flex-col gap-2">
+              <span className="text-label text-ink-2">Your country</span>
+              <select value={country} onChange={(e) => setCountry(e.target.value)} data-testid="onboarding-country" className={clsx(inputClass, "appearance-none")}>
+                <option value="">Prefer not to say</option>
+                {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              </select>
+            </label>
             <label className="flex min-h-14 cursor-pointer items-start gap-4 rounded-field bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="consent-insights" className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer accent-[var(--volt)]" />
               <span className="text-label">
-                Count me in anonymous insights
-                <span className="mt-1 block text-caption font-normal text-ink-2">Artists see totals by city and taste, never you. Off unless you tick it; change it any time. <Link href="/privacy" target="_blank" className={linkClass}>Privacy</Link></span>
+                Share my country in anonymous Drop stats
+                <span className="mt-1 block text-caption font-normal text-ink-2">Artists see totals by country, city and taste, never you. Off unless you tick it; change it any time in Settings. <Link href="/privacy" target="_blank" className={linkClass}>Privacy</Link></span>
               </span>
             </label>
           </div>

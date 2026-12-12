@@ -353,9 +353,13 @@ export function ProfileScreen({ handle }: { handle: string }) {
         <div className="flex flex-wrap gap-2">
           {isSelf ? (
             <>
-              {/* Instagram: two buttons. Insights, Open a Drop and Log out live in /settings. */}
+              {/* Instagram: Edit and Share. Artists and brands get Open a Drop as a third, quiet action
+                  (PRODUCT_MODEL §5: never only in Settings). Log out and Insights live in /settings. */}
               <Button variant="secondary" size="sm" onClick={() => setEditing(true)} data-testid="edit-profile-open" className="flex-1">Edit profile</Button>
               <Button variant="secondary" size="sm" onClick={() => void onShare()} data-testid="share-profile" className="flex-1">Share profile</Button>
+              {profile.kind !== "fan" ? (
+                <LinkButton href="/open" variant="tertiary" size="sm" data-testid="profile-open-drop" className="w-full">Open a Drop</LinkButton>
+              ) : null}
               <AccountFooter profileId={profile.id} className="w-full pt-1" />
             </>
           ) : blocked ? null : (
