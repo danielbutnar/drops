@@ -19,7 +19,7 @@ import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor, ProfileLite } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
-export type OpenComments = (target: { kind: "entry" | "drop"; id: string; title: string }) => void;
+export type OpenComments = (target: { kind: "entry" | "drop"; id: string; title: string; ownerId?: string | null; authorId?: string | null }) => void;
 
 const NOUNS: Record<string, string> = {
   line: "line", song_title: "title", lineup: "pick", choice: "pick", design: "design", merch: "design", video_moment: "scene",
@@ -244,7 +244,7 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
       rail={(
         <Rail>
           <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} state={like} />
-          <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title })} />
+          <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title, ownerId: drop.owner_id })} />
           <LeaderboardDisc drop={drop} />
           <ShareDisc path={`/d/${drop.id}`} title={drop.title} text={`${drop.title} · on Drops`} dropId={drop.id} />
         </Rail>
@@ -304,7 +304,7 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
       rail={(
         <Rail>
           <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} state={like} />
-          <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title })} />
+          <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title, ownerId: drop.owner_id })} />
           <ShareDisc path={lead ? `/e/${lead.id}` : `/d/${drop.id}`} title={heading} text={`${heading} · made real on Drops`} dropId={drop.id} entryId={lead?.id ?? null} kind="winner_clip" />
         </Rail>
       )}>
@@ -350,7 +350,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       rail={(
         <Rail>
           <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} state={like} />
-          <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text })} />
+          <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text, ownerId: drop.owner_id, authorId: entry.author_id })} />
           <RemixDisc drop={drop} entry={entry} />
           <VoteDisc drop={drop} entry={entry} />
           <ShareDisc path={`/e/${entry.id}`} title={text} text={`${text} · in "${drop.title}" on Drops`} dropId={drop.id} entryId={entry.id} />
@@ -400,7 +400,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       rail={(
         <Rail>
           <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} state={like} />
-          <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text })} />
+          <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text, ownerId: drop.owner_id, authorId: entry.author_id })} />
           <RemixDisc drop={drop} entry={entry} />
           <VoteDisc drop={drop} entry={entry} />
           <ShareDisc path={`/e/${entry.id}`} title={text} text={`${text} · a remix chain in "${drop.title}" on Drops`} dropId={drop.id} entryId={entry.id} />

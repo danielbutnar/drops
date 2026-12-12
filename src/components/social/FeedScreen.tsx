@@ -60,7 +60,7 @@ export function FeedScreen() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(52);
-  const [comments, setComments] = useState<{ kind: "entry" | "drop"; id: string; title: string } | null>(null);
+  const [comments, setComments] = useState<Parameters<OpenComments>[0] | null>(null);
 
   // The feed fills the screen between whatever sits above it (the account strip) and the nav.
   useLayoutEffect(() => {
@@ -145,7 +145,7 @@ export function FeedScreen() {
           </>
         )}
       </div>
-      {comments ? <CommentsSheet kind={comments.kind} targetId={comments.id} title={comments.title} onClose={closeComments} /> : null}
+      {comments ? <CommentsSheet kind={comments.kind} targetId={comments.id} title={comments.title} ownerId={comments.ownerId} authorId={comments.authorId} onClose={closeComments} /> : null}
     </div>
   );
 }

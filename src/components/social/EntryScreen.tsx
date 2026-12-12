@@ -293,7 +293,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
 
       <section id="comments" aria-label="Comments" className="flex flex-col gap-3 px-gutter">
         <h2 className="font-serif text-title">Comments <span className="nums text-ink-2">{entry.comments_count > 0 ? formatCount(entry.comments_count) : ""}</span></h2>
-        <Comments kind="entry" targetId={entry.id} />
+        <Comments kind="entry" targetId={entry.id} ownerId={drop.owner_id} authorId={entry.author_id} />
       </section>
     </article>
   );
