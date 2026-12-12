@@ -15,7 +15,7 @@ import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { entryText } from "@/drops/registry";
 import { useIsParticipant } from "@/lib/api/drops";
-import { useRoomVote, useRoomVotes, type RoomPhase } from "@/lib/api/roomVote";
+import { keepWanted, useKeepRoomVote, useRoomVote, useRoomVotes, type RoomPhase } from "@/lib/api/roomVote";
 import { rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import { qk } from "@/lib/query/keys";
@@ -54,6 +54,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   const inFinal = status === "finalists" && state?.phase === "final";
   const roomVotes = useRoomVotes(dropId);
   const vote = useRoomVote(dropId);
+  const keep = useKeepRoomVote(dropId);
   const participant = useIsParticipant(dropId, status === "made_real" && !!userId);
 
   useEffect(() => {
@@ -65,6 +66,15 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   const trackCredit = state?.track ? [state.track.title, state.track.artist].filter(Boolean).join(" · ") : null;
   const demoConcept = state?.demo_concept === true;
   const mine = roomVotes.data ?? { open: null, final: null };
+  const hasRoomVote = mine.open !== null || mine.final !== null;
+
+  // "Keep it on your profile" was tapped, then the sign-up reloaded the page: finish the claim now.
+  const keepNow = keep.mutate;
+  const keepBusy = keep.isPending || keep.isSuccess || keep.isError;
+  useEffect(() => {
+    if (!userId || !hasRoomVote || mine.kept || keepBusy || !keepWanted(dropId)) return;
+    keepNow();
+  }, [userId, hasRoomVote, mine.kept, keepBusy, dropId, keepNow]);
 
   // The made-real moment reached this phone: record it so the stage can count "N phones got it".
   const isParticipant = participant.data === true || mine.open !== null || mine.final !== null;
@@ -117,7 +127,8 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
 
   const row = (entry: { id: string; text: string; handle: string; votes: number | null; mineEntry: boolean }, phase: RoomPhase) => {
     const pressed = mine[phase] === entry.id;
-    const disabled = vote.isPending || entry.mineEntry || (mine[phase] !== null && !pressed);
+    // A vote still in flight from the open round never blocks the final.
+    const disabled = (vote.isPending && vote.variables?.phase === phase) || entry.mineEntry || (mine[phase] !== null && !pressed);
     return (
       <li key={entry.id} data-testid="live-entry" data-entry-id={entry.id}>
         <button type="button" data-testid={phase === "final" ? "final-vote" : "vote-button"} aria-pressed={pressed} disabled={disabled} onClick={() => cast(entry.id, phase)}
@@ -136,9 +147,12 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   };
 
   return (
-    <div className="flex min-h-dvh flex-col" data-testid="live-page" data-status={status} data-phase={state.phase} data-type={state.type}>
+    // Phone: one column. Laptop (lg): the Drop and its total stay on the left, the ballot on the
+    // right (two columns of rows from xl), the footer right under it (desktop audit #16).
+    <div className="flex min-h-dvh flex-col lg:grid lg:min-h-0 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-8" data-testid="live-page" data-status={status} data-phase={state.phase} data-type={state.type}>
+      <div className="lg:sticky lg:top-8 lg:flex lg:flex-col lg:gap-4">
       {/* One flat type-gradient band: no grain, no images, no blur (DESIGN §8 /live). */}
-      <header className="relative bg-[linear-gradient(160deg,var(--art-a),var(--art-b))] text-cream">
+      <header className="relative bg-[linear-gradient(160deg,var(--art-a),var(--art-b))] text-cream lg:overflow-hidden lg:rounded-card">
         <div className="flex min-h-[120px] flex-col justify-between gap-3 px-gutter pb-3 pt-3 scrim-b">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1 font-serif text-heading"><Droplet size={20} strokeWidth={1.75} className="fill-current" aria-hidden />Drops</span>
@@ -162,12 +176,13 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col gap-4 px-gutter pb-8 pt-4">
-
-        <p className="flex items-baseline gap-2">
+        <p className="flex items-baseline gap-2 px-gutter pt-4 lg:px-0 lg:pt-0">
           <span key={total} data-testid="live-total" className="nums animate-tick font-serif text-kpi">{formatCount(total)}</span>
           <span className="text-body text-ink-2">{inFinal ? "final votes · split hidden until close" : total === 1 ? "vote" : "votes"} &middot; {formatCount(state.participants_count)} in</span>
         </p>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-4 px-gutter pb-8 pt-4 lg:px-0 lg:pt-0">
 
         {celebrating ? (
           <section data-testid="celebration" className="relative flex flex-col items-center gap-3 overflow-hidden rounded-card bg-paper px-2 py-6 text-center">
@@ -234,14 +249,25 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
             {ballot.length === 0 ? (
               <EmptyState title="No entries yet. Be the first." action={<LinkButton href={`/d/${dropId}`} variant="secondary" size="sm">Enter the Drop</LinkButton>} />
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-2 xl:grid xl:grid-cols-2">
                 {ballot.map((e) => row({ id: e.id, text: entryText(state.type, e.payload), handle: e.author_handle, votes: e.votes_count, mineEntry: !!profile && profile.handle === e.author_handle }, "open"))}
               </ul>
             )}
           </section>
         )}
 
-        <footer className="mt-auto flex flex-col items-center gap-2 pt-4 text-center">
+        {hasRoomVote ? (
+          mine.kept || keep.isSuccess ? (
+            <p data-testid="room-kept" className="text-center text-caption text-ink-2">Kept on your profile.</p>
+          ) : (
+            <div className="flex flex-col items-center gap-1">
+              <Button block variant="secondary" data-testid="room-keep" loading={keep.isPending} onClick={() => keep.mutate(undefined, { onError: (e) => toastError(e) })}>Keep it on your profile</Button>
+              <p className="text-caption text-ink-2">Your vote and the result, on your Drops profile.</p>
+            </div>
+          )
+        ) : null}
+
+        <footer className="mt-auto flex flex-col items-center gap-2 pt-4 text-center lg:mt-0">
           {inOpen ? <Link href={`/d/${dropId}`} className="flex h-11 items-center text-chip underline">Write your own entry</Link> : null}
           <p className="text-caption text-ink-2">Numbers refresh every second or two.</p>
         </footer>

@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/live/[id]">): Pro
  */
 export default function LivePage({ params }: PageProps<"/live/[id]">) {
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-app bg-paper">
+    <div className="mx-auto min-h-dvh w-full max-w-app bg-paper lg:max-w-[1080px] lg:px-8 lg:py-8">
       <Suspense fallback={<ScreenSkeleton />}>
         <LiveWithState params={params} />
       </Suspense>

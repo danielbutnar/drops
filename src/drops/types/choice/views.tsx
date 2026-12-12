@@ -1,15 +1,16 @@
 "use client";
 
 /** How a `choice` call looks: the club's big screen at the moment, and the "played" card once real. */
+import clsx from "clsx";
 import { Stamp } from "@/components/ui/Stamp";
 import { DemoTag, FitOrHide, PosterWord, StageLayer } from "@/drops/types/line/views";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
 import { hash } from "@/drops/types/shared/text";
-import { CreditList } from "@/drops/types/shared/ui";
+import { CreditList, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import { calledLabel, momentClock, splitOption, type ChoiceConfig, type ChoiceEntry } from "./model";
 
-export function Preview({ drop, payload, author }: EntryViewProps<ChoiceConfig, ChoiceEntry>) {
+export function Preview({ drop, payload, author, stamped }: EntryViewProps<ChoiceConfig, ChoiceEntry>) {
   const config = drop.config;
   const clock = momentClock(config.moment);
   const { act, song } = splitOption(payload.option_label.trim() || "Your call");
@@ -18,7 +19,7 @@ export function Preview({ drop, payload, author }: EntryViewProps<ChoiceConfig, 
     <div data-type="choice" className="art @container h-full min-h-40 w-full rounded-[inherit]">
       <StageLayer seed={hash(drop.id)} />
       <div className="relative flex h-full flex-col">
-        <div className="flex items-start justify-between gap-2 px-3 pt-3 @max-[220px]:hidden">
+        <div className={clsx("flex items-start gap-2 px-3 pt-3 @max-[220px]:hidden", stamped ? `justify-start ${STAMP_ZONE}` : "justify-between")}>
           <span className="truncate rounded-tag bg-ink px-2 py-1 font-display text-[0.8125rem] uppercase leading-4 tracking-[0.04em] text-paper">{config.event ? config.event.replace(/\s*\(.*\)\s*/g, "") : "The call"}</span>
           {demo ? <DemoTag /> : null}
         </div>
