@@ -87,6 +87,13 @@ Ratios are computed with the WCAG formula from the hex values (`#0E0E13` used as
 - **Text on art** is `cream` and sits on one of two things only: the bottom scrim (`scrim-b`, text inside its lower 45% where it is >= 80% ink-0, 11:1 worst case over white) or an `art-chip` / `glass` pill. Never bare on the gradient. Big Shoulders poster words inside art are decoration and must repeat as real text elsewhere on the card.
 - Generated with CSS/SVG only: no web images, no partner logos or photos.
 
+### Avatars (every account has a picture, PRODUCT_MODEL §2)
+
+`<Avatar>` (`src/components/ui/Bits.tsx`, art in `src/components/ui/avatarArt.ts`) picks, in order:
+1. **Photo**: `profiles.avatar.photo` = `"<user id>/<file>.webp"` in the public `avatars` bucket (≤ 1 MB, square, AI-checked before it is stored).
+2. **Designed mark** for organisers (`avatar.mark = true`, or a non-fan `kind` prop) with an `avatar.palette`: initials in Big Shoulders 900 on palette[0], palette[1] glow, a palette[2] ring.
+3. **Illustrated face** for everyone else, from `avatar.seed`: DiceBear **Lorelei** (design by Lisa Wischofsky, **CC0 1.0**; code by Florian Körner, **MIT**), generated locally (`@dicebear/core` + `@dicebear/lorelei` 9.4.3), black line art on a light two-stop disc from the seed's hue. No network call, no bare initial.
+
 ## 4. Fonts (Google Fonts, OFL, via `next/font/google`)
 
 | Role | Family | Weights | Where |

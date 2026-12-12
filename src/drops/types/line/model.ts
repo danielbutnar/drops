@@ -32,7 +32,7 @@ export const configSchema = z.object({
   /** Who wrote the surrounding lines (demo concepts: our text, not the artist's lyrics). */
   concept_note: z.string().trim().max(300).nullish().catch(null),
   bpm: z.number().int().min(50).max(200).catch(96).default(96),
-  /** The artist's official instrumental (SPEC §10): played under the karaoke instead of our beat. */
+  /** The artist's official track excerpt (SPEC §10): played under the karaoke instead of our beat. */
   audio: audioSchema.nullish().catch(null),
 
   production: text(80).default(""),
