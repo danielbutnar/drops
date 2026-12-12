@@ -26,7 +26,7 @@ export const MODERATION_CATEGORIES = [
   "hate", "sexual", "harassment", "real_person_insult", "copied_lyrics", "violence", "self_harm", "spam",
 ] as const;
 
-const PROMPT_VERSION = "mod-v2";
+const PROMPT_VERSION = "mod-v3"; // v3: credit-template placeholders are neutralised client-side; old cached holds dropped
 
 const SYSTEM = [
   "You moderate short texts that people are about to publish on Drops, a social app where fans co-create songs, titles and ideas with artists, festivals and brands. Texts are Romanian, English or both, often with slang.",

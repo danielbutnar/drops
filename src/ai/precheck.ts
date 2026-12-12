@@ -27,7 +27,10 @@ export function payloadTexts(payload: unknown, out: string[] = []): string[] {
 }
 
 export async function precheck(kind: PrecheckKind, texts: string[]): Promise<PrecheckResult> {
-  const clean = [...new Set(texts.map((t) => t.trim()).filter((t) => t !== ""))].slice(0, 12).map((t) => t.slice(0, 2_000));
+  // Credit templates carry placeholders ("Additional lyric by @handle (remixed from @parent, originally by @root)").
+  // They are ours, not user text: neutralise them so the moderator never reads them as spam.
+  const neutral = (t: string) => t.replace(/@(handle|parent|root|you|owner)\b/g, "a fan");
+  const clean = [...new Set(texts.map((t) => neutral(t).trim()).filter((t) => t !== ""))].slice(0, 12).map((t) => t.slice(0, 2_000));
   if (clean.length === 0) return { verdict: "ok", category: null };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
