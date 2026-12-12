@@ -183,7 +183,7 @@ function LeadAnswers({ slide }: { slide: Slide }) {
         <CtaButton status={status} href={`/d/${drop.id}`} testId="lead-cta" className="min-w-0 flex-1 transition-transform duration-200 hover:-translate-y-0.5" />
         {drop.entries_count > 0 ? (
           <Link href={`/d/${drop.id}#entries`}
-            className="flex h-14 shrink-0 items-center rounded-pill px-6 font-display text-[1.25rem] font-black uppercase tracking-[0.04em] shadow-[inset_0_0_0_1.5px_var(--line-2)] transition-colors duration-150 hover:bg-raised">
+            className="flex h-14 shrink-0 items-center rounded-pill px-6 font-sans text-[1.0625rem] font-semibold tracking-[-0.01em] shadow-[inset_0_0_0_1.5px_var(--line-2)] transition-colors duration-150 hover:bg-raised">
             {formatCount(drop.entries_count, { compact: true })} {drop.entries_count === 1 ? "entry" : "entries"}
           </Link>
         ) : null}

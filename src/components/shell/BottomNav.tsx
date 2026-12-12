@@ -89,7 +89,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
       </div>
       {/* PRODUCT_MODEL v2 §5: "Open a Drop" (Volt: an action you can take now) for everyone. */}
       <div className="hidden lg:block lg:py-2">
-        <Link href="/open" className={buttonClass({ variant: "secondary", block: true, className: "h-[50px]! text-[1.25rem]!" })}>Open a Drop</Link>
+        <Link href="/open" className={buttonClass({ variant: "secondary", block: true, className: "h-[50px]! text-[1.0625rem]!" })}>Open a Drop</Link>
       </div>
       {/* Mounted on desktop only, so a phone never fetches a list it cannot see. */}
       {desktop ? <NavOpenNow /> : null}
