@@ -27,7 +27,7 @@ export function DropCard({ drop }: { drop: DropWithOwner }) {
   const real = drop.status === "made_real";
   const status = real ? "Made real" : drop.status === "closed" ? "Closed" : drop.status === "finalists" ? (drop.phase === "final" ? "Final vote on now" : "Finalists") : `Live · ${timeLeft(drop.closes_at, now)}`;
   return (
-    <article data-testid="feed-card" data-kind={real ? "moment" : "drop"} data-drop-id={drop.id} data-type={drop.type} className="art on-art relative flex min-h-[380px] animate-rise flex-col justify-end rounded-card shadow-1">
+    <article data-testid="feed-card" data-kind={real ? "moment" : "drop"} data-drop-id={drop.id} data-drop-type={drop.type} data-type={drop.type} className="art on-art relative flex min-h-[380px] animate-rise flex-col justify-end rounded-card shadow-1">
       {real ? <span className="absolute right-4 top-4 flex h-[104px] w-[104px] items-center justify-center rounded-pill bg-surface"><Stamp size={96} /></span> : null}
       <div className="scrim-b flex flex-col gap-2 rounded-b-card p-4 pt-16">
         <Link href={`/u/${drop.owner.handle}`} className="flex items-center gap-2">

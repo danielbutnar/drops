@@ -63,7 +63,7 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
   const label = typeLabel(drop.type);
   const H = heading;
   return (
-    <article data-testid={testId} data-state={status.state} data-drop-id={drop.id} data-type={drop.type}
+    <article data-testid={testId} data-state={status.state} data-drop-id={drop.id} data-drop-type={drop.type} data-type={drop.type}
       className={clsx(
         "group relative grid min-h-[340px] w-full max-w-[560px] grid-cols-[220px_minmax(0,1fr)] overflow-hidden rounded-[20px] bg-surface shadow-[var(--sh-1),0_24px_60px_rgba(0,0,0,0.5)]",
         // Hover and keyboard focus lift the card (DESKTOP_DIRECTION §5); no movement under reduced motion.

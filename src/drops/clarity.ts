@@ -13,7 +13,7 @@ import type { Drop, ProfileKind } from "@/lib/types";
 
 /** The one sentence (PRODUCT_MODEL §1): /welcome, the empty feed, the pitch. */
 export const ONE_SENTENCE =
-  "Artists and brands post a challenge, a Drop. Fans answer it with a line, a title, a design or a video. Everyone votes. The winner is made real, and everyone who helped is credited.";
+  "Artists and brands post a challenge, a Drop. Fans answer it with a title, a pick, a design or a video. Everyone votes. The winner is made real, and everyone who helped is credited.";
 
 export type DropState = "draft" | "open" | "final" | "ended" | "made_real";
 /** volt = open (you can act now), heat = final vote, grey = ended (or not open yet), cream = made real. */

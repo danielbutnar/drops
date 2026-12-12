@@ -119,7 +119,7 @@ function Cards({ onDone }: { onDone: () => void }) {
   const slides: { title: string; body: string; visual: ReactNode }[] = [
     {
       title: "Artists & brands ask",
-      body: "A Drop is a challenge from someone you follow: a line, a title, a lineup, a design or a video.",
+      body: "A Drop is a challenge from someone you follow: a title, a pick, a lineup, a design, a tee or a video.",
       visual: <AskVisual />,
     },
     {
@@ -192,9 +192,9 @@ function AskVisual() {
 }
 
 const ENTRIES = [
-  { line: "Cu degetul pe geam ți-am desenat petale", who: "ioana_mrc", meta: "your line", state: "mine" },
-  { line: "Cu mâna ta pe geam desenând petale", who: "ana_botnari", meta: "286 votes", state: "cast" },
-  { line: "Cu geamurile jos, prin satele de vale", who: "mihai_sarbu", meta: "225 votes", state: "idle" },
+  { line: "O stație mai târziu", who: "ioana_mrc", meta: "your title", state: "mine" },
+  { line: "Missed You by a Minute", who: "ana_botnari", meta: "286 votes", state: "cast" },
+  { line: "Ultimul metrou", who: "mihai_sarbu", meta: "225 votes", state: "idle" },
 ] as const;
 
 /** Card 2: entries with an idle vote disc and a cast one. */

@@ -113,7 +113,7 @@ export function DropTile({ drop, now, testId = "drop-tile", className }: {
   const status = dropStatus(drop, now);
   const ref = useFit<HTMLSpanElement>(TILE_FIT, drop.title);
   return (
-    <Link href={`/d/${drop.id}`} data-testid={testId} data-kind="drop" data-state={status.state}
+    <Link href={`/d/${drop.id}`} data-testid={testId} data-kind="drop" data-drop-type={drop.type} data-state={status.state}
       className={clsx("flex flex-col overflow-hidden rounded-card bg-surface shadow-1", className)}>
       <span className="relative block h-[104px] overflow-hidden">
         <span {...artProps(drop)} className={clsx("art absolute inset-0", status.state === "ended" && ENDED_ART)} />

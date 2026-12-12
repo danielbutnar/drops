@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { winnerGets } from "@/drops/clarity";
-import { dropTypes, getDropType } from "@/drops/registry";
+import { RETIRED_TYPES, dropTypes, getDropType } from "@/drops/registry";
 import { QUALITY_BARS, QUALITY_COPY } from "@/drops/quality";
 import { DEFAULT_RULES, buildTerms, parseRules, type Decision } from "@/drops/rules";
 import type { RegisteredDropType } from "@/drops/types/types";
@@ -53,7 +53,7 @@ const kindFor = (a: Audience) => (a === "artist" ? "artist" : a === "event" ? "f
 
 /** Formats in the brief's order; a type this build lacks has no card. */
 function formats(): RegisteredDropType[] {
-  const known = FORMAT_ORDER.map((k) => getDropType(k)).filter((t): t is RegisteredDropType => Boolean(t));
+  const known = FORMAT_ORDER.filter((k) => !RETIRED_TYPES.has(k)).map((k) => getDropType(k)).filter((t): t is RegisteredDropType => Boolean(t));
   return [...known, ...dropTypes.filter((t) => !FORMAT_ORDER.includes(t.key))];
 }
 
