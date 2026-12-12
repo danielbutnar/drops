@@ -2,7 +2,8 @@
 
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState, type HTMLAttributes } from "react";
+import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
+import { useMedia } from "@/components/shell/useMedia";
 
 /**
  * A row that scrolls sideways (chips, filters, shelves), with arrows for mouse users
@@ -15,30 +16,45 @@ import { useEffect, useRef, useState, type HTMLAttributes } from "react";
  */
 export function ScrollRow({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>) {
   const ref = useRef<HTMLDivElement>(null);
+  const frame = useRef(0);
+  // Only hover-capable fine pointers ever see the arrows, so touch screens never measure at all.
+  const fine = useMedia("(hover: hover) and (pointer: fine)");
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false });
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const update = () => {
+  // Measured in the next animation frame, never inside a React commit: reading scrollWidth there
+  // forces a synchronous layout (PERF RC2: 10 of them blocked a phone for 1.2–1.9 s on /insights).
+  const measure = useCallback(() => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const el = ref.current;
+      if (!el) return;
       const overflow = el.scrollWidth > el.clientWidth + 2;
       const left = el.scrollLeft > 2;
       const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 2;
       setEdges((e) => (e.overflow === overflow && e.left === left && e.right === right ? e : { overflow, left, right }));
-    };
-    update();
-    el.addEventListener("scroll", update, { passive: true });
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    // Chips often arrive after the first paint (data loads): re-measure when they change.
-    const mo = new MutationObserver(update);
-    mo.observe(el, { childList: true, subtree: true, characterData: true });
-    return () => {
-      el.removeEventListener("scroll", update);
-      ro.disconnect();
-      mo.disconnect();
-    };
+    });
   }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!fine || !el) return;
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      ro.disconnect();
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    };
+  }, [fine, measure]);
+
+  // Chips often arrive after the first paint (data loads): re-measure after each render of the row.
+  useEffect(() => {
+    if (fine) measure();
+  });
 
   const page = (dir: 1 | -1) => {
     const el = ref.current;
@@ -49,14 +65,14 @@ export function ScrollRow({ className, children, ...rest }: HTMLAttributes<HTMLD
 
   const arrow = "hidden h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-raised text-ink ring-1 ring-line-2 transition-[background-color,opacity] duration-150 hover:bg-sunken disabled:opacity-30 disabled:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:flex";
   return (
-    <div data-slot="scroll-row" className={clsx("flex min-w-0 items-center", edges.overflow && "[@media(hover:hover)_and_(pointer:fine)]:gap-2")}>
-      {edges.overflow ? (
+    <div data-slot="scroll-row" className={clsx("flex min-w-0 items-center", fine && edges.overflow && "[@media(hover:hover)_and_(pointer:fine)]:gap-2")}>
+      {fine && edges.overflow ? (
         <button type="button" tabIndex={-1} aria-hidden title="Scroll left" data-tip="off" disabled={!edges.left} onClick={() => page(-1)} className={arrow}>
           <ChevronLeft size={18} strokeWidth={2} aria-hidden />
         </button>
       ) : null}
       <div ref={ref} className={clsx("min-w-0 flex-1", className)} {...rest}>{children}</div>
-      {edges.overflow ? (
+      {fine && edges.overflow ? (
         <button type="button" tabIndex={-1} aria-hidden title="Scroll right" data-tip="off" disabled={!edges.right} onClick={() => page(1)} className={arrow}>
           <ChevronRight size={18} strokeWidth={2} aria-hidden />
         </button>

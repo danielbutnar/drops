@@ -3,18 +3,19 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { formatCount } from "@/components/ui/Bits";
 import { ScrollRow } from "@/components/ui/ScrollRow";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { useNow } from "@/lib/useNow";
-import { useCityTop, useTasteMap, type InsightFilters, type MapCity } from "@/insights/api";
+import { cityTopOptions, useCityTop, useTasteMap, type InsightFilters, type MapCity } from "@/insights/api";
 import { CATEGORY_LABEL, CATEGORY_VAR, SEGMENT_LABEL, countryName, pct } from "@/insights/format";
 
 /**
  * The taste map (R127): every city with at least k consenting voters as a dot sized by votes and
  * coloured by what it votes on most, on a hairline lat/lng grid (no map library, no tiles).
- * Re-reads every 60 s. Tap a dot for the city's top entries.
+ * Re-reads every 60 s while live. Tap a dot for the city's top entries.
  */
 
 type ViewKey = "home" | "europe" | "world";
@@ -74,56 +75,75 @@ function bestView(cities: MapCity[]): ViewKey {
   const total = cities.reduce((s, c) => s + c.votes, 0);
   if (total === 0) return "home";
   for (const key of ["home", "europe"] as const) {
-    const f = frame(VIEWS[key]);
+    const f = FRAMES[key];
     const inView = cities.filter((c) => c.lng !== null && c.lat !== null && f.inside(c.lng, c.lat)).reduce((s, c) => s + c.votes, 0);
     if (inView / total >= (key === "home" ? 0.55 : 0.7)) return key;
   }
   return "world";
 }
 
-export function TasteMap({ filters, country, onCountry }: { filters: InsightFilters; country: string | null; onCountry: (country: string | null) => void }) {
+const FRAMES: Record<ViewKey, ReturnType<typeof frame>> = { home: frame(VIEWS.home), europe: frame(VIEWS.europe), world: frame(VIEWS.world) };
+const EMPTY: MapCity[] = [];
+const keyOf = (c: MapCity) => `${c.country_code}|${c.city}`;
+const inFilter = (c: MapCity, country: string) => c.country_code === country || c.segment === country;
+
+/**
+ * Props are stable (memoised filters, a callback that only writes the URL), so the screen around it
+ * never re-renders the map. A chip filters the one payload in memory: no request, no router.
+ */
+export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, onCountry }: {
+  filters: InsightFilters; initialCountry: string | null; live: boolean; onCountry: (country: string | null) => void;
+}) {
+  const [country, setCountry] = useState(initialCountry);
   const [picked, setPicked] = useState<ViewKey | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const map = useTasteMap(filters, country);
-  const now = useNow(1000);
-  const cities = useMemo(() => map.data?.cities ?? [], [map.data]);
-  const viewKey = picked ?? bestView(cities);
-  const view = VIEWS[viewKey];
-  const f = frame(view);
-  const shown = cities.filter((c) => c.lat !== null && c.lng !== null && f.inside(c.lng, c.lat));
-  const outside = cities.filter((c) => !shown.includes(c));
-  const maxVotes = Math.max(1, ...cities.map((c) => c.votes));
-  const selected = cities.find((c) => `${c.country_code}|${c.city}` === selectedKey) ?? shown[0] ?? cities[0] ?? null;
-  const selKey = selected ? `${selected.country_code}|${selected.city}` : null;
-  const radius = (votes: number) => 3 + (view.rMax - 3) * Math.sqrt(votes / maxVotes);
-  const labels = placeLabels(shown, selKey, (c) => ({ x: f.x(c.lng as number), y: f.y(c.lat as number), r: radius(c.votes) }));
-  const categories = [...new Set(shown.map((c) => c.category).filter((c): c is string => !!c))];
-  const countries = (map.data?.countries ?? []).filter((c) => c.country_code !== "RO" && c.country_code !== "MD").slice(0, 8);
-  const updated = map.dataUpdatedAt && now !== null ? Math.max(0, Math.round((now - map.dataUpdatedAt) / 1000)) : null;
+  const map = useTasteMap(filters, live);
+  const all = map.data?.cities ?? EMPTY;
+  const cities = useMemo(() => (country ? all.filter((c) => inFilter(c, country)) : all), [all, country]);
+  const autoView = useMemo(() => bestView(cities), [cities]);
+  const viewKey = picked ?? autoView;
+  const f = FRAMES[viewKey];
+  const { shown, outside, outsideVotes, maxVotes, categories } = useMemo(() => {
+    const inside = cities.filter((c) => c.lat !== null && c.lng !== null && f.inside(c.lng, c.lat));
+    const rest = cities.filter((c) => !inside.includes(c));
+    return {
+      shown: inside, outside: rest, outsideVotes: rest.reduce((s, c) => s + c.votes, 0),
+      maxVotes: Math.max(1, ...cities.map((c) => c.votes)),
+      categories: [...new Set(inside.map((c) => c.category).filter((c): c is string => !!c))],
+    };
+  }, [cities, f]);
+  const selected = useMemo(
+    () => cities.find((c) => keyOf(c) === selectedKey) ?? shown[0] ?? cities[0] ?? null,
+    [cities, selectedKey, shown],
+  );
+  const selKey = selected ? keyOf(selected) : null;
+  const countries = useMemo(
+    () => (map.data?.countries ?? []).filter((c) => c.country_code !== "RO" && c.country_code !== "MD").slice(0, 8),
+    [map.data],
+  );
+  const chips = useMemo(() => [
+    ...SEGMENT_FILTERS.map((s) => ({ value: s.value as string | null, label: s.label })),
+    ...countries.map((c) => ({ value: c.country_code as string | null, label: countryName(c.country_code) })),
+  ], [countries]);
+
+  const pickCountry = useCallback((value: string | null) => {
+    setCountry(value);
+    setPicked(null);
+    setSelectedKey(null);
+    onCountry(value);
+  }, [onCountry]);
 
   return (
-    <section data-testid="taste-map" aria-label="Taste map" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1 lg:col-start-2 lg:row-span-2">
+    <section data-testid="taste-map" aria-label="Taste map" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1 [contain:layout_paint] lg:col-start-2 lg:row-span-2">
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-micro uppercase text-ink-2">Taste map</p>
           <h2 className="font-display text-title">Where the votes come from</h2>
         </div>
-        <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-caption text-ink-2" aria-live="polite">
-          <RefreshCw size={13} strokeWidth={1.75} aria-hidden className={clsx(map.isFetching && "animate-spin")} />
-          {map.isFetching ? "Refreshing" : updated === null ? "–" : updated < 5 ? "Just updated" : `Updated ${updated} s ago`}
-        </span>
+        <UpdatedAgo at={map.dataUpdatedAt} fetching={map.isFetching} />
       </header>
 
-      <ScrollRow role="group" aria-label="Country" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {[...SEGMENT_FILTERS.map((s) => ({ value: s.value as string | null, label: s.label })),
-          ...countries.map((c) => ({ value: c.country_code as string | null, label: countryName(c.country_code) }))].map((opt) => (
-          <button key={opt.value ?? "all"} type="button" aria-pressed={country === opt.value}
-            onClick={() => { onCountry(opt.value); setPicked(null); setSelectedKey(null); }}
-            className={clsx("h-[30px] shrink-0 rounded-pill px-3 text-chip", country === opt.value ? "bg-ink text-paper" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
-            {opt.label}
-          </button>
-        ))}
-      </ScrollRow>
+      <CountryChips chips={chips} country={country} onPick={pickCountry} />
 
       <div role="tablist" aria-label="Map view" className="flex rounded-pill bg-sunken p-1">
         {(Object.keys(VIEWS) as ViewKey[]).map((key) => (
@@ -142,41 +162,7 @@ export function TasteMap({ filters, country, onCountry }: { filters: InsightFilt
         </p>
       ) : (
         <>
-          <svg viewBox={`0 0 ${W} ${f.H}`} className="h-auto w-full rounded-field bg-paper" role="img"
-            aria-label={`${view.label}: ${shown.length} cities with votes. Largest ${shown[0] ? `${shown[0].city}, ${formatCount(shown[0].votes)} votes` : "none"}.`}>
-            {Array.from({ length: Math.floor((view.lng[1] - view.lng[0]) / view.grid) + 1 }, (_, i) => Math.ceil(view.lng[0] / view.grid) * view.grid + i * view.grid)
-              .filter((g) => g <= view.lng[1]).map((g) => <line key={`x${g}`} x1={f.x(g)} x2={f.x(g)} y1={0} y2={f.H} stroke="var(--line)" strokeWidth={0.75} />)}
-            {Array.from({ length: Math.floor((view.lat[1] - view.lat[0]) / view.grid) + 1 }, (_, i) => Math.ceil(view.lat[0] / view.grid) * view.grid + i * view.grid)
-              .filter((g) => g <= view.lat[1]).map((g) => <line key={`y${g}`} x1={0} x2={W} y1={f.y(g)} y2={f.y(g)} stroke="var(--line)" strokeWidth={0.75} />)}
-            {viewKey !== "world" ? [ROMANIA, MOLDOVA].map((shape, i) => (
-              <polygon key={i} points={shape.map(([lng, lat]) => `${f.x(lng).toFixed(1)},${f.y(lat).toFixed(1)}`).join(" ")}
-                fill="var(--sunken)" stroke="var(--seq-4)" strokeWidth={0.9} strokeLinejoin="round" />
-            )) : null}
-            {REGIONS[viewKey].map((r) => (
-              <text key={r.label} x={f.x(r.lng)} y={f.y(r.lat)} textAnchor="middle" fill="var(--ink-3)" fontFamily="var(--font-big-shoulders)"
-                fontWeight={900} fontSize={viewKey === "home" ? 22 : 16} letterSpacing="0.12em" aria-hidden>{r.label.toUpperCase()}</text>
-            ))}
-            {[...shown].sort((a, b) => b.votes - a.votes).map((c) => {
-              const key = `${c.country_code}|${c.city}`;
-              const r = radius(c.votes);
-              const cx = f.x(c.lng as number);
-              const cy = f.y(c.lat as number);
-              const on = key === selKey;
-              return (
-                <g key={key} role="button" tabIndex={0} aria-label={`${c.city}, ${formatCount(c.votes)} votes`} aria-pressed={on}
-                  onClick={() => setSelectedKey(key)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedKey(key); } }}
-                  className="cursor-pointer outline-none">
-                  <circle cx={cx} cy={cy} r={Math.max(r, 11)} fill="transparent" />
-                  <circle cx={cx} cy={cy} r={r} fill={CATEGORY_VAR[c.category ?? "brand"]} fillOpacity={0.82}
-                    stroke={on ? "var(--ink)" : "var(--paper)"} strokeWidth={on ? 2 : 1} />
-                </g>
-              );
-            })}
-            {labels.map((l) => (
-              <text key={`l${l.key}`} x={l.x} y={l.y} textAnchor={l.anchor} fill="var(--ink)" fontSize={11.5} fontWeight={600} fontFamily="var(--font-inter)"
-                stroke="var(--paper)" strokeWidth={3} paintOrder="stroke" pointerEvents="none">{l.text}</text>
-            ))}
-          </svg>
+          <MapSvg viewKey={viewKey} shown={shown} maxVotes={maxVotes} selKey={selKey} filters={filters} onSelect={setSelectedKey} />
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-2">
             {categories.map((c) => (
@@ -187,10 +173,10 @@ export function TasteMap({ filters, country, onCountry }: { filters: InsightFilt
 
           {outside.length > 0 ? (
             <button type="button" onClick={() => setPicked("world")} className="self-start text-chip text-ink-2 underline underline-offset-4">
-              + {formatCount(outside.reduce((s, c) => s + c.votes, 0))} votes from {outside.length} {outside.length === 1 ? "city" : "cities"} outside this view
+              + {formatCount(outsideVotes)} votes from {outside.length} {outside.length === 1 ? "city" : "cities"} outside this view
             </button>
           ) : null}
-          {map.data && map.data.other.cities > 0 ? (
+          {country === null && map.data && map.data.other.cities > 0 ? (
             <p className="text-caption text-ink-2">
               Other: {formatCount(map.data.other.votes)} votes from {map.data.other.cities} smaller {map.data.other.cities === 1 ? "city" : "cities"} (under {map.data.k} voters each, not shown).
             </p>
@@ -200,16 +186,113 @@ export function TasteMap({ filters, country, onCountry }: { filters: InsightFilt
         </>
       )}
       <p className="text-caption text-ink-2">
-        Only fans who agreed to anonymous insights are counted; a city appears once {map.data?.k ?? 10} of them have voted. Refreshes every 60 s.
+        Only fans who agreed to anonymous insights are counted; a city appears once {map.data?.k ?? 10} of them have voted.{live ? " Refreshes every 60 s." : ""}
       </p>
     </section>
   );
+});
+
+/** The only part of the map that reads the clock: one text node, every 10 s. */
+function UpdatedAgo({ at, fetching }: { at: number; fetching: boolean }) {
+  const now = useNow(10_000);
+  const ago = at && now !== null ? Math.max(0, Math.round((now - at) / 1000)) : null;
+  return (
+    <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-caption text-ink-2" aria-live="polite">
+      <RefreshCw size={13} strokeWidth={1.75} aria-hidden className={clsx(fetching && "animate-spin")} />
+      {fetching ? "Refreshing" : ago === null ? "–" : ago < 10 ? "Just updated" : ago < 60 ? "Updated under a minute ago" : `Updated ${Math.round(ago / 60)} min ago`}
+    </span>
+  );
 }
 
-function CityPanel({ filters, city }: { filters: InsightFilters; city: MapCity }) {
+const CountryChips = memo(function CountryChips({ chips, country, onPick }: {
+  chips: { value: string | null; label: string }[]; country: string | null; onPick: (value: string | null) => void;
+}) {
+  return (
+    <ScrollRow role="group" aria-label="Country" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      {chips.map((opt) => (
+        <button key={opt.value ?? "all"} type="button" aria-pressed={country === opt.value} onClick={() => onPick(opt.value)}
+          className={clsx("h-[30px] shrink-0 rounded-pill px-3 text-chip", country === opt.value ? "bg-ink text-paper" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
+          {opt.label}
+        </button>
+      ))}
+    </ScrollRow>
+  );
+});
+
+// Static per view: grid lines, country outlines and region names, built once.
+const backdrops = new Map<ViewKey, ReactNode>();
+function backdrop(viewKey: ViewKey): ReactNode {
+  const hit = backdrops.get(viewKey);
+  if (hit) return hit;
+  const view = VIEWS[viewKey];
+  const f = FRAMES[viewKey];
+  const ticks = (lo: number, hi: number) => Array.from({ length: Math.floor((hi - lo) / view.grid) + 1 }, (_, i) => Math.ceil(lo / view.grid) * view.grid + i * view.grid).filter((g) => g <= hi);
+  const grid = [
+    ...ticks(view.lng[0], view.lng[1]).map((g) => `M${f.x(g).toFixed(1)} 0V${f.H}`),
+    ...ticks(view.lat[0], view.lat[1]).map((g) => `M0 ${f.y(g).toFixed(1)}H${W}`),
+  ].join("");
+  const node = (
+    <g aria-hidden>
+      <path d={grid} stroke="var(--line)" strokeWidth={0.75} fill="none" />
+      {viewKey !== "world" ? [ROMANIA, MOLDOVA].map((shape, i) => (
+        <polygon key={i} points={shape.map(([lng, lat]) => `${f.x(lng).toFixed(1)},${f.y(lat).toFixed(1)}`).join(" ")}
+          fill="var(--sunken)" stroke="var(--seq-4)" strokeWidth={0.9} strokeLinejoin="round" />
+      )) : null}
+      {REGIONS[viewKey].map((r) => (
+        <text key={r.label} x={f.x(r.lng)} y={f.y(r.lat)} textAnchor="middle" fill="var(--ink-3)" fontFamily="var(--font-big-shoulders)"
+          fontWeight={900} fontSize={viewKey === "home" ? 22 : 16} letterSpacing="0.12em">{r.label.toUpperCase()}</text>
+      ))}
+    </g>
+  );
+  backdrops.set(viewKey, node);
+  return node;
+}
+
+const MapSvg = memo(function MapSvg({ viewKey, shown, maxVotes, selKey, filters, onSelect }: {
+  viewKey: ViewKey; shown: MapCity[]; maxVotes: number; selKey: string | null; filters: InsightFilters; onSelect: (key: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const view = VIEWS[viewKey];
+  const f = FRAMES[viewKey];
+  const { dots, labels } = useMemo(() => {
+    const radius = (votes: number) => 3 + (view.rMax - 3) * Math.sqrt(votes / maxVotes);
+    const at = (c: MapCity) => ({ x: f.x(c.lng as number), y: f.y(c.lat as number), r: radius(c.votes) });
+    return {
+      dots: [...shown].sort((a, b) => b.votes - a.votes).map((c) => ({ c, key: keyOf(c), ...at(c) })),
+      labels: placeLabels(shown, selKey, at),
+    };
+  }, [shown, maxVotes, selKey, view, f]);
+  // Warm the city's top list while the pointer is on its way to it.
+  const warm = (c: MapCity) => void queryClient.prefetchQuery(cityTopOptions(filters, { city: c.city, country_code: c.country_code }));
+  return (
+    <svg viewBox={`0 0 ${W} ${f.H}`} className="h-auto w-full rounded-field bg-paper" role="img"
+      aria-label={`${view.label}: ${shown.length} cities with votes. Largest ${shown[0] ? `${shown[0].city}, ${formatCount(shown[0].votes)} votes` : "none"}.`}>
+      {backdrop(viewKey)}
+      {dots.map(({ c, key, x, y, r }) => {
+        const on = key === selKey;
+        return (
+          <g key={key} role="button" tabIndex={0} aria-label={`${c.city}, ${formatCount(c.votes)} votes`} aria-pressed={on}
+            onClick={() => onSelect(key)} onPointerEnter={() => warm(c)} onFocus={() => warm(c)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(key); } }}
+            className="cursor-pointer outline-none">
+            <circle cx={x} cy={y} r={Math.max(r, 11)} fill="transparent" />
+            <circle cx={x} cy={y} r={r} fill={CATEGORY_VAR[c.category ?? "brand"]} fillOpacity={0.82}
+              stroke={on ? "var(--ink)" : "var(--paper)"} strokeWidth={on ? 2 : 1} />
+          </g>
+        );
+      })}
+      {labels.map((l) => (
+        <text key={`l${l.key}`} x={l.x} y={l.y} textAnchor={l.anchor} fill="var(--ink)" fontSize={11.5} fontWeight={600} fontFamily="var(--font-inter)"
+          stroke="var(--paper)" strokeWidth={3} paintOrder="stroke" pointerEvents="none">{l.text}</text>
+      ))}
+    </svg>
+  );
+});
+
+const CityPanel = memo(function CityPanel({ filters, city }: { filters: InsightFilters; city: MapCity }) {
   const top = useCityTop(filters, { city: city.city, country_code: city.country_code });
   return (
-    <div className="flex flex-col gap-2 rounded-field bg-sunken p-3" aria-live="polite">
+    <div className="flex flex-col gap-2 rounded-field bg-sunken p-3" aria-live="polite" aria-busy={top.isPlaceholderData}>
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-display text-heading">{city.city}</h3>
         <span className="text-caption text-ink-2">{countryName(city.country_code)}{city.segment === "RO" || city.segment === "MD" ? "" : ` · ${SEGMENT_LABEL[city.segment]}`}</span>
@@ -223,7 +306,7 @@ function CityPanel({ filters, city }: { filters: InsightFilters; city: MapCity }
       ) : top.data?.hidden ? (
         <p className="text-body text-ink-2">Fewer than {top.data.k} fans here under this filter, so the details stay hidden.</p>
       ) : (
-        <ol className="flex flex-col gap-1.5">
+        <ol className={clsx("flex flex-col gap-1.5 transition-opacity", top.isPlaceholderData && "opacity-50")}>
           {(top.data?.top ?? []).map((e, i) => (
             <li key={e.id}>
               <Link href={`/e/${e.id}`} className="flex min-h-11 items-center gap-3 rounded-field bg-surface px-3 py-2 shadow-1">
@@ -240,14 +323,13 @@ function CityPanel({ filters, city }: { filters: InsightFilters; city: MapCity }
       )}
     </div>
   );
-}
+});
 
 /**
  * Greedy label placement: biggest cities first (the selected one always), right of the dot, else
  * left, skipped when it would overlap a label already placed. Widths are estimated (Inter 11.5 px).
  */
 function placeLabels(cities: MapCity[], selKey: string | null, at: (c: MapCity) => { x: number; y: number; r: number }) {
-  const keyOf = (c: MapCity) => `${c.country_code}|${c.city}`;
   const order = [...cities].sort((a, b) => (keyOf(b) === selKey ? 1 : 0) - (keyOf(a) === selKey ? 1 : 0) || b.votes - a.votes);
   // Every dot is an obstacle too, so a label never sits on another city's dot.
   const boxes: { x0: number; x1: number; y0: number; y1: number; key?: string }[] = cities.map((c) => {
