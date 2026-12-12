@@ -119,7 +119,7 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
     <div className="relative" style={{ width: size, height: size }}>
       {/* A flow column: the label row on top (the rank chip wraps under the label when both don't fit
           side by side), the printed slot at the bottom; only the ENDED ribbon is laid over the art. */}
-      <div {...artProps(drop)} className="art relative flex -rotate-2 flex-col overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
+      <div {...artProps(drop)} data-art-photo={undefined} className="art relative flex -rotate-2 flex-col overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
         <div className="flex flex-wrap items-start gap-1.5 px-3 pt-3">
           <span className="rounded-tag bg-ink px-2 py-1 font-display text-[15px] leading-4 tracking-[0.04em] text-paper">{typeLabel(drop.type)}</span>
           {lead && !real && !ended && hours === null ? (
@@ -258,7 +258,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
     <article ref={cardRef} data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
-      {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
+      {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full max-lg:[--art-logo-inset:19%_5%_58%_50%] shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
       {media}
       {/* Decoration only, under the content: the scrims, the ENDED tint, the poster words, the tap target. */}
       <div aria-hidden className="scrim-t pointer-events-none absolute inset-x-0 top-0 z-0 h-[160px] lg:h-[120px] lg:rounded-t-card" />
