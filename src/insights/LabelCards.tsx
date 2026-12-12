@@ -163,7 +163,7 @@ export function Takeaway({ drop }: { drop: ScopeDrop }) {
       <CreditsDownload drop={drop} />
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <p className="text-caption text-ink-2">The fans above are ready for the next ask. Clips of the top entries are in the content engine card.</p>
-        <LinkButton href="/open" variant="primary" size="sm" className="self-start" data-testid="open-next">Open the next one</LinkButton>
+        <LinkButton href="/open" variant="secondary" size="sm" className="self-start" data-testid="open-next">Open the next one</LinkButton>
       </div>
     </section>
   );
