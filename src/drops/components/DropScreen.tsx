@@ -193,7 +193,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const router = useRouter();
   const search = useSearchParams();
   const remixId = search.get("remix");
-  const { userId, profile } = useSession();
+  const { status: authStatus, userId, profile } = useSession();
   const { toast, toastError } = useToast();
 
   const dropQuery = useDrop(dropId);
@@ -260,6 +260,35 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const byId = useMemo(() => new Map(allEntries.map((e) => [e.id, e])), [allEntries]);
   const creditsQuery = useDropCredits(dropId, drop?.status === "made_real");
   const participant = useIsParticipant(dropId, drop?.status === "made_real");
+
+  // One sequence for every way in (the Enter button, a ?enter=1 link, Remix ?remix=): an account
+  // first (the join sheet), then the rules, then the composer. The Enter button asks before it
+  // opens the sheet; a signed-out visitor arriving on ?enter=1 or ?remix= is asked here, before
+  // the rules show, so the join sheet is never behind them. Dismissing it closes the composer.
+  const enterable = drop != null && typed !== null && drop.status === "live" && drop.phase === "open"
+    && drop.entries_lock_at === null && (drop.closes_at === null || Date.parse(drop.closes_at) > now);
+  const needsJoin = creating !== null && enterable && authStatus === "signed_out" && (!creating.parentId || !remixQuery.isLoading);
+  const joinAsked = useRef(false);
+  useEffect(() => {
+    if (!needsJoin || joinAsked.current) return;
+    joinAsked.current = true;
+    let retry: number | undefined;
+    const ask = () => {
+      ensureAccount(remixId ? "remix" : "enter").catch((error: unknown) => {
+        // The join sheet registers itself after the page mounts: ask again a moment later.
+        if (error instanceof Error && error.message === "not_authenticated") { retry = window.setTimeout(ask, 150); return; }
+        joinAsked.current = false;
+        if (!(error instanceof Error && error.message === "join_cancelled")) toastError(error);
+        if (pushedEnter.current && !remixId) { pushedEnter.current = false; router.back(); }
+        else router.replace(`/d/${dropId}`, { scroll: false });
+      });
+    };
+    ask();
+    return () => {
+      // A retry cut short asks again on the next run.
+      if (retry !== undefined) { window.clearTimeout(retry); joinAsked.current = false; }
+    };
+  }, [needsJoin, remixId, router, dropId, toastError]);
 
   if (dropQuery.isLoading) return <ScreenSkeleton />;
   if (dropQuery.isError) return <div className="px-gutter py-6"><ErrorState error={dropQuery.error} onRetry={() => void dropQuery.refetch()} /></div>;
@@ -609,10 +638,10 @@ export function DropScreen({ dropId }: { dropId: string }) {
         <CreateSheet key={remixParent?.id ?? "new"} drop={{ ...drop, ...typed.drop, owner: drop.owner }} type={typed.type} parent={remixParent} others={allEntries}
           termsAccepted onClose={closeCreate} />
       ) : null}
-      {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (
+      {(sheetReady && typed && canEnter && !rulesAccepted && userId !== null) || rulesOpen ? (
         <RulesScreen drop={drop} typeLabel={type?.label ?? "Drop"} verb={type?.verb} termsContext={termsContext} viewerHandle={isOwner ? "winner" : profile?.handle}
           demo={Boolean(drop.owner.demo_note) || drop.owner.verified} accepted={rulesAccepted}
-          mode={sheetReady && canEnter && !rulesAccepted ? "accept" : "read"} onAccept={() => void onAcceptRules()}
+          mode={sheetReady && canEnter && !rulesAccepted && userId !== null ? "accept" : "read"} onAccept={() => void onAcceptRules()}
           onClose={() => { setRulesOpen(false); if (sheetReady && canEnter && !rulesAccepted) closeCreate(); }} />
       ) : null}
       {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => setMakingReal(false)} /> : null}
