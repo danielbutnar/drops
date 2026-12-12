@@ -43,7 +43,7 @@ export function ForgotScreen() {
       setSentTo(value);
     } catch (err) {
       const code = errorCode(err);
-      setError(code === "rate_limited" ? "mail_limit" : code);
+      setError(code === "rate_limited" ? "mail_limit" : err instanceof Error && err.message.startsWith("mail_") ? err.message : code);
     } finally {
       setBusy(false);
     }
@@ -69,7 +69,9 @@ export function ForgotScreen() {
         <AuthHeading title="Reset your password" caption="Enter the email you signed up with. We'll send you a link to choose a new password." />
         <TextField label="Email" type="email" name="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="forgot-email"
-          error={error === "mail_limit" ? "We've sent a lot of emails this hour. Try again in a little while." : messageFor(error)} />
+          error={error === "mail_limit" ? "We've sent a lot of emails this hour. Try again in a little while."
+            : error === "mail_invalid" ? "We can't send email to that address. Check it and try again."
+            : error === "mail_unavailable" ? "We couldn't send the email just now. Try again later." : messageFor(error)} />
         <Button type="submit" block loading={busy} disabled={email.trim() === ""} className="mt-6" data-testid="forgot-submit">Send link</Button>
       </form>
     </AuthPage>

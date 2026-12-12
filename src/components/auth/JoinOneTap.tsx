@@ -23,7 +23,7 @@ export function JoinOneTap() {
     setBusy(true);
     try {
       const guest = await joinAsGuest();
-      toast(`You're @${guest.handle}. Tap an entry to vote.`);
+      toast(`Joined as @${guest.handle}. Tap an entry to vote.`);
     } catch (e) {
       toastError(e);
       setBusy(false);

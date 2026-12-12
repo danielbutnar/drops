@@ -171,7 +171,7 @@ export function JoinSheetProvider({ children }: { children: ReactNode }) {
       const guest = await joinAsGuest();
       setSheet(null);
       if (pending.current) settle({ ok: { userId: guest.userId, created: true, handle: guest.handle } });
-      else toast(`You're @${guest.handle}. You can vote, like and enter.`);
+      else toast(`Joined as @${guest.handle}. You can vote, like and enter.`);
     } catch (e) {
       if (pending.current) pending.current.guest = false;
       toastError(e);

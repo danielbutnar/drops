@@ -96,7 +96,12 @@ export async function isEmailTaken(email: string): Promise<boolean> {
 export async function sendPasswordReset(email: string): Promise<void> {
   const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/reset")}`;
   const { error } = await getSupabase().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo });
-  if (error) throw error;
+  if (!error) return;
+  const code = (error as { code?: string }).code ?? "";
+  if (code === "email_address_invalid") throw new AppError("mail_invalid");
+  if (code === "over_email_send_rate_limit" || error.status === 429) throw new AppError("mail_limit");
+  // e.g. email_address_not_authorized: the mailer can't reach this address right now.
+  throw new AppError("mail_unavailable");
 }
 
 /** /reset: the recovery link signed this browser in; set the new password. */

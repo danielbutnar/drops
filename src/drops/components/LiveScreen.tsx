@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { HeaderAvatar } from "@/components/auth/HeaderAvatar";
 import { JoinOneTap } from "@/components/auth/JoinOneTap";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { SourceBadge, formatCount } from "@/components/ui/Bits";
@@ -144,6 +145,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
                 <RefreshCw size={14} strokeWidth={1.75} aria-hidden />
                 {fresh ? "Polling" : "Reconnecting"}
               </span>
+              <HeaderAvatar size={30} className="-my-2 -mr-2" />
             </span>
           </div>
           <div className="flex flex-col gap-0.5">
