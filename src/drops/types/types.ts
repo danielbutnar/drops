@@ -88,6 +88,11 @@ export type CreateProps<Config, Payload> = {
   onChange: (next: Payload) => void;
   /** Set when remixing: the parent's payload. */
   parent: Payload | null;
+  /**
+   * For a type with its own AI helper (`ownAi`): Try puts an idea in the draft through the sheet,
+   * which keeps the fan's own draft one tap away (`back`) and tags the entry AI-assisted.
+   */
+  assist?: { tryIdea: (payload: Payload) => void; back: (() => void) | null };
 };
 
 export type EntryViewProps<Config, Payload> = {
@@ -151,6 +156,8 @@ export interface DropTypeDef<Config, Payload> {
   createPreviewClass?: string;
   /** Studio layout: the live preview is pinned above the editor on phones and fills the left of a wide sheet from lg; one-row footer. */
   studio?: boolean;
+  /** The type brings its own AI helper inside Create (song_title's title ideas): the sheet hides Spark. */
+  ownAi?: boolean;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */
