@@ -1,23 +1,23 @@
 "use client";
 
 import clsx from "clsx";
-import { Heart, Search, Trophy } from "lucide-react";
+import { Search, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { ScreenHeader } from "@/components/shell/AppFrame";
 import { typeLabel } from "@/components/social/FeedCards";
 import { Avatar, VerifiedTick, formatCount, plural } from "@/components/ui/Bits";
 import { DeskDropGrid } from "@/components/ui/DeskDropCard";
 import { ScrollRow } from "@/components/ui/ScrollRow";
-import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/States";
-import { EntryPreview } from "@/drops/components/EntryRender";
-import { entryText, getDropType } from "@/drops/registry";
+import { getDropType } from "@/drops/registry";
+import { SleeveTile, SleeveWallSkeleton, WALL } from "@/components/social/SleeveTile";
+import { spreadByDrop } from "@/components/social/sleeve";
 import { DropTile } from "@/components/social/drop-card";
 import { ONE_SENTENCE, dropStatus } from "@/drops/clarity";
 import { useNow } from "@/lib/useNow";
-import { useDiscoverSearch, useDropTypesInUse, useEntryGrid, useTopCreators, useTrendingDrops, type EntryWithDrop } from "@/lib/api/feed";
+import { useDiscoverSearch, useDropTypesInUse, useEntryGrid, useTopCreators, useTrendingDrops } from "@/lib/api/feed";
 
 /** Trending Drops as poster tiles in a horizontal shelf. */
 /**
@@ -100,27 +100,6 @@ function TopCreators() {
   );
 }
 
-const SHAPES = ["aspect-[4/5]", "aspect-square", "aspect-[3/4]", "aspect-[4/5]", "aspect-[5/6]", "aspect-[3/4]"];
-
-function GridTile({ entry, index }: { entry: EntryWithDrop; index: number }) {
-  const { drop } = entry;
-  const won = drop.winner_entry_id === entry.id && drop.status === "made_real";
-  return (
-    <Link href={`/e/${entry.id}`} data-testid="entry-tile" data-entry-id={entry.id} className="mb-3 flex break-inside-avoid flex-col gap-1.5">
-      <span className={clsx("relative block overflow-hidden rounded-card shadow-1", SHAPES[index % SHAPES.length])}>
-        <EntryPreview drop={drop} entry={entry} author={entry.author} />
-      </span>
-      <span className="line-clamp-2 px-1 text-label">{entryText(drop.type, entry.payload)}</span>
-      <span className="flex items-center gap-1.5 px-1 text-caption text-ink-2">
-        <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={18} />
-        <span className="min-w-0 flex-1 truncate">@{entry.author.handle}</span>
-        {won ? <Stamp size={22} /> : null}
-        <Heart size={12} aria-hidden /><span className="nums font-mono">{formatCount(entry.likes_count, { compact: true })}</span>
-      </span>
-    </Link>
-  );
-}
-
 /** Discover: search (accounts and Drops), trending Drops by type, top creators, the entry wall. */
 export function DiscoverScreen() {
   const params = useSearchParams();
@@ -133,6 +112,8 @@ export function DiscoverScreen() {
   const search = useDiscoverSearch(deferred);
   const types = useDropTypesInUse();
   const grid = useEntryGrid();
+  // G2: most-loved order, but never the same Drop within 2 places (no twins side by side or stacked)
+  const wall = useMemo(() => spreadByDrop(grid.data ?? []), [grid.data]);
   const searching = deferred.trim().length >= 2;
   const results = search.data;
   const shownProfiles = scope === "drops" ? [] : (results?.profiles ?? []);
@@ -215,16 +196,11 @@ export function DiscoverScreen() {
 
           <section aria-label="Entries" className="flex flex-col gap-3 px-gutter">
             <h2 className="font-serif text-title lg:font-display lg:text-[length:var(--d-2)] lg:font-black lg:uppercase lg:leading-[0.95]">What fans made</h2>
-            {grid.isLoading ? (
-              <div role="status" aria-label="Loading" className="columns-2 gap-3">
-                {[0, 1, 2, 3].map((i) => <Skeleton key={i} className={clsx("mb-3 rounded-card", SHAPES[i])} />)}
-              </div>
-            ) : grid.isError ? <ErrorState error={grid.error} onRetry={() => void grid.refetch()} /> : (grid.data ?? []).length === 0 ? (
+            <p className="-mt-1 text-caption text-ink-2">„Demo” marks a demo concept, shown with the organisers’ permission. No release is claimed.</p>
+            {grid.isLoading ? <SleeveWallSkeleton /> : grid.isError ? <ErrorState error={grid.error} onRetry={() => void grid.refetch()} /> : (grid.data ?? []).length === 0 ? (
               <EmptyState title="No entries yet" body="When fans create, their work shows up here." />
             ) : (
-              <div className="columns-2 gap-3 lg:columns-[220px] lg:gap-4">
-                {(grid.data ?? []).map((entry, i) => <GridTile key={entry.id} entry={entry} index={i} />)}
-              </div>
+              <div className={WALL}>{wall.map((entry) => <SleeveTile key={entry.id} entry={entry} />)}</div>
             )}
           </section>
         </>
