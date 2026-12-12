@@ -7,9 +7,9 @@ import { useState, type ReactNode } from "react";
 import { formatCount } from "@/components/ui/Bits";
 import { useToast } from "@/components/ui/Toast";
 import { useMyVotes, useVote } from "@/lib/api/drops";
-import { useMyLikes, useToggleLike } from "@/lib/api/social";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor, LikeTarget } from "@/lib/types";
+import { useLikeState, type LikeState } from "@/components/social/likes";
 import { shareLink } from "@/components/social/social-utils";
 
 /**
@@ -33,31 +33,24 @@ function Burst({ id, className }: { id: number; className?: string }) {
   return <span key={id} aria-hidden className={clsx("pointer-events-none absolute inset-0 animate-ripple rounded-pill border-2", className)} style={{ animationDelay: "0ms" }} />;
 }
 
-export function LikeDisc({ kind, targetId, count }: { kind: LikeTarget; targetId: string; count: number }) {
-  const likes = useMyLikes(kind);
-  const toggle = useToggleLike(kind);
-  const { toastError } = useToast();
-  const [override, setOverride] = useState<{ liked: boolean; count: number } | null>(null);
+export function LikeDisc({ kind, targetId, count, state }: { kind: LikeTarget; targetId: string; count: number; state?: LikeState }) {
+  const own = useLikeState(kind, targetId, count);
+  const like = state ?? own;
   const [burst, setBurst] = useState(0);
-  const liked = override?.liked ?? (likes.data ?? []).includes(targetId);
-  const shown = override?.count ?? count;
+  const liked = like.liked;
+  const shown = like.count;
 
   const onClick = () => {
-    const before = { liked, count: shown };
-    setOverride({ liked: !liked, count: Math.max(shown + (liked ? -1 : 1), 0) });
     if (!liked) {
       setBurst((n) => n + 1);
       navigator.vibrate?.(10);
     }
-    toggle.mutate(targetId, {
-      onSuccess: (result) => setOverride({ liked: result.liked, count: result.likes_count }),
-      onError: (error) => { setOverride(before); toastError(error); },
-    });
+    like.toggle();
   };
 
   return (
     <div className="flex flex-col items-center">
-      <button type="button" data-testid="like-button" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"} disabled={toggle.isPending} onClick={onClick} className={disc}>
+      <button type="button" data-testid="like-button" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"} disabled={like.pending} onClick={onClick} className={disc}>
         <span key={liked ? `on-${burst}` : "off"} className={clsx("flex", liked && "text-heat", liked && burst > 0 && "animate-vote")}>
           <Heart size={22} strokeWidth={1.75} fill={liked ? "currentColor" : "none"} aria-hidden />
         </span>

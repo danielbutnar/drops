@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { NotConfiguredError } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { displayNameFromHandle, handleSchema, joinedViaSchema, json } from "@/lib/server/accounts";
+import { handleSchema, joinedViaSchema, json } from "@/lib/server/accounts";
 import { clientIp, takeToken } from "@/lib/server/rate-limit";
 
 const bodySchema = z.object({
@@ -47,7 +47,8 @@ export async function POST(request: Request) {
     const { error: profileError } = await admin.from("profiles").insert({
       id: created.user.id,
       handle,
-      display_name: display_name ?? displayNameFromHandle(handle),
+      // The name defaults to the handle as typed (UX audit #19); onboarding asks for a real one.
+      display_name: display_name ?? handle,
       avatar: { seed: handle },
       joined_via: joined_via ?? null,
     });

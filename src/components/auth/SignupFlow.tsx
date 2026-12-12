@@ -8,7 +8,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthHeading, AuthPage, GoogleButton, InlineError, OrDivider, PasswordField, Rule, Spinner, TextField, googleEnabled, linkClass } from "@/components/auth/ui";
 import { Button } from "@/components/ui/Button";
 import { ScreenSkeleton } from "@/components/ui/States";
-import { useToast } from "@/components/ui/Toast";
 import { completeProfile, isEmailTaken, logOut, signInWithGoogle, signUp } from "@/lib/auth/actions";
 import { cleanHandle, HANDLE_RE } from "@/lib/auth/handles";
 import { safeNext } from "@/lib/auth/next";
@@ -45,7 +44,6 @@ export function SignupFlow() {
   const params = useSearchParams();
   const queryClient = useQueryClient();
   const session = useSession();
-  const { toast } = useToast();
   const next = safeNext(params.get("next"));
   const viaGoogle = params.get("via") === "google";
   const steps: readonly Step[] = viaGoogle ? GOOGLE_STEPS : EMAIL_STEPS;
@@ -210,8 +208,8 @@ export function SignupFlow() {
         setFinished(true);
         await signUp({ email: normalEmail(email), password, handle });
       }
+      // No toast: it would sit over onboarding's Continue, which already shows the new @handle.
       setFinished(true);
-      toast(`Welcome to Drops, @${handle}.`);
       router.replace(`/welcome?next=${encodeURIComponent(next)}`);
     } catch (err) {
       setFinished(false);
@@ -260,7 +258,7 @@ export function SignupFlow() {
     <AuthPage onBack={back} progress={[index + 1, steps.length]} testId="signup-page">
       <div key={step} className="flex flex-1 animate-rise flex-col" data-step={step}>
         {step === "email" ? (
-          <form onSubmit={(e) => void onEmail(e)} noValidate className="flex flex-col">
+          <form method="post" onSubmit={(e) => void onEmail(e)} noValidate className="flex flex-col">
             <AuthHeading title="What's your email?" caption="You'll use it to log in. We never show it to anyone." />
             {googleEnabled ? (
               <>
@@ -277,7 +275,7 @@ export function SignupFlow() {
             </p>
           </form>
         ) : step === "password" ? (
-          <form onSubmit={onPassword} noValidate className="flex flex-col">
+          <form method="post" onSubmit={onPassword} noValidate className="flex flex-col">
             <AuthHeading title="Create a password" caption={<>For <span className="text-ink">{normalEmail(email)}</span></>} />
             {/* Lets password managers save the email together with the new password. */}
             <input type="email" name="username" autoComplete="username" value={normalEmail(email)} readOnly tabIndex={-1} aria-hidden className="sr-only" />
@@ -291,7 +289,7 @@ export function SignupFlow() {
             <Button type="submit" block disabled={!passwordOk} className="mt-6" data-testid="signup-next">Continue</Button>
           </form>
         ) : step === "username" ? (
-          <form onSubmit={onUsername} noValidate className="flex flex-col">
+          <form method="post" onSubmit={onUsername} noValidate className="flex flex-col">
             <AuthHeading title="Choose a username" caption={viaGoogle ? "We suggested one from your email. Keep it or make it yours: it's your name in the credits." : "It's your name on Drops and in the credits when your idea is made real."} />
             <TextField label="Username" prefix="@" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               autoFocus required maxLength={24} value={handle} onChange={(e) => { setHandle(cleanHandle(e.target.value)); if (error?.step === "username") setError(null); }}
@@ -324,7 +322,7 @@ export function SignupFlow() {
             <Button type="submit" block disabled={handleState !== "available"} className="mt-6" data-testid="signup-next">Continue</Button>
           </form>
         ) : (
-          <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col">
+          <form method="post" onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col">
             <AuthHeading title="One last thing" caption={<>You&rsquo;re joining as <span className="text-ink">@{handle}</span>.</>} />
             <label className="flex min-h-14 cursor-pointer items-center gap-4 rounded-field bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
               <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} data-testid="signup-age"
