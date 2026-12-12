@@ -612,6 +612,26 @@ console.log("\nroom votes per network");
   await fails(as(rf, () => q(`insert into public.room_votes (drop_id, phase, device_id, entry_id, voter_key) values ($1, 'open', $2, $3, 'x')`, [roomDrop.id, dev(999), roomEntry.id])), "permission denied", "room vote: users cannot insert room votes directly");
 }
 
+// --- 11. the owner's approval of held entries ----------------------------------------------------
+console.log("\nowner approval");
+{
+  const ao = await mkUser("approve_owner", "artist");
+  const af = await mkUser("approve_fan");
+  const aDrop = await openDrop(ao, { max_entries_per_user: 10 });
+  const blocked = await newEntry(ao, aDrop.id, { option: "A", why: "a badword on stage" });
+  eq([blocked.status, blocked.moderation?.held_by], ["pending", "blocklist"], "approval: the owner's own blocklisted entry is held");
+  await fails(rpc(ao, "hide_entry", { p_entry_id: blocked.id, p_hidden: false }), "content_blocked", "approval: the owner cannot publish an entry with a blocked term");
+  eq((await one(`select status from public.entries where id = $1`, [blocked.id])).status, "pending", "approval: the blocked entry stays held");
+  await rpc(ao, "hide_entry", { p_entry_id: blocked.id, p_hidden: true });
+  eq((await one(`select status from public.entries where id = $1`, [blocked.id])).status, "hidden", "approval: the owner can still hide it");
+  await q(`insert into public.moderation_flags (user_id, kind, text_norm, text_json, category) values ($1, 'entry', 'a line the model held', 'a line the model held', 'copied_lyrics')`, [af]);
+  const aiHeld = await newEntry(af, aDrop.id, { option: "B", why: "A line the model held" });
+  eq([aiHeld.status, aiHeld.moderation?.held_by], ["pending", "ai_precheck"], "approval: an AI-held entry waits for the owner");
+  await rpc(ao, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: false });
+  eq((await one(`select status from public.entries where id = $1`, [aiHeld.id])).status, "published", "approval: the owner still approves an AI hold (the owner is the reviewer)");
+  await fails(rpc(af, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: true }), "not_owner", "approval: only the Drop's owner");
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {
   for (const f of failures) console.log(`  FAILED: ${f}`);
