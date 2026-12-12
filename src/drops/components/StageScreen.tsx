@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Droplet, FlaskConical, RefreshCw } from "lucide-react";
+import { Droplet, FlaskConical } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import qrcode from "qrcode-generator";
@@ -109,7 +109,16 @@ function StageChip({ children, testId, source, mode, quiet }: { children: React.
   );
 }
 
-function Indicators({ state, mode, demoConcept }: { state: DropState; mode: TallyMode; demoConcept: boolean }) {
+/** The Drop's state in plain words (UX audit #18): never "Live" or "Polling" for the connection. */
+function phaseLabel(status: string, inFinal: boolean, demoConcept: boolean): string {
+  if (status === "live") return "Voting open";
+  if (status === "finalists") return inFinal ? "Final vote" : "Finalists";
+  if (status === "made_real" && !demoConcept) return "Made real";
+  if (status === "closed" || status === "made_real") return "Results";
+  return "Not open yet";
+}
+
+function Indicators({ state, mode, fresh, label, demoConcept }: { state: DropState; mode: TallyMode; fresh: boolean; label: string; demoConcept: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
       {demoConcept ? <StageChip testId="demo-concept" quiet>Demo concept</StageChip> : null}
@@ -118,11 +127,12 @@ function Indicators({ state, mode, demoConcept }: { state: DropState; mode: Tall
       ) : (
         <StageChip testId="source-badge" source="demo" quiet><FlaskConical size={28} strokeWidth={1.75} aria-hidden />Demo data</StageChip>
       )}
-      {mode === "live" ? (
-        <StageChip testId="live-indicator" mode="live"><span aria-hidden className="size-3.5 animate-live rounded-pill bg-seal" />Live</StageChip>
-      ) : (
-        <StageChip testId="live-indicator" mode={mode} quiet><RefreshCw size={26} strokeWidth={1.75} aria-hidden />{mode === "polling" ? "Polling" : "Connecting"}</StageChip>
-      )}
+      {/* The connection is a small dot (realtime or polling, both fine); words only when the data is stale. */}
+      <StageChip testId="stage-status">
+        <span data-testid="live-indicator" data-mode={mode} role="img" aria-label={fresh ? "Connected" : "Reconnecting"}
+          className={clsx("size-3.5 shrink-0 rounded-pill", fresh ? "bg-ok" : "animate-live bg-warn")} />
+        {fresh ? label : "Reconnecting…"}
+      </StageChip>
     </div>
   );
 }
@@ -140,12 +150,19 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const { profile } = useSession();
   const origin = useOrigin();
   const { toast, toastError } = useToast();
-  const { state, notFound, isLoading, failed, refetch } = useDropState(dropId);
+  const { state, notFound, isLoading, failed, fresh, refetch } = useDropState(dropId);
   const { tally, mode } = useDropTally(dropId, { enabled: state !== null });
   const owner = useOwnerAction(dropId);
   const drop = useDrop(dropId);
   const joinCode = useJoinCode(dropId);
   const [makingReal, setMakingReal] = useState(false);
+  // Start final and Close can't be undone: on the projector a tap only asks; the second tap acts (UX audit #2).
+  const [confirming, setConfirming] = useState<"start_final" | "close" | null>(null);
+  useEffect(() => {
+    if (!confirming) return;
+    const id = window.setTimeout(() => setConfirming(null), 12_000);
+    return () => window.clearTimeout(id);
+  }, [confirming]);
 
   // Remixes and the demo-concept mark come from the Drop row; it changes slowly.
   const refetchDrop = drop.refetch;
@@ -190,7 +207,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
           <span className="font-serif text-[56px] leading-none">Drops</span>
           {state.owner ? <span className={clsx(T.body, "truncate text-ink-2")}>{state.owner.display_name} asks</span> : null}
         </div>
-        <Indicators state={state} mode={mode} demoConcept={demoConcept} />
+        <Indicators state={state} mode={mode} fresh={fresh} label={phaseLabel(status, inFinal, demoConcept)} demoConcept={demoConcept} />
       </header>
 
       {revealing ? (
@@ -200,18 +217,33 @@ export function StageScreen({ dropId }: { dropId: string }) {
       )}
 
       {isOwner ? (
+        confirming ? (
+          <div data-testid="stage-confirm-bar" role="alertdialog" aria-labelledby="stage-confirm-text" className="flex flex-wrap items-center justify-end gap-4 rounded-card bg-surface py-3 pl-7 pr-3 shadow-art">
+            <p id="stage-confirm-text" className={clsx(T.body, "min-w-0 flex-1")}>
+              {confirming === "start_final"
+                ? "Start the final? Entries lock and every phone gets the finalists, one vote each. This can't be undone."
+                : `Close ${inFinal ? "the final" : "the vote"} now? ${formatCount(total)} ${total === 1 ? "vote" : "votes"}, ${formatCount(live.participants_count)} in the room. The winner goes on screen and to every phone. This can't be undone.`}
+            </p>
+            <Button className={STAGE_BUTTON} variant="secondary" data-testid="stage-confirm-cancel" onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button className={STAGE_BUTTON} autoFocus loading={owner.isPending} data-testid="stage-confirm"
+              onClick={() => { const kind = confirming; setConfirming(null); act({ kind }, kind === "close" ? "Closed." : "The final is on."); }}>
+              {confirming === "close" ? "Yes, close" : "Yes, start"}
+            </Button>
+          </div>
+        ) : (
         <div data-testid="owner-controls" className="flex flex-wrap justify-end gap-3">
           {canStartFinal ? (
-            <Button className={STAGE_BUTTON} loading={owner.isPending} data-testid="final-start" onClick={() => act({ kind: "start_final" }, "The final is on.")}>Start final</Button>
+            <Button className={STAGE_BUTTON} loading={owner.isPending} data-testid="final-start" onClick={() => { unlockAudio(); setConfirming("start_final"); }}>Start final</Button>
           ) : null}
           {canClose ? (
-            <Button className={STAGE_BUTTON} variant={canStartFinal ? "secondary" : "primary"} loading={owner.isPending} data-testid="drop-close" onClick={() => act({ kind: "close" }, "Closed.")}>Close</Button>
+            <Button className={STAGE_BUTTON} variant={canStartFinal ? "secondary" : "primary"} loading={owner.isPending} data-testid="drop-close" onClick={() => { unlockAudio(); setConfirming("close"); }}>Close</Button>
           ) : null}
           {canMakeReal ? (
             // The tap also unlocks audio on this laptop, so the winner clip can play with sound.
             <Button className={STAGE_BUTTON} data-testid="drop-made-real" onClick={() => { unlockAudio(); setMakingReal(true); }}>Make it real</Button>
           ) : null}
         </div>
+        )
       ) : null}
       {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => { setMakingReal(false); void refetch(); }} /> : null}
     </div>

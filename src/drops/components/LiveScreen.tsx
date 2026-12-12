@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, Droplet, RefreshCw } from "lucide-react";
+import { Check, Droplet } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -92,6 +92,12 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
 
   const mine = myVotes.data ?? { open: [], final: null };
   const total = inFinal ? state.final_votes_count : state.votes_count;
+  const phaseLabel =
+    status === "live" ? "Voting open"
+    : status === "finalists" ? (inFinal ? "Final vote" : "Finalists")
+    : status === "made_real" && !demoConcept ? "Made real"
+    : status === "closed" || status === "made_real" ? "Results"
+    : "Not open yet";
   const votesLeft = Math.max(votesPerUser - mine.open.length, 0);
   const others = Math.max(state.participants_count - 1, 0);
 
@@ -138,9 +144,11 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
             <span className="flex flex-wrap items-center justify-end gap-1.5">
               {demoConcept ? <span data-testid="demo-concept" className="inline-flex h-[30px] items-center rounded-pill bg-art-chip px-3 text-chip">Demo concept</span> : null}
               <SourceBadge live={state.is_live_real} />
-              <span data-testid="live-indicator" data-mode={fresh ? "polling" : "reconnecting"} className="inline-flex h-[30px] items-center gap-1.5 rounded-pill bg-art-chip px-3 text-chip">
-                <RefreshCw size={14} strokeWidth={1.75} aria-hidden />
-                {fresh ? "Polling" : "Reconnecting"}
+              {/* Plain status, with the connection as a tiny dot; words only when it is degraded (UX audit #18). */}
+              <span data-testid="live-status" className="inline-flex h-[30px] items-center gap-2 rounded-pill bg-art-chip px-3 text-chip">
+                <span data-testid="live-indicator" data-mode={fresh ? "polling" : "reconnecting"} role="img" aria-label={fresh ? "Connected" : "Reconnecting"}
+                  className={clsx("size-2 shrink-0 rounded-pill", fresh ? "bg-ok" : "animate-live bg-warn")} />
+                {fresh ? phaseLabel : "Reconnecting…"}
               </span>
             </span>
           </div>
