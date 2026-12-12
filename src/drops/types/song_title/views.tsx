@@ -31,7 +31,7 @@ export function useSongPlayer(drop: Drop<SongConfig>, title: string) {
   return { playing, toggle, progress: playing ? k.progress : 0 };
 }
 
-export function Preview({ drop, payload, author }: EntryViewProps<SongConfig, SongEntry>) {
+export function Preview({ drop, payload, author, stamped }: EntryViewProps<SongConfig, SongEntry>) {
   const title = payload.title.trim();
   const artist = drop.config.artist;
   const k = useKaraoke();
@@ -49,7 +49,9 @@ export function Preview({ drop, payload, author }: EntryViewProps<SongConfig, So
           <CoverArt cover={payload.cover} title={title} artist={artist} className="h-full w-full" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-end gap-1.5 px-1 [text-shadow:0_1px_10px_var(--paper)]">
-          <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 [text-shadow:none] [@container(orientation:landscape)]:static [@container(orientation:landscape)]:mb-auto [@container(orientation:landscape)]:flex-wrap [@container(orientation:landscape)]:justify-start">
+          <div className={clsx("absolute inset-x-3 top-3 flex items-start gap-2 [text-shadow:none] [@container(orientation:landscape)]:static [@container(orientation:landscape)]:mb-auto [@container(orientation:landscape)]:flex-wrap [@container(orientation:landscape)]:justify-start",
+            // Stamped: both chips on the left, clear of the host's MADE REAL stamp on the top-right corner.
+            stamped ? "flex-wrap justify-start" : "justify-between")}>
             <span className="rounded-pill bg-art-chip px-2.5 py-1 text-micro uppercase text-cream">{playing ? "Now playing" : "Fan title"}</span>
             {demo ? <span className="rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span> : null}
           </div>
