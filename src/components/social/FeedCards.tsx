@@ -119,7 +119,7 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
     <div className="relative" style={{ width: size, height: size }}>
       {/* A flow column: the label row on top (the rank chip wraps under the label when both don't fit
           side by side), the printed slot at the bottom; only the ENDED ribbon is laid over the art. */}
-      <div {...artProps(drop)} data-art-photo={undefined} className="art relative flex -rotate-2 flex-col overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
+      <div {...artProps(drop)} data-art-photo={undefined} className="art relative flex -rotate-2 flex-col justify-end overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
         <div className="flex flex-wrap items-start gap-1.5 px-3 pt-3">
           <span className="rounded-tag bg-ink px-2 py-1 font-sans text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-paper">{typeLabel(drop.type)}</span>
           {lead && !real && !ended && hours === null ? (
