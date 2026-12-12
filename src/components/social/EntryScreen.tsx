@@ -1,50 +1,166 @@
 "use client";
 
-import { ArrowLeft, GitFork, Share2 } from "lucide-react";
+import clsx from "clsx";
+import { ArrowLeft, Droplet, GitFork, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { Comments } from "@/components/social/Comments";
 import { LikeButton } from "@/components/social/LikeButton";
-import { Avatar, Chip, formatCount, plural, timeAgo } from "@/components/ui/Bits";
+import { RemixTree } from "@/components/social/RemixTree";
+import { artProps, isDemoConcept, isDemoData, shareLink } from "@/components/social/social-utils";
+import { Avatar, Chip, SourceBadge, VerifiedTick, formatCount, timeAgo } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
-import { EmptyState, ErrorState, ScreenSkeleton, SkeletonRows } from "@/components/ui/States";
+import { Stamp } from "@/components/ui/Stamp";
+import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { EntryFull } from "@/drops/components/EntryRender";
 import { entryText } from "@/drops/registry";
-import { useDrop, useEntry, useEntryChain, useEntryRemixes } from "@/lib/api/drops";
-import { useAddComment, useComments } from "@/lib/api/social";
+import { useDrop, useDropCredits, useEntry, useEntryChain, useMyVotes, useVote } from "@/lib/api/drops";
+import { creditSplit, formatPct } from "@/lib/api/feed";
 import { rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
-import { getSupabase } from "@/lib/supabase/browser";
+import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
-/** Records a share (best effort) and returns the link carrying its ref code. */
-async function recordShare(input: { dropId: string; entryId: string; userId: string | null; channel: "web_share" | "link" }): Promise<string> {
-  const base = `${window.location.origin}/e/${input.entryId}`;
-  try {
-    const { data } = await getSupabase().from("shares")
-      .insert({ drop_id: input.dropId, entry_id: input.entryId, user_id: input.userId, kind: "entry_clip", channel: input.channel })
-      .select("ref_code").single();
-    return data?.ref_code ? `${base}?ref=${data.ref_code}` : base;
-  } catch {
-    return base;
+/** The vote control on paper: ink disc, "Vote · 3 left" (`votes-left`), the entry's count. */
+function EntryVote({ drop, entry }: { drop: DropWithOwner; entry: EntryWithAuthor }) {
+  const { userId } = useSession();
+  const myVotes = useMyVotes(drop.id);
+  const vote = useVote(drop.id);
+  const { toast, toastError } = useToast();
+  const [count, setCount] = useState<number | null>(null);
+  const [pulse, setPulse] = useState(0);
+  const per = drop.rules.votes_per_user;
+  const shown = count ?? entry.votes_count;
+
+  const number = (
+    <span className="flex flex-col">
+      <span data-testid="vote-count" className="nums font-serif text-numeral">{formatCount(shown)}</span>
+      <span className="text-micro uppercase text-ink-2">{shown === 1 ? "vote" : "votes"}</span>
+    </span>
+  );
+
+  if (drop.status === "finalists" && drop.phase === "final") {
+    return (
+      <div className="flex items-center gap-3">
+        {number}
+        <LinkButton href={`/d/${drop.id}`} variant="secondary" size="sm" icon={<Droplet size={16} aria-hidden />}>Vote in the final</LinkButton>
+      </div>
+    );
   }
+  if (drop.status !== "live" || drop.phase !== "open") {
+    return <div className="flex items-center gap-3">{number}<Chip>Voting closed</Chip></div>;
+  }
+  if (userId && entry.author_id === userId) {
+    return <div className="flex items-center gap-3">{number}<Chip>Yours &middot; others vote on it</Chip></div>;
+  }
+
+  const open = myVotes.data?.open ?? [];
+  const voted = open.includes(entry.id);
+  const left = Math.max(per - open.length, 0);
+  const empty = !voted && left === 0 && userId !== null;
+  const onClick = () => {
+    if (empty) {
+      toast("You've used all your votes in this Drop.");
+      return;
+    }
+    const action = voted ? "unvote" : "vote";
+    if (action === "vote") {
+      setPulse((n) => n + 1);
+      navigator.vibrate?.(10);
+    }
+    vote.mutate({ entryId: entry.id, action }, {
+      onSuccess: (result) => {
+        if (result.entry_votes !== null) setCount(result.entry_votes);
+        toast(action === "vote" ? `Vote counted. ${result.votes_left} left.` : `Vote taken back. ${result.votes_left} left.`);
+      },
+      onError: toastError,
+    });
+  };
+
+  return (
+    <div className="flex items-center gap-3">
+      <button type="button" data-testid="vote-button" aria-pressed={voted} aria-label={voted ? "Take back your vote" : "Vote for this"} disabled={vote.isPending} onClick={onClick}
+        className={clsx("relative flex h-14 w-14 shrink-0 items-center justify-center rounded-pill transition-transform duration-[120ms] ease-drop active:scale-[0.92]",
+          voted ? "bg-volt text-volt-ink shadow-volt" : empty ? "bg-sunken text-ink-2" : "text-volt shadow-[inset_0_0_0_1.5px_var(--volt)]")}>
+        <span key={pulse} className={clsx("flex", pulse > 0 && "animate-vote")}>
+          <Droplet size={24} strokeWidth={voted ? 2 : 1.75} fill={voted ? "currentColor" : "none"} aria-hidden />
+        </span>
+        {voted && pulse > 0 ? <span key={`r${pulse}`} aria-hidden className="pointer-events-none absolute inset-0 animate-ripple rounded-pill border-2 border-volt" style={{ animationDelay: "0ms" }} /> : null}
+      </button>
+      <span className="flex flex-col">
+        <span className="text-label">{voted ? "Voted" : "Vote"}</span>
+        <span data-testid="votes-left" className="nums text-caption text-ink-2">{voted ? "Voted" : "Vote"} &middot; {left} left</span>
+      </span>
+      <span aria-hidden className="mx-1 h-8 w-px bg-line" />
+      {number}
+    </div>
+  );
 }
 
-/** The entry page: the full render, its remix chain, remixes of it, comments, share. */
+/** Ancestors, root first, joined by a line; each with its share of the credit. */
+function CreditChain({ drop, entry, ancestors }: { drop: DropWithOwner; entry: EntryWithAuthor; ancestors: EntryWithAuthor[] }) {
+  const credits = useDropCredits(drop.id, drop.status === "made_real");
+  const nodes = [...ancestors, entry];
+  const split = creditSplit(nodes.length);
+  const actual = new Map((credits.data ?? []).map((c) => [c.entry_id, Number(c.share_pct)]));
+  const isCredited = nodes.some((n) => actual.has(n.id));
+  return (
+    <section aria-label="Credit chain" className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-serif text-title">Credit chain</h2>
+        <span className="text-caption text-ink-2">{isCredited ? "Credited" : nodes.length > 1 ? "If this one wins" : "Original entry"}</span>
+      </div>
+      <ol data-testid="remix-chain" className="relative flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
+        {nodes.length > 1 ? <span aria-hidden className="absolute bottom-9 left-[35px] top-9 w-[1.5px] bg-ink-3" /> : null}
+        {nodes.map((node, i) => {
+          const self = node.id === entry.id;
+          const share = isCredited ? actual.get(node.id) ?? null : split[i] ?? null;
+          const role = drop.winner_entry_id === node.id ? "Winner" : i === 0 ? "Original" : self ? "This remix" : `Remix · gen ${node.generation}`;
+          const body = (
+            <>
+              <Avatar name={node.author.display_name} avatar={node.author.avatar} size={36} className="relative" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate text-label">@{node.author.handle}</span>
+                  <span className="shrink-0 rounded-pill px-2 py-0.5 text-micro uppercase shadow-[inset_0_0_0_1.5px_var(--line)]">{role}</span>
+                </span>
+                <span className="block truncate font-serif text-[1rem] leading-6">{entryText(drop.type, node.payload)}</span>
+              </span>
+              {share !== null ? <span className="nums shrink-0 font-serif text-[19px] font-semibold">{formatPct(share)}</span> : null}
+              {drop.status === "made_real" && drop.winner_entry_id === node.id ? <Stamp size={32} /> : null}
+            </>
+          );
+          return (
+            <li key={node.id}>
+              {self ? (
+                <div className="flex min-h-14 items-center gap-3 rounded-field bg-sunken px-2 py-2">{body}</div>
+              ) : (
+                <Link href={`/e/${node.id}`} data-testid="remix-chain-link" className="flex min-h-14 items-center gap-3 rounded-field px-2 py-2 active:bg-sunken">{body}</Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="text-caption text-ink-2">
+        {nodes.length >= 3 ? "Winner 50%, original 25%, the rest shared by everyone in between." : nodes.length === 2 ? "Two generations split the credit 50/50." : "A remix of this keeps this author in the credits."}
+        {" "}Credit and shared rewards only; not a songwriting share.
+      </p>
+    </section>
+  );
+}
+
+/** The entry page: full render, votes, credit chain, the remix tree, comments, share. */
 export function EntryScreen({ entryId }: { entryId: string }) {
   const router = useRouter();
   const now = useNow(60_000);
   const { userId } = useSession();
-  const { toast, toastError } = useToast();
+  const { toast } = useToast();
   const entryQuery = useEntry(entryId);
   const entry = entryQuery.data;
   const dropQuery = useDrop(entry?.drop_id ?? "");
   const chain = useEntryChain(entry);
-  const remixes = useEntryRemixes(entryId);
-  const comments = useComments("entry", entryId);
-  const addComment = useAddComment("entry", entryId);
-  const [body, setBody] = useState("");
 
   useEffect(() => {
     rememberArrival(`entry:${entryId}`);
@@ -69,135 +185,91 @@ export function EntryScreen({ entryId }: { entryId: string }) {
 
   const title = entryText(drop.type, entry.payload);
   const canRemix = drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && drop.entries_lock_at === null;
-  const ancestors = chain.data ?? [];
+  const isWinner = drop.winner_entry_id === entry.id && (drop.status === "closed" || drop.status === "made_real");
+  const madeReal = isWinner && drop.status === "made_real";
 
   const onShare = async () => {
-    const text = `${title} · my vote in "${drop.title}" on Drops`;
-    const canNative = typeof navigator.share === "function";
-    const url = await recordShare({ dropId: drop.id, entryId: entry.id, userId, channel: canNative ? "web_share" : "link" });
-    try {
-      if (canNative) await navigator.share({ title: drop.title, text, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        toast("Link copied.");
-      }
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return;
-      toast("Couldn't share from this browser. Copy the address bar instead.");
-    }
-  };
-
-  const onComment = (e: FormEvent) => {
-    e.preventDefault();
-    const text = body.trim();
-    if (text === "") return;
-    addComment.mutate(text, {
-      onSuccess: (result) => { setBody(""); toast(result.held ? "Held for a quick check before it shows." : "Comment posted."); },
-      onError: toastError,
+    const outcome = await shareLink({
+      path: `/e/${entry.id}`, title: drop.title, text: `${title} · in "${drop.title}" on Drops`,
+      userId, dropId: drop.id, entryId: entry.id, kind: madeReal ? "winner_clip" : "entry_clip",
     });
+    if (outcome === "copied") toast("Link copied.");
+    if (outcome === "failed") toast("Couldn't share from this browser. Copy the address bar instead.");
   };
 
   return (
-    <article className="flex flex-col gap-4 px-gutter pb-6" data-testid="entry-page" data-entry-id={entry.id}>
-      <div className="flex items-center justify-between pt-2">
-        <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-10 w-10 items-center justify-center rounded-pill bg-surface shadow-1">
-          <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
-        </button>
-        <Link href={`/d/${drop.id}`} className="min-w-0 truncate text-chip underline">{drop.title}</Link>
+    <article className="flex flex-col gap-5 pb-8" data-testid="entry-page" data-entry-id={entry.id}>
+      <div {...artProps(drop)} className="art on-art relative -mb-2 flex flex-col gap-4 px-gutter pb-6 pt-3">
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-1">
+            <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
+          </button>
+          <Link href={`/d/${drop.id}`} className="min-w-0 truncate rounded-pill bg-art-chip px-3 py-1.5 text-chip">in {drop.title}</Link>
+        </div>
+        <span aria-hidden className="pointer-events-none absolute -right-6 top-10 -z-0 select-none whitespace-nowrap font-poster text-[96px] uppercase leading-none opacity-[0.16]">{drop.owner.display_name}</span>
+        <div className="relative mx-auto w-full max-w-[340px]">
+          <EntryFull drop={drop} entry={entry} author={entry.author} />
+          {madeReal ? (
+            <span className="absolute -right-3 -top-3 flex h-[104px] w-[104px] items-center justify-center rounded-pill bg-surface shadow-1"><Stamp size={96} /></span>
+          ) : null}
+        </div>
       </div>
 
-      <EntryFull drop={drop} entry={entry} author={entry.author} />
-
-      <header className="flex flex-col gap-2">
-        <h1 data-testid="entry-title" className="font-serif text-display">{title}</h1>
-        <Link href={`/u/${entry.author.handle}`} className="flex items-center gap-2">
-          <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={32} />
-          <span className="text-label">@{entry.author.handle}</span>
-          {entry.ai_assisted ? <Chip>AI-assisted</Chip> : null}
+      <header className="flex flex-col gap-3 px-gutter">
+        <Link href={`/u/${entry.author.handle}`} className="flex items-center gap-3">
+          <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={40} />
+          <span className="min-w-0">
+            <span className="flex items-center gap-1 text-label"><span className="truncate">{entry.author.display_name}</span>{entry.author.verified ? <VerifiedTick /> : null}</span>
+            <span className="block truncate text-caption text-ink-2">@{entry.author.handle}{now ? ` · ${timeAgo(entry.created_at, now)}` : ""}</span>
+          </span>
         </Link>
-        {entry.caption ? <p className="text-body">{entry.caption}</p> : null}
-        <p className="text-caption text-ink-2">
-          {plural(entry.votes_count, "vote")} &middot; {plural(entry.remixes_count, "remix", "remixes")}{now ? ` · ${timeAgo(entry.created_at, now)}` : ""}
-        </p>
+        <h1 data-testid="entry-title" className="font-serif text-display">{title}</h1>
+        <div className="flex flex-wrap gap-2">
+          {isWinner ? <Chip tone="outline" className="uppercase">Winner</Chip> : null}
+          {entry.generation > 0 ? <Chip>Remix &middot; gen {entry.generation}</Chip> : <Chip>Original</Chip>}
+          {entry.ai_assisted ? <Chip>AI-assisted</Chip> : null}
+          {isDemoConcept(drop.owner) ? <Chip>demo concept</Chip> : null}
+          <SourceBadge live={!isDemoData(drop)} />
+        </div>
+        {entry.caption ? <p className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
+        {madeReal ? (
+          <div className="flex items-center gap-3 rounded-card bg-seal-soft p-4">
+            <Stamp size={40} />
+            <span className="min-w-0">
+              <span className="block font-serif text-heading">{drop.made_real?.text ?? "It's real now."}</span>
+              <span className="font-hand text-hand text-seal">we did that</span>
+              <span className="ml-2 text-chip">{formatCount(drop.participants_count)} fans</span>
+            </span>
+          </div>
+        ) : null}
       </header>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <LinkButton href={`/d/${drop.id}`} className="flex-1">{drop.status === "live" ? "Vote in the Drop" : "See the Drop"}</LinkButton>
-        <LikeButton kind="entry" targetId={entry.id} count={entry.likes_count} />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {canRemix ? (
-          <LinkButton href={`/d/${drop.id}?remix=${entry.id}`} variant="secondary" size="sm" icon={<GitFork size={16} aria-hidden />} data-testid="remix-button">Remix</LinkButton>
-        ) : (
-          <Button variant="secondary" size="sm" disabled icon={<GitFork size={16} aria-hidden />} data-testid="remix-button">Remix closed</Button>
-        )}
-        <Button variant="secondary" size="sm" onClick={() => void onShare()} icon={<Share2 size={16} aria-hidden />} data-testid="share-button">Share</Button>
-      </div>
-
-      <section aria-label="Remix chain" className="flex flex-col gap-2">
-        <h2 className="font-serif text-title">Where it came from</h2>
-        <ol data-testid="remix-chain" className="flex flex-col gap-2">
-          {ancestors.map((link, i) => (
-            <li key={link.id}>
-              <Link href={`/e/${link.id}`} data-testid="remix-chain-link" className="flex min-h-14 items-center gap-3 rounded-field bg-surface p-3 shadow-1">
-                <span className="text-micro uppercase text-ink-2">{i === 0 ? "Original" : `Remix ${i}`}</span>
-                <span className="min-w-0 flex-1 truncate font-serif text-[1rem]">{entryText(drop.type, link.payload)}</span>
-                <span className="text-caption text-ink-2">@{link.author.handle}</span>
-              </Link>
-            </li>
-          ))}
-          <li className="flex min-h-14 items-center gap-3 rounded-field bg-sunken p-3">
-            <span className="text-micro uppercase text-ink-2">{ancestors.length === 0 ? "Original" : "This remix"}</span>
-            <span className="min-w-0 flex-1 truncate font-serif text-[1rem]">{title}</span>
-            <span className="text-caption text-ink-2">@{entry.author.handle}</span>
-          </li>
-        </ol>
-        <p className="text-caption text-ink-2">If this wins, credit splits along the chain: winner 50%, original 25%, in-between 25%.</p>
+      <section aria-label="Vote and actions" className="flex flex-col gap-4 px-gutter">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface p-4 shadow-1">
+          <EntryVote drop={drop} entry={entry} />
+          <LikeButton kind="entry" targetId={entry.id} count={entry.likes_count} />
+        </div>
+        <div className="flex gap-2">
+          {canRemix ? (
+            <LinkButton href={`/d/${drop.id}?remix=${entry.id}`} className="flex-1" icon={<GitFork size={18} aria-hidden />} data-testid="remix-button">Remix</LinkButton>
+          ) : (
+            <Button className="flex-1" disabled icon={<GitFork size={18} aria-hidden />} data-testid="remix-button">Remix closed</Button>
+          )}
+          <Button variant="secondary" onClick={() => void onShare()} icon={<Share2 size={18} aria-hidden />} data-testid="share-button">Share</Button>
+        </div>
       </section>
 
-      <section aria-label="Remixes" className="flex flex-col gap-2">
-        <h2 className="font-serif text-title">Remixes of this</h2>
-        {remixes.isLoading ? <SkeletonRows rows={2} /> : (remixes.data ?? []).length === 0 ? (
-          <EmptyState title="No remixes yet" body={canRemix ? "Take it somewhere new. The original author stays in the credits." : "Remixing is closed for this Drop."} />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {(remixes.data ?? []).map((remix) => (
-              <li key={remix.id}>
-                <Link href={`/e/${remix.id}`} className="flex min-h-14 items-center gap-3 rounded-field bg-surface p-3 shadow-1">
-                  <span className="min-w-0 flex-1 truncate font-serif text-[1rem]">{entryText(drop.type, remix.payload)}</span>
-                  <span className="text-caption text-ink-2">@{remix.author.handle} &middot; {formatCount(remix.votes_count)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <div className="px-gutter">
+        <CreditChain drop={drop} entry={entry} ancestors={chain.data ?? []} />
+      </div>
 
-      <section aria-label="Comments" className="flex flex-col gap-3">
-        <h2 className="font-serif text-title">Comments</h2>
-        <form onSubmit={onComment} className="flex items-end gap-2">
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">Add a comment</span>
-            <textarea rows={1} maxLength={500} value={body} onChange={(e) => setBody(e.target.value)} data-testid="comment-input"
-              className="block min-h-12 w-full resize-none rounded-field bg-surface px-4 py-3 text-body shadow-[inset_0_0_0_1.5px_var(--line)] focus:shadow-[inset_0_0_0_2px_var(--ink)] focus:outline-none" />
-          </label>
-          <Button type="submit" variant="secondary" size="sm" className="h-12" loading={addComment.isPending} disabled={body.trim() === ""} data-testid="comment-submit">Post</Button>
-        </form>
-        {comments.isLoading ? <SkeletonRows rows={2} /> : comments.isError ? <ErrorState error={comments.error} onRetry={() => void comments.refetch()} /> : (comments.data ?? []).length === 0 ? (
-          <EmptyState title="No comments yet" body="Say what you'd change, or why it should win." />
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {(comments.data ?? []).map((comment) => (
-              <li key={comment.id} data-testid="comment-item" className="flex gap-3">
-                <Avatar name={comment.author.display_name} avatar={comment.author.avatar} size={32} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-caption text-ink-2">@{comment.author.handle}{now ? ` · ${timeAgo(comment.created_at, now)}` : ""}</p>
-                  <p className="break-words text-body">{comment.body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+      <div className="px-gutter">
+        <RemixTree drop={drop} entry={entry} canRemix={canRemix} />
+      </div>
+
+      <section id="comments" aria-label="Comments" className="flex flex-col gap-3 px-gutter">
+        <h2 className="font-serif text-title">Comments <span className="nums text-ink-2">{entry.comments_count > 0 ? formatCount(entry.comments_count) : ""}</span></h2>
+        <Comments kind="entry" targetId={entry.id} />
       </section>
     </article>
   );
