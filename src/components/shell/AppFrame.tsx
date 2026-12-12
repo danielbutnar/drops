@@ -56,7 +56,7 @@ export function ScreenHeader({ title, caption, action }: { title: string; captio
   return (
     <header className="flex items-end justify-between gap-3 px-gutter pb-4 pt-2">
       <div className="min-w-0">
-        <h1 className="font-serif text-display">{title}</h1>
+        <h1 className="font-serif text-display lg:font-display lg:text-[length:var(--d-1)] lg:font-black lg:uppercase lg:leading-[0.88]">{title}</h1>
         {caption ? <p className="mt-1 text-body text-ink-2">{caption}</p> : null}
       </div>
       {action}

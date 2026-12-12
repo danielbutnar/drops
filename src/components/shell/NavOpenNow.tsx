@@ -53,10 +53,10 @@ export function NavOpenNow() {
             <li key={d.id} className={FITS[i]}>
               <Link href={`/d/${d.id}`} data-testid="rail-drop" data-state={status.state}
                 className="flex items-start gap-2.5 rounded-[12px] px-2.5 py-2 transition-colors duration-150 hover:bg-surface">
-                <Avatar name={d.owner.display_name || d.owner.handle} avatar={d.owner.avatar} kind={d.owner.kind} size={32} className="mt-0.5 shrink-0" />
+                <Avatar name={d.owner.display_name || d.owner.handle} avatar={d.owner.avatar} kind={d.owner.kind} size={28} className="mt-0.5 shrink-0" />
                 <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                  <span className="break-words text-label font-semibold leading-[18px]">{d.owner.display_name || `@${d.owner.handle}`}</span>
-                  <span className="break-words text-caption leading-4 text-ink-2">{d.title}</span>
+                  <span className="break-words text-caption leading-4 text-ink-2">{d.owner.display_name || `@${d.owner.handle}`}</span>
+                  <span className="break-words text-label font-semibold leading-[18px]">{d.title}</span>
                   <StatusChip status={status} testId="rail-drop-status" className="mt-1 h-auto! min-h-6 max-w-full whitespace-normal! px-2! py-0.5 text-[0.6875rem]!" />
                 </span>
               </Link>

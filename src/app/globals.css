@@ -485,36 +485,6 @@ body {
     backdrop-filter: blur(14px);
   }
 }
-/* The feed tabs sit between the droplet and the account control, never under them (COMMON
-   "Layout integrity"). Below 1024 px the tab row reserves both widths as padding, and the
-   organiser link leaves the feed header (it stays in every other header, the + tab and the
-   nav). Under 400 px the droplet (decoration) gives its room to the tabs. */
-@media (max-width: 1023px) {
-  [data-slot="app-column"]:has([data-testid="feed"]) [data-testid="for-artists"] {
-    display: none;
-  }
-  [data-slot="app-column"]:has([data-testid="feed"]) :has(> [role="tablist"][aria-label="Feed"]) {
-    padding-left: 52px;
-    padding-right: 72px; /* signed in: the 44 px avatar */
-  }
-  [data-slot="app-column"]:has([data-testid="feed"]):has([data-testid="login-open"]) :has(> [role="tablist"][aria-label="Feed"]) {
-    padding-right: 92px; /* signed out: the Log in pill */
-  }
-  [data-slot="app-column"]:has([data-testid="feed"]) [role="tablist"][aria-label="Feed"] {
-    gap: clamp(0.75rem, 4vw, 1.5rem);
-  }
-}
-@media (max-width: 399px) {
-  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] a[aria-label="Drops, home"] {
-    display: none;
-  }
-  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] > :last-child {
-    margin-left: auto;
-  }
-  [data-slot="app-column"]:has([data-testid="feed"]) :has(> [role="tablist"][aria-label="Feed"]) {
-    padding-left: 12px;
-  }
-}
 
 /* ── 6c. Hover for mouse users (DESKTOP_AUDIT row 3) ──
    Unlayered on purpose, so a hover beats the resting text and background utilities.
@@ -563,7 +533,9 @@ body {
   [data-slot="app-column"] > main {
     max-width: var(--read-w);
   }
-  [data-slot="app-column"]:has([data-testid="feed"]) > main {
+  [data-slot="app-column"]:has([data-testid="feed"]) > main,
+  [data-slot="app-column"]:has([data-testid="desk-home"]) > main,
+  [data-slot="app-column"]:has([data-testid="search-input"]) > main {
     max-width: var(--max);
   }
   [data-slot="app-column"]:has([data-testid="drop-page"]) > main,
@@ -574,9 +546,10 @@ body {
   [data-slot="app-column"]:has([data-slot="insights"]) > main {
     max-width: 1120px;
   }
-  /* The feed's own tab row moves into the top bar (TopFeedTabs). */
-  [data-testid="feed"] :has(> [role="tablist"][aria-label="Feed"]) {
-    display: none;
+  /* Home is DeskHome from 1024 px (FeedScreen switches after hydration): the phone feed that the
+     server renders first stays invisible, so a desktop never flashes it. */
+  [data-testid="feed"] {
+    visibility: hidden;
   }
   /* PageFrame (account pages, /live): a screen built as a full-height phone page shrinks to
      its content inside the centred card, so "New here? Sign up" sits under the form. */

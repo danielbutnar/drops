@@ -63,6 +63,8 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
     <article data-testid={testId} data-state={status.state} data-drop-id={drop.id} data-type={drop.type}
       className={clsx(
         "group relative grid min-h-[340px] w-full max-w-[560px] grid-cols-[220px_minmax(0,1fr)] overflow-hidden rounded-[20px] bg-surface shadow-[var(--sh-1),0_24px_60px_rgba(0,0,0,0.5)]",
+        // Hover and keyboard focus lift the card (DESKTOP_DIRECTION §5); no movement under reduced motion.
+        "transition-[transform,box-shadow] duration-[250ms] ease-[var(--ease-drop)] hover:shadow-[inset_0_0_0_1px_var(--line-2),0_32px_80px_rgba(0,0,0,0.6)] focus-within:shadow-[inset_0_0_0_1px_var(--line-2),0_32px_80px_rgba(0,0,0,0.6)] motion-safe:hover:-translate-y-1 motion-safe:focus-within:-translate-y-1",
         "transition-transform duration-200 ease-drop hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
         className,
       )}>
@@ -70,7 +72,7 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
           label, the stamp and the slot are in the column's flow (top row, bottom block), so they
           can never sit on each other. Next to the ribbon the label wraps short of its band. */}
       <div className="relative isolate flex min-h-0 flex-col justify-between gap-3 overflow-hidden p-3">
-        <div aria-hidden {...artProps(drop)} className={clsx("art absolute! inset-0 -z-10", status.state === "ended" && ENDED_ART)} />
+        <div aria-hidden {...artProps(drop)} className={clsx("art absolute! inset-0 -z-10 transition-transform duration-[600ms] ease-[var(--ease-drop)] motion-safe:group-hover:scale-[1.06]", status.state === "ended" && ENDED_ART)} />
         {status.state === "ended" ? <EndedRibbon className="right-[-46px]! top-[18px]!" /> : null}
         <div className="flex items-start justify-between gap-2">
           <span className={clsx("min-w-0 rounded-[6px] bg-ink px-2 py-[3px] font-display text-[0.9375rem] uppercase leading-[18px] tracking-[0.03em] text-paper", status.state === "ended" && "max-w-[104px]")}>{label}</span>
@@ -97,12 +99,13 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
         {winner && past ? <WinnerRow profile={winner.profile} title={winner.title} sub={winner.sub} className="mt-2.5 bg-sunken! px-2.5! py-1.5!" /> : null}
         <div className="flex-1" />
         <div className="mt-3 flex flex-col gap-2.5">
-          <StatusChip status={status} className="self-start" />
+          {/* v2 §6: a long chip (MADE REAL · …) wraps inside the card instead of running out of it. */}
+          <StatusChip status={status} className="h-auto! min-h-[30px] min-w-0 max-w-full self-start whitespace-normal! py-1" />
           <span aria-hidden className={clsx(
-            "flex h-11 w-full items-center justify-center gap-2 rounded-pill px-[18px] font-display text-[1.0625rem] uppercase leading-none tracking-[0.04em] transition-[filter] duration-150 group-hover:brightness-110",
+            "flex min-h-11 max-w-full items-center justify-center gap-2 self-end rounded-pill px-[18px] py-2 text-center font-display text-[1.0625rem] uppercase leading-none tracking-[0.04em] transition-[filter] duration-150 group-hover:brightness-110",
             CTA_TONE[status.ctaTone],
           )}>
-            {status.cta.split(" · ")[0]}{ctaIcon}
+            {status.cta}{ctaIcon}
           </span>
         </div>
       </div>
@@ -127,7 +130,7 @@ export function DeskDropGrid({ drops, testId, children }: { drops: DeskDrop[]; t
     .map((drop, i) => ({ drop, i, rank: statusRank(dropStatus(drop, now).state) }))
     .sort((a, b) => a.rank - b.rank || a.i - b.i);
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,460px),1fr))] justify-items-center gap-4 px-gutter">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,440px),1fr))] justify-items-center gap-4 px-gutter">
       {ordered.map(({ drop }) => <DeskDropCard key={drop.id} drop={drop} now={now} testId={testId} />)}
     </div>
   );

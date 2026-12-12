@@ -4,6 +4,8 @@ import clsx from "clsx";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFeedNavigation } from "@/components/shell/useFeedNavigation";
+import { DESKTOP, useMedia } from "@/components/shell/useMedia";
+import { DeskHome } from "@/components/social/DeskLead";
 import { CommentsSheet } from "@/components/social/Comments";
 import { FeedCard, type OpenComments } from "@/components/social/FeedCards";
 import { ONE_SENTENCE } from "@/drops/clarity";
@@ -95,6 +97,9 @@ export function FeedScreen() {
   };
   const openComments = useCallback<OpenComments>((target) => setComments(target), []);
   const closeComments = useCallback(() => setComments(null), []);
+  // From 1024 px Home is the desktop programme (DeskLead.tsx); everything below is the phone feed.
+  const desktop = useMedia(DESKTOP);
+  if (desktop) return <DeskHome tab={tab} />;
 
   const onArt = items.length > 0;
   return (
