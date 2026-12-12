@@ -5,7 +5,7 @@ import { Droplet, GitFork, PenLine, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CommentDisc, LikeDisc, Rail, ShareDisc, VoteCta } from "@/components/social/ActionRail";
-import { ASK_FIT, ASK_FIT_COMPACT, Ask, SLOT_FIT, fitStyle, useFit, type FitStep } from "@/components/social/drop-card";
+import { ASK_FIT, ASK_FIT_COMPACT, Ask, PresentedBy, SLOT_FIT, fitStyle, useFit, type FitStep } from "@/components/social/drop-card";
 import { CtaButton, Deal, EndedRibbon, FansIn, OwnerRow, StatusChip } from "@/drops/components/Clarity";
 import { dropStatus, type DropStatusInfo } from "@/drops/clarity";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
@@ -241,14 +241,15 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
 }) {
   const kind = item.kind === "chain" ? "entry" : item.kind;
   const bursts = useHeartBursts();
-  // Double-tap the art or the poster: like (never un-like) with a heart where the finger is.
+  const cardRef = useFitCard();
+  // Double-tap anywhere on the card but its controls: like (never un-like), a heart where the finger is.
   const onClickCapture = useDoubleTapCard((x, y) => {
     if (like.signedIn) bursts.add(x, y);
     if (!like.liked) navigator.vibrate?.(10);
     like.like();
-  });
+  }, href);
   return (
-    <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
+    <article ref={cardRef} data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
       {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
@@ -260,21 +261,64 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div aria-hidden className="scrim-b pointer-events-none relative z-0 col-span-2 row-start-3 -mt-16 lg:rounded-b-card" />
       {children}
-      <div className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}</div>
+      <div data-rail className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}</div>
       {bursts.layer}
     </article>
   );
 }
 
+/**
+ * One card = one screen, at any height. The art gives way first (FitZoom); when even the info block
+ * and the rail at their natural size are taller than the screen under the safe area (landscape
+ * phones, 360 px tall), they scale down together (CSS zoom, never below 0.45) instead of growing the
+ * card, so nothing ever scrolls under the account row or the tabs.
+ */
+function useFitCard() {
+  const ref = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (!card) return;
+    let box: HTMLElement | null = card.parentElement;
+    while (box && !getComputedStyle(box).containerType.includes("size")) box = box.parentElement;
+    const scroller = box;
+    const info = card.querySelector<HTMLElement>(":scope > [data-fit=info]");
+    const top = card.querySelector<HTMLElement>(":scope > [data-fit=top]");
+    const rail = card.querySelector<HTMLElement>(":scope > [data-rail]");
+    if (!scroller || !info) return;
+    const parts = [top, info, rail].filter((el): el is HTMLElement => el !== null);
+    const fit = () => {
+      for (const el of parts) el.style.zoom = "";
+      const sc = getComputedStyle(scroller);
+      const screen = scroller.clientHeight - parseFloat(sc.paddingTop) - parseFloat(sc.paddingBottom);
+      if (card.getBoundingClientRect().height - screen <= 0.5) return;
+      // Overflowing, the art row is at 0: rows 2-3 hold the top rows (kind, entry context) over the
+      // info block in column 1, and the rail in column 2. One factor for all keeps them in proportion.
+      const avail = screen - (parseFloat(getComputedStyle(card).gridTemplateRows.split(" ")[0]) || 0);
+      const railIn = rail !== null && getComputedStyle(rail).position !== "absolute";
+      let z = avail / ((top?.getBoundingClientRect().height ?? 0) + info.getBoundingClientRect().height);
+      if (railIn) z = Math.min(z, avail / rail.getBoundingClientRect().height);
+      z = Math.max(0.45, Math.min(1, z));
+      if (z >= 0.995) return;
+      for (const el of parts) if (el !== rail || railIn) el.style.zoom = String(z);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    for (const el of [scroller, info, top, rail]) if (el) ro.observe(el);
+    void document.fonts?.ready.then(fit);
+    return () => ro.disconnect();
+  }, []);
+  return ref;
+}
+
 /** Row 2: the top of the card (kind, context) and the art, which gives way first. */
 function TopRows({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-none relative z-10 col-start-1 row-start-2 flex min-h-0 animate-rise flex-col gap-2 px-5 pb-1 pt-1 max-lg:[@container(max-height:592px)]:py-0 lg:[@container(max-height:540px)]:py-0">{children}</div>;
+  return <div data-fit="top" className="pointer-events-none relative z-10 col-start-1 row-start-2 flex min-h-0 animate-rise flex-col gap-2 px-5 pb-1 pt-1 max-lg:[@container(max-height:592px)]:py-0 lg:[@container(max-height:540px)]:py-0">{children}</div>;
 }
 
 /** Row 3: the info block at its natural height. */
 function Info({ children }: { children: ReactNode }) {
   return (
-    <div className="pointer-events-none relative z-10 col-start-1 row-start-3 flex min-w-0 animate-rise flex-col gap-2.5 pb-4 pl-4 pr-3 pt-2 lg:pr-5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2 max-lg:[@container(max-height:712px)]:pb-3 lg:[@container(max-height:660px)]:pb-3 max-lg:[@container(max-height:592px)]:pt-1 lg:[@container(max-height:540px)]:pt-1">
+    <div data-fit="info" className="pointer-events-none relative z-10 col-start-1 row-start-3 flex min-w-0 animate-rise flex-col gap-2.5 pb-4 pl-4 pr-3 pt-2 lg:pr-5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2 max-lg:[@container(max-height:712px)]:pb-3 lg:[@container(max-height:660px)]:pb-3 max-lg:[@container(max-height:592px)]:pt-1 lg:[@container(max-height:540px)]:pt-1">
       {children}
     </div>
   );
@@ -298,6 +342,7 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
     <>
       <div data-testid="ask-block" data-state={status.state} className="flex flex-col gap-2.5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2">
         <OwnerRow profile={drop.owner} verb={over ? "asked:" : "asks:"} demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
+        <PresentedBy drop={drop} className="-mt-1 pl-1 text-cream/80" />
         <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps} />
         <Deal drop={drop} state={status.state} className={DEAL_SHORT} />
         <div className="flex flex-wrap items-center gap-2.5">
@@ -428,6 +473,7 @@ function EntryContext({ drop, now }: { drop: DropWithOwner; now: number | null }
   return (
     <div data-testid="entry-context" className="flex flex-col gap-1.5">
       <OwnerRow profile={drop.owner} size={40} verb="asks:" demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
+      <PresentedBy drop={drop} className="pl-1 text-cream/80" />
       <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps === ASK_FIT_TINY ? ASK_FIT_TINY : ASK_FIT_COMPACT} as="h3" />
       <div className="flex flex-wrap items-center gap-2"><StatusChip status={status} />{drop.is_live_real && !isDemoData(drop) ? <RealPeopleChip /> : null}</div>
     </div>

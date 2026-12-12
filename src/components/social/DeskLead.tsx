@@ -110,7 +110,7 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
   const onClickCapture = useDoubleTapCard((x, y) => {
     bursts.add(x, y);
     like.like();
-  });
+  }, `/d/${drop.id}`);
   const share = async () => {
     setSharing(true);
     const outcome = await shareLink({ path: `/d/${drop.id}`, title: drop.title, text: `${drop.title} · on Drops`, userId, dropId: drop.id });

@@ -220,16 +220,17 @@ export function EntryScreen({ entryId }: { entryId: string }) {
   return (
     <article className="flex flex-col gap-5 pb-8" data-testid="entry-page" data-entry-id={entry.id}>
       <div {...artProps(drop)} className="art on-art relative -mb-2 flex flex-col gap-4 px-gutter pb-6 pt-3">
-        <div className="flex items-center justify-between gap-3">
+        {/* relative z-10: the row paints above the owner's name drawn big behind it (decoration). */}
+        <div className="relative z-10 flex items-center justify-between gap-3">
           <button type="button" onClick={() => goBack(router, `/d/${entry.drop_id}`)} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-1">
             <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
           </button>
-          <Link href={`/d/${drop.id}`} className="min-w-0 truncate rounded-pill bg-art-chip px-3 py-1.5 text-chip">in {drop.title}</Link>
+          <Link href={`/d/${drop.id}`} className="min-w-0 rounded-[18px] bg-art-chip px-3 py-1.5 text-chip [overflow-wrap:anywhere]">in {drop.title}</Link>
           {/* Made real: the stamp gets its own place in the row, never over the render's labels. */}
           {madeReal ? <span className="ml-auto flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-surface shadow-1"><Stamp size={48} /></span> : null}
         </div>
         <span aria-hidden className="pointer-events-none absolute -right-6 top-10 -z-0 select-none whitespace-nowrap font-poster text-[96px] uppercase leading-none opacity-[0.16]">{drop.owner.display_name}</span>
-        <div className="relative mx-auto w-full max-w-[340px] touch-manipulation" onClick={onRenderClick} data-testid="entry-render">
+        <div className="relative z-10 mx-auto w-full max-w-[340px] touch-manipulation" onClick={onRenderClick} data-testid="entry-render">
           <EntryFull drop={drop} entry={entry} author={entry.author} />
           {bursts.layer}
         </div>
