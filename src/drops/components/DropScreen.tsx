@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { ArrowLeft, ArrowUp, Check, FileText, Gift, PenLine, Share2, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { DeskHeroSleeve } from "@/components/social/DeskLead";
@@ -46,12 +46,12 @@ const PROOF_LABELS: Record<ProofKind, string> = {
   release: "Released", booking: "Booked", filming: "Filmed", install: "Installed", on_sale: "On sale", announcement: "Announced",
 };
 
-function VoteControl({ pressed, disabled, onClick, final = false, leader = false }: { pressed: boolean; disabled: boolean; onClick: () => void; final?: boolean; leader?: boolean }) {
-  // The vote disc (PALETTE_FINAL §3): a neutral hairline circle; bone once it's your vote, gold for your vote on the leader.
+function VoteControl({ pressed, disabled, onClick, final = false }: { pressed: boolean; disabled: boolean; onClick: () => void; final?: boolean }) {
+  // The vote disc (PALETTE_FINAL §3, verdict): an ink-2 hairline ring, bone once it's your vote; a 44px target.
   return (
     <button type="button" data-testid={final ? "final-vote" : "vote-button"} aria-pressed={pressed} aria-label={pressed ? "Voted" : "Vote"} disabled={disabled} onClick={onClick}
       className={clsx("flex h-11 w-11 shrink-0 items-center justify-center rounded-pill transition-transform duration-[120ms] ease-drop active:scale-[0.92]",
-        pressed ? clsx("animate-vote", leader ? "bg-rank-1 text-rank-ink" : "bg-action text-action-ink") : disabled ? "text-ink-3 shadow-[inset_0_0_0_1.5px_var(--line)]"
+        pressed ? "animate-vote bg-action text-action-ink" : disabled ? "text-ink-3 shadow-[inset_0_0_0_1.5px_var(--line)]"
           : "text-ink-2 shadow-[inset_0_0_0_1.5px_var(--line-2)] hover:text-ink hover:shadow-[inset_0_0_0_1.5px_var(--ink)]")}>
       {pressed ? <Check size={22} strokeWidth={2.75} aria-hidden /> : <ArrowUp size={22} strokeWidth={2.25} aria-hidden />}
     </button>
@@ -61,20 +61,16 @@ function VoteControl({ pressed, disabled, onClick, final = false, leader = false
 type Tier = "lead" | "podium" | "rest";
 // PALETTE_FINAL §4: metal hue, size and surface separate every pair of places (also in grayscale).
 const MEDAL = [
-  { disc: "size-7 bg-rank-1 text-[17px]", row: "bg-rank-1-soft shadow-[inset_0_0_0_1px_var(--rank-1-line)]" },
-  { disc: "size-6 bg-rank-2 text-[15px]", row: "bg-rank-2-soft shadow-[inset_0_0_0_1px_var(--line)]" },
-  { disc: "size-6 bg-rank-3 text-[15px]", row: "bg-rank-3-soft shadow-[inset_0_0_0_1px_var(--line)]" },
+  { num: "w-8 text-[44px] text-rank-1", row: "bg-rank-1-soft shadow-[inset_0_0_0_1px_var(--rank-1-line)]" },
+  { num: "w-8 text-[32px] text-rank-2", row: "bg-rank-2-soft shadow-[inset_0_0_0_1px_var(--line)]" },
+  { num: "w-8 text-[32px] text-rank-3", row: "bg-rank-3-soft shadow-[inset_0_0_0_1px_var(--line)]" },
 ] as const;
 
-/** The place: a filled metal disc on the podium, a quiet mono numeral from #4. */
+/** The place: a metal numeral on the podium (gold 44, silver and bronze 32), a quiet mono one from #4. */
 function Place({ rank, medal }: { rank: number; medal: number }) {
-  return (
-    <span className="flex w-8 shrink-0 justify-center">
-      {medal >= 0
-        ? <span className={clsx("nums flex items-center justify-center rounded-pill font-display font-black leading-none text-rank-ink", MEDAL[medal].disc)}>{rank}</span>
-        : <span className="nums font-mono text-[15px] text-rank-n">{rank}</span>}
-    </span>
-  );
+  return medal >= 0
+    ? <span className={clsx("nums shrink-0 text-center font-display font-black leading-[0.85]", MEDAL[medal].num)}>{rank}</span>
+    : <span className="nums w-8 shrink-0 text-center font-mono text-[15px] text-rank-n">{rank}</span>;
 }
 
 /** The entry's own tile render, scaled into a square cover: people vote on what they can see. */
@@ -93,7 +89,7 @@ function EntryThumb({ drop, entry, size }: { drop: DropWithOwner; entry: EntryWi
  * #1 is a hero (its cover readable, "Leading · +n ahead"), #2 and #3 a podium tier, #4 on compact.
  * Every row's bar is its votes against the leader's, so the distances are visible.
  */
-function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVote, isMine, onVote, parentHandle }: {
+function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead, voted, canVote, isMine, onVote, parentHandle }: {
   drop: DropWithOwner; entry: EntryWithAuthor;
   /** 1-based vote rank, or null when the list isn't ranked (New, Remixes). */
   rank: number | null; tier: Tier; votes: number;
@@ -101,6 +97,8 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
   bar: number;
   /** "+151 ahead", "12 behind #1"… */
   gap: string | null;
+  /** Rows 4+ on Top: "31 to #3". */
+  chase?: string | null;
   /** "Leading" while voting is open, "Most votes" after. */
   lead: string;
   voted: boolean; canVote: boolean; isMine: boolean; onVote: () => void; parentHandle: string | null;
@@ -118,7 +116,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
       <span className="text-[0.6875rem] uppercase leading-4 tracking-[0.08em] text-ink-2">{votes === 1 ? "vote" : "votes"}</span>
     </span>
   );
-  const control = isMine ? <span className="w-11 shrink-0 text-center text-caption text-ink-2">Yours</span> : <VoteControl pressed={voted} disabled={!voted && !canVote} onClick={onVote} leader={tier === "lead"} />;
+  const control = isMine ? <span className="w-11 shrink-0 text-center text-caption text-ink-2">Yours</span> : <VoteControl pressed={voted} disabled={!voted && !canVote} onClick={onVote} />;
   // Distance to the leader, neutral: solid gold is reserved for made real.
   const meter = (
     <span aria-hidden className={clsx("block overflow-hidden rounded-pill bg-sunken", tier === "rest" ? "h-1" : "h-1.5")}>
@@ -134,16 +132,16 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
         <Link href={`/e/${entry.id}`} className="relative flex min-w-0 gap-3">
           <EntryThumb drop={drop} entry={entry} size={88} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="-ml-1 flex items-center gap-1.5">
+            <span className="flex items-end gap-2">
               <Place rank={1} medal={0} />
               <span data-testid="entry-lead" className="truncate text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.09em] text-rank-1">{lead}{gap ? ` · ${gap}` : ""}</span>
             </span>
-            <span className="mt-1 line-clamp-3 break-words font-display text-[1.5rem] uppercase leading-[26px]">{title}</span>
+            <span className="mt-1 line-clamp-3 break-words font-display text-[1.5rem] uppercase leading-[28px]">{title}</span>
             {meta}
           </span>
         </Link>
-        <span className="relative flex items-center gap-3">
-          <span className="min-w-0 flex-1">{meter}</span>
+        {/* No share bar on the leader: a part-filled bar made #1 look like it was losing. */}
+        <span className="relative flex items-center justify-end gap-3">
           {count(true)}
           {control}
         </span>
@@ -160,7 +158,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
           <Place rank={rank ?? 0} medal={top} />
           <EntryThumb drop={drop} entry={entry} size={56} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="line-clamp-3 break-words font-display text-[1.125rem] uppercase leading-5">{title}</span>
+            <span className="line-clamp-3 break-words font-display text-[1.125rem] uppercase leading-[21px]">{title}</span>
             {meta}
           </span>
         </Link>
@@ -183,9 +181,9 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
       <Link href={`/e/${entry.id}`} className="flex min-w-0 flex-1 items-center gap-3">
         <EntryThumb drop={drop} entry={entry} size={44} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 break-words font-display text-[1rem] uppercase leading-5">{title}</span>
+          <span className="line-clamp-2 break-words text-[15px] font-semibold leading-5">{title}</span>
           {meta}
-          {rank !== null ? meter : null}
+          {chase ? <span data-testid="entry-chase" className="nums text-[0.6875rem] font-semibold leading-4 text-ink-2">{chase}</span> : null}
         </span>
       </Link>
       {count(false)}
@@ -733,7 +731,11 @@ export function DropScreen({ dropId }: { dropId: string }) {
           ) : (
             <div data-testid="leaderboard" data-sort={sort} className="flex flex-col gap-2">
               {[rows.slice(0, podiumN), rows.slice(podiumN)].map((part, p) => part.length === 0 ? null : (
-                <ol key={p} start={p === 0 ? 1 : podiumN + 1}
+                <Fragment key={p}>
+                {p === 1 && podiumN === 3 ? (
+                  <h3 className="flex items-center gap-3 pt-2 text-micro uppercase text-ink-2"><span>Chasing the podium</span><span aria-hidden className="h-px flex-1 bg-line" /></h3>
+                ) : null}
+                <ol start={p === 0 ? 1 : podiumN + 1}
                   className={p === 0 ? "flex flex-col gap-2" : "divide-y divide-line overflow-hidden rounded-card bg-surface shadow-[inset_0_0_0_1px_var(--line)]"}>
                   {part.map((row, i) => {
                     const index = p === 0 ? i : podiumN + i;
@@ -742,14 +744,18 @@ export function DropScreen({ dropId }: { dropId: string }) {
                       : row.leadOverNext !== null ? (row.leadOverNext > 0 ? `+${formatCount(row.leadOverNext)} ahead` : "level with #2")
                       : row.rank > 1 && row.rank <= 3 ? (row.gapToLeader > 0 ? `${formatCount(row.gapToLeader)} behind #1` : "level with #1") : null;
                     const entry = row.entry;
+                    // Rows 4+ chase #3, with stakeLine's numbers (ties go to the earlier entry).
+                    const third = podiumN === 3 ? rows[2].votes : null;
+                    const chase = sort === "top" && tier === "rest" && third !== null ? (third - row.votes > 0 ? `${formatCount(third - row.votes)} to #3` : "level with #3") : null;
                     return (
                       <EntryRow key={entry.id} drop={drop} entry={entry} rank={sort === "top" ? row.rank : null} tier={tier} votes={row.votes}
-                        bar={row.shareOfTop} gap={gap} lead={openVoting || inFinal ? "Leading" : "Most votes"}
+                        bar={row.shareOfTop} gap={gap} chase={chase} lead={openVoting || inFinal ? "Leading" : "Most votes"}
                         voted={mine.open.includes(entry.id)} canVote={openVoting && votesLeft > 0 && !vote.isPending} isMine={row.isMine}
                         parentHandle={entry.parent_id ? byId.get(entry.parent_id)?.author.handle ?? null : null} onVote={() => onVote(entry, "open")} />
                     );
                   })}
                 </ol>
+                </Fragment>
               ))}
             </div>
           )}

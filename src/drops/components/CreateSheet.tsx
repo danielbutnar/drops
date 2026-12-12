@@ -58,6 +58,8 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   const [saved] = useState(() => readDraft(storeKey));
   const [draft, setDraft] = useState<Record<string, unknown>>(() => saved?.draft ?? start);
   const [aiAssisted, setAiAssisted] = useState(() => saved?.aiAssisted ?? false);
+  // Spark never overwrites the fan's own words for good: their draft stays one tap away.
+  const [ownDraft, setOwnDraft] = useState<{ draft: Record<string, unknown>; ai: boolean } | null>(null);
   const [spark, setSpark] = useState<{ loading: boolean; result: SparkResult | null }>(() => ({ loading: false, result: saved?.spark ?? null }));
   const [askDiscard, setAskDiscard] = useState(false);
   const started = JSON.stringify(draft) !== JSON.stringify(start);
@@ -165,10 +167,18 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
                           </span>
                           {payload ? (
                             inDraft ? (
-                              <span className="flex items-center gap-1.5 self-end text-caption text-ink-2"><PenLine size={14} aria-hidden /> In your draft: now make it yours</span>
+                              <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 self-end">
+                                <span className="flex items-center gap-1.5 text-caption text-ink-2"><PenLine size={14} aria-hidden /> In your draft: now make it yours</span>
+                                {ownDraft ? (
+                                  <Button size="sm" variant="secondary" data-testid="spark-back"
+                                    onClick={() => { setDraft(ownDraft.draft); setAiAssisted(ownDraft.ai); setOwnDraft(null); }}>Back to my draft</Button>
+                                ) : null}
+                              </span>
                             ) : (
                               <Button size="sm" className="self-end" icon={<CornerLeftUp size={16} aria-hidden />}
                                 onClick={() => {
+                                  // Keep the fan's own draft (not an earlier idea) to go back to.
+                                  if (started && ownDraft === null) setOwnDraft({ draft, ai: aiAssisted });
                                   setDraft(payload); setAiAssisted(true);
                                   // Back to the maker, where the idea is now the draft to rework.
                                   document.querySelector('[data-testid="create-sheet"] [data-testid="create-preview"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
