@@ -127,7 +127,7 @@ export function DiscoverScreen() {
       <label className="relative -mt-3 mx-gutter block">
         <span className="sr-only">Search accounts and Drops</span>
         <Search size={20} strokeWidth={1.75} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" />
-        <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} data-testid="search-input" enterKeyHint="search" autoComplete="off" aria-label="Search accounts and Drops"
+        <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} data-testid="search-input" enterKeyHint="search" autoComplete="off" aria-label="Search accounts and Drops" placeholder="Search accounts and Drops"
           className="h-14 w-full rounded-field bg-sunken pl-12 pr-4 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-volt focus:outline-none" />
       </label>
 
@@ -167,11 +167,11 @@ export function DiscoverScreen() {
           <section aria-label="Trending Drops" className="flex flex-col gap-3">
             <h2 className="px-gutter font-serif text-title">Trending Drops</h2>
             <div role="tablist" aria-label="Drop type" className="flex gap-2 overflow-x-auto px-gutter [scrollbar-width:none]">
-              {[null, ...(types.data ?? [])].map((key) => {
+              {[null, ...(types.data ?? []).filter((key) => getDropType(key) !== undefined)].map((key) => {
                 const active = (key ?? null) === (type ?? null);
                 return (
                   <button key={key ?? "all"} type="button" role="tab" aria-selected={active} data-testid="discover-type" onClick={() => setType(key)}
-                    className={clsx("inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-pill px-3 text-chip", active ? "bg-ink text-paper" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
+                    className={clsx("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-pill px-4 text-chip", active ? "bg-ink text-paper" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
                     {key ? <span aria-hidden data-type={key} className="h-2 w-2 rounded-pill bg-type" /> : null}
                     {key ? typeLabel(key) : "All"}
                   </button>

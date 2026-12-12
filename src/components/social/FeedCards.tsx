@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CommentDisc, LeaderboardDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
-import { artProps, burstHours, isDemoConcept, leftLabel, sourceLabel, statusLabel } from "@/components/social/social-utils";
+import { artProps, burstHours, isDemoConcept, langOf, leftLabel, sourceLabel, statusLabel } from "@/components/social/social-utils";
 import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { buttonClass } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
@@ -30,7 +30,7 @@ export function nounOf(type: string): string {
 }
 
 const LABELS: Record<string, string> = {
-  line: "Write the line", song_title: "Name the song", lineup: "Book the lineup", choice: "Call it", design: "Design it", merch: "Wear it", video_moment: "Shape the video",
+  line: "Write the line", song_title: "Name the song", lineup: "Book the lineup", choice: "Call the shot", design: "Design it", merch: "Wear it", video_moment: "Shape the video",
 };
 /** The printed type label on the sleeve ("NAME THE SONG"). */
 export function typeLabel(type: string): string {
@@ -64,6 +64,21 @@ function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T |
     return () => io.disconnect();
   }, [dropId]);
   return [ref, animate];
+}
+
+/**
+ * Headlines are never cut mid-word (UX audit #25): the longer the words, the smaller the size,
+ * so the whole title fits in its lines; the clamp is only a safety net.
+ */
+function fitTitle(text: string): string {
+  if (text.length <= 22) return "line-clamp-2 text-display-xl";
+  if (text.length <= 38) return "line-clamp-3 text-display";
+  return "line-clamp-4 text-display-m";
+}
+function fitSlot(text: string): string {
+  if (text.length <= 18) return "line-clamp-2 text-display-m";
+  if (text.length <= 34) return "line-clamp-3 text-[1.5rem] leading-[1.6rem]";
+  return "line-clamp-4 text-[1.25rem] leading-[1.35rem]";
 }
 
 // --- art pieces ------------------------------------------------------------------------------------------
@@ -117,7 +132,7 @@ export function Sleeve({ drop, lead, label, real = false, animateStamp = false, 
           <div className={clsx("mt-1.5 px-3 pb-2 pt-1.5", real ? "rounded-well shadow-[inset_0_0_0_1.5px_var(--volt)]" : "slot-on-art")}>
             <p className="font-mono text-[10px] uppercase leading-4 tracking-[0.08em] opacity-90">{noun} &mdash; {real || drop.winner_entry_id ? "the winner" : lead ? "leading right now" : "open slot"}</p>
             {text ? (
-              <p className="line-clamp-2 font-display text-display-m">{text}{!real && drop.status === "live" ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-volt align-baseline" /> : null}</p>
+              <p lang={langOf(text, drop.config.language ?? lead?.payload.lang)} className={clsx("font-display [text-wrap:balance]", fitSlot(text))}>{text}{!real && drop.status === "live" ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-volt align-baseline" /> : null}</p>
             ) : (
               <p className="font-display text-display-m opacity-60">Your {noun} here</p>
             )}
@@ -252,10 +267,10 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
       </div>
       <Bottom>
         <PersonRow person={drop.owner} follow caption={<>{drop.owner.kind}{isDemoConcept(drop.owner) ? " · demo concept" : ""}</>} />
-        <h2 className="line-clamp-2 font-display text-display-xl [text-wrap:balance]">
+        <h2 lang={langOf(drop.title)} className={clsx("font-display [text-wrap:balance]", fitTitle(drop.title))}>
           <Link href={`/d/${drop.id}`} className="pointer-events-auto">{drop.title}</Link>
         </h2>
-        <p className="line-clamp-2 text-body">{drop.brief}</p>
+        <p lang={langOf(drop.brief)} className="line-clamp-2 text-body">{drop.brief}</p>
         <div className="flex flex-wrap items-center gap-2">
           {left ? (
             <span className="glass inline-flex h-7 items-center gap-1.5 rounded-pill px-2.5 text-chip text-volt"><Clock size={14} strokeWidth={2} aria-hidden />{left} left</span>
@@ -350,8 +365,8 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       </div>
       <Bottom>
         <PersonRow person={entry.author} follow caption={parentAuthor ? <>remix of @{parentAuthor.handle}</> : entry.generation === 0 ? "original" : undefined} />
-        <p className="line-clamp-2 font-serif text-quote font-semibold">{text}</p>
-        {entry.caption ? <p className="line-clamp-2 text-body">{entry.caption}</p> : null}
+        <p lang={langOf(text, drop.config.language ?? entry.payload.lang)} className="line-clamp-2 font-serif text-quote font-semibold">{text}</p>
+        {entry.caption ? <p lang={langOf(entry.caption)} className="line-clamp-2 text-body">{entry.caption}</p> : null}
         <p className="truncate text-caption">
           in <Link href={`/d/${drop.id}`} className="pointer-events-auto font-semibold underline">{drop.title}</Link>
           {" · "}{sourceLabel(drop)}
@@ -408,7 +423,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
                     <span className="block truncate text-caption opacity-90">
                       <span className="text-micro uppercase">{index === 0 ? "Original" : isLeaf ? "Latest remix" : skipped > 1 ? `+ ${skipped - 1} more · remix ${index}` : `Remix ${index}`}</span> &middot; @{node.author.handle}
                     </span>
-                    <span className={clsx("block truncate font-serif", isLeaf ? "text-[18px] font-semibold leading-6" : "text-[15px] leading-5")}>{entryText(drop.type, node.payload)}</span>
+                    <span lang={langOf(entryText(drop.type, node.payload), drop.config.language)} className={clsx("block truncate font-serif", isLeaf ? "text-[18px] font-semibold leading-6" : "text-[15px] leading-5")}>{entryText(drop.type, node.payload)}</span>
                   </span>
                   <span className="nums shrink-0 font-serif text-[19px] font-semibold">{formatPct(shares[index] ?? 0)}</span>
                 </li>
