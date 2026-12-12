@@ -1,0 +1,107 @@
+"use client";
+
+/** How a `design` looks: the sign at the entrance at dusk; its mockups; the installed sign once real. */
+import { Stamp } from "@/components/ui/Stamp";
+import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
+import { CreditList } from "@/drops/types/shared/ui";
+import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
+import { realLabel, type DesignConfig, type DesignEntry } from "./model";
+import { SignAtDusk, SignPoster, Wristband } from "./sign";
+
+const LABEL: Record<string, string> = {
+  ellipse_ring: "Planet ring", wave_line: "Wave line", arrow: "Motel arrow", none: "None",
+  wide_geometric: "Wide geometric", neon_tube: "Neon tube", grotesk: "Grotesk", stencil_custom: "Stencil", rounded: "Rounded", retro_script: "Retro script",
+  starfield: "Starfield", sound_wave: "Sound wave", concentric_waves: "Concentric waves", bulbs: "Bulbs",
+  pulse: "Pulse", orbit: "Orbit", scan: "Scan", wave: "Wave", bpm_sync: "Beat sync",
+};
+export const label = (k: string) => LABEL[k] ?? k.replace(/_/g, " ");
+
+export function Preview({ drop, payload, author }: EntryViewProps<DesignConfig, DesignEntry>) {
+  const demo = isDemoConcept(drop);
+  return (
+    <div className="@container relative h-full min-h-40 w-full overflow-hidden rounded-[inherit]">
+      <div className="absolute inset-0"><SignAtDusk design={payload} text={drop.config.locked.text} aspect={drop.config.locked.aspect} className="h-full w-full" /></div>
+      <div className="absolute inset-x-3 top-3 flex flex-wrap items-start gap-1.5 pr-16 @max-[220px]:hidden">
+        <span className="truncate rounded-tag bg-cream px-2 py-1 font-display text-[0.8125rem] uppercase leading-4 tracking-[0.04em] text-paper">{drop.config.object.split(",")[0]}</span>
+        {demo ? <span className="shrink-0 rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span> : null}
+      </div>
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 pb-3 @min-[300px]:px-4 @min-[300px]:pb-4">
+        <div className="min-w-0">
+          <p className="truncate font-display text-[1.5rem] uppercase leading-6 text-cream @max-[220px]:text-[1.0625rem] @max-[220px]:leading-5 @min-[300px]:text-display-m">{payload.name.trim() || "Your design"}</p>
+          {author ? <p className="truncate text-caption text-cream/80 @max-[220px]:hidden">designed by @{author.handle}</p> : null}
+        </div>
+        {payload.animation.kind !== "none" ? (
+          <span className="shrink-0 rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] uppercase leading-4 text-cream @max-[220px]:hidden">
+            {payload.animation.audio_reactive ? "Live sync" : payload.animation.kind === "bpm_sync" && payload.animation.bpm ? `${payload.animation.bpm} BPM` : label(payload.animation.kind)}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Specs({ payload }: { payload: DesignEntry }) {
+  const rows: [string, string][] = [
+    ["Shape", label(payload.shape.kind)],
+    ["Lettering", `${label(payload.lettering.style)}${payload.lettering.outline ? ", outline" : ""}`],
+    ["Pattern", label(payload.pattern.kind)],
+    ["Light", payload.animation.kind === "none" ? "Steady" : payload.animation.audio_reactive ? "Follows the music live" : `${label(payload.animation.kind)}${payload.animation.bpm ? ` at ${payload.animation.bpm} BPM` : ""}`],
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+      {rows.map(([k, v]) => (
+        <div key={k}><dt className="text-micro uppercase text-ink-2">{k}</dt><dd className="text-body">{v}</dd></div>
+      ))}
+      <div className="col-span-2 flex items-center gap-2">
+        {(["background", "primary", "accent", "glow"] as const).map((k) => <span key={k} title={k} className="h-6 w-6 rounded-pill shadow-[inset_0_0_0_1px_var(--line-2)]" style={{ background: payload.colors[k] }} />)}
+        {payload.colors.gradient ? <span className="text-caption text-ink-2">{payload.colors.gradient}</span> : null}
+      </div>
+    </dl>
+  );
+}
+
+export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
+  const { drop, payload } = props;
+  const { text, aspect } = drop.config.locked;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><Preview {...props} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <figure className="flex flex-col gap-1.5">
+          <Wristband design={payload} text={text} aspect={aspect} className="aspect-square rounded-card" />
+          <figcaption className="text-caption text-ink-2">On the wristband</figcaption>
+        </figure>
+        <figure className="flex flex-col gap-1.5">
+          <SignPoster design={payload} text={text} aspect={aspect} className="aspect-square rounded-card" />
+          <figcaption className="text-caption text-ink-2">On the poster</figcaption>
+        </figure>
+      </div>
+      {payload.animation.effect || payload.lettering.cut ? (
+        <p className="text-quote text-ink-2">&ldquo;{[payload.lettering.cut, payload.animation.effect].filter(Boolean).join("; ")}&rdquo;</p>
+      ) : null}
+      <Specs payload={payload} />
+    </div>
+  );
+}
+
+export function RealView({ drop, payload, chain }: RealViewProps<DesignConfig, DesignEntry>) {
+  const proof = drop.made_real as (NonNullable<typeof drop.made_real> & { demo_disclaimer?: string }) | null;
+  // A real artist's Drop is never shown as made real (DESIGN §10.8); an approved venue's is.
+  const artistDemo = isDemoConcept(drop) && !proof?.demo_disclaimer;
+  return (
+    <div data-testid="design-real" className="relative overflow-hidden rounded-card bg-surface shadow-1">
+      <div className="relative aspect-[4/5] w-full">
+        <div className="absolute inset-0"><SignAtDusk design={payload} text={drop.config.locked.text} aspect={drop.config.locked.aspect} className="h-full w-full" /></div>
+        {artistDemo ? null : <div className="absolute right-3 top-3 rounded-pill bg-paper p-1"><Stamp size={80} /></div>}
+        <p className="absolute inset-x-0 bottom-0 px-4 pb-4 font-display text-display-m uppercase text-cream">{payload.name}</p>
+      </div>
+      <div className="flex flex-col gap-3 p-4">
+        <span className="text-micro uppercase text-volt">{artistDemo ? "Demo concept" : realLabel(drop)}</span>
+        <p className="text-body">{artistDemo ? "The fans' design for a demo concept. Nothing here claims it was installed." : proofText(drop) ?? realLabel(drop)}</p>
+        {proof?.demo_disclaimer ? <p className="rounded-field bg-sunken px-3 py-2 text-caption text-ink-2">{proof.demo_disclaimer}</p> : null}
+        <CreditList chain={chain} by="designed by" />
+        <p className="font-mono text-mono text-ink-2">WITH {drop.participants_count} FANS</p>
+      </div>
+    </div>
+  );
+}

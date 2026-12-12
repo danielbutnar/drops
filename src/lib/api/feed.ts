@@ -27,8 +27,12 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+/** A live Drop past its deadline is shown closed (get_feed does the same on the server). */
 export function dropOf(row: RawDrop): DropWithOwner {
-  return { ...toDrop(row), owner: row.owner };
+  const drop = { ...toDrop(row), owner: row.owner };
+  return drop.status === "live" && drop.closes_at !== null && new Date(drop.closes_at).getTime() <= Date.now()
+    ? { ...drop, status: "closed" }
+    : drop;
 }
 export function entryOf(row: RawEntry): EntryWithAuthor {
   return { ...toEntry(row), author: row.author };

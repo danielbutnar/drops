@@ -87,10 +87,18 @@ export async function shareLink(input: {
   }
 }
 
-/** Seeded Drops carry cover.demo_data = true; only real, live-run Drops say "Live · real people". */
+/**
+ * Only seeded Drops are demo data: they carry cover.demo_data = true. Everything people open
+ * through the app, and every entry in it, is real ("Live · real people").
+ */
 export function isDemoData(drop: { is_live_real: boolean; cover: unknown }): boolean {
   const cover = drop.cover as { demo_data?: unknown } | null;
-  return cover?.demo_data === true || !drop.is_live_real;
+  return cover?.demo_data === true;
+}
+
+/** A live Drop past its deadline takes nothing more, even before its owner closes it. */
+export function isExpired(drop: { status: string; closes_at: string | null }, now: number): boolean {
+  return drop.status === "live" && drop.closes_at !== null && new Date(drop.closes_at).getTime() <= now;
 }
 
 export function sourceLabel(drop: { is_live_real: boolean; cover: unknown }): string {

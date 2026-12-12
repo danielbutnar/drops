@@ -19,6 +19,12 @@ const MESSAGES: Record<string, string> = {
   not_finalist: "Pick one of the finalists.",
   not_enough_entries: "A final needs at least two entries.",
   content_blocked: "That text can't be published. Try different wording.",
+  // Social fixes (slice 8).
+  owner_terms_required: "Accept the owner terms to publish.",
+  full_account_required: "Prizes need a full account. Secure your account with an email and password first.",
+  not_author: "Only the author can do that.",
+  entry_in_result: "This entry is part of the result, so it stays.",
+  entry_has_votes: "People have voted for it, so it can't be edited now.",
   handle_taken: "That handle is taken. Try another.",
   email_taken: "There's already an account with that email. Log in instead.",
   weak_password: "Use at least 8 characters for the password.",

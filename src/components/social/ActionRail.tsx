@@ -7,9 +7,9 @@ import { useState, type ReactNode } from "react";
 import { formatCount } from "@/components/ui/Bits";
 import { useToast } from "@/components/ui/Toast";
 import { useMyVotes, useVote } from "@/lib/api/drops";
-import { useMyLikes, useToggleLike } from "@/lib/api/social";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor, LikeTarget } from "@/lib/types";
+import { useLikeState, type LikeState } from "@/components/social/likes";
 import { shareLink } from "@/components/social/social-utils";
 
 /**
@@ -33,31 +33,24 @@ function Burst({ id, className }: { id: number; className?: string }) {
   return <span key={id} aria-hidden className={clsx("pointer-events-none absolute inset-0 animate-ripple rounded-pill border-2", className)} style={{ animationDelay: "0ms" }} />;
 }
 
-export function LikeDisc({ kind, targetId, count }: { kind: LikeTarget; targetId: string; count: number }) {
-  const likes = useMyLikes(kind);
-  const toggle = useToggleLike(kind);
-  const { toastError } = useToast();
-  const [override, setOverride] = useState<{ liked: boolean; count: number } | null>(null);
+export function LikeDisc({ kind, targetId, count, state }: { kind: LikeTarget; targetId: string; count: number; state?: LikeState }) {
+  const own = useLikeState(kind, targetId, count);
+  const like = state ?? own;
   const [burst, setBurst] = useState(0);
-  const liked = override?.liked ?? (likes.data ?? []).includes(targetId);
-  const shown = override?.count ?? count;
+  const liked = like.liked;
+  const shown = like.count;
 
   const onClick = () => {
-    const before = { liked, count: shown };
-    setOverride({ liked: !liked, count: Math.max(shown + (liked ? -1 : 1), 0) });
     if (!liked) {
       setBurst((n) => n + 1);
       navigator.vibrate?.(10);
     }
-    toggle.mutate(targetId, {
-      onSuccess: (result) => setOverride({ liked: result.liked, count: result.likes_count }),
-      onError: (error) => { setOverride(before); toastError(error); },
-    });
+    like.toggle();
   };
 
   return (
     <div className="flex flex-col items-center">
-      <button type="button" data-testid="like-button" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"} disabled={toggle.isPending} onClick={onClick} className={disc}>
+      <button type="button" data-testid="like-button" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"} disabled={like.pending} onClick={onClick} className={disc}>
         <span key={liked ? `on-${burst}` : "off"} className={clsx("flex", liked && "text-heat", liked && burst > 0 && "animate-vote")}>
           <Heart size={22} strokeWidth={1.75} fill={liked ? "currentColor" : "none"} aria-hidden />
         </span>
@@ -170,6 +163,25 @@ export function VoteDisc({ drop, entry, onVoted }: { drop: DropWithOwner; entry:
           <span key={i} className={clsx("h-1.5 w-1.5 rounded-pill", i < left ? "bg-volt" : "bg-art-chip shadow-[inset_0_0_0_1px_var(--cream)]")} />
         ))}
       </span>
+    </div>
+  );
+}
+
+/**
+ * The vote on a Drop card acts on the Drop (UX audit #4): it opens the Drop's leaderboard, where
+ * people see every entry before they spend a vote. Hidden once voting is over.
+ */
+export function LeaderboardDisc({ drop }: { drop: DropWithOwner }) {
+  const final = drop.status === "finalists" && drop.phase === "final";
+  const open = drop.status === "live" && drop.phase === "open";
+  if (!final && !open) return null;
+  return (
+    <div className="flex flex-col items-center">
+      <Link href={`/d/${drop.id}#entries`} aria-label={final ? "Vote in the final" : "See the entries and vote"} data-testid="rail-leaderboard"
+        className="flex h-14 w-14 items-center justify-center rounded-pill bg-volt text-volt-ink shadow-volt transition-transform duration-[120ms] ease-drop active:scale-[0.92]">
+        <Droplet size={24} strokeWidth={1.75} aria-hidden />
+      </Link>
+      <Count>{final ? "Final on" : "Vote"}</Count>
     </div>
   );
 }
