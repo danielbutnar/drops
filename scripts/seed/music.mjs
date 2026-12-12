@@ -19,7 +19,7 @@ const TRACKS = {
   poarta: { title: "Poartă-mă", artist: "Alina Eremia", path: "global-records/alina-eremia/poarta-ma-d0ae96cf.mp3", bpm: 148 },
   played: { title: "Played You", artist: "Alina Eremia", path: "global-records/alina-eremia/played-you-09182bb5.mp3", bpm: 105 },
   dreapta: { title: "În dreapta ta", artist: "Vescan feat. Alina Eremia", path: "global-records/alina-eremia/in-dreapta-ta-4e5bfe55.mp3", bpm: 165 },
-  terog: { title: "Te rog", artist: "Carla's Dreams", path: "global-records/carla-s-dreams/te-rog-83644734.mp3", bpm: 138 },
+  terog: { title: "Te rog", artist: "Carla's Dreams", path: "global-records/carla-s-dreams/te-rog-83644734.mp3", bpm: 140 },
 };
 
 const ARTIST = { acc_alinaeremia: "Alina Eremia", acc_carlasdreams: "Carla's Dreams", acc_irinarimes: "Irina Rimes" };
