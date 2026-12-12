@@ -158,7 +158,9 @@ export const newId = () => (typeof crypto !== "undefined" && "randomUUID" in cry
 /** A whole-hour time `hours` from `from` (ms). Only call from events and effects. */
 export function hoursFrom(from: number, hours: number): string {
   const t = new Date(from + hours * 3_600_000);
-  t.setMinutes(0, 0, 0);
+  // A day or more: on the hour. Shorter (a live event): up to the next 5 minutes.
+  if (hours >= 24) t.setMinutes(0, 0, 0);
+  else t.setMinutes(Math.ceil((t.getMinutes() + t.getSeconds() / 60) / 5) * 5, 0, 0);
   return t.toISOString();
 }
 

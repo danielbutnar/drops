@@ -460,7 +460,7 @@ function PrizeStep({ deal, setDeal, audience, profile, onBack, onNext }: BodyPro
   const closes = Date.parse(deal.closesAt);
   const days = now !== null && Number.isFinite(closes) ? Math.max(0, Math.round((closes - now) / 3_600_000)) : null;
   const span = days === null ? "" : days < 24 ? `open for ${days} h` : `open for ${Math.round(days / 24)} ${Math.round(days / 24) === 1 ? "day" : "days"}`;
-  const quick = [{ h: 24, label: "1 day" }, { h: 72, label: "3 days" }, { h: 168, label: "1 week" }];
+  const quick = [{ h: 1, label: "1 hour (live event)" }, { h: 24, label: "1 day" }, { h: 72, label: "3 days" }, { h: 168, label: "1 week" }];
   const card = winnerGets({ rules: parseRules(rulesOf(deal)) });
   return (
     <div data-testid="open-prize" className="flex flex-col gap-5">
@@ -610,7 +610,7 @@ function RulesStep({ deal, setDeal, profile, onBack, onNext }: BodyProps) {
       </Section>
       <FullAccountNote deal={deal} profile={profile} />
       <Problems items={problems} />
-      <Bar onBack={onBack} next={{ label: "Next: Preview", disabled: problems.length > 0, onClick: onNext, testId: "open-next" }} />
+      <Bar onBack={onBack} next={{ label: "Next: Preview", disabled: problems.length > 0, onClick: onNext, testId: "open-preview" }} />
     </div>
   );
 }
