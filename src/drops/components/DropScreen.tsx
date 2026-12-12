@@ -54,9 +54,11 @@ function EntryRow({ drop, entry, rank, votes, voted, canVote, isMine, leading, o
     <li data-testid="entry-card" data-entry-id={entry.id}
       className={clsx("flex min-h-[68px] items-center gap-3 rounded-field py-2.5 pl-2 pr-2.5", leading ? "bg-raised shadow-[inset_0_0_0_1px_var(--line-2)]" : "bg-surface shadow-[inset_0_0_0_1px_var(--line)]")}>
       <span className="nums w-5 shrink-0 text-center font-mono text-mono text-ink-2">{rank}</span>
-      <span aria-hidden className="art h-11 w-11 shrink-0 rounded-tag">
-        <span className="absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--art-glow)] opacity-90"
-          style={{ left: `${30 + (entry.id.charCodeAt(0) * 7) % 40}%`, top: `${45 + (entry.id.charCodeAt(1) * 5) % 30}%` }} />
+      {/* The entry itself as the thumbnail (its tile render at a quarter size): people vote on what they can see. */}
+      <span aria-hidden inert className="pointer-events-none relative h-11 w-11 shrink-0 overflow-hidden rounded-tag bg-sunken [&_*]:animate-none!">
+        <span className="absolute left-0 top-0 block h-[176px] w-[176px] origin-top-left [transform:scale(0.25)]">
+          <EntryPreview drop={drop} entry={entry} author={null} />
+        </span>
       </span>
       <Link href={`/e/${entry.id}`} className="min-w-0 flex-1">
         {leading ? <span className="block text-micro uppercase text-ink-2">Leading</span> : null}
@@ -415,7 +417,10 @@ export function DropScreen({ dropId }: { dropId: string }) {
               </span>
             ) : null}
             <span className="flex items-center gap-1.5">
-              <SourceBadge live={drop.is_live_real} />
+              {drop.is_live_real && !(openVoting || inFinal) ? (
+                // Real people, but no pulsing "Live" on a Drop that isn't open (UX audit #18).
+                <span data-testid="source-badge" data-source="live" className="inline-flex h-[30px] items-center rounded-pill bg-surface px-3 text-chip shadow-[inset_0_0_0_1.5px_var(--line)]">Real people</span>
+              ) : <SourceBadge live={drop.is_live_real} />}
               {/* Connection state as a quiet dot, never a "Live" word next to a closed Drop (UX audit #18). */}
               {openVoting || inFinal ? (
                 <span role="img" data-testid="live-indicator" data-mode={mode} aria-label={mode === "live" ? "Numbers update live" : "Reconnecting: numbers may lag"}

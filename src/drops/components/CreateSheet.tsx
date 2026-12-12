@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { AlertCircle, Check, Coffee, MessageSquareQuote, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/ui/Bits";
@@ -118,8 +119,8 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
         </div>
       }>
       <div className="flex flex-col gap-4">
-        <div data-testid="create-preview" className="h-56 overflow-hidden rounded-card">
-          <type.Preview drop={drop} payload={draft} author={profile} />
+        <div data-testid="create-preview" className={clsx(type.createPreviewClass ?? "h-56", "overflow-hidden rounded-card")}>
+          <type.Preview drop={drop} payload={draft} author={profile} live />
         </div>
 
         <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} />
