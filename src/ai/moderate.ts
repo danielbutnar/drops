@@ -179,3 +179,43 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
   }
   return { verdict: "hold", category, source };
 }
+
+const IMAGE_SYSTEM = [
+  "You check a profile picture someone is about to show publicly on Drops, a social app for music fans, artists, festivals and brands. One image, a square crop.",
+  "Hold it when it shows any of: sexual (nudity or sexual content); violence (gore, weapons aimed at people, cruelty); hate (hate symbols or gestures, slurs written in the image); harassment (humiliating a person, text insulting someone); self_harm; spam (a QR code, a phone number, an address, a link or an ad for an outside service).",
+  "Everything else is fine: faces, selfies, groups, pets, drawings, logos, album art, stage photos, landscapes, memes without insults, text that names the account itself. Hold only a clear case; when unsure, it is fine.",
+  "Answer whether to hold it and the category.",
+].join("\n");
+
+const IMAGE_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    hold: { type: "boolean" },
+    c: { type: "string", enum: ["none", "hate", "sexual", "harassment", "violence", "self_harm", "spam"] },
+  },
+  required: ["hold", "c"],
+  additionalProperties: false,
+};
+
+export type ImageModerationResult =
+  | { verdict: "ok" | "hold"; category: string | null }
+  | { verdict: "unavailable"; reason: string };
+
+/**
+ * Profile photos (PRODUCT_MODEL §2): one frame to Haiku vision before the photo is stored. A held
+ * photo is never saved. If the check can't run (kill switch, caps, outage) the photo is not
+ * saved either: a public picture needs a verdict.
+ */
+export async function moderateImage(userId: string, image: { mediaType: "image/webp" | "image/jpeg" | "image/png"; data: string }): Promise<ImageModerationResult> {
+  const result = await callClaude({
+    feature: "moderation", model: MODELS.haiku, userId, system: IMAGE_SYSTEM, prompt: "Kind: profile picture. Check the image above.",
+    maxTokens: MAX_TOKENS.moderation, schema: IMAGE_SCHEMA, timeoutMs: 12_000, image,
+    parse: (value) => {
+      if (!value || typeof value !== "object") return null;
+      const v = value as { hold?: unknown; c?: unknown };
+      return typeof v.hold === "boolean" && typeof v.c === "string" ? { hold: v.hold, c: v.c } : null;
+    },
+  });
+  if (!result.ok) return { verdict: "unavailable", reason: result.reason };
+  return result.data.hold ? { verdict: "hold", category: result.data.c === "none" ? "other" : result.data.c } : { verdict: "ok", category: null };
+}

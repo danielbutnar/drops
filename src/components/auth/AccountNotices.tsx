@@ -19,7 +19,7 @@ export function SecureBanner({ profileId, className }: { profileId: string; clas
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <p className="text-body">
           <span className="font-semibold">Secure your account:</span>{" "}
-          <span className="text-ink-2">add an email so you keep your entries, votes and credits on any phone.</span>
+          <span className="text-ink-2">add an email so you keep your entries, votes and credits on any device.</span>
         </p>
         <LinkButton href="/secure?next=%2Fu%2Fme" variant="secondary" size="sm" className="self-start" data-testid="secure-open">Secure account</LinkButton>
       </div>

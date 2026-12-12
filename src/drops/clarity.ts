@@ -159,10 +159,11 @@ export function entryNoun(drop: Pick<Drop, "type">): string {
 }
 
 /** PRODUCT_MODEL §3 question 4: the first reward, "+ N more" when there are several. */
-export function winnerGets(drop: Pick<Drop, "rules">): string {
+export function winnerGets(drop: Pick<Drop, "rules">, max = Infinity): string {
   const rewards = parseRules(drop.rules).rewards.filter((r) => r.label.trim() !== "");
   if (rewards.length === 0) return "Credit in the clip";
-  const first = rewards[0].label.trim();
+  // Reward labels may name the winner as @handle: on a card that reads as "you".
+  const first = clip(rewards[0].label.trim().replace(/@handle\b/g, "@you"), max);
   return rewards.length > 1 ? `${first} + ${rewards.length - 1} more` : first;
 }
 
@@ -186,13 +187,22 @@ export type Step = { title: string; sub: string; done: boolean; now: boolean };
  * final vote = step 2 now, ended or made real = steps 1–2 done and step 3 now.
  */
 export function howItWorks(
-  drop: Pick<Drop, "type" | "config" | "rules" | "entries_count" | "votes_count"> & { made_real?: Drop["made_real"] },
+  drop: Pick<Drop, "type" | "config" | "rules" | "entries_count" | "votes_count"> & { made_real?: Drop["made_real"]; status?: Drop["status"]; phase?: Drop["phase"] },
   state: DropState,
   ownerName?: string,
 ): [Step, Step, Step] {
   const rules = parseRules(drop.rules);
   const [makeNow, madePast] = MAKE[drop.type] ?? [`Make your ${entryNoun(drop)}`, "Fans made"];
   const made = youMake(drop).text.replace(/^1 line · /, "");
+  const reward = winnerGets(drop, 44);
+  // Shortlisted, and the owner is picking: making and voting are done, the pick is now.
+  if (state === "final" && drop.status === "finalists" && drop.phase !== "final") {
+    return [
+      { title: madePast, sub: `${formatInt(drop.entries_count)} ${drop.entries_count === 1 ? "entry" : "entries"}`, done: true, now: false },
+      { title: "The room voted", sub: `${formatInt(drop.votes_count)} ${drop.votes_count === 1 ? "vote" : "votes"}`, done: true, now: false },
+      { title: `${ownerName ?? "The owner"} picks`, sub: reward, done: false, now: true },
+    ];
+  }
   const over = state === "ended" || state === "made_real";
   const owner = ownerName ?? "The owner";
   const step1: Step = over
@@ -207,9 +217,17 @@ export function howItWorks(
       ? { title: "The room votes", sub: "Final vote, live now", done: false, now: true }
       : { title: "The room votes", sub: voteSub, done: false, now: false };
   const step3: Step = state === "made_real"
-    ? { title: "Made real", sub: drop.made_real?.text?.trim() || winnerGets(drop), done: false, now: true }
-    : { title: over ? "Winner got" : "Winner gets", sub: winnerGets(drop), done: false, now: over };
+    ? { title: "Made real", sub: clip(drop.made_real?.text?.trim() || winnerGets(drop), 56), done: false, now: true }
+    : { title: over ? "Winner got" : "Winner gets", sub: reward, done: false, now: over };
   return [step1, step2, step3];
+}
+
+/** Shortens at a word boundary, never mid-word. */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max + 1);
+  const at = cut.lastIndexOf(" ");
+  return `${(at > max * 0.5 ? cut.slice(0, at) : cut.slice(0, max)).replace(/[\s,.:;·+–-]+$/, "")}…`;
 }
 
 const formatInt = (n: number) => new Intl.NumberFormat("en-US").format(n);

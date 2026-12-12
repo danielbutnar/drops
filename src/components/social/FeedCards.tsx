@@ -14,6 +14,7 @@ import { Avatar, formatCount } from "@/components/ui/Bits";
 import { Stamp } from "@/components/ui/Stamp";
 import { EntryPreview } from "@/drops/components/EntryRender";
 import { entryText, getDropType } from "@/drops/registry";
+import { DropCoverVideo, useVisibleVideoCover } from "@/drops/video/CoverVideo";
 import { creditSplit, formatPct, type FeedItem } from "@/lib/api/feed";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
@@ -233,8 +234,10 @@ function CardHeader({ kind }: { kind: keyof typeof KIND_TAG }) {
  * (the scrims, the ENDED tint, the poster words, the tap target) is absolutely placed. A card
  * keeps the feed's height; only a screen too short for even the info block makes it taller.
  */
-function CardFrame({ item, href, label, rail, poster, children, variant, like, ended = false }: {
+function CardFrame({ item, href, label, rail, poster, children, variant, like, ended = false, media }: {
   item: FeedItem; href: string; label: string; rail: ReactNode; poster: string | null; children: ReactNode; variant?: string; like: LikeState; ended?: boolean;
+  /** Full-bleed background under everything (a Drop posted as a short video, slice 11). */
+  media?: ReactNode;
 }) {
   const kind = item.kind === "chain" ? "entry" : item.kind;
   const bursts = useHeartBursts();
@@ -249,6 +252,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
       {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
+      {media}
       {/* Decoration only, under the content: the scrims, the ENDED tint, the poster words, the tap target. */}
       <div aria-hidden className="scrim-t pointer-events-none absolute inset-x-0 top-0 z-0 h-[120px] lg:rounded-t-card" />
       {ended ? <div aria-hidden className="pointer-events-none absolute inset-0 z-0 [backdrop-filter:saturate(0.4)_brightness(0.78)] lg:rounded-card" /> : null}
@@ -313,8 +317,10 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
   const winner = lead && drop.winner_entry_id === lead.id ? lead : null;
   const status = dropStatus(drop, now, { winnerHandle: winner?.author.handle });
   const ended = status.state === "ended";
+  const video = useVisibleVideoCover(drop);
   return (
     <CardFrame item={item} href={`/d/${drop.id}`} label={drop.title} poster={null} like={like} variant={status.state} ended={ended}
+      media={video ? <DropCoverVideo drop={drop} variant="feed" /> : undefined}
       rail={(
         <Rail>
           <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} state={like} />
@@ -324,12 +330,14 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
       )}>
       <TopRows>
         <CardHeader kind="drop" />
+        {video ? <div aria-hidden className="min-h-0 grow basis-0" /> : (
         <FitZoom>
-          {/* The cover: the record sleeve for a post; a short-video cover mounts here (slice 11). Room for the sticker. */}
+          {/* The cover: the record sleeve for a post. A short-video Drop shows its video behind the card instead. Room for the sticker. */}
           <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto block pb-2 pl-2 pr-6 pt-5" aria-label={`Open ${drop.title}`}>
             <Sleeve drop={drop} lead={lead} now={now} ended={ended} label={ended ? `Fan ${nounOf(drop.type)}, ${winner ? "the winner" : "top entry"}` : `Fan ${nounOf(drop.type)} leading`} size={212} />
           </Link>
         </FitZoom>
+        )}
         {lead ? (
           <Link href={`/e/${lead.id}`} data-testid={winner ? "drop-winner" : "drop-lead"} className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
             <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />

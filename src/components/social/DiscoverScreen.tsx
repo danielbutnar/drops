@@ -8,6 +8,7 @@ import { useDeferredValue, useState } from "react";
 import { ScreenHeader } from "@/components/shell/AppFrame";
 import { typeLabel } from "@/components/social/FeedCards";
 import { Avatar, VerifiedTick, formatCount, plural } from "@/components/ui/Bits";
+import { DeskDropGrid } from "@/components/ui/DeskDropCard";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { EntryPreview } from "@/drops/components/EntryRender";
@@ -46,6 +47,7 @@ function DropShelves({ type }: { type: string | null }) {
       {shelves.map((shelf) => (
         <section key={shelf.key} aria-label={shelf.title} data-testid={`discover-shelf-${shelf.key}`} className="flex flex-col gap-2">
           <h3 className="px-gutter text-micro uppercase text-ink-2">{shelf.title}</h3>
+          <DeskDropGrid drops={shelf.items} testId="trending-drop">
           <ul className="flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none]">
             {shelf.items.map((d) => (
               <li key={d.id} className="w-[200px] shrink-0 snap-start">
@@ -53,6 +55,7 @@ function DropShelves({ type }: { type: string | null }) {
               </li>
             ))}
           </ul>
+          </DeskDropGrid>
         </section>
       ))}
     </div>
