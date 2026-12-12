@@ -117,8 +117,9 @@ export function feedback(payload: LineupEntry, drop: Drop<LineupConfig>, { other
     ok: len >= 20 && len <= REASON_MAX,
     hint: len === 0 ? "Say why, in one line" : len < 20 ? "Say a bit more: why them, why then?" : len > REASON_MAX ? `${len} / ${REASON_MAX}: trim it` : `${len} / ${REASON_MAX} characters`,
   });
-  const samePick = others.filter((o) => squash(o.artist) === squash(artist)).length;
-  const sameReason = reason !== "" ? others.find((o) => levenshtein(squash(o.reason), squash(reason), 4) <= 3) : undefined;
+  const pool = parent && !others.includes(parent) ? [...others, parent] : others;
+  const samePick = pool.filter((o) => squash(o.artist) === squash(artist)).length;
+  const sameReason = reason !== "" ? pool.find((o) => levenshtein(squash(o.reason), squash(reason), 4) <= 3) : undefined;
   checks.push({
     label: "Yours",
     ok: !sameReason && reason !== "",

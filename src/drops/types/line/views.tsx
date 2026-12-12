@@ -5,7 +5,7 @@
  * mode). Layers are CSS/SVG only; every word on art sits on the scrim, a glass or a chip.
  */
 import clsx from "clsx";
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, type ReactNode } from "react";
 import { Stamp } from "@/components/ui/Stamp";
 import { playKaraoke, stopKaraoke, useKaraoke } from "@/drops/types/shared/beat";
 import { isDemoConcept, mediaUrl, proofText } from "@/drops/types/shared/credits";
@@ -140,6 +140,20 @@ function PosterWord({ word, className }: { word: string; className?: string }) {
   );
 }
 
+/**
+ * Shows the poster word only when it fits whole above the lyrics: a zero-height first item plus
+ * column wrapping pushes a word that does not fit into a second column, out of view. The word
+ * never overlaps the lines and is never cut in half, whatever the box height or line length.
+ */
+function FitOrHide({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={clsx("flex min-h-0 flex-1 flex-col flex-wrap content-start overflow-hidden", className)}>
+      <span aria-hidden className="h-0 w-full" />
+      {children}
+    </div>
+  );
+}
+
 function DemoTag() {
   return <span className="shrink-0 rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span>;
 }
@@ -156,27 +170,31 @@ function LyricPreview({ drop, payload, author }: EntryViewProps<LineConfig, Line
   return (
     <div data-type="line" className="art @container h-full min-h-40 w-full rounded-[inherit]">
       <StageLayer seed={hash(drop.id)} />
-      <PosterWord word={poster} className="absolute left-3 top-10 right-3 line-clamp-1 break-words text-[3rem] @max-[220px]:top-3 @max-[220px]:text-[2rem] @min-[340px]:text-[4.25rem]" />
-      <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 @max-[220px]:hidden">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate rounded-tag bg-ink px-2 py-1 font-display text-[0.8125rem] leading-4 tracking-[0.04em] text-paper">Fan line{config.section ? ` · ${config.section}` : ""}</span>
-          {demo ? <DemoTag /> : null}
-        </span>
-        <span className="nums shrink-0 rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] leading-4 text-cream">
-          {active && k.phase === "count" ? `${k.count}…` : config.audio ? `♪ ${Math.round(config.audio.bpm)} BPM` : `${config.bpm} BPM`}
-        </span>
-      </div>
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 scrim-b px-3 pb-3 pt-12 [text-shadow:0_1px_10px_var(--paper)] @min-[300px]:gap-1.5 @min-[300px]:px-4 @min-[300px]:pb-4">
-        {before.length > 0 ? <p className="line-clamp-1 text-[0.8125rem] leading-5 text-cream/80 @max-[220px]:hidden @min-[300px]:text-body">{before[before.length - 1]}</p> : null}
-        {line === "" ? (
-          <p className="slot-on-art px-3 py-2 font-display text-[1.625rem] leading-7 text-cream/60">Your line here</p>
-        ) : (
-          <KaraokeLine drop={drop} line={line} className="line-clamp-3 text-[1.625rem] leading-[1.6rem] @max-[220px]:text-[1.125rem] @max-[220px]:leading-[1.1rem] @min-[300px]:text-display-m" />
-        )}
-        {after.length > 0 ? <p className="line-clamp-1 text-[0.8125rem] leading-5 text-cream/80 @max-[220px]:hidden @min-[300px]:text-body">{after[0]}</p> : null}
-        <div className="mt-1 flex items-center gap-3 @max-[220px]:hidden">
-          <BeatCells drop={drop} line={line} />
-          {author ? <span className="shrink-0 text-caption font-semibold text-cream/90">@{author.handle}</span> : null}
+      <div className="relative flex h-full flex-col">
+        <div className="flex items-start justify-between gap-2 px-3 pt-3 @max-[220px]:hidden">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate rounded-tag bg-ink px-2 py-1 font-display text-[0.8125rem] leading-4 tracking-[0.04em] text-paper">Fan line{config.section ? ` · ${config.section}` : ""}</span>
+            {demo ? <DemoTag /> : null}
+          </span>
+          <span className="nums shrink-0 rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] leading-4 text-cream">
+            {active && k.phase === "count" ? `${k.count}…` : config.audio ? `♪ ${Math.round(config.audio.bpm)} BPM` : `${config.bpm} BPM`}
+          </span>
+        </div>
+        <FitOrHide className="px-3 pt-2 @max-[220px]:pt-3">
+          <PosterWord word={poster} className="relative w-full shrink-0 truncate text-[3rem] @max-[220px]:text-[2rem] @min-[340px]:text-[4.25rem]" />
+        </FitOrHide>
+        <div className="flex shrink-0 flex-col gap-1 scrim-b px-3 pb-3 pt-8 [text-shadow:0_1px_10px_var(--paper)] @min-[300px]:gap-1.5 @min-[300px]:px-4 @min-[300px]:pb-4">
+          {before.length > 0 ? <p className="line-clamp-1 text-[0.8125rem] leading-5 text-cream/80 @max-[220px]:hidden @min-[300px]:text-body">{before[before.length - 1]}</p> : null}
+          {line === "" ? (
+            <p className="slot-on-art px-3 py-2 font-display text-[1.625rem] leading-7 text-cream/60">Your line here</p>
+          ) : (
+            <KaraokeLine drop={drop} line={line} className="line-clamp-3 text-[1.625rem] leading-[1.6rem] @max-[220px]:text-[1.125rem] @max-[220px]:leading-[1.1rem] @min-[300px]:text-display-m" />
+          )}
+          {after.length > 0 ? <p className="line-clamp-1 text-[0.8125rem] leading-5 text-cream/80 @max-[220px]:hidden @min-[300px]:text-body">{after[0]}</p> : null}
+          <div className="mt-1 flex items-center gap-3 @max-[220px]:hidden">
+            <BeatCells drop={drop} line={line} />
+            {author ? <span className="shrink-0 text-caption font-semibold text-cream/90">@{author.handle}</span> : null}
+          </div>
         </div>
       </div>
     </div>
@@ -206,25 +224,29 @@ function ScriptPreview({ drop, payload, author }: EntryViewProps<LineConfig, Lin
       </svg>
       <div aria-hidden className="absolute inset-x-0 top-0 h-[9%] min-h-3 bg-paper" />
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[9%] min-h-3 bg-paper" />
-      <PosterWord word={config.character || "Scene"} className="absolute left-3 top-[13%] text-[3rem] @max-[220px]:text-[1.75rem] @min-[340px]:text-[4.5rem]" />
-      <div className="absolute inset-x-3 top-[11%] flex justify-end gap-2 @max-[220px]:hidden">
-        {demo ? <DemoTag /> : null}
-        <span className="max-w-[60%] truncate rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] leading-4 text-cream">{config.episode || config.production || "Scene"}</span>
-      </div>
-      <div className="absolute inset-x-0 bottom-[9%] flex flex-col items-center gap-2 px-3 pb-3 text-center">
-        {config.cue.line ? (
-          <p className="line-clamp-2 rounded-field bg-art-chip px-3 py-1.5 text-caption text-cream/90 @max-[220px]:hidden">
-            <span className="font-bold uppercase">{config.cue.character}:</span> {config.cue.line}
-          </p>
-        ) : null}
-        <div className="flex w-full flex-col items-center gap-1 rounded-field bg-art-chip px-3 py-2.5">
-          <span className="text-micro uppercase text-cream/90">{config.character || "Fan line"}{payload.delivery ? ` (${payload.delivery})` : ""}</span>
-          {line === "" ? (
-            <span className="font-display text-[1.5rem] leading-7 text-cream/60">Your line here</span>
-          ) : (
-            <span className="line-clamp-4 text-[1.0625rem] font-bold leading-6 text-cream @max-[220px]:text-[0.875rem] @max-[220px]:leading-5 @min-[300px]:text-[1.25rem] @min-[300px]:leading-7">{line}</span>
-          )}
-          {author ? <span className="text-caption text-cream/80 @max-[220px]:hidden">written by @{author.handle}</span> : null}
+      <div className="absolute inset-x-0 bottom-[max(9%,0.75rem)] top-[max(9%,0.75rem)] flex flex-col">
+        <div className="flex justify-end gap-2 px-3 pt-2 @max-[220px]:hidden">
+          {demo ? <DemoTag /> : null}
+          <span className="max-w-[60%] truncate rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] leading-4 text-cream">{config.episode || config.production || "Scene"}</span>
+        </div>
+        <FitOrHide className="px-3 pt-1">
+          <PosterWord word={config.character || "Scene"} className="relative w-full shrink-0 truncate text-[3rem] @max-[220px]:text-[1.75rem] @min-[340px]:text-[4.5rem]" />
+        </FitOrHide>
+        <div className="flex shrink-0 flex-col items-center gap-2 px-3 pb-3 text-center">
+          {config.cue.line ? (
+            <p className="line-clamp-2 rounded-field bg-art-chip px-3 py-1.5 text-caption text-cream/90 @max-[220px]:hidden">
+              <span className="font-bold uppercase">{config.cue.character}:</span> {config.cue.line}
+            </p>
+          ) : null}
+          <div className="flex w-full flex-col items-center gap-1 rounded-field bg-art-chip px-3 py-2.5">
+            <span className="text-micro uppercase text-cream/90">{config.character || "Fan line"}{payload.delivery ? ` (${payload.delivery})` : ""}</span>
+            {line === "" ? (
+              <span className="font-display text-[1.5rem] leading-7 text-cream/60">Your line here</span>
+            ) : (
+              <span className="line-clamp-4 text-[1.0625rem] font-bold leading-6 text-cream @max-[220px]:text-[0.875rem] @max-[220px]:leading-5 @min-[300px]:text-[1.25rem] @min-[300px]:leading-7">{line}</span>
+            )}
+            {author ? <span className="text-caption text-cream/80 @max-[220px]:hidden">written by @{author.handle}</span> : null}
+          </div>
         </div>
       </div>
     </div>
