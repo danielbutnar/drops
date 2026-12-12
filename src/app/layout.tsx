@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Caveat, Fraunces, Instrument_Sans } from "next/font/google";
+import { Big_Shoulders, Caveat, Inter, JetBrains_Mono } from "next/font/google";
 import { Providers } from "@/app/providers";
 import "./globals.css";
 
-// DESIGN §4. No `axes`, no font-variation-settings. latin-ext carries ă â î ș ț.
-const fraunces = Fraunces({ subsets: ["latin", "latin-ext"], style: ["normal", "italic"], variable: "--font-fraunces", display: "swap" });
-const instrument = Instrument_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-instrument", display: "swap" });
-const anton = Anton({ weight: "400", subsets: ["latin", "latin-ext"], variable: "--font-anton", display: "swap", preload: false });
+// DESIGN §4 (Night). latin-ext carries ă â î ș ț. Big Shoulders loads its opsz axis so
+// large sizes get the Display cut; the old variable names (--font-anton, --font-fraunces,
+// --font-instrument) are aliased in globals.css so existing code keeps working.
+const display = Big_Shoulders({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-big-shoulders", display: "swap" });
+const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-jetbrains-mono", display: "swap", preload: false });
 const caveat = Caveat({ weight: "700", subsets: ["latin"], variable: "--font-caveat", display: "swap", preload: false });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
@@ -23,12 +25,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#F6F1E9",
+  themeColor: "#050507",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${instrument.variable} ${anton.variable} ${caveat.variable}`}>
+    <html lang="en" className={`${display.variable} ${inter.variable} ${mono.variable} ${caveat.variable}`}>
       <body className="min-h-dvh">
         <Providers>{children}</Providers>
       </body>
