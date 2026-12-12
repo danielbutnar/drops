@@ -17,8 +17,9 @@ export function avatarPhotoUrl(avatar?: AvatarParams | null): string | null {
   if (typeof photo === "string" && /^[0-9a-f-]{36}\/[\w.-]+\.(webp|jpe?g|png)$/i.test(photo) && BUCKET_BASE.startsWith("http")) {
     return BUCKET_BASE + photo;
   }
-  const url = avatar?.url;
-  return typeof url === "string" && /^https:\/\//.test(url) ? url : null;
+  // Only our bucket: the database also checks the folder is the profile's own id
+  // (migration 2026121216107_avatar_photo_owner), so nobody wears someone else's photo.
+  return null;
 }
 
 export function avatarPalette(avatar?: AvatarParams | null): string[] {
