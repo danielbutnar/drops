@@ -4,7 +4,8 @@ import clsx from "clsx";
 import { Clock, GitFork, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CommentDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
+import { CommentDisc, LeaderboardDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
+import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
 import { artProps, burstHours, isDemoConcept, leftLabel, sourceLabel, statusLabel } from "@/components/social/social-utils";
 import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { buttonClass } from "@/components/ui/Button";
@@ -177,18 +178,27 @@ function PersonRow({ person, caption, follow = false, demo = false }: { person: 
 }
 
 /** The card frame: full-bleed art, a stretched link under everything, the rail on the right. */
-function CardFrame({ item, href, label, rail, poster, children, variant }: {
-  item: FeedItem; href: string; label: string; rail: ReactNode; poster: string | null; children: ReactNode; variant?: string;
+function CardFrame({ item, href, label, rail, poster, children, variant, like }: {
+  item: FeedItem; href: string; label: string; rail: ReactNode; poster: string | null; children: ReactNode; variant?: string; like: LikeState;
 }) {
   const kind = item.kind === "chain" ? "entry" : item.kind;
+  const bursts = useHeartBursts();
+  // Double-tap the art or the poster: like (never un-like) with a heart where the finger is.
+  const onClickCapture = useDoubleTapCard((x, y) => {
+    bursts.add(x, y);
+    if (!like.liked) navigator.vibrate?.(10);
+    like.like();
+  });
   return (
     <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
-      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 snap-start snap-always">
-      <Link href={href} aria-label={label} tabIndex={-1} className="absolute inset-0 z-0" />
+      onClickCapture={onClickCapture}
+      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 touch-manipulation snap-start snap-always">
+      <Link href={href} aria-label={label} tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col">{children}</div>
       <div className="absolute bottom-5 right-3 z-20">{rail}</div>
+      {bursts.layer}
     </article>
   );
 }
@@ -211,30 +221,29 @@ function Numeral({ value, label }: { value: number; label: string }) {
 function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "drop" }>; onComments: OpenComments }) {
   const now = useNow(30_000);
   const { drop, lead } = item;
-  const [leadVotes, setLeadVotes] = useState<number | null>(null);
+  const like = useLikeState("drop", drop.id, drop.likes_count);
   const left = drop.status === "live" ? leftLabel(drop.closes_at, now) : null;
   const verb = drop.status === "live" ? dropVerb(drop.type) : drop.status === "finalists" && drop.phase === "final" ? "Vote in the final" : "See the Drop";
   return (
-    <CardFrame item={item} href={`/d/${drop.id}`} label={drop.title} poster={null}
+    <CardFrame item={item} href={`/d/${drop.id}`} label={drop.title} poster={null} like={like}
       rail={(
         <Rail>
-          <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} />
+          <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} state={like} />
           <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title })} />
-          <RemixDisc drop={drop} entry={lead} />
-          <VoteDisc drop={drop} entry={lead} onVoted={setLeadVotes} />
-          <ShareDisc path={`/d/${drop.id}`} title={drop.title} text={`${drop.title} · on Drops`} dropId={drop.id} entryId={lead?.id ?? null} />
+          <LeaderboardDisc drop={drop} />
+          <ShareDisc path={`/d/${drop.id}`} title={drop.title} text={`${drop.title} · on Drops`} dropId={drop.id} />
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
       <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 pl-6 pr-[64px]">
-        <Link href={`/d/${drop.id}`} className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
+        <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
           <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
         </Link>
         {lead ? (
           <Link href={`/e/${lead.id}`} className="pointer-events-auto mt-1 flex max-w-full items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
             <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={22} />
             <span className="truncate">@{lead.author.handle}</span>
-            <span data-testid="vote-count" className="nums shrink-0 font-mono text-volt">{formatCount(leadVotes ?? lead.votes_count, { compact: true })} votes</span>
+            <span data-testid="vote-count" className="nums shrink-0 font-mono text-volt">{formatCount(lead.votes_count, { compact: true })} votes</span>
             {lead.remixes_count > 0 ? <span className="shrink-0 text-ink-2">&middot; {formatCount(lead.remixes_count)} {lead.remixes_count === 1 ? "remix" : "remixes"}</span> : null}
           </Link>
         ) : (
@@ -269,23 +278,24 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
 function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "moment" }>; onComments: OpenComments }) {
   const now = useNow(60_000);
   const { drop, lead, credits, tookPart } = item;
+  const like = useLikeState("drop", drop.id, drop.likes_count);
   const [ref, animate] = useStampMoment<HTMLDivElement>(drop.id);
   const winner = credits.find((c) => c.role === "winner")?.handle ?? lead?.author.handle;
   const root = credits.length > 1 ? credits[0]?.handle : null;
   const heading = drop.made_real?.text || drop.title;
   const others = Math.max(drop.participants_count - (tookPart ? 1 : 0), 0);
   return (
-    <CardFrame item={item} href={lead ? `/e/${lead.id}` : `/d/${drop.id}`} label={heading} poster="Made real"
+    <CardFrame item={item} href={lead ? `/e/${lead.id}` : `/d/${drop.id}`} label={heading} poster="Made real" like={like}
       rail={(
         <Rail>
-          <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} />
+          <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} state={like} />
           <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title })} />
           <ShareDisc path={lead ? `/e/${lead.id}` : `/d/${drop.id}`} title={heading} text={`${heading} · made real on Drops`} dropId={drop.id} entryId={lead?.id ?? null} kind="winner_clip" />
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
       <div ref={ref} className="flex min-h-0 flex-1 flex-col items-center justify-center pr-[58px] pl-4">
-        <Link href={`/d/${drop.id}`} className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
+        <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
           <Sleeve drop={drop} lead={lead} now={now} label="Fan winner, made real" real animateStamp={animate} size={232} />
         </Link>
       </div>
@@ -319,11 +329,12 @@ function remixOpen(drop: DropWithOwner): boolean {
 function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "entry" }>; onComments: OpenComments }) {
   const { drop, entry, parentAuthor } = item;
   const text = entryText(drop.type, entry.payload);
+  const like = useLikeState("entry", entry.id, entry.likes_count);
   return (
-    <CardFrame item={item} href={`/e/${entry.id}`} label={text} poster={entry.author.display_name}
+    <CardFrame item={item} href={`/e/${entry.id}`} label={text} poster={entry.author.display_name} like={like}
       rail={(
         <Rail>
-          <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} />
+          <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} state={like} />
           <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text })} />
           <RemixDisc drop={drop} entry={entry} />
           <VoteDisc drop={drop} entry={entry} />
@@ -332,7 +343,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       )}>
       <div className="h-14 shrink-0" />
       <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
-        <Link href={`/e/${entry.id}`} aria-label={text}
+        <Link href={`/e/${entry.id}`} aria-label={text} data-dbltap
           className="pointer-events-auto block aspect-[4/5] h-full max-h-[330px] rotate-1 overflow-hidden rounded-card shadow-art ring-[3px] ring-cream">
           <EntryPreview drop={drop} entry={entry} author={entry.author} />
         </Link>
@@ -368,11 +379,12 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
   const shown = nodes.length > 4 ? [nodes[0], { ...nodes[nodes.length - 3], skipped: nodes.length - 3 }, nodes[nodes.length - 2], nodes[nodes.length - 1]] : nodes;
   const text = entryText(drop.type, entry.payload);
   const authors = new Set(nodes.map((n) => n.author.id)).size;
+  const like = useLikeState("entry", entry.id, entry.likes_count);
   return (
-    <CardFrame item={item} variant="chain" href={`/e/${entry.id}`} label={`Remix chain: ${text}`} poster="Remix"
+    <CardFrame item={item} variant="chain" href={`/e/${entry.id}`} label={`Remix chain: ${text}`} poster="Remix" like={like}
       rail={(
         <Rail>
-          <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} />
+          <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} state={like} />
           <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text })} />
           <RemixDisc drop={drop} entry={entry} />
           <VoteDisc drop={drop} entry={entry} />
@@ -381,7 +393,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       )}>
       <div className="h-14 shrink-0" />
       <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
-        <Link href={`/e/${entry.id}`} className="pointer-events-auto w-full max-w-[290px] rounded-card bg-art-chip p-4 shadow-art">
+        <Link href={`/e/${entry.id}`} data-dbltap className="pointer-events-auto w-full max-w-[290px] rounded-card bg-art-chip p-4 shadow-art">
           <p className="text-micro uppercase">Remix chain &middot; {nodes.length} generations</p>
           <ol className="relative mt-3 flex flex-col gap-3">
             <span aria-hidden className="absolute bottom-4 left-[15px] top-4 w-[1.5px] bg-cream opacity-60" />
