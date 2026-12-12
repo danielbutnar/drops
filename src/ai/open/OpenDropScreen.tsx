@@ -442,7 +442,7 @@ function PostStep({ deal, setDeal, profile, audience, onBack, onNext }: BodyProp
       <p className="text-body text-ink-2">Your Drop goes in the feed as a post, like this. Your ask, the prize and the end date are on it, in your colours.</p>
       <CoverSlot value={deal.cover} onChange={(cover) => setDeal({ ...deal, cover })} track={track} texts={[deal.title, deal.brief]}
         onBusyChange={setBusy} initialMode={deal.cover.kind}
-        postPreview={<PreviewFeedCard deal={deal} owner={owner} now={now} className="mx-auto w-full max-w-[380px] lg:hidden" />} />
+        postPreview={<PreviewFeedCard deal={deal} owner={owner} now={now} compact className="mx-auto w-full max-w-[380px] lg:hidden" />} />
       <Bar onBack={onBack} next={{ label: busy ? "Uploading…" : "Next: Prize", disabled: busy, onClick: onNext, testId: "open-next" }} />
     </div>
   );
@@ -666,7 +666,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         <div className="flex flex-col gap-2">
           <span className="text-micro uppercase text-ink-2">In the feed</span>
-          <PreviewFeedCard deal={deal} owner={owner} now={now} className="mx-auto w-full max-w-[400px]" />
+          <PreviewFeedCard deal={deal} owner={owner} now={now} compact className="mx-auto w-full max-w-[400px]" />
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-micro uppercase text-ink-2">On your Drop page</span>
