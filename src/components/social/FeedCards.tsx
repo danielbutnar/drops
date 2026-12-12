@@ -5,7 +5,7 @@ import { Clock, GitFork, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CommentDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
-import { artProps, burstHours, isDemoConcept, leftLabel, statusLabel } from "@/components/social/social-utils";
+import { artProps, burstHours, isDemoConcept, leftLabel, sourceLabel, statusLabel } from "@/components/social/social-utils";
 import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { buttonClass } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
@@ -256,7 +256,7 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
             </span>
           )}
           <span className="glass inline-flex h-7 items-center rounded-pill px-2.5 text-chip"><span className="nums font-mono">{formatCount(drop.participants_count, { compact: true })}</span>&nbsp;{drop.participants_count === 1 ? "fan in" : "fans in"}</span>
-          <span className="glass inline-flex h-7 items-center rounded-pill px-2.5 text-chip">{drop.is_live_real ? "Live · real people" : "Demo data"}</span>
+          <span className="glass inline-flex h-7 items-center rounded-pill px-2.5 text-chip">{sourceLabel(drop)}</span>
         </div>
         <Link href={`/d/${drop.id}`} data-testid="feed-card-open" className={buttonClass({ variant: "primary", onArt: true, block: true, className: "pointer-events-auto mt-1" })}>
           {verb} {drop.status === "live" ? <Plus size={20} strokeWidth={2.5} aria-hidden /> : null}
@@ -303,7 +303,7 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
             <span className="nums text-chip">{tookPart ? `you + ${formatCount(others)} fans` : `${formatCount(drop.participants_count)} fans`}</span>
           </span>
         </div>
-        <p className="text-caption">Made real &middot; {drop.is_live_real ? "Live · real people" : "Demo data"}</p>
+        <p className="text-caption">Made real &middot; {sourceLabel(drop)}</p>
         <div className="mt-1">
           <Link href={lead ? `/e/${lead.id}` : `/d/${drop.id}`} data-testid="feed-card-open" className={buttonClass({ variant: "primary", onArt: true, className: "pointer-events-auto h-[52px] px-7" })}>See the credits</Link>
         </div>
@@ -343,7 +343,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         {entry.caption ? <p className="line-clamp-2 text-body">{entry.caption}</p> : null}
         <p className="truncate text-caption">
           in <Link href={`/d/${drop.id}`} className="pointer-events-auto font-semibold underline">{drop.title}</Link>
-          {" · "}{drop.is_live_real ? "Live · real people" : "Demo data"}
+          {" · "}{sourceLabel(drop)}
         </p>
         <div className="mt-1 flex items-center gap-4">
           {remixOpen(drop) ? (
@@ -410,7 +410,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         <p className="font-poster text-[34px] uppercase leading-[0.95]">{authors} fans, one {nounOf(drop.type)}</p>
         <p className="truncate text-caption">
           in <Link href={`/d/${drop.id}`} className="pointer-events-auto font-semibold underline">{drop.title}</Link>
-          {" · "}{drop.is_live_real ? "Live · real people" : "Demo data"}
+          {" · "}{sourceLabel(drop)}
         </p>
         <div className="mt-1 flex items-center gap-4">
           <Link href={`/e/${entry.id}`} className={buttonClass({ variant: "secondary", onArt: true, className: "pointer-events-auto h-[52px] px-6" })}>See the chain</Link>

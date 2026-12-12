@@ -86,3 +86,13 @@ export async function shareLink(input: {
     return "failed";
   }
 }
+
+/** Seeded Drops carry cover.demo_data = true; only real, live-run Drops say "Live · real people". */
+export function isDemoData(drop: { is_live_real: boolean; cover: unknown }): boolean {
+  const cover = drop.cover as { demo_data?: unknown } | null;
+  return cover?.demo_data === true || !drop.is_live_real;
+}
+
+export function sourceLabel(drop: { is_live_real: boolean; cover: unknown }): string {
+  return isDemoData(drop) ? "Demo data" : "Live · real people";
+}

@@ -13,8 +13,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { EntryPreview } from "@/drops/components/EntryRender";
 import { entryText, getDropType } from "@/drops/registry";
-import { useDropTypesInUse, useEntryGrid, useTopCreators, useTrendingDrops, type EntryWithDrop } from "@/lib/api/feed";
-import { useSearch } from "@/lib/api/social";
+import { useDiscoverSearch, useDropTypesInUse, useEntryGrid, useTopCreators, useTrendingDrops, type EntryWithDrop } from "@/lib/api/feed";
 
 /** Trending Drops as poster tiles in a horizontal shelf. */
 function TrendingShelf({ type }: { type: string | null }) {
@@ -114,7 +113,7 @@ export function DiscoverScreen() {
   const type = params.get("type");
   const [term, setTerm] = useState("");
   const deferred = useDeferredValue(term);
-  const search = useSearch(deferred);
+  const search = useDiscoverSearch(deferred);
   const types = useDropTypesInUse();
   const grid = useEntryGrid();
   const searching = deferred.trim().length >= 2;

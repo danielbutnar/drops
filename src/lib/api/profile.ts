@@ -11,6 +11,7 @@ type RawDrop = Tables<"drops"> & { owner: ProfileLite };
 type RawEntry = Tables<"entries"> & { author: ProfileLite };
 
 const DROP_SELECT = `*, owner:profiles!drops_owner_id_fkey(${PROFILE_LITE})`;
+const LURKER = JSON.stringify({ lurker: true });
 const ENTRY_SELECT = `*, author:profiles!entries_author_id_fkey(${PROFILE_LITE})`;
 
 /** A Moment: a made-real Drop this person shaped. Says that they took part, never their vote. */
@@ -97,10 +98,12 @@ export function useFollowList(profileId: string | undefined, handle: string, whi
     queryFn: async (): Promise<ProfileLite[]> => {
       const supabase = getSupabase();
       const { data, error } = which === "followers"
-        ? await supabase.from("follows").select(`created_at, person:profiles!follows_follower_id_fkey(${PROFILE_LITE})`).eq("followee_id", profileId as string).order("created_at", { ascending: false }).limit(200)
-        : await supabase.from("follows").select(`created_at, person:profiles!follows_followee_id_fkey(${PROFILE_LITE})`).eq("follower_id", profileId as string).order("created_at", { ascending: false }).limit(200);
+        ? await supabase.from("follows").select(`created_at, person:profiles!follows_follower_id_fkey!inner(${PROFILE_LITE})`).eq("followee_id", profileId as string).not("person.avatar", "cs", LURKER).order("created_at", { ascending: false }).limit(200)
+        : await supabase.from("follows").select(`created_at, person:profiles!follows_followee_id_fkey!inner(${PROFILE_LITE})`).eq("follower_id", profileId as string).not("person.avatar", "cs", LURKER).order("created_at", { ascending: false }).limit(200);
       if (error) throw error;
-      return (data ?? []).map((row) => (row as unknown as { person: ProfileLite }).person).filter(Boolean);
+      // Voter-only seed fans (avatar.lurker) stay out of follower lists.
+      return (data ?? []).map((row) => (row as unknown as { person: ProfileLite }).person)
+        .filter((p) => p && !(p.avatar as { lurker?: boolean } | null)?.lurker);
     },
   });
 }

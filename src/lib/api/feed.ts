@@ -204,3 +204,28 @@ export function creditSplit(length: number): number[] {
 export function formatPct(value: number): string {
   return `${value.toLocaleString("en", { maximumFractionDigits: 1 })}%`;
 }
+
+/** Discover search: accounts and Drops. Voter-only seed fans (avatar.lurker) and test accounts stay out. */
+export function useDiscoverSearch(term: string) {
+  const q = term.trim().replace(/[%_,()]/g, "").slice(0, 40);
+  return useQuery({
+    queryKey: [...qk.search(q), "discover"],
+    enabled: q.length >= 2,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const supabase = getSupabase();
+      const [profiles, drops] = await Promise.all([
+        supabase.from("profiles").select(`${PROFILE_LITE}, followers_count`).eq("is_test", false).not("avatar", "cs", JSON.stringify({ lurker: true }))
+          .or(`handle.ilike.${q}%,display_name.ilike.%${q}%`).order("followers_count", { ascending: false }).limit(8),
+        supabase.from("drops").select("id, title, type, status, participants_count, owner:profiles!drops_owner_id_fkey!inner(is_test)").neq("status", "draft").eq("owner.is_test", false)
+          .ilike("title", `%${q}%`).order("participants_count", { ascending: false }).limit(8),
+      ]);
+      if (profiles.error) throw profiles.error;
+      if (drops.error) throw drops.error;
+      return {
+        profiles: (profiles.data ?? []) as unknown as (ProfileLite & { followers_count: number })[],
+        drops: (drops.data ?? []).map((d) => ({ id: d.id, title: d.title, type: d.type, status: d.status, participants_count: d.participants_count })),
+      };
+    },
+  });
+}

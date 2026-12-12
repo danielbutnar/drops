@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Comments } from "@/components/social/Comments";
 import { LikeButton } from "@/components/social/LikeButton";
 import { RemixTree } from "@/components/social/RemixTree";
-import { artProps, isDemoConcept, shareLink } from "@/components/social/social-utils";
+import { artProps, isDemoConcept, isDemoData, shareLink } from "@/components/social/social-utils";
 import { Avatar, Chip, SourceBadge, VerifiedTick, formatCount, timeAgo } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
@@ -229,7 +229,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           {entry.generation > 0 ? <Chip>Remix &middot; gen {entry.generation}</Chip> : <Chip>Original</Chip>}
           {entry.ai_assisted ? <Chip>AI-assisted</Chip> : null}
           {isDemoConcept(drop.owner) ? <Chip>demo concept</Chip> : null}
-          <SourceBadge live={drop.is_live_real} />
+          <SourceBadge live={!isDemoData(drop)} />
         </div>
         {entry.caption ? <p className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
         {madeReal ? (
