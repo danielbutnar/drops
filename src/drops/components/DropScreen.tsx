@@ -8,6 +8,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { DeskHeroSleeve } from "@/components/social/DeskLead";
+import { artPhotoProps } from "@/components/social/social-utils";
+import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { Avatar, Segmented, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -41,6 +43,7 @@ import { useRoomCounts } from "@/lib/api/roomVote";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
 import { resultNote } from "@/lib/resultNote";
 import { goBack } from "@/components/auth/back";
+import { qualityBar } from "@/drops/quality";
 
 const PROOF_LABELS: Record<ProofKind, string> = {
   release: "Released", booking: "Booked", filming: "Filmed", install: "Installed", on_sale: "On sale", announcement: "Announced",
@@ -136,7 +139,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
               <Place rank={1} medal={0} />
               <span data-testid="entry-lead" className="truncate text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.09em] text-rank-1">{lead}{gap ? ` · ${gap}` : ""}</span>
             </span>
-            <span className="mt-1 line-clamp-3 break-words font-display text-[1.5rem] uppercase leading-[28px]">{title}</span>
+            <span className="mt-1 line-clamp-3 break-words font-sans text-[1.25rem] font-semibold leading-[26px] tracking-[-0.01em]">&bdquo;{title}&rdquo;</span>
             {meta}
           </span>
         </Link>
@@ -158,7 +161,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
           <Place rank={rank ?? 0} medal={top} />
           <EntryThumb drop={drop} entry={entry} size={56} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="line-clamp-3 break-words font-display text-[1.125rem] uppercase leading-[21px]">{title}</span>
+            <span className="line-clamp-3 break-words font-sans text-[1.0625rem] font-semibold leading-[21px] tracking-[-0.01em]">&bdquo;{title}&rdquo;</span>
             {meta}
           </span>
         </Link>
@@ -181,7 +184,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
       <Link href={`/e/${entry.id}`} className="flex min-w-0 flex-1 items-center gap-3">
         <EntryThumb drop={drop} entry={entry} size={44} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 break-words text-[15px] font-semibold leading-5">{title}</span>
+          <span className="line-clamp-2 break-words text-[15px] font-semibold leading-5">&bdquo;{title}&rdquo;</span>
           {meta}
           {chase ? <span data-testid="entry-chase" className="nums text-[0.6875rem] font-semibold leading-4 text-ink-2">{chase}</span> : null}
         </span>
@@ -531,8 +534,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
         <div data-slot="drop-hero" className="contents"><div data-slot="drop-hero-panel" className="contents">
         {/* Cover slot: art, or the owner's short video (slice 11) when cleared. Ended art is desaturated. */}
         <div aria-hidden className={clsx("pointer-events-none absolute inset-0", clarity.state === "ended" && ENDED_ART)}>
-          <div className="art h-full w-full">
-            <svg className={clsx("absolute inset-x-0 top-0 h-[46%] w-full", coverVideo && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
+          <div className="art h-full w-full max-lg:[--art-logo-inset:6px_30%_calc(100%_-_58px)] lg:[--art-logo-inset:3%_30%_75%]" {...artPhotoProps(drop.owner)}>
+            <svg className={clsx("absolute inset-x-0 top-0 h-[46%] w-full", (coverVideo || avatarPhotoUrl(drop.owner?.avatar)) && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
               <defs>
                 <linearGradient id="drop-sun" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="var(--cream)" stopOpacity=".95" />
@@ -571,7 +574,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
               {sponsor.label}
             </Link>
           ) : null}
-          <h1 data-testid="drop-title" className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px] lg:mt-4 lg:pb-[0.06em] lg:text-[length:var(--d-hero)] lg:leading-[0.9]">{drop.title}</h1>
+          <h1 data-testid="drop-title" className="mt-2.5 text-balance break-words font-display text-[2.75rem] leading-[42px] lg:mt-4 lg:pb-[0.08em] lg:text-[length:var(--d-hero)] lg:leading-[0.9]">{drop.title.split(/(„[^”]+”)/).map((p, i) => (i % 2 ? <em key={i} className="italic">{p}</em> : p))}</h1>
           {drop.brief ? <p className="mt-2 line-clamp-2 text-[0.9375rem] leading-[21px] text-ink-2 lg:mt-4 lg:line-clamp-3 lg:text-[1.0625rem] lg:leading-[26px]">{drop.brief}</p> : null}
         </div>
       </header>
@@ -796,7 +799,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           termsAccepted onClose={closeCreate} onPosted={setPosted} />
       ) : null}
       {posted ? (
-        <YoureIn entryId={posted.id} held={posted.status !== "published"} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
+        <YoureIn entryId={posted.id} held={posted.status !== "published"} reviewBy={qualityBar(drop.config) === "curated" ? drop.owner.handle : null} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
           onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} />
       ) : null}
       {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (

@@ -2,7 +2,8 @@
  * The quality bar (slice 12): how strict a Drop is about what gets in. drops.config.quality_bar
  *   open     everything that passes the safety check is published (the default);
  *   checked  an entry must also pass the Drop's own rules, the checks shown while writing
- *            (enforced in the app before create_entry; a SQL port is a follow-up);
+ *            (the app checks first and names the rule; create_entry and edit_entry enforce a
+ *            SQL port of the same rules, 20261212221012_quality_checked.sql);
  *   curated  the owner approves each entry (create_entry stores it as pending, held_by
  *            "owner_review"; Approve in the Run panel publishes it).
  */
@@ -26,13 +27,14 @@ export function qualityBar(config: unknown): QualityBar {
   return qualityBarSchema.parse(raw);
 }
 
-/** A post refused by a Checked Drop: the toast says which rule failed. */
+/** A post (or an edit) refused by a Checked Drop: the toast says which rule failed. */
 export class QualityBarError extends Error {
   readonly friendly: string;
-  constructor(hint: string) {
+  constructor(hint: string, saving = false) {
     super("quality_bar");
     this.name = "QualityBarError";
-    this.friendly = `Not published yet: ${hint.replace(/[.\s]+$/, "")}. Fix it and post again.`;
+    const rule = hint.replace(/[.\s]+$/, "");
+    this.friendly = saving ? `Not saved yet: ${rule}. Fix it and save again.` : `Not published yet: ${rule}. Fix it and post again.`;
   }
 }
 

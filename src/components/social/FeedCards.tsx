@@ -67,11 +67,11 @@ function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T |
 }
 
 /** The sleeve slot's line: whole words, stepped down until it fits (POLISH_SPEC item 2). */
-function SlotText({ text, lang, caret }: { text: string; lang?: string; caret: boolean }) {
+function SlotText({ text, lang, caret, real = false }: { text: string; lang?: string; caret: boolean; real?: boolean }) {
   const ref = useFit<HTMLParagraphElement>(SLOT_FIT, text);
   return (
-    <p ref={ref} lang={lang} className="font-display uppercase [text-wrap:balance]" style={fitStyle(SLOT_FIT)}>
-      {text}{caret ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-live align-baseline" /> : null}
+    <p ref={ref} lang={lang} className={real ? "text-real [text-wrap:balance]" : "font-sans font-semibold tracking-[-0.01em] [text-wrap:balance]"} style={fitStyle(SLOT_FIT)}>
+      &bdquo;{text}&rdquo;{caret ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-live align-baseline" /> : null}
     </p>
   );
 }
@@ -117,19 +117,23 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
   };
   return (
     <div className="relative" style={{ width: size, height: size }}>
-      <div {...artProps(drop)} className="art -rotate-2 overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
-        <span className="absolute left-3 top-3 rounded-tag bg-ink px-2 py-1 font-display text-[15px] leading-4 tracking-[0.04em] text-paper">{typeLabel(drop.type)}</span>
+      {/* A flow column: the label row on top (the rank chip wraps under the label when both don't fit
+          side by side), the printed slot at the bottom; only the ENDED ribbon is laid over the art. */}
+      <div {...artProps(drop)} data-art-photo={undefined} className="art relative flex -rotate-2 flex-col overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
+        <div className="flex flex-wrap items-start gap-1.5 px-3 pt-3">
+          <span className="rounded-tag bg-ink px-2 py-1 font-sans text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-paper">{typeLabel(drop.type)}</span>
+          {lead && !real && !ended && hours === null ? (
+            <span className="ml-auto rounded-tag bg-art-chip px-1.5 py-1 font-mono text-[11px] leading-4">#1 of {formatCount(drop.entries_count, { compact: true })}</span>
+          ) : null}
+        </div>
         {ended ? <EndedRibbon className="right-[-52px] top-[14px] scale-75" /> : null}
-        {lead && !real && !ended && hours === null ? (
-          <span className="absolute right-3 top-3 rounded-tag bg-art-chip px-1.5 py-1 font-mono text-[11px] leading-4">#1 of {formatCount(drop.entries_count, { compact: true })}</span>
-        ) : null}
-        <div className="scrim-b absolute inset-x-0 bottom-0 rounded-b-card px-3 pb-3 pt-12">
+        <div className="scrim-b mt-auto rounded-b-card px-3 pb-3 pt-8">
           {/* Printed on the sleeve; the card says the same in its owner row and status chip. */}
           <p aria-hidden className="break-words text-micro uppercase opacity-90">{drop.owner.display_name} &middot; {real ? "made real" : ended ? "ended" : drop.status === "live" ? "open now" : statusLabel(drop, now)}</p>
           <div className={clsx("mt-1.5 px-3 pb-2 pt-1.5", real ? "rounded-well shadow-[inset_0_0_0_1.5px_var(--win)]" : "slot-on-art")}>
             <p className="font-mono text-[10px] uppercase leading-4 tracking-[0.08em] opacity-90">{real ? "the winner" : drop.winner_entry_id ? "picked by the fans" : ended ? (lead ? "top entry" : "no entries") : lead ? "leading right now" : "open slot"}</p>
             {text ? (
-              <SlotText text={text} lang={langOf(text, drop.config.language ?? lead?.payload.lang)} caret={!real && !ended && drop.status === "live"} />
+              <SlotText text={text} lang={langOf(text, drop.config.language ?? lead?.payload.lang)} caret={!real && !ended && drop.status === "live"} real={real} />
             ) : (
               <p className="font-display text-display-m opacity-60">Your {noun} here</p>
             )}
@@ -172,7 +176,7 @@ function KindTag({ kind }: { kind: keyof typeof KIND_TAG }) {
 }
 
 /** The ask's size steps by screen height: full, short (phones with browser bars, 1366×657), tiny. */
-const ASK_FIT_TINY: readonly FitStep[] = [[25, 25, 3], [21, 22, 3], [19, 20, 4]];
+const ASK_FIT_TINY: readonly FitStep[] = [[26, 29, 3], [22, 25, 3], [19, 22, 4]];
 function useAskSteps(): readonly FitStep[] {
   const [steps, setSteps] = useState<readonly FitStep[]>(ASK_FIT);
   useEffect(() => {
@@ -254,7 +258,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
     <article ref={cardRef} data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
-      {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
+      {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full max-lg:[--art-logo-inset:19%_5%_58%_50%] shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
       {media}
       {/* Decoration only, under the content: the scrims, the ENDED tint, the poster words, the tap target. */}
       <div aria-hidden className="scrim-t pointer-events-none absolute inset-x-0 top-0 z-0 h-[160px] lg:h-[120px] lg:rounded-t-card" />
