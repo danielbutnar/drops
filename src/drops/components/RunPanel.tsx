@@ -197,10 +197,13 @@ function HeldQueue({ drop }: { drop: DropWithOwner }) {
       ) : (
         <ul className="flex flex-col gap-2">
           {list.map((e) => (
-            <li key={e.id} data-testid="run-held-entry" className="flex items-center gap-2 rounded-field bg-sunken px-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-body">{entryText(drop.type, e.payload) || "An entry"}</span>
-              <Button size="sm" variant="secondary" loading={action.isPending} onClick={() => decide(e.id, false)} data-testid="run-held-approve" icon={<Check size={16} strokeWidth={2} aria-hidden />}>Approve</Button>
-              <Button size="sm" variant="tertiary" loading={action.isPending} onClick={() => decide(e.id, true)} data-testid="run-held-hide" icon={<EyeOff size={16} strokeWidth={1.75} aria-hidden />}>Hide</Button>
+            <li key={e.id} data-testid="run-held-entry" className="flex flex-col gap-2 rounded-field bg-sunken px-3 py-2.5">
+              {/* The whole entry, so the owner can judge it (Curated) before approving. */}
+              <p className="line-clamp-3 break-words text-body">{entryText(drop.type, e.payload) || "An entry"}</p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" loading={action.isPending} onClick={() => decide(e.id, false)} data-testid="run-held-approve" icon={<Check size={16} strokeWidth={2} aria-hidden />}>Approve</Button>
+                <Button size="sm" variant="tertiary" loading={action.isPending} onClick={() => decide(e.id, true)} data-testid="run-held-hide" icon={<EyeOff size={16} strokeWidth={1.75} aria-hidden />}>Hide</Button>
+              </div>
             </li>
           ))}
         </ul>
