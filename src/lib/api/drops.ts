@@ -280,7 +280,7 @@ export function useCreateEntry(dropId: string) {
       await ensureAccount();
       await assertQualityBar(queryClient, dropId, input.payload, input.parentId ?? null);
       // AI moderation before publish: a hold makes create_entry store the entry as pending.
-      assertChecked(await precheck("entry", [input.caption ?? "", ...payloadTexts(input.payload)]));
+      assertChecked(await precheck("entry", [input.caption ?? "", ...payloadTexts(input.payload)], { payload: input.payload, caption: input.caption ?? null }));
       const { data, error } = await getSupabase().rpc("create_entry", {
         p_drop_id: dropId,
         p_payload: input.payload as Json,

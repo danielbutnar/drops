@@ -25,5 +25,7 @@ export async function resolve(specifier, context, next) {
       if (file) return { url: pathToFileURL(file).href, shortCircuit: true };
     }
   }
+  // next has no "exports" map: its entry points ("next/server") need the .js a bundler would add.
+  if (/^next\/[a-z/-]+$/.test(specifier)) return next(`${specifier}.js`, context);
   return next(specifier, context);
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { callClaude, type AiResult } from "@/ai/client";
-import { payloadTexts } from "@/ai/precheck";
+import { CHECK_PIECES, checkPieces, payloadTexts, type CheckSubject } from "@/ai/precheck";
 import { MAX_TOKENS, MODELS } from "@/ai/pricing";
 import { normalize, redact } from "@/ai/redact";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -156,7 +156,7 @@ function cacheTable() {
  * (an entry's fields and caption, a comment, a bio, a Drop's title and brief).
  */
 export async function moderate(userId: string, kind: ModerationKind, rawTexts: string[]): Promise<ModerationResult> {
-  const texts = [...new Set(rawTexts.map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
+  const texts = [...new Set(rawTexts.map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, CHECK_PIECES);
   if (texts.length === 0) return { verdict: "ok", category: null, source: "empty" };
 
   // 1. Blocklist: instant and free. The database will hold these anyway.
@@ -227,6 +227,27 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
   return { verdict: "hold", category, source };
 }
 
+/**
+ * After the check said "ok": the pass for this person and this exact text, without which the
+ * database will not publish the entry or comment (moderation_passes). False if it could not be
+ * recorded; the caller then answers that the check is unavailable.
+ */
+export async function recordPass(userId: string, kind: "entry" | "comment", subject: CheckSubject): Promise<boolean> {
+  const args = "body" in subject
+    ? { p_user_id: userId, p_kind: kind, p_body: subject.body }
+    : { p_user_id: userId, p_kind: kind, p_payload: subject.payload, p_caption: subject.caption ?? null };
+  try {
+    const admin = getSupabaseAdmin() as unknown as {
+      rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
+    };
+    const { error } = await admin.rpc("record_moderation_pass", args);
+    if (error) console.error("record_moderation_pass failed", error.message);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 type HeldEntry = { id: string; author_id: string; payload: unknown; caption: string | null };
 
 /**
@@ -253,7 +274,9 @@ export async function recheckUnavailable(max = 2): Promise<number> {
     .order("created_at", { ascending: true }).limit(max);
   let done = 0;
   for (const entry of data ?? []) {
-    const texts = [...new Set([entry.caption ?? "", ...payloadTexts(entry.payload)].map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
+    // The same pieces the check before publish reads; more than one call's worth goes to review.
+    const pieces = checkPieces([entry.caption ?? "", ...payloadTexts(entry.payload)]);
+    const texts = pieces ?? [];
     const redacted = texts.map((text) => redact(text, 600));
     const prompt = ["Kind: entry", "Texts:", ...redacted.map((text, i) => `[${i}] ${text}`)].join("\n");
     const result = texts.length === 0 ? null : await callClaude({
@@ -261,7 +284,7 @@ export async function recheckUnavailable(max = 2): Promise<number> {
       maxTokens: MAX_TOKENS.moderation, schema: SCHEMA, parse: parseHeld(redacted), timeoutMs: 8_000,
     });
     if (result && !result.ok) break;
-    const category = result?.ok ? ([...result.data.values()][0] ?? null) : null;
+    const category = pieces === null ? "too_long" : result?.ok ? ([...result.data.values()][0] ?? null) : null;
     const { error } = await admin.rpc("resolve_ai_recheck", { p_entry_id: entry.id, p_category: category });
     if (error) {
       console.error("resolve_ai_recheck failed", error.message);

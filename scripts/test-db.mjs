@@ -79,9 +79,12 @@ await db.exec(fs.readFileSync(path.join(root, "supabase", "seed", "minimal.sql")
 await db.exec(fs.readFileSync(path.join(root, "supabase", "seed", "minimal.sql"), "utf8"));
 console.log("loaded supabase/seed/minimal.sql twice (idempotent)\n");
 // The posting rate (4 entries a minute per person) is real-time; this suite posts faster than a
-// person, so it runs without it.
+// person, so it runs without it. The moderation pass (the server's "ok" for the exact text) is
+// tested on its own in section 13; the other sections publish without one.
 await db.exec(`alter table public.entries disable trigger entries_rate_limit;
-  alter table public.comments disable trigger comments_rate_limit;`);
+  alter table public.comments disable trigger comments_rate_limit;
+  alter table public.entries disable trigger entries_require_pass;
+  alter table public.comments disable trigger comments_require_pass;`);
 
 // --- helpers -----------------------------------------------------------------------------------
 async function q(sql, params = []) {
@@ -660,6 +663,83 @@ console.log("\nAI budget");
   eq((await reserve(poster, "spark")).reason, "event_cap", "ai_reserve: spark stops $5 short of the event cap");
   eq((await reserve(poster, "moderation")).ok, true, "ai_reserve: moderation still runs near the event cap");
   await q(`delete from public.ai_calls where user_id in ($1, $2)`, [spender, poster]);
+}
+
+// --- 13. entries and comments publish only with the server's moderation pass ----------------------
+console.log("\nmoderation pass");
+{
+  await db.exec(`alter table public.entries enable trigger entries_require_pass;
+    alter table public.comments enable trigger comments_require_pass;`);
+  const mo = await mkUser("pass_owner", "artist");
+  const [ma, mb] = [await mkUser("pass_a"), await mkUser("pass_b")];
+  const mDrop = await openDrop(mo, { max_entries_per_user: 20 });
+  /** What the moderate route does after an "ok": record_moderation_pass with the service role. */
+  async function pass(uid, kind, args) {
+    await db.exec("set role service_role");
+    try {
+      const keys = Object.keys(args);
+      const list = keys.map((k, i) => `${k} => $${i + 3}`).join(", ");
+      const params = keys.map((k) => (args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
+      await q(`select public.record_moderation_pass(p_user_id => $1, p_kind => $2${list ? `, ${list}` : ""})`, [uid, kind, ...params]);
+    } finally {
+      await db.exec("reset role");
+    }
+  }
+  const create = (uid, payload, caption = null, drop = mDrop.id) =>
+    rpc(uid, "create_entry", { p_drop_id: drop, p_payload: payload, p_caption: caption, p_parent_id: null, ...T });
+  const latest = (uid, drop = mDrop.id) => one(`select * from public.entries where drop_id = $1 and author_id = $2 order by created_at desc limit 1`, [drop, uid]);
+
+  await fails(create(ma, { option: "A", why: "Straight to the stage" }), "check_unavailable", "pass: an entry sent without the check is refused");
+  await pass(ma, "entry", { p_payload: { why: "Straight to the stage", option: "A" }, p_caption: "  Hear me  " });
+  await create(ma, { option: "A", why: "Straight to the stage" }, "Hear me");
+  eq((await latest(ma))?.status, "published", "pass: the checked entry publishes (key order and caption spaces don't matter)");
+  await fails(create(ma, { option: "A", why: "Straight to the stage!" }, "Hear me"), "check_unavailable", "pass: a different text than the one checked is refused");
+  await fails(create(ma, { option: "A", why: "Straight to the stage" }, "Hear me now"), "check_unavailable", "pass: a different caption than the one checked is refused");
+  await fails(create(mb, { option: "A", why: "Straight to the stage" }, "Hear me"), "check_unavailable", "pass: another person's pass does not count");
+  await pass(mb, "entry", { p_payload: { option: "B", why: "Older pass" } });
+  await q(`update public.moderation_passes set expires_at = now() - interval '1 second' where user_id = $1`, [mb]);
+  await fails(create(mb, { option: "B", why: "Older pass" }), "check_unavailable", "pass: an expired pass does not count");
+  await pass(mb, "comment", { p_body: "Older pass" });
+  await fails(create(mb, { option: "B", why: "Older pass" }), "check_unavailable", "pass: a comment's pass does not publish an entry");
+
+  // Held rows need no pass: the blocklist, the AI's hold, a curated Drop.
+  const held = await newEntry(mb, mDrop.id, { option: "B", why: "a badword again" });
+  eq([held?.status, held?.moderation?.held_by], ["pending", "blocklist"], "pass: a blocklisted entry is still stored as held, without a pass");
+  await q(`insert into public.moderation_flags (user_id, kind, text_norm, text_json, category) values ($1, 'entry', 'the model held this', 'the model held this', 'harassment')`, [mb]);
+  const aiHeld = await newEntry(mb, mDrop.id, { option: "B", why: "The model held this" });
+  eq([aiHeld?.status, aiHeld?.moderation?.held_by], ["pending", "ai_precheck"], "pass: an AI-held entry is still stored as held, without a pass");
+  await rpc(mo, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: false });
+  eq((await one(`select status from public.entries where id = $1`, [aiHeld.id])).status, "published", "pass: the owner's approval of a held entry needs no pass");
+  await rpc(mo, "set_drop_quality_bar", { p_drop_id: mDrop.id, p_bar: "curated" });
+  const curated = await newEntry(mb, mDrop.id, { option: "A", why: "For the owner to see" });
+  eq([curated?.status, curated?.moderation?.held_by], ["pending", "owner_review"], "pass: a curated Drop's entry waits for the owner, without a pass");
+  await rpc(mo, "set_drop_quality_bar", { p_drop_id: mDrop.id, p_bar: "open" });
+
+  // Edits: new words need a new pass; the same words don't.
+  const mine = await latest(ma);
+  await fails(rpc(ma, "edit_entry", { p_entry_id: mine.id, p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" }), "check_unavailable", "pass: an edit to unchecked words is refused");
+  eq((await one(`select payload ->> 'why' as why from public.entries where id = $1`, [mine.id])).why, "Straight to the stage", "pass: the refused edit changed nothing");
+  await pass(ma, "entry", { p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" });
+  await rpc(ma, "edit_entry", { p_entry_id: mine.id, p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" });
+  eq((await one(`select status, payload ->> 'why' as why from public.entries where id = $1`, [mine.id])), { status: "published", why: "Straight to the back" }, "pass: an edit to checked words is saved");
+
+  // Comments.
+  await fails(rpc(mb, "add_comment", { p_target_kind: "entry", p_target_id: mine.id, p_body: "Loud and clear" }), "check_unavailable", "pass: a comment sent without the check is refused");
+  await pass(mb, "comment", { p_body: "Loud and clear " });
+  await rpc(mb, "add_comment", { p_target_kind: "entry", p_target_id: mine.id, p_body: " Loud and clear" });
+  eq((await one(`select status from public.comments where author_id = $1 order by created_at desc limit 1`, [mb])).status, "published", "pass: the checked comment publishes");
+  await rpc(mb, "add_comment", { p_target_kind: "drop", p_target_id: mDrop.id, p_body: "what a BadWord" });
+  eq((await one(`select status from public.comments where author_id = $1 order by created_at desc limit 1`, [mb])).status, "pending", "pass: a blocklisted comment is still stored as held, without a pass");
+
+  // Only the server records passes; nobody reads them.
+  await fails(rpc(ma, "record_moderation_pass", { p_user_id: ma, p_kind: "entry", p_payload: { option: "C" } }), "permission denied", "pass: users cannot record a pass");
+  await fails(rpc(null, "record_moderation_pass", { p_user_id: ma, p_kind: "comment", p_body: "x" }), "permission denied", "pass: anon cannot record a pass");
+  await fails(as(ma, () => q(`select * from public.moderation_passes`)), "permission denied", "pass: users cannot read passes");
+  await fails(as(ma, () => q(`insert into public.moderation_passes (user_id, kind, subject) values ($1, 'entry', repeat('0', 64))`, [ma])), "permission denied", "pass: users cannot write passes");
+  await fails(pass(ma, "entry", { p_body: "no payload" }), "invalid_input", "pass: an entry pass needs a payload");
+  // Writes without a signed-in author (seeds, the server) are not affected.
+  await q(`insert into public.entries (drop_id, author_id, payload, status) values ($1, $2, '{"option":"A"}', 'published')`, [mDrop.id, mb]);
+  ok(true, "pass: a service write needs no pass");
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

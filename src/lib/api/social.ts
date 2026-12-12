@@ -149,7 +149,7 @@ export function useAddComment(kind: CommentTarget, targetId: string) {
     mutationFn: async (body: string): Promise<{ held: boolean }> => {
       await ensureAccount();
       // AI moderation before publish: a hold makes add_comment store the comment as pending.
-      assertChecked(await precheck("comment", [body]));
+      assertChecked(await precheck("comment", [body], { body }));
       const { data, error } = await getSupabase().rpc("add_comment", { p_target_kind: kind, p_target_id: targetId, p_body: body });
       if (error) throw error;
       return { held: data.status !== "published" };

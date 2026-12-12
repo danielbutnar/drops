@@ -9,6 +9,12 @@ import { AppError } from "@/lib/errors";
 
 export type PrecheckKind = "entry" | "comment" | "bio" | "drop";
 export type PrecheckResult = { verdict: "ok" | "hold" | "busy" | "unchecked"; category: string | null };
+/**
+ * What an entry or comment will publish, exactly as the publishing RPC receives it. The server
+ * checks the words in it and, when they pass, records a pass for this exact text; the database
+ * publishes an entry or comment only with that pass (moderation_passes).
+ */
+export type CheckSubject = { payload: Record<string, unknown>; caption?: string | null } | { body: string };
 
 /**
  * Entries and comments never publish unchecked: "busy" (the author's AI caps) and "unchecked"
@@ -37,19 +43,56 @@ export function payloadTexts(payload: unknown, out: string[] = []): string[] {
   return out;
 }
 
-export async function precheck(kind: PrecheckKind, texts: string[]): Promise<PrecheckResult> {
-  // Credit templates carry placeholders ("Additional lyric by @handle (remixed from @parent, originally by @root)").
-  // They are ours, not user text: neutralise them so the moderator never reads them as spam.
-  const neutral = (t: string) => t.replace(/@(handle|parent|root|you|owner)\b/g, "a fan");
+// Credit templates carry placeholders ("Additional lyric by @handle (remixed from @parent, originally by @root)").
+// They are ours, not user text: neutralise them so the moderator never reads them as spam.
+const neutral = (t: string) => t.replace(/@(handle|parent|root|you|owner)\b/g, "a fan");
+
+/** The words of a subject, as an entry or comment shows them. */
+export function subjectTexts(subject: CheckSubject): string[] {
+  if ("body" in subject) return [subject.body];
+  return [subject.caption ?? "", ...payloadTexts(subject.payload)];
+}
+
+/** At most this many pieces per check, each short enough that the moderator reads all of it. */
+export const CHECK_PIECES = 12;
+export const CHECK_PIECE_CHARS = 300;
+
+/**
+ * The texts the server checks for a subject: placeholders neutralised, trimmed, without repeats,
+ * and cut at spaces into pieces of at most CHECK_PIECE_CHARS characters. null when there are
+ * more than CHECK_PIECES pieces: too much to check in one call, so nothing is passed.
+ */
+export function checkPieces(texts: string[]): string[] | null {
+  const pieces: string[] = [];
+  for (const text of new Set(texts.map((t) => neutral(t).trim()).filter((t) => t !== ""))) {
+    let rest = text;
+    while (rest !== "") {
+      const chars = Array.from(rest);
+      let piece = rest;
+      if (chars.length > CHECK_PIECE_CHARS) {
+        const head = chars.slice(0, CHECK_PIECE_CHARS).join("");
+        const space = head.search(/\s\S*$/u); // the last space in the window, if any
+        piece = space > 0 ? head.slice(0, space) : head;
+      }
+      rest = rest.slice(piece.length).trimStart();
+      piece = piece.trim();
+      if (piece !== "" && !pieces.includes(piece)) pieces.push(piece);
+    }
+  }
+  return pieces.length > CHECK_PIECES ? null : pieces;
+}
+
+export async function precheck(kind: PrecheckKind, texts: string[], subject?: CheckSubject): Promise<PrecheckResult> {
   const clean = [...new Set(texts.map((t) => neutral(t).trim()).filter((t) => t !== ""))].slice(0, 12).map((t) => t.slice(0, 2_000));
-  if (clean.length === 0) return { verdict: "ok", category: null };
+  // An entry or comment always asks the server, even with no words: the pass is recorded there.
+  if (clean.length === 0 && !subject) return { verdict: "ok", category: null };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   try {
     const response = await fetch("/api/ai/moderate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, texts: clean }),
+      body: JSON.stringify(subject ? { kind, texts: clean, subject } : { kind, texts: clean }),
       signal: controller.signal,
     });
     if (response.status === 429) return { verdict: "busy", category: null };

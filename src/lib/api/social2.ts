@@ -105,7 +105,7 @@ export function useEditEntry() {
     mutationFn: async (input: { entryId: string; dropId: string; parentId: string | null; payload: Record<string, unknown>; caption: string | null; texts: string[] }): Promise<EditResult> => {
       await ensureAccount();
       await assertQualityBar(queryClient, input.dropId, input.payload, input.parentId, true);
-      const check = await precheck("entry", input.texts.filter((t) => t.trim() !== ""));
+      const check = await precheck("entry", input.texts.filter((t) => t.trim() !== ""), { payload: input.payload, caption: input.caption });
       assertChecked(check);
       if (check.verdict === "hold") return { held: true, review: false };
       const row = await rpc<{ status: string; moderation?: { held_by?: string } | null } | null>("edit_entry", { p_entry_id: input.entryId, p_payload: input.payload, p_caption: input.caption });
