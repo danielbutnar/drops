@@ -21,6 +21,11 @@ export default function PrivacyPage() {
         <li>Account: email address, a hashed password (or your Google account&apos;s email, name and picture if you sign in with Google), your username and the profile details you choose to add (name, bio, city, interests).</li>
         <li>What you do and post: entries, remixes, comments, likes, votes, follows, shares and Drops you open.</li>
         <li>Guest accounts: a random username so you can take part without an email; you can secure it later or let it lapse.</li>
+        <li>
+          We don&apos;t email you to confirm your address yet: the mail service behind sign-in sends only a few emails an
+          hour, too few for every sign-up during the event. So an email on Drops is not proof that it belongs to the person
+          using it, and we never send it to anyone else.
+        </li>
         <li>Technical: the cookies needed to keep you signed in. We use no advertising or tracking cookies and no third-party analytics.</li>
       </ul>
       <h2>Why we use it</h2>
@@ -44,8 +49,9 @@ export default function PrivacyPage() {
       </p>
       <h2>Your rights</h2>
       <p>
-        Under the GDPR you can access, correct, export or delete your data, and object to or restrict how we use it. Ask
-        through the contact above. You can also complain to the Romanian data protection authority (ANSPDCP,{" "}
+        Under the GDPR you can access, correct, export or delete your data, and object to or restrict how we use it. In
+        the app, Settings lets you delete your account (your profile and everything you made, at once), turn insights
+        sharing off, and change your email or password. For anything else, ask through the contact above. You can also complain to the Romanian data protection authority (ANSPDCP,{" "}
         <a href="https://www.dataprotection.ro" rel="noopener noreferrer">dataprotection.ro</a>).
       </p>
       <h2>Age</h2>

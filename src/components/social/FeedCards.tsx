@@ -204,14 +204,14 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
     <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
-      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 touch-manipulation snap-start snap-always">
+      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 touch-manipulation snap-start snap-always lg:mx-auto lg:aspect-[9/16] lg:w-auto lg:max-w-[560px] lg:overflow-visible lg:rounded-card">
       {/* ENDED: the card's art at 40% saturation (the content above it keeps its colour) and the ribbon. */}
       {ended ? <div aria-hidden className="pointer-events-none absolute inset-0 z-0 [backdrop-filter:saturate(0.4)_brightness(0.78)]" /> : null}
       {ended ? <div aria-hidden className="pointer-events-none absolute inset-x-0 top-14 z-20 h-44 overflow-hidden"><EndedRibbon className="-right-10 top-6" /></div> : null}
       <Link href={href} aria-label={label} tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
-      <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col">{children}</div>
-      <div className="absolute bottom-5 right-3 z-20">{rail}</div>
+      <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col lg:overflow-hidden lg:rounded-card">{children}</div>
+      <div className="absolute bottom-5 right-3 z-20 lg:bottom-0 lg:left-[calc(100%+16px)] lg:right-auto">{rail}</div>
       {(item.kind === "drop" || item.kind === "moment") && isDemoData(item.drop) ? (
         <span className={clsx("glass absolute right-3 z-20 inline-flex h-6 items-center gap-1 rounded-pill px-2 text-[11px] font-bold uppercase tracking-[0.06em]", ended ? "top-[200px]" : "top-16")}>
           <FlaskConical size={12} strokeWidth={2} aria-hidden />Demo data
@@ -223,7 +223,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
 }
 
 function Bottom({ children }: { children: ReactNode }) {
-  return <div className="scrim-b flex flex-col gap-2.5 pb-4 pl-4 pr-[84px] pt-20">{children}</div>;
+  return <div className="scrim-b flex flex-col gap-2.5 pb-4 pl-4 pr-[84px] pt-20 lg:pr-5">{children}</div>;
 }
 
 function Numeral({ value, label }: { value: number; label: string }) {
@@ -255,7 +255,7 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 flex-col items-start justify-start gap-3 pl-5 pr-[64px] pt-5">
+      <div className="flex min-h-0 flex-1 flex-col items-start justify-start gap-3 pl-5 pr-[64px] pt-5 lg:pr-6">
         {/* The cover: the record sleeve for a post; a short-video cover mounts here (slice 11). */}
         <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
           <Sleeve drop={drop} lead={lead} now={now} ended={ended} label={ended ? `Fan ${nounOf(drop.type)}, ${drop.winner_entry_id ? "the winner" : "top entry"}` : `Fan ${nounOf(drop.type)} leading`} size={212} />
@@ -305,7 +305,7 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-start justify-start gap-3 pl-5 pr-[64px] pt-5">
+      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-start justify-start gap-3 pl-5 pr-[64px] pt-5 lg:pr-6">
         <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
           <Sleeve drop={drop} lead={lead} now={now} label="Fan winner, made real" real animateStamp={animate} size={212} />
         </Link>
@@ -355,7 +355,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4 lg:pr-4">
         <Link href={`/e/${entry.id}`} aria-label={text} data-dbltap
           className="pointer-events-auto block aspect-[4/5] h-full max-h-[330px] rotate-1 overflow-hidden rounded-card shadow-art ring-[3px] ring-cream">
           <EntryPreview drop={drop} entry={entry} author={entry.author} />
@@ -405,7 +405,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4 lg:pr-4">
         <Link href={`/e/${entry.id}`} data-dbltap className="pointer-events-auto w-full max-w-[290px] rounded-card bg-art-chip p-4 shadow-art">
           <p className="text-micro uppercase">Remix chain &middot; {nodes.length} generations</p>
           <ol className="relative mt-3 flex flex-col gap-3">

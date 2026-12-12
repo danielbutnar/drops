@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useFeedNavigation } from "@/components/shell/useFeedNavigation";
 import { CommentsSheet } from "@/components/social/Comments";
 import { FeedCard, type OpenComments } from "@/components/social/FeedCards";
 import { LinkButton } from "@/components/ui/Button";
@@ -59,6 +60,7 @@ export function FeedScreen() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  useFeedNavigation(scrollerRef);
   const [top, setTop] = useState(52);
   const [comments, setComments] = useState<Parameters<OpenComments>[0] | null>(null);
 
@@ -98,7 +100,7 @@ export function FeedScreen() {
       style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
       <h1 className="sr-only">Drops: what fans are making now</h1>
       <FeedTabs tab={tab} onArt={onArt} onChange={setTab} />
-      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none]">
+      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none] lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
         {feed.isPending ? (
           <div role="status" aria-label="Loading" className="flex h-full flex-col gap-4 px-gutter pt-16">
             <Skeleton className="mx-auto h-[232px] w-[232px] rounded-field" />

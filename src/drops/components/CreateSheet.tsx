@@ -1,12 +1,14 @@
 "use client";
 
+import clsx from "clsx";
 import { AlertCircle, Check, Coffee, MessageSquareQuote, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { parseEntry } from "@/drops/registry";
+import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
 import { fillHandle } from "@/drops/components/credit";
 import { buildTerms } from "@/drops/rules";
 import { askSpark, type SparkResult } from "@/drops/spark";
@@ -14,6 +16,17 @@ import type { RegisteredDropType } from "@/drops/types/types";
 import { useCreateEntry } from "@/lib/api/drops";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
+
+type SavedDraft = { draft: Record<string, unknown>; aiAssisted: boolean; spark: SparkResult | null };
+function readDraft(key: string): SavedDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(key) ?? "null") as SavedDraft | null;
+    return raw && typeof raw === "object" && raw.draft && typeof raw.draft === "object" ? raw : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The create sheet, the same for every type (DESIGN §8): header, live preview, the type's
@@ -36,9 +49,27 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   const create = useCreateEntry(drop.id);
 
   const parentPayload = useMemo(() => (parent ? parseEntry(type, parent.payload) : null), [parent, type]);
-  const [draft, setDraft] = useState<Record<string, unknown>>(() => (parentPayload ? type.remix(parentPayload) : type.emptyEntry(drop)));
-  const [aiAssisted, setAiAssisted] = useState(false);
-  const [spark, setSpark] = useState<{ loading: boolean; result: SparkResult | null }>({ loading: false, result: null });
+  // Drafts survive (UX audit #9): the draft and the Spark ideas live in sessionStorage per Drop
+  // and parent, so Back, a reload or a closed sheet never loses them.
+  const storeKey = `drops:draft:${drop.id}:${parent?.id ?? "new"}`;
+  const [start] = useState(() => (parentPayload ? type.remix(parentPayload) : type.emptyEntry(drop)));
+  const [saved] = useState(() => readDraft(storeKey));
+  const [draft, setDraft] = useState<Record<string, unknown>>(() => saved?.draft ?? start);
+  const [aiAssisted, setAiAssisted] = useState(() => saved?.aiAssisted ?? false);
+  const [spark, setSpark] = useState<{ loading: boolean; result: SparkResult | null }>(() => ({ loading: false, result: saved?.spark ?? null }));
+  const [askDiscard, setAskDiscard] = useState(false);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(start) || spark.result !== null;
+  useEffect(() => {
+    try {
+      if (dirty) sessionStorage.setItem(storeKey, JSON.stringify({ draft, aiAssisted, spark: spark.result }));
+      else sessionStorage.removeItem(storeKey);
+    } catch { /* private mode: drafts just don't persist */ }
+  }, [storeKey, dirty, draft, aiAssisted, spark.result]);
+  const discard = useCallback(() => {
+    try { sessionStorage.removeItem(storeKey); } catch { /* ignore */ }
+    onClose();
+  }, [storeKey, onClose]);
+  const requestClose = useCallback(() => { if (dirty) setAskDiscard(true); else onClose(); }, [dirty, onClose]);
 
   const otherPayloads = useMemo(
     () => others.map((e) => parseEntry(type, e.payload)).filter((p): p is Record<string, unknown> => p !== null),
@@ -65,7 +96,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
       {
         onSuccess: (entry) => {
           toast(entry.status === "published" ? "Posted. It's open to votes and remixes." : "Held for a quick check before it goes live.");
-          onClose();
+          discard();
         },
         onError: toastError,
       },
@@ -73,7 +104,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   };
 
   return (
-    <Sheet tall testId="create-sheet" onClose={onClose}
+    <Sheet tall testId="create-sheet" onClose={requestClose}
       title={parent ? `Remix @${parent.author.handle}` : type.label}
       caption={`${drop.owner.display_name} · ${drop.title}`}
       footer={
@@ -88,8 +119,8 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
         </div>
       }>
       <div className="flex flex-col gap-4">
-        <div data-testid="create-preview" className="h-56 overflow-hidden rounded-card">
-          <type.Preview drop={drop} payload={draft} author={profile} />
+        <div data-testid="create-preview" className={clsx(type.createPreviewClass ?? "h-56", "overflow-hidden rounded-card")}>
+          <type.Preview drop={drop} payload={draft} author={profile} live />
         </div>
 
         <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} />
@@ -162,6 +193,11 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
           {aiAssisted ? " · tagged AI-assisted" : ""}
         </p>
       </div>
+      {askDiscard ? (
+        <ConfirmDialog title={`Discard your ${type.noun}?`} body={`What you made${spark.result ? " and the Spark ideas" : ""} will be gone.`}
+          confirmLabel="Discard" cancelLabel="Keep editing" danger irreversible={false}
+          onConfirm={discard} onCancel={() => setAskDiscard(false)} testId="discard-dialog" />
+      ) : null}
     </Sheet>
   );
 }

@@ -25,6 +25,7 @@ import { rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
+import { goBack } from "@/components/auth/back";
 
 /** The vote control on paper: ink disc, "Vote · 3 left" (`votes-left`), the entry's count. */
 function EntryVote({ drop, entry }: { drop: DropWithOwner; entry: EntryWithAuthor }) {
@@ -220,7 +221,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     <article className="flex flex-col gap-5 pb-8" data-testid="entry-page" data-entry-id={entry.id}>
       <div {...artProps(drop)} className="art on-art relative -mb-2 flex flex-col gap-4 px-gutter pb-6 pt-3">
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-1">
+          <button type="button" onClick={() => goBack(router, `/d/${entry.drop_id}`)} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-1">
             <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
           </button>
           <Link href={`/d/${drop.id}`} className="min-w-0 truncate rounded-pill bg-art-chip px-3 py-1.5 text-chip">in {drop.title}</Link>
