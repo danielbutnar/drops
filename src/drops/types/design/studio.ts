@@ -5,15 +5,18 @@
 import { useSyncExternalStore } from "react";
 import type { ShotKey, TimeOfDay } from "./scene";
 
-export type Studio = { shot: ShotKey; time: TimeOfDay; note: string | null; seq: number };
-const START: Studio = { shot: "hero", time: "dusk", note: null, seq: 0 };
+/** shotSeq counts camera requests (the same shot asked twice still flies back to it); noteSeq counts notes. */
+export type Studio = { shot: ShotKey; time: TimeOfDay; note: string | null; shotSeq: number; noteSeq: number };
+const START: Studio = { shot: "hero", time: "dusk", note: null, shotSeq: 0, noteSeq: 0 };
 let state: Studio = START;
 const subs = new Set<() => void>();
 
 export const studio = {
   get: () => state,
-  /** Every set bumps seq, so asking for the same shot again still moves the camera back to it. */
-  set: (patch: Partial<Omit<Studio, "seq">>) => { state = { ...state, ...patch, seq: state.seq + 1 }; subs.forEach((f) => f()); },
+  set: (patch: Partial<Pick<Studio, "shot" | "time" | "note">>) => {
+    state = { ...state, ...patch, shotSeq: state.shotSeq + ("shot" in patch ? 1 : 0), noteSeq: state.noteSeq + (patch.note ? 1 : 0) };
+    subs.forEach((f) => f());
+  },
   subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
   reset: () => { state = START; subs.forEach((f) => f()); },
 };

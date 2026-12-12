@@ -79,11 +79,12 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
     <div className="flex flex-col gap-3">
       {/* The entry page: the one live 3D view on it, at night, switching on once. */}
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
-        <DesignStage drop={drop} design={payload} name={payload.name.trim()} mode="view" className="h-full w-full" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-4 pt-10">
-          <p className="truncate font-sans text-display-m font-semibold normal-case tracking-[-0.01em] text-cream">{payload.name.trim() ? `„${payload.name.trim()}”` : "Your design"}</p>
-          {author ? <p className="truncate text-caption text-cream/80">designed by @{author.handle}</p> : null}
-        </div>
+        <DesignStage drop={drop} design={payload} name={payload.name.trim()} mode="view" className="h-full w-full">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-4 pt-10">
+            <p className="truncate font-sans text-display-m font-semibold normal-case tracking-[-0.01em] text-cream">{payload.name.trim() ? `„${payload.name.trim()}”` : "Your design"}</p>
+            {author ? <p className="truncate text-caption text-cream/80">designed by @{author.handle}</p> : null}
+          </div>
+        </DesignStage>
       </div>
       <FullPanel>
       <div className="grid grid-cols-2 gap-3">
