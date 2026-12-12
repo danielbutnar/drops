@@ -5,7 +5,7 @@ import { Droplet, FlaskConical, Maximize, Minimize } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import qrcode from "qrcode-generator";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { unlockAudio } from "@/clip/audioUnlock";
 import { CLIP_SPACE_EVENT } from "@/clip/ClipPlayer";
 import { artOwnerSlug } from "@/clip/engine/look";
@@ -16,6 +16,8 @@ import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { MadeRealSheet } from "@/drops/components/DropScreen";
+import { T, useFitColumn } from "@/drops/components/stage/scale";
+import { HeroArt, RevealBackdrop, StageBoard, isVisualType, stagePayload, useTyped, type BoardRow, type Typed } from "@/drops/components/stage/visual";
 import { entryText } from "@/drops/registry";
 import { useClipSource } from "@/lib/api/clip";
 import { useDrop, useOwnerAction } from "@/lib/api/drops";
@@ -78,23 +80,6 @@ function QrCode({ value, label }: { value: string; label: string }) {
     </svg>
   );
 }
-
-// Stage type scale (DESIGN §8 /stage: nothing under 28 px; display 96, total 220), shrinking
-// with the height so 1280×720 projectors get the same composition. Multi-line Display keeps
-// leading >= 1 so Romanian diacritics (Ș Ț Ă Â Î) never collide between lines.
-const T = {
-  micro: "text-[28px] leading-none",
-  body: "text-[max(28px,3.3vh)] leading-[1.2]",
-  title: "text-[max(36px,5.9vh)] leading-[0.95]",
-  display: "text-[length:calc(clamp(56px,8.9vh,96px)*var(--fit,1))] leading-[1.02]",
-  winner: "text-[length:calc(clamp(60px,9.6vh,104px)*var(--fit,1))] leading-[1.06]",
-  total: "text-[length:calc(clamp(140px,20.4vh,220px)*var(--fit,1))] leading-[0.78]",
-  hand: "text-[clamp(80px,11vh,120px)] leading-none",
-  numeral: "nums font-serif text-[length:calc(clamp(64px,8.9vh,96px)*var(--fit,1))] leading-none",
-  stampBox: "size-[calc(min(280px,26vh)*var(--fit,1))]",
-  race: "text-[length:max(28px,calc(clamp(34px,4.4vh,48px)*var(--fit,1)))] leading-[1.06]",
-  handFit: "text-[length:calc(clamp(80px,11vh,120px)*var(--fit,1))] leading-none",
-};
 
 /**
  * The made-real sentence fits in about three lines on the projector. A longer one shows its first
@@ -237,6 +222,9 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const owner = useOwnerAction(dropId);
   const drop = useDrop(dropId);
   const joinCode = useJoinCode(dropId);
+  // The Drop typed by its registry entry: visual types (a cover, a call, a poster, a design, a
+  // garment) get the picture stage; `line` and anything this build can't type keep the text stage.
+  const typed = useTyped(drop.data);
   const [makingReal, setMakingReal] = useState(false);
   // Start final and Close can't be undone: on the projector a tap only asks; the second tap acts (UX audit #2).
   const [confirming, setConfirming] = useState<"start_final" | "close" | null>(null);
@@ -334,7 +322,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const revealing = status === "closed" || status === "made_real";
   // The race: the top 3 of the state's ballot (account + room votes), refreshed with every poll.
   const race: RaceRow[] = (state.entries ?? [])
-    .map((e) => ({ id: e.id, text: entryText(state.type, e.payload), handle: e.author_handle, votes: e.votes_count }))
+    .map((e) => ({ id: e.id, text: entryText(state.type, e.payload), handle: e.author_handle, votes: e.votes_count, payload: e.payload }))
     .sort((a, b) => b.votes - a.votes)
     .slice(0, 3);
   // Every owner tap also unlocks audio, so the winner clip that follows Close plays with sound.
@@ -347,11 +335,14 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const canStartFinal = status === "live" && state.decision === "live_final";
   const canClose = status === "live" || inFinal;
   const canMakeReal = status === "closed" && !!state.winner && !demoConcept;
+  const visual: Typed | null = typed && typed.type.key === state.type && isVisualType(state.type) ? typed : null;
+  const winnerArt = visual && revealing && state.winner ? stagePayload(visual, state.winner.payload) : null;
 
   return (
     <div data-testid="stage-page" data-status={status} data-phase={live.phase} data-type={state.type} data-owner={artOwnerSlug(state.owner?.handle)} data-idle={idle}
       className={clsx("relative flex h-dvh min-h-[600px] flex-col gap-[3vh] overflow-hidden bg-paper p-[4vh] text-ink", idle && "cursor-none")}>
-      <header className="flex items-center justify-between gap-6">
+      {visual && winnerArt ? <RevealBackdrop typed={visual} payload={winnerArt} /> : null}
+      <header className="relative flex items-center justify-between gap-6">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <Droplet aria-hidden className="size-12 shrink-0 fill-current" strokeWidth={1.5} />
           <span className="font-serif text-[56px] leading-none">Drops</span>
@@ -372,15 +363,15 @@ export function StageScreen({ dropId }: { dropId: string }) {
       ) : null}
 
       {revealing ? (
-        <Reveal state={state} status={status} dropId={dropId} join={join} demoConcept={demoConcept} />
+        <Reveal state={state} status={status} dropId={dropId} join={join} demoConcept={demoConcept} visual={visual && winnerArt ? { typed: visual, payload: winnerArt } : null} />
       ) : (
-        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} join={join} race={race}
+        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} join={join} race={race} visual={visual}
           track={track ? `${track.title}${track.artist ? ` · ${track.artist}` : ""}` : null} />
       )}
 
       {isOwner ? (
         confirming ? (
-          <div data-testid="stage-confirm-bar" role="alertdialog" aria-labelledby="stage-confirm-text" className="flex flex-wrap items-center justify-end gap-4 rounded-card bg-surface py-3 pl-7 pr-3 shadow-art">
+          <div data-testid="stage-confirm-bar" role="alertdialog" aria-labelledby="stage-confirm-text" className="relative flex flex-wrap items-center justify-end gap-4 rounded-card bg-surface py-3 pl-7 pr-3 shadow-art">
             <p id="stage-confirm-text" className={clsx(T.body, "min-w-0 flex-1")}>
               {confirming === "start_final"
                 ? "Start the final? Entries lock and every phone gets the finalists, one vote each. This can't be undone."
@@ -393,7 +384,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
             </Button>
           </div>
         ) : (
-        <div data-testid="owner-controls" className={clsx("flex flex-wrap justify-end gap-3 transition-opacity duration-500", idle && "opacity-0")}>
+        <div data-testid="owner-controls" className={clsx("relative flex flex-wrap justify-end gap-3 transition-opacity duration-500", idle && "opacity-0")}>
           {track && !revealing ? (
             <Button className={STAGE_BUTTON} variant="secondary" loading={music === "loading"} aria-pressed={music === "on"} data-testid="stage-music" onClick={toggleMusic}>
               {music === "on" ? "Stop the track" : "Play the track"}
@@ -418,11 +409,19 @@ export function StageScreen({ dropId }: { dropId: string }) {
 }
 
 /** Open or in the final: the QR to join, the live total, the room, and the shortlist or the wall. */
-type RaceRow = { id: string; text: string; handle: string; votes: number };
+type RaceRow = { id: string; text: string; handle: string; votes: number; payload: Record<string, unknown> };
 
-function Lobby({ state, live, status, inFinal, total, remixes, join, race, track }: {
+type LobbyProps = {
   state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; join: Join; race: RaceRow[]; track: string | null;
-}) {
+  /** Set for the visual types: the entries are pictures (VisualLobby). */
+  visual: Typed | null;
+};
+
+function Lobby(props: LobbyProps) {
+  return props.visual ? <VisualLobby {...props} typed={props.visual} /> : <TextLobby {...props} />;
+}
+
+function TextLobby({ state, live, status, inFinal, total, remixes, join, race, track }: LobbyProps) {
   // The finalists show once their rows have arrived (the status can land a moment before them);
   // until then, and while the room votes, the live race (top 3) holds the space.
   const finalists = status === "finalists" && state.shortlist_entries.length > 0;
@@ -430,23 +429,7 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race, track
   const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${state.shortlist_entries.map((e) => e.id).join(",")}|${remixes !== null}|${formatCount(total).length}|${showRace ? race.map((r) => r.id).join(",") : ""}|${track ?? ""}`);
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-[4vh]">
-      {/* The QR takes whatever height is left (about 36vh at 720p, 46vh at 1080p); nothing else shrinks. */}
-      <section aria-label="Join" className="art flex min-h-0 flex-col items-center justify-center gap-[2.4vh] overflow-hidden rounded-card p-[3vh]">
-        <p className={clsx(T.title, "shrink-0 rounded-pill bg-art-chip px-7 py-[1vh] font-serif")}>Scan to vote</p>
-        <div className="aspect-square min-h-0 max-h-[46vh] max-w-full flex-1">
-          {join.url ? <QrCode value={join.url} label={`QR code to vote: ${join.url}`} /> : <div className="h-full w-full animate-skeleton rounded-card bg-sunken" />}
-        </div>
-        <div className="flex max-w-full shrink-0 flex-col items-center gap-[0.6vh] rounded-field bg-art-chip px-6 py-[1.2vh] text-center">
-          {join.code ? (
-            <p data-testid="stage-url" data-url={join.url} className="text-[max(28px,3.3vh)] font-semibold leading-tight [overflow-wrap:anywhere]">
-              {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-action">{join.code}</span>
-            </p>
-          ) : (
-            <p data-testid="stage-url" data-url={join.url} className="font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{join.url.replace(/^https?:\/\//, "")}</p>
-          )}
-          <p className={clsx(T.body, "text-ink-2")}>No app. No sign-up.</p>
-        </div>
-      </section>
+      <JoinPanel join={join} />
 
       <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2vh] overflow-hidden [&>*]:shrink-0">
         <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [text-wrap:balance]")}>{state.title}</h1>
@@ -491,10 +474,79 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race, track
   );
 }
 
+/** The QR to /j/<code> (or /live), the short link under it, "No app. No sign-up." */
+function JoinPanel({ join }: { join: Join }) {
+  // The QR takes whatever height is left (about 36vh at 720p, 46vh at 1080p); nothing else shrinks.
+  return (
+    <section aria-label="Join" className="art flex min-h-0 flex-col items-center justify-center gap-[2.4vh] overflow-hidden rounded-card p-[3vh]">
+      <p className={clsx(T.title, "shrink-0 rounded-pill bg-art-chip px-7 py-[1vh] font-serif")}>Scan to vote</p>
+      <div className="aspect-square min-h-0 max-h-[46vh] max-w-full flex-1">
+        {join.url ? <QrCode value={join.url} label={`QR code to vote: ${join.url}`} /> : <div className="h-full w-full animate-skeleton rounded-card bg-sunken" />}
+      </div>
+      <div className="flex max-w-full shrink-0 flex-col items-center gap-[0.6vh] rounded-field bg-art-chip px-6 py-[1.2vh] text-center">
+        {join.code ? (
+          <p data-testid="stage-url" data-url={join.url} className="text-[max(28px,3.3vh)] font-semibold leading-tight [overflow-wrap:anywhere]">
+            {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-action">{join.code}</span>
+          </p>
+        ) : (
+          <p data-testid="stage-url" data-url={join.url} className="font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{join.url.replace(/^https?:\/\//, "")}</p>
+        )}
+        <p className={clsx(T.body, "text-ink-2")}>No app. No sign-up.</p>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The lobby for the visual types: a narrower QR panel, the ask and the live numbers on one band,
+ * and the entries as pictures (the race, the final, or the first entries before any vote).
+ */
+function VisualLobby({ state, live, status, inFinal, total, remixes, join, race, track, typed }: LobbyProps & { typed: Typed }) {
+  const finalists = status === "finalists" && state.shortlist_entries.length > 0;
+  const hasVotes = race.length > 0 && race[0].votes > 0;
+  const rows: BoardRow[] = finalists
+    ? state.shortlist_entries.map((e) => ({ id: e.id, payload: stagePayload(typed, e.payload), text: entryText(state.type, e.payload), handle: e.author_handle, votes: null }))
+    : race.map((r) => ({ id: r.id, payload: stagePayload(typed, r.payload), text: r.text, handle: r.handle, votes: hasVotes ? r.votes : null }));
+  const board = finalists ? "final" : hasVotes ? "race" : rows.length > 0 ? "entries" : "wall";
+  const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${board}|${rows.map((r) => r.id).join(",")}|${remixes !== null}|${formatCount(total).length}|${track ?? ""}`);
+  return (
+    <main className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,32fr)_minmax(0,68fr)] gap-[4vh]">
+      <JoinPanel join={join} />
+
+      <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2vh] overflow-hidden [&>*]:shrink-0">
+        <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [text-wrap:balance]")}>{state.title}</h1>
+        {track ? <p data-testid="stage-track" className={clsx(T.body, "-mt-[1vh] text-ink-2")}>&#9834; {track}</p> : null}
+        <div className="flex flex-wrap items-baseline gap-x-10 gap-y-[1vh]">
+          <span className="flex items-baseline gap-4">
+            <span key={total} data-testid="stage-total" className="nums animate-tick font-serif text-[length:calc(clamp(88px,12.6vh,136px)*var(--fit,1))] leading-[0.8]">{formatCount(total)}</span>
+            <span className={clsx(T.title, "font-serif")}>{inFinal ? "final votes" : total === 1 ? "vote" : "votes"}</span>
+          </span>
+          <dl data-testid="stage-stats" className={clsx(T.body, "flex flex-wrap gap-x-10 gap-y-2")}>
+            <Stat label="in the room" value={live.participants_count} testId="stage-participants" />
+            <Stat label={live.entries_count === 1 ? "entry" : "entries"} value={live.entries_count} testId="stage-entries" />
+            {remixes !== null ? <Stat label={remixes === 1 ? "remix" : "remixes"} value={remixes} testId="stage-remixes" /> : null}
+          </dl>
+        </div>
+        {inFinal ? <p className={clsx(T.body, "-mt-[0.6vh] text-ink-2")}>The split stays hidden until close</p> : null}
+
+        {board === "final" ? (
+          <StageBoard typed={typed} rows={rows} heading={inFinal ? "The final: one vote each" : "Finalists"} showVotes={false} testId="stage-shortlist" rowTestId="stage-shortlist-row" />
+        ) : board === "race" ? (
+          <StageBoard typed={typed} rows={rows} heading="Leading now" showVotes testId="stage-race" rowTestId="stage-race-row" />
+        ) : board === "entries" ? (
+          <StageBoard typed={typed} rows={rows} heading="In the running" showVotes={false} testId="stage-entries-board" rowTestId="stage-entry-card" />
+        ) : (
+          <JoinedWall joined={state.joined} />
+        )}
+      </section>
+    </main>
+  );
+}
+
 function Stat({ value, label, testId }: { value: number; label: string; testId: string }) {
   return (
     <div className="flex items-baseline gap-3">
-      <dd key={value} data-testid={testId} className="nums animate-tick font-serif text-[length:calc(max(44px,5.6vh)*var(--fit,1))] leading-none">{formatCount(value)}</dd>
+      <dd key={value} data-testid={testId} className="nums animate-tick font-serif text-[length:max(28px,calc(max(44px,5.6vh)*var(--fit,1)))] leading-none">{formatCount(value)}</dd>
       <dt className="text-ink-2">{label}</dt>
     </div>
   );
@@ -543,46 +595,12 @@ function JoinedWall({ joined }: { joined: string[] }) {
   );
 }
 
-/**
- * Fits a column to the projector: while its content is taller than the column, the big type
- * (title, total, winner: the sizes that use --fit) steps down, to `min` of its size at the least.
- * Runs again when the screen resizes, the content changes (key), or the fonts arrive.
- */
-function useFitColumn(key: string, min = 0.55) {
-  const ref = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const column = ref.current;
-    if (!column) return;
-    // Layout heights (offset*), so ripples and rise animations don't count.
-    const used = () => {
-      const kids = [...column.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetParent !== null);
-      if (kids.length === 0) return 0;
-      const last = kids[kids.length - 1];
-      return last.offsetTop + last.offsetHeight - kids[0].offsetTop;
-    };
-    const fit = () => {
-      let scale = 1;
-      column.style.setProperty("--fit", "1");
-      while (used() > column.clientHeight + 1 && scale > min) {
-        scale = Math.max(min, Math.round((scale - 0.05) * 100) / 100);
-        column.style.setProperty("--fit", String(scale));
-      }
-    };
-    fit();
-    let alive = true;
-    void document.fonts?.ready.then(() => alive && fit());
-    const observer = new ResizeObserver(() => fit());
-    observer.observe(column);
-    return () => {
-      alive = false;
-      observer.disconnect();
-    };
-  }, [key, min]);
-  return ref;
-}
-
 /** Closed or made real: the winner clip, the words, the credits, and the stamp when it is real. */
-function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState; status: "closed" | "made_real"; dropId: string; join: Join; demoConcept: boolean }) {
+function Reveal({ state, status, dropId, join, demoConcept, visual }: {
+  state: DropState; status: "closed" | "made_real"; dropId: string; join: Join; demoConcept: boolean;
+  /** A visual winner: its art full-bleed (the backdrop is drawn by StageScreen) instead of the clip. */
+  visual: { typed: Typed; payload: Record<string, unknown> } | null;
+}) {
   const winner = state.winner;
   const { source } = useClipSource(winner?.id ?? null);
   const madeReal = status === "made_real" && !demoConcept;
@@ -602,7 +620,74 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
   if (voters > 0 && !(madeReal && !phones)) credits.push(`voted by ${formatCount(voters)} ${votedBy}`);
   const realText = firstSentenceIfLong(state.made_real?.text ?? "");
   const note = resultNote(state.result, state.result_note);
-  const column = useFitColumn(`${winner?.id}:${status}:${credits.join("|")}:${realText}:${phones}:${note}`, 0.5);
+  const column = useFitColumn(`${winner?.id}:${status}:${credits.join("|")}:${realText}:${phones}:${note}:${!!visual}`, 0.5);
+  const title = winner ? (madeReal ? "Made by the fans" : demoConcept ? "The fans picked" : "The winner") : "Closed";
+  const why = visual && winner && state.type === "choice" ? String(visual.payload.why ?? "").trim() : "";
+
+  if (visual && winner) {
+    // The winner full-bleed: its art as big as the screen allows on the left (blown up and
+    // blurred behind everything), the words and the credit on the right, the QR under them.
+    return (
+      <main className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,55fr)_minmax(0,45fr)] gap-[5vh]">
+        <section aria-label="The winner" className="flex min-h-0 items-center justify-center [container-type:size]">
+          <HeroArt key={winner.id} typed={visual.typed} payload={visual.payload}>
+            {madeReal ? (
+              <div className="absolute right-[3%] top-[3%] aspect-square w-[26%] rounded-pill bg-paper p-[1.2%]">
+                <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-[6px] border-seal opacity-0" />
+                <Stamp size={280} animate className="h-full w-full" />
+              </div>
+            ) : null}
+          </HeroArt>
+        </section>
+
+        <section ref={column} data-testid="stage-reveal" data-look="visual" className="flex min-h-0 flex-col justify-center gap-[2.4vh] [&>*]:shrink-0">
+          <p className={clsx(T.title, "font-serif text-ink-2")}>{title}</p>
+          <h2 data-testid="stage-winner" className={clsx(T.winner, "animate-rise font-serif [overflow-wrap:anywhere] [text-wrap:balance]")}>{entryText(state.type, winner.payload)}</h2>
+          {why ? <p data-testid="stage-winner-why" className={clsx(T.body, "animate-rise text-ink-2 [text-wrap:pretty]")} style={{ animationDelay: "200ms" }}>&ldquo;{why}&rdquo;</p> : null}
+          {credits.length > 0 ? (
+            <ul data-testid="stage-credits" className={clsx(T.body, "flex flex-col gap-1")}>
+              {credits.map((line, i) => (
+                <li key={line} className={clsx("animate-rise", i === 0 ? "font-semibold text-ink" : "text-ink-2")} style={{ animationDelay: `${300 + i * 160}ms` }}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
+          {note && !madeReal ? <p data-testid="stage-result-note" className={clsx(T.body, "text-ink-2")}>{note}</p> : null}
+          {demoConcept ? <p className={clsx(T.body, "text-ink-2")}>A demo concept: the fans&rsquo; pick, not a release.</p> : null}
+          {madeReal ? (
+            <div className="flex flex-col gap-[1.4vh]">
+              <p className={clsx(T.handFit, "animate-write font-hand text-seal")}>we did that</p>
+              {realText ? <p data-testid="stage-real-text" className={clsx(T.body, "max-w-[34ch] [text-wrap:balance]")}>{realText}</p> : null}
+              {phones ? (
+                <p data-testid="stage-phones" className={clsx(T.body, "flex items-baseline gap-3 text-ink-2")}>
+                  <RollingNumber testId="stage-got-it" value={state.got_it} className={clsx(T.numeral, "text-ink")} />
+                  phones got it
+                </p>
+              ) : voters > 0 ? (
+                <p data-testid="stage-voters" className={clsx(T.body, "flex flex-wrap items-baseline gap-x-3 text-ink-2")}>
+                  voted by
+                  <RollingNumber testId="stage-voter-count" value={voters} className={clsx(T.numeral, "text-ink")} />
+                  {votedBy}
+                </p>
+              ) : (
+                <p data-testid="stage-sent" className={clsx(T.body, "text-ink-2")}>Sent to the room</p>
+              )}
+            </div>
+          ) : null}
+          <div className="flex items-center gap-[3vh] pt-[1vh]">
+            <div className="size-[calc(clamp(150px,22vh,280px)*var(--fit,1))] shrink-0">
+              {join.url ? <QrCode value={join.url} label={`QR code for the result: ${join.url}`} /> : null}
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <p className={clsx(T.micro, "text-ink-2")}>Scan for the result</p>
+              {join.code ? <p className="font-mono text-[28px] leading-none text-ink-2">/j/<span className="text-ink">{join.code}</span></p> : null}
+            </div>
+          </div>
+        </section>
+
+        {madeReal ? <div aria-hidden className="pointer-events-none fixed inset-0 z-40 animate-flash bg-seal opacity-0" /> : null}
+      </main>
+    );
+  }
 
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] gap-[4vh]">
@@ -611,7 +696,7 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
       </section>
 
       <section ref={column} data-testid="stage-reveal" className="flex min-h-0 flex-col justify-center gap-[2.4vh] [&>*]:shrink-0">
-        <p className={clsx(T.title, "font-serif text-ink-2")}>{winner ? (madeReal ? "Made by the fans" : demoConcept ? "The fans picked" : "The winner") : "Closed"}</p>
+        <p className={clsx(T.title, "font-serif text-ink-2")}>{title}</p>
         {winner ? (
           <h2 data-testid="stage-winner" className={clsx(T.winner, "animate-rise font-serif [text-wrap:balance]")}>{entryText(state.type, winner.payload)}</h2>
         ) : (
