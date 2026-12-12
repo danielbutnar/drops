@@ -33,3 +33,10 @@ Chosen after an independent comparison of four stacks (Next+Supabase, Vite+Supab
 - Every screen at 390 px first; no console errors; no placeholder text; loading skeletons and empty states everywhere; `data-testid` per SPEC §11.
 - `pnpm typecheck && pnpm lint && pnpm build` pass before you report done.
 - Never commit `.env*`. Never log secrets.
+
+## AI spend guard (the API key has no provider-side limit: the code is the limit)
+- Every Claude call goes through ONE server module `src/ai/client.ts`. Nothing else imports `@anthropic-ai/sdk`.
+- Before each call: check the kill switch `AI_ENABLED` (env, default on), the global budget and the per-user limits; after each call: write `ai_calls` (user_id, feature, model, tokens_in, tokens_out, cost_usd computed from a price table in code).
+- Hard caps, enforced in Postgres (one RPC that sums `ai_calls.cost_usd` and reserves a slot atomically): global total ≤ $60 for the whole event, global ≤ $20 per calendar day, per user ≤ 30 calls/day and ≤ 6 calls/minute, guests ≤ 10 calls/day. Any cap hit → the feature says "Spark is resting — you can keep creating" and the product keeps working.
+- `max_tokens` set on every call (Spark ≤ 400, drafting ≤ 900, moderation ≤ 50, verdict ≤ 600). Haiku by default; Sonnet only for Open-a-Drop drafting and the insights verdict. Cache identical moderation results by text hash.
+- Calls require a signed-in user (guests included); no unauthenticated AI endpoint. `scripts/ai-spend.mjs` prints spend so far (the coordinator checks it at every gate).
