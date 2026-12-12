@@ -19,6 +19,7 @@ import { Countdown } from "@/drops/components/Countdown";
 import { CreateSheet } from "@/drops/components/CreateSheet";
 import { EntryPreview, EntryReal } from "@/drops/components/EntryRender";
 import { dropVerb, entryText, getDropType, typedDrop } from "@/drops/registry";
+import { fillHandle } from "@/drops/components/credit";
 import { buildTerms } from "@/drops/rules";
 import {
   useDrop, useDropCredits, useDropEntries, useEntry, useIsParticipant, useMyVotes, useOwnerAction, useVote, type EntrySort,
@@ -64,9 +65,11 @@ function EntryRow({ drop, entry, rank, votes, voted, canVote, isMine, leading, o
 }
 
 function RewardsCard({ drop, termsContext }: { drop: DropWithOwner; termsContext: string }) {
-  const { rules } = drop;
+  const { profile } = useSession();
+  const handle = profile?.handle;
+  const rules = { ...drop.rules, credit: fillHandle(drop.rules.credit, handle) };
   const terms = buildTerms({ ownerName: drop.owner.display_name, context: termsContext, rules });
-  const rewardLine = rules.rewards.length === 0 ? "The credit and the moment" : rules.rewards.map((r) => r.label).join(" · ");
+  const rewardLine = rules.rewards.length === 0 ? "The credit and the moment" : rules.rewards.map((r) => fillHandle(r.label, handle)).join(" · ");
   const row = "flex items-start gap-3 p-4";
   const tile = "flex h-9 w-9 shrink-0 items-center justify-center rounded-well";
   return (
@@ -144,7 +147,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const router = useRouter();
   const search = useSearchParams();
   const remixId = search.get("remix");
-  const { userId } = useSession();
+  const { userId, profile } = useSession();
   const { toast, toastError } = useToast();
 
   const dropQuery = useDrop(dropId);
@@ -402,13 +405,13 @@ export function DropScreen({ dropId }: { dropId: string }) {
               {votesLeft} {votesLeft === 1 ? "vote" : "votes"} left
             </span>
             {creating === null ? (
-              <label className="flex h-11 shrink-0 items-center gap-2" title={`Credit: ${rules.credit}`}>
+              <label className="flex h-11 shrink-0 items-center gap-2" title={`Credit: ${fillHandle(rules.credit, profile?.handle)}`}>
                 <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} data-testid="drop-terms-accept" aria-label="I accept the terms" className="h-6 w-6 accent-[var(--ink)]" />
                 <span className="text-caption text-ink-2">Terms</span>
               </label>
             ) : null}
             <Button block disabled={!canEnter} onClick={() => setEntering(true)} data-testid="drop-enter">
-              {entriesLocked ? "Entries locked" : dropVerb(drop.type)}
+              {entriesLocked ? "Entries locked" : typed === null ? "Entries open soon" : dropVerb(drop.type)}
             </Button>
           </div>
         ) : (

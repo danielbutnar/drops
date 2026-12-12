@@ -5,9 +5,15 @@
 import type { Drop } from "@/lib/types";
 import type { RegisteredDropType } from "@/drops/types/types";
 import choice from "@/drops/types/choice";
+import line from "@/drops/types/line";
+import song_title from "@/drops/types/song_title";
+import lineup from "@/drops/types/lineup";
 
 const TYPES: RegisteredDropType[] = [
   choice,
+  line,
+  song_title,
+  lineup,
 ];
 
 /** Every registered type, lowest tier first. Safe when empty. */

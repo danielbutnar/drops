@@ -1,0 +1,98 @@
+"use client";
+
+import { getSupabase } from "@/lib/supabase/browser";
+import type { DropWithOwner, ProfileLite } from "@/lib/types";
+
+/** `data-owner` palette key (globals.css) for the partner accounts that have one. */
+export function ownerPalette(owner: Pick<ProfileLite, "handle"> | null | undefined): string | undefined {
+  const handle = owner?.handle ?? "";
+  if (handle === "beachplease" || handle === "beach-please" || handle === "beach_please") return "beach-please";
+  if (handle === "nibiru") return "nibiru";
+  return undefined;
+}
+
+/** Art attributes for anything drawn in a Drop's colours. */
+export function artProps(drop: Pick<DropWithOwner, "type" | "owner">) {
+  return { "data-type": drop.type, "data-owner": ownerPalette(drop.owner) };
+}
+
+/** Real artists' Drops are concepts made for the demo (DESIGN rule 8). */
+export function isDemoConcept(owner: Pick<ProfileLite, "demo_note"> | null | undefined): boolean {
+  return !!owner?.demo_note;
+}
+
+/** "2d 14h", "3h 12m", "9m"; null when there is no deadline or it passed. */
+export function leftLabel(closesAt: string | null, now: number | null): string | null {
+  if (!closesAt || now === null) return null;
+  const s = Math.floor((new Date(closesAt).getTime() - now) / 1000);
+  if (s <= 0) return null;
+  if (s >= 86_400) return `${Math.floor(s / 86_400)}d ${Math.floor((s % 86_400) / 3600)}h`;
+  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  return `${Math.max(1, Math.floor(s / 60))}m`;
+}
+
+/** Hours left when under a day (the burst sticker), else null. */
+export function burstHours(closesAt: string | null, now: number | null): number | null {
+  if (!closesAt || now === null) return null;
+  const s = (new Date(closesAt).getTime() - now) / 1000;
+  return s > 0 && s < 86_400 ? Math.max(1, Math.ceil(s / 3600)) : null;
+}
+
+/** One status line for a Drop: "Live · 2d 14h left", "Final vote on now", "Made real". */
+export function statusLabel(drop: DropWithOwner, now: number | null): string {
+  if (drop.status === "made_real") return "Made real";
+  if (drop.status === "closed") return drop.winner_entry_id ? "Winner picked" : "Closed";
+  if (drop.status === "finalists") return drop.phase === "final" ? "Final vote on now" : "Finalists picked";
+  const left = leftLabel(drop.closes_at, now);
+  return left ? `Live · ${left} left` : "Live";
+}
+
+export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
+
+/**
+ * Shares a link with the real share sheet (Web Share API); falls back to copying it. Entry and
+ * moment shares are logged in `shares` and the link carries the ref code (?ref=) for attribution.
+ */
+export async function shareLink(input: {
+  path: string;
+  title: string;
+  text: string;
+  userId: string | null;
+  dropId?: string;
+  entryId?: string | null;
+  kind?: "entry_clip" | "winner_clip";
+}): Promise<ShareOutcome> {
+  const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  let url = `${window.location.origin}${input.path}`;
+  if (input.entryId) {
+    try {
+      const { data } = await getSupabase().from("shares")
+        .insert({ drop_id: input.dropId ?? null, entry_id: input.entryId, user_id: input.userId, kind: input.kind ?? "entry_clip", channel: canNative ? "web_share" : "link" })
+        .select("ref_code").single();
+      if (data?.ref_code) url += `${url.includes("?") ? "&" : "?"}ref=${data.ref_code}`;
+    } catch {
+      // Attribution is best effort; the link still works without it.
+    }
+  }
+  try {
+    if (canNative) {
+      await navigator.share({ title: input.title, text: input.text, url });
+      return "shared";
+    }
+    await navigator.clipboard.writeText(url);
+    return "copied";
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
+    return "failed";
+  }
+}
+
+/** Seeded Drops carry cover.demo_data = true; only real, live-run Drops say "Live · real people". */
+export function isDemoData(drop: { is_live_real: boolean; cover: unknown }): boolean {
+  const cover = drop.cover as { demo_data?: unknown } | null;
+  return cover?.demo_data === true || !drop.is_live_real;
+}
+
+export function sourceLabel(drop: { is_live_real: boolean; cover: unknown }): string {
+  return isDemoData(drop) ? "Demo data" : "Live · real people";
+}

@@ -15,9 +15,15 @@ export function Avatar({ name, avatar, size = 36, className }: { name: string; a
   const seed = typeof avatar?.seed === "string" && avatar.seed !== "" ? avatar.seed : name;
   const hue = hueOf(seed);
   const initial = (name.trim()[0] ?? "d").toUpperCase();
+  // Generated params may carry a palette (seed accounts): darkest-to-accent gradient, the light
+  // stop as the glow; the initial keeps a shadow so it reads on any stop.
+  const palette = Array.isArray(avatar?.palette) ? avatar.palette.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) : [];
+  const background = palette.length >= 2
+    ? `radial-gradient(70% 60% at 75% 20%, ${palette[1]}AA 0%, transparent 70%), linear-gradient(160deg, ${palette[0]}, ${palette[2] ?? palette[1]})`
+    : `linear-gradient(160deg, hsl(${hue} 82% 42%), hsl(${(hue + 48) % 360} 88% 34%))`;
   return (
     <span aria-hidden className={clsx("inline-flex shrink-0 items-center justify-center rounded-pill font-serif font-semibold text-cream", className)}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: `linear-gradient(160deg, hsl(${hue} 82% 42%), hsl(${(hue + 48) % 360} 88% 34%))` }}>
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background, textShadow: "0 1px 2px rgba(20,16,12,.55)" }}>
       {initial}
     </span>
   );

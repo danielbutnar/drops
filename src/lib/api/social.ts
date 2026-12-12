@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { precheck } from "@/ai/precheck";
 import { ensureAccount } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import { qk } from "@/lib/query/keys";
@@ -146,6 +147,8 @@ export function useAddComment(kind: CommentTarget, targetId: string) {
   return useMutation({
     mutationFn: async (body: string): Promise<{ held: boolean }> => {
       await ensureAccount();
+      // AI moderation before publish: a hold makes add_comment store the comment as pending.
+      await precheck("comment", [body]);
       const { data, error } = await getSupabase().rpc("add_comment", { p_target_kind: kind, p_target_id: targetId, p_body: body });
       if (error) throw error;
       return { held: data.status !== "published" };

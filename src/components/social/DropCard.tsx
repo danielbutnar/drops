@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LikeButton } from "@/components/social/LikeButton";
 import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
+import { sourceLabel } from "@/components/social/social-utils";
 import { buttonClass } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
 import { EntryPreview } from "@/drops/components/EntryRender";
@@ -39,7 +40,7 @@ export function DropCard({ drop }: { drop: DropWithOwner }) {
         <p className="line-clamp-2 text-body">{drop.brief}</p>
         <p className="flex items-center gap-2 text-caption">
           {!real && drop.status === "live" ? <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-seal" /> : null}
-          <span>{status} &middot; {formatCount(drop.participants_count, { compact: true })} {drop.participants_count === 1 ? "fan" : "fans"} in &middot; {drop.is_live_real ? "Live · real people" : "Demo data"}</span>
+          <span>{status} &middot; {formatCount(drop.participants_count, { compact: true })} {drop.participants_count === 1 ? "fan" : "fans"} in &middot; {sourceLabel(drop)}</span>
         </p>
         {real ? <p className="font-hand text-hand">we did that</p> : null}
         <div className="mt-1 flex items-center justify-between gap-3">
