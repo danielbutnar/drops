@@ -2,11 +2,60 @@
 
 import clsx from "clsx";
 import { X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 
 /**
- * Bottom sheet (DESIGN §8): radius-32 top, surface, grabber, dim backdrop. Closes on Escape and
- * on a backdrop tap. Render it conditionally: mounting plays the arrival.
+ * Keeps Tab inside `ref` while it is mounted, moves focus into it (unless a child already took it
+ * with autoFocus) and gives focus back to where it was on close. Escape calls `onEscape`.
+ */
+export function useDialogFocus(ref: React.RefObject<HTMLElement | null>, onEscape: () => void) {
+  const escape = useRef(onEscape);
+  useEffect(() => {
+    escape.current = onEscape;
+  }, [onEscape]);
+
+  useEffect(() => {
+    const root = ref.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        escape.current();
+        return;
+      }
+      if (e.key !== "Tab" || !root) return;
+      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length > 0);
+      if (items.length === 0) {
+        e.preventDefault();
+        root.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === root || !root.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !root.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [ref]);
+}
+
+/**
+ * Bottom sheet (DESIGN §8): radius-28 top, surface, grabber, dim backdrop. From 1024 px it is a
+ * centred modal, 560 px wide. Closes on Escape and on a backdrop click; Tab stays inside.
+ * Render it conditionally: mounting plays the arrival.
  */
 export function Sheet({ title, caption, onClose, children, footer, testId, tall = false }: {
   title: string;
@@ -18,37 +67,37 @@ export function Sheet({ title, caption, onClose, children, footer, testId, tall 
   testId?: string;
   tall?: boolean;
 }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog, onClose);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
     };
-  }, [onClose]);
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center lg:items-center lg:p-6">
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-dim" />
-      <div role="dialog" aria-modal="true" aria-label={title} data-testid={testId}
-        className={clsx("relative flex w-full max-w-app animate-sheet flex-col rounded-t-sheet bg-surface shadow-2", tall ? "h-[92dvh]" : "max-h-[92dvh]")}>
-        <div aria-hidden className="mx-auto mt-2 h-[5px] w-[38px] shrink-0 rounded-pill bg-ink-3" />
-        <header className="flex shrink-0 items-start gap-3 px-gutter pb-3 pt-3">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} data-testid={testId} tabIndex={-1}
+        className={clsx("relative flex w-full max-w-app animate-sheet flex-col rounded-t-sheet bg-surface shadow-2 outline-none",
+          "lg:max-w-[560px] lg:animate-modal lg:rounded-sheet",
+          tall ? "h-[92dvh] lg:h-[min(88dvh,880px)]" : "max-h-[92dvh] lg:max-h-[88dvh]")}>
+        <div aria-hidden className="mx-auto mt-2 h-[5px] w-[38px] shrink-0 rounded-pill bg-ink-3 lg:hidden" />
+        <header className="flex shrink-0 items-start gap-3 px-gutter pb-3 pt-3 lg:px-6 lg:pt-5">
           <div className="min-w-0 flex-1">
             <h2 className="font-serif text-title">{title}</h2>
             {caption ? <p className="text-caption text-ink-2">{caption}</p> : null}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" data-testid="sheet-close"
-            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-pill text-ink">
+            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-pill text-ink lg:transition-colors lg:hover:bg-sunken">
             <X size={22} strokeWidth={1.75} aria-hidden />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-gutter pb-5">{children}</div>
-        {footer ? <div className="shrink-0 border-t border-line bg-surface px-gutter pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">{footer}</div> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-gutter pb-5 lg:px-6">{children}</div>
+        {footer ? <div className="shrink-0 border-t border-line bg-surface px-gutter pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:rounded-b-sheet lg:px-6 lg:pb-4">{footer}</div> : null}
       </div>
     </div>
   );

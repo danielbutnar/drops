@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useFeedNavigation } from "@/components/shell/useFeedNavigation";
 import { CommentsSheet } from "@/components/social/Comments";
 import { FeedCard, type OpenComments } from "@/components/social/FeedCards";
 import { LinkButton } from "@/components/ui/Button";
@@ -59,6 +60,7 @@ export function FeedScreen() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  useFeedNavigation(scrollerRef);
   const [top, setTop] = useState(52);
   const [comments, setComments] = useState<{ kind: "entry" | "drop"; id: string; title: string } | null>(null);
 
