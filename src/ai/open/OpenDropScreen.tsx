@@ -228,14 +228,15 @@ function Bar({ onBack, next, children }: { onBack: () => void; next?: { label: s
   );
 }
 
-/** Scroll a focused field clear of the sticky bar and the nav (phones; WCAG 2.4.11). */
+/** Scroll a focused field clear of the sticky bar and the nav (WCAG 2.4.11, desktop audit #20). */
 function useFocusClear() {
   useEffect(() => {
     const onFocus = (e: FocusEvent) => {
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (!el || !el.closest("[data-testid='open-wizard']") || !el.matches("input, textarea, select, [contenteditable], button")) return;
       const bar = document.querySelector<HTMLElement>("[data-slot='sticky-bar']");
-      const barTop = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : window.innerHeight;
+      // Fixed on phones, sticky at the bottom on desktop: either way nothing below its top shows.
+      const barTop = bar ? Math.min(bar.getBoundingClientRect().top, window.innerHeight) : window.innerHeight;
       const rect = el.getBoundingClientRect();
       if (rect.bottom > barTop - 12) window.scrollBy({ top: rect.bottom - barTop + 24 });
       else if (rect.top < 8) window.scrollBy({ top: rect.top - 24 });
