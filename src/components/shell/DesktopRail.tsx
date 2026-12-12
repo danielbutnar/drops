@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { WIDE, useMedia } from "@/components/shell/useMedia";
-import { isDemoConcept, isExpired, leftLabel, sourceLabel } from "@/components/social/social-utils";
+import { isDemoConcept, isExpired, leftLabel } from "@/components/social/social-utils";
 import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { ErrorState, Skeleton } from "@/components/ui/States";
-import { entryText, getDropType } from "@/drops/registry";
+import { entryText } from "@/drops/registry";
 import { useDrops } from "@/lib/api/drops";
 import { useEntryGrid } from "@/lib/api/feed";
 import { useNow } from "@/lib/useNow";
@@ -50,27 +50,25 @@ function LiveNow() {
                 <Link href={`/d/${d.id}`} className="flex gap-3 rounded-field p-2 transition-colors duration-150 hover:bg-surface">
                   <Avatar name={d.owner.display_name} avatar={d.owner.avatar} size={40} className="shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-caption text-ink-2">
-                      <span className="truncate font-semibold text-ink">{d.owner.display_name}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-label">{d.owner.display_name}</span>
                       {d.owner.verified ? <VerifiedTick className="shrink-0 text-ink" /> : null}
-                      <span className="shrink-0">asks:</span>
+                      <span className="shrink-0 rounded-tag px-1 text-[0.625rem] font-bold uppercase leading-[0.875rem] tracking-[0.09em] shadow-[inset_0_0_0_1.5px_var(--line-2)]">{d.owner.kind}</span>
                     </span>
-                    <span className="mt-0.5 line-clamp-2 text-label">{d.title}</span>
-                    <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                      {final ? (
-                        <span className="inline-flex h-6 items-center gap-1.5 rounded-pill px-2 text-micro uppercase text-heat shadow-[inset_0_0_0_1.5px_var(--heat)]">
-                          <span aria-hidden className="h-1.5 w-1.5 animate-live rounded-pill bg-heat" />Final vote &middot; live now
-                        </span>
-                      ) : (
-                        <span className="inline-flex h-6 items-center rounded-pill px-2 text-micro uppercase text-volt shadow-[inset_0_0_0_1.5px_var(--volt-30)]">
-                          Open{left ? <> &middot; {left} left</> : null}
-                        </span>
-                      )}
+                    <span className="flex items-center gap-1.5 text-caption text-ink-2">
+                      asks:
+                      {isDemoConcept(d.owner) ? <span className="rounded-tag border border-dashed border-ink-3 px-1 text-[0.625rem] font-bold uppercase leading-[0.875rem] tracking-[0.09em]">Demo concept</span> : null}
                     </span>
-                    <span className="mt-1 block truncate text-caption text-ink-2">
-                      {getDropType(d.type)?.label ?? "Drop"} &middot; <span className="nums font-mono">{formatCount(d.participants_count, { compact: true })}</span> fans
-                    </span>
-                    <span className="block truncate text-caption text-ink-3">{isDemoConcept(d.owner) ? "Demo concept · " : ""}{sourceLabel(d)}</span>
+                    <span className="mt-1 block font-display text-[1.25rem] leading-[1.25rem] [text-wrap:balance]">{d.title}</span>
+                    {final ? (
+                      <span className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-pill bg-heat/15 px-2.5 text-chip font-extrabold text-heat ring-1 ring-inset ring-heat/40">
+                        <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-heat" />FINAL VOTE &middot; live now
+                      </span>
+                    ) : (
+                      <span className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-pill bg-volt-12 px-2.5 text-chip font-extrabold text-volt ring-1 ring-inset ring-volt-30">
+                        <span aria-hidden className="h-2 w-2 rounded-pill bg-volt" />OPEN{left ? <> &middot; {left} left</> : null}
+                      </span>
+                    )}
                   </span>
                 </Link>
               </li>
