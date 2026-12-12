@@ -98,7 +98,7 @@ export function Wrapped({ data, scopeName, ownerPalette }: { data: Overview; sco
               );
             })}
           </ul>
-          <p className="text-caption opacity-80">× = how much more than across all Drops.</p>
+          {data.scope ? <p className="text-caption opacity-80">× = how much more than across all Drops.</p> : null}
         </>
       ),
     });

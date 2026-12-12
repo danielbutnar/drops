@@ -19,7 +19,7 @@ import { CATEGORY_LABEL, CATEGORY_VAR, SEGMENT_LABEL, countryName, pct } from "@
 type ViewKey = "home" | "europe" | "world";
 type View = { label: string; lng: [number, number]; lat: [number, number]; grid: number; rMax: number };
 const VIEWS: Record<ViewKey, View> = {
-  home: { label: "Romania + Moldova", lng: [20.0, 30.6], lat: [43.3, 48.7], grid: 1, rMax: 20 },
+  home: { label: "RO + MD", lng: [20.0, 30.6], lat: [43.3, 48.7], grid: 1, rMax: 20 },
   europe: { label: "Europe", lng: [-11, 42], lat: [34, 61], grid: 5, rMax: 16 },
   world: { label: "World", lng: [-128, 160], lat: [-44, 66], grid: 30, rMax: 12 },
 };
@@ -250,20 +250,27 @@ function placeLabels(cities: MapCity[], selKey: string | null, at: (c: MapCity) 
   const keyOf = (c: MapCity) => `${c.country_code}|${c.city}`;
   const order = [...cities].sort((a, b) => (keyOf(b) === selKey ? 1 : 0) - (keyOf(a) === selKey ? 1 : 0) || b.votes - a.votes);
   const boxes: { x0: number; x1: number; y0: number; y1: number }[] = [];
-  const out: { key: string; text: string; x: number; y: number; anchor: "start" | "end" }[] = [];
+  const out: { key: string; text: string; x: number; y: number; anchor: "start" | "end" | "middle" }[] = [];
   for (const c of order) {
-    if (out.length >= 9) break;
+    if (out.length >= 11) break;
     const p = at(c);
     const w = c.city.length * 6.4 + 4;
     const y0 = p.y - 7;
     const y1 = p.y + 7;
-    for (const side of ["start", "end"] as const) {
-      const x0 = side === "start" ? p.x + p.r + 2 : p.x - p.r - 2 - w;
-      const x1 = x0 + w;
-      if (x0 < 0 || x1 > W) continue;
-      if (boxes.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0)) continue;
-      boxes.push({ x0, x1, y0, y1 });
-      out.push({ key: keyOf(c), text: c.city, x: side === "start" ? x0 + 1 : x1 - 1, y: p.y + 4, anchor: side });
+    const spots = [
+      { x0: p.x + p.r + 2, y0, anchor: "start" as const },
+      { x0: p.x - p.r - 2 - w, y0, anchor: "end" as const },
+      { x0: p.x - w / 2, y0: p.y - p.r - 16, anchor: "middle" as const },
+      { x0: p.x - w / 2, y0: p.y + p.r + 2, anchor: "middle" as const },
+    ];
+    for (const s of spots) {
+      const x1 = s.x0 + w;
+      const sy1 = s.y0 + (y1 - y0);
+      if (s.x0 < 0 || x1 > W || s.y0 < 0) continue;
+      if (boxes.some((b) => s.x0 < b.x1 && x1 > b.x0 && s.y0 < b.y1 && sy1 > b.y0)) continue;
+      boxes.push({ x0: s.x0, x1, y0: s.y0, y1: sy1 });
+      const tx = s.anchor === "start" ? s.x0 + 1 : s.anchor === "end" ? x1 - 1 : s.x0 + w / 2;
+      out.push({ key: keyOf(c), text: c.city, x: tx, y: s.y0 + 11, anchor: s.anchor });
       break;
     }
   }

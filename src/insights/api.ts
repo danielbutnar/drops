@@ -36,7 +36,8 @@ export type InsightFilters = { owner: string | null; drop: string | null; type: 
 /** Read inside queryFn only (never in render): the start of the time window. */
 function sinceOf(window: TimeWindow): string | null {
   const ms = WINDOW_MS[window];
-  return ms === null ? null : new Date(Date.now() - ms).toISOString();
+  // Floored to the minute so every viewer in that minute shares one cached result.
+  return ms === null ? null : new Date(Math.floor((Date.now() - ms) / 60_000) * 60_000).toISOString();
 }
 
 function args(f: InsightFilters) {
@@ -61,7 +62,7 @@ export type CityStat = {
 };
 
 export type Overview = {
-  scope: { kind: "owner" | "platform"; handle: string; display_name: string; owner_kind: string; demo_note: string | null; is_self: boolean } | null;
+  scope: { kind: "owner" | "platform"; handle: string; display_name: string; owner_kind: string; demo_note: string | null } | null;
   source: Source;
   drops: ScopeDrop[];
   kpis: {
