@@ -139,12 +139,15 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
             <span className="text-caption text-ink-2">Stuck? Get starting points, then make them yours.</span>
           </div>
           {spark.result ? (
-            <div data-testid="spark-result" className="flex flex-col gap-3 rounded-card bg-paper p-4 shadow-[inset_0_0_0_1px_var(--line-2)]">
+            <div data-testid="spark-result" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
               {spark.result.ok ? (
                 <>
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="flex items-center gap-1.5 text-micro uppercase text-ink-2"><Sparkles size={14} aria-hidden /> Starting points</span>
-                    <span className="text-caption text-ink-3">AI-assisted · edit before you post</span>
+                    <span className="flex items-center gap-2 text-micro uppercase text-ink-2">
+                      Starting points
+                      <span className="inline-flex items-center gap-1 rounded-pill bg-ai-soft px-1.5 py-0.5 text-[0.6875rem] font-bold leading-4 text-ai"><Sparkles size={12} aria-hidden /> AI</span>
+                    </span>
+                    <span className="text-caption text-ink-3">Edit before you post</span>
                   </div>
                   <ol className="flex flex-col gap-2">
                     {spark.result.ideas.map((idea, i) => {
@@ -152,7 +155,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
                       const inDraft = payload !== null && JSON.stringify(payload) === JSON.stringify(draft);
                       return (
                         <li key={idea.text} data-testid="spark-idea" data-in-draft={inDraft || undefined}
-                          className={clsx("flex flex-col gap-2 rounded-field p-3", inDraft ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--line-2)]" : "bg-surface shadow-[inset_0_0_0_1px_var(--line)]")}>
+                          className={clsx("flex flex-col gap-2 rounded-field bg-surface p-3", inDraft ? "shadow-[inset_0_0_0_1.5px_var(--ink-3)]" : "shadow-[inset_0_0_0_1px_var(--line)]")}>
                           <span className="flex items-start gap-2.5">
                             <span aria-hidden className="nums mt-0.5 font-mono text-mono text-ink-3">{String(i + 1).padStart(2, "0")}</span>
                             <span className="min-w-0 flex-1">
@@ -164,7 +167,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
                             inDraft ? (
                               <span className="flex items-center gap-1.5 self-end text-caption text-ink-2"><PenLine size={14} aria-hidden /> In your draft: now make it yours</span>
                             ) : (
-                              <Button size="sm" variant="secondary" className="self-end" icon={<CornerLeftUp size={16} aria-hidden />}
+                              <Button size="sm" className="self-end" icon={<CornerLeftUp size={16} aria-hidden />}
                                 onClick={() => {
                                   setDraft(payload); setAiAssisted(true);
                                   // Back to the maker, where the idea is now the draft to rework.

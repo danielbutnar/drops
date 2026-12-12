@@ -46,21 +46,36 @@ const PROOF_LABELS: Record<ProofKind, string> = {
   release: "Released", booking: "Booked", filming: "Filmed", install: "Installed", on_sale: "On sale", announcement: "Announced",
 };
 
-function VoteControl({ pressed, disabled, onClick, final = false }: { pressed: boolean; disabled: boolean; onClick: () => void; final?: boolean }) {
-  // The vote disc (DESIGN §10.1): a Volt outline with an arrow; solid Volt with a tick once cast.
+function VoteControl({ pressed, disabled, onClick, final = false, leader = false }: { pressed: boolean; disabled: boolean; onClick: () => void; final?: boolean; leader?: boolean }) {
+  // The vote disc (PALETTE_FINAL §3): a neutral hairline circle; bone once it's your vote, gold for your vote on the leader.
   return (
     <button type="button" data-testid={final ? "final-vote" : "vote-button"} aria-pressed={pressed} aria-label={pressed ? "Voted" : "Vote"} disabled={disabled} onClick={onClick}
       className={clsx("flex h-11 w-11 shrink-0 items-center justify-center rounded-pill transition-transform duration-[120ms] ease-drop active:scale-[0.92]",
-        pressed ? "animate-vote bg-volt text-volt-ink" : disabled ? "text-ink-3 shadow-[inset_0_0_0_2px_var(--line-2)]" : "text-volt shadow-[inset_0_0_0_2px_var(--volt)]")}>
+        pressed ? clsx("animate-vote", leader ? "bg-rank-1 text-rank-ink" : "bg-action text-action-ink") : disabled ? "text-ink-3 shadow-[inset_0_0_0_1.5px_var(--line)]"
+          : "text-ink-2 shadow-[inset_0_0_0_1.5px_var(--line-2)] hover:text-ink hover:shadow-[inset_0_0_0_1.5px_var(--ink)]")}>
       {pressed ? <Check size={22} strokeWidth={2.75} aria-hidden /> : <ArrowUp size={22} strokeWidth={2.25} aria-hidden />}
     </button>
   );
 }
 
 type Tier = "lead" | "podium" | "rest";
-const RANK_TEXT = ["text-rank-1", "text-rank-2", "text-rank-3"] as const;
-const RANK_BAR = ["bg-rank-1", "bg-rank-2", "bg-rank-3"] as const;
-const RANK_EDGE = ["", "shadow-[inset_3px_0_0_var(--rank-2),inset_0_0_0_1px_var(--line)]", "shadow-[inset_3px_0_0_var(--rank-3),inset_0_0_0_1px_var(--line)]"] as const;
+// PALETTE_FINAL §4: metal hue, size and surface separate every pair of places (also in grayscale).
+const MEDAL = [
+  { disc: "size-7 bg-rank-1 text-[17px]", row: "bg-rank-1-soft shadow-[inset_0_0_0_1px_var(--rank-1-line)]" },
+  { disc: "size-6 bg-rank-2 text-[15px]", row: "bg-rank-2-soft shadow-[inset_0_0_0_1px_var(--line)]" },
+  { disc: "size-6 bg-rank-3 text-[15px]", row: "bg-rank-3-soft shadow-[inset_0_0_0_1px_var(--line)]" },
+] as const;
+
+/** The place: a filled metal disc on the podium, a quiet mono numeral from #4. */
+function Place({ rank, medal }: { rank: number; medal: number }) {
+  return (
+    <span className="flex w-8 shrink-0 justify-center">
+      {medal >= 0
+        ? <span className={clsx("nums flex items-center justify-center rounded-pill font-display font-black leading-none text-rank-ink", MEDAL[medal].disc)}>{rank}</span>
+        : <span className="nums font-mono text-[15px] text-rank-n">{rank}</span>}
+    </span>
+  );
+}
 
 /** The entry's own tile render, scaled into a square cover: people vote on what they can see. */
 function EntryThumb({ drop, entry, size }: { drop: DropWithOwner; entry: EntryWithAuthor; size: 44 | 56 | 88 }) {
@@ -99,14 +114,15 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
   );
   const count = (big: boolean) => (
     <span className="flex shrink-0 flex-col items-end">
-      <span data-testid="vote-count" className={clsx("nums font-mono font-bold", big ? "text-[1.25rem] leading-6" : "text-[1rem] leading-5")}>{formatCount(votes)}</span>
+      <span data-testid="vote-count" className={clsx("nums font-mono font-bold", big ? "text-[1.25rem] leading-6 text-rank-1" : "text-[1rem] leading-5 text-ink")}>{formatCount(votes)}</span>
       <span className="text-[0.6875rem] uppercase leading-4 tracking-[0.08em] text-ink-2">{votes === 1 ? "vote" : "votes"}</span>
     </span>
   );
-  const control = isMine ? <span className="w-11 shrink-0 text-center text-caption text-ink-2">Yours</span> : <VoteControl pressed={voted} disabled={!voted && !canVote} onClick={onVote} />;
+  const control = isMine ? <span className="w-11 shrink-0 text-center text-caption text-ink-2">Yours</span> : <VoteControl pressed={voted} disabled={!voted && !canVote} onClick={onVote} leader={tier === "lead"} />;
+  // Distance to the leader, neutral: solid gold is reserved for made real.
   const meter = (
     <span aria-hidden className={clsx("block overflow-hidden rounded-pill bg-sunken", tier === "rest" ? "h-1" : "h-1.5")}>
-      <span className={clsx("block h-full rounded-pill", top >= 0 ? RANK_BAR[top] : "bg-ink-3")} style={{ width: `${votes > 0 ? Math.max(bar * 100, 3) : 0}%` }} />
+      <span className={clsx("block h-full rounded-pill", top >= 0 ? "bg-ink-2" : "bg-ink-3")} style={{ width: `${votes > 0 ? Math.max(bar * 100, 3) : 0}%` }} />
     </span>
   );
   const title = entryText(drop.type, entry.payload);
@@ -114,14 +130,13 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
   if (tier === "lead") {
     return (
       <li data-testid="entry-card" data-entry-id={entry.id} data-rank={rank ?? undefined} data-tier="lead"
-        className={clsx("relative flex flex-col gap-3 overflow-hidden rounded-card bg-surface p-3 shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--rank-1)_55%,transparent)]", isMine && "bg-raised")}>
-        <span aria-hidden className="pointer-events-none absolute -right-6 -top-10 font-display text-[9rem] leading-none text-rank-1/[0.07]">1</span>
+        className={clsx("relative flex flex-col gap-3 overflow-hidden rounded-card p-3", MEDAL[0].row, isMine && "outline outline-1 outline-ink/40")}>
         <Link href={`/e/${entry.id}`} className="relative flex min-w-0 gap-3">
           <EntryThumb drop={drop} entry={entry} size={88} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex items-baseline gap-2">
-              <span className="nums font-display text-[2.25rem] leading-[0.9] text-rank-1">1</span>
-              <span data-testid="entry-lead" className="truncate text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.09em] text-win">{lead}{gap ? ` · ${gap}` : ""}</span>
+            <span className="-ml-1 flex items-center gap-1.5">
+              <Place rank={1} medal={0} />
+              <span data-testid="entry-lead" className="truncate text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.09em] text-rank-1">{lead}{gap ? ` · ${gap}` : ""}</span>
             </span>
             <span className="mt-1 line-clamp-3 break-words font-display text-[1.5rem] uppercase leading-[26px]">{title}</span>
             {meta}
@@ -140,16 +155,16 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
     // Two rows, so a long line stays readable on a phone: the entry, then its standing.
     return (
       <li data-testid="entry-card" data-entry-id={entry.id} data-rank={rank ?? undefined} data-tier="podium"
-        className={clsx("flex flex-col gap-2 rounded-field bg-surface py-2.5 pl-3 pr-2.5", RANK_EDGE[top], isMine && "bg-raised")}>
+        className={clsx("flex flex-col gap-2 rounded-field py-2.5 pl-2 pr-2.5", MEDAL[top].row, isMine && "outline outline-1 outline-ink/40")}>
         <Link href={`/e/${entry.id}`} className="flex min-w-0 items-center gap-3">
-          <span className={clsx("nums w-6 shrink-0 text-center font-display text-[1.75rem] leading-none", RANK_TEXT[top])}>{rank}</span>
+          <Place rank={rank ?? 0} medal={top} />
           <EntryThumb drop={drop} entry={entry} size={56} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="line-clamp-3 break-words font-display text-[1.125rem] uppercase leading-5">{title}</span>
             {meta}
           </span>
         </Link>
-        <span className="flex items-center gap-3 pl-9">
+        <span className="flex items-center gap-3 pl-11">
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             {meter}
             {gap ? <span className="nums truncate text-[0.6875rem] font-semibold leading-4 text-ink-2">{gap}</span> : null}
@@ -164,7 +179,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
   return (
     <li data-testid="entry-card" data-entry-id={entry.id} data-rank={rank ?? undefined} data-tier="rest"
       className={clsx("flex items-center gap-3 py-2 pl-2 pr-2.5", isMine && "bg-raised shadow-[inset_3px_0_0_var(--ink)]")}>
-      {rank !== null ? <span className="nums w-7 shrink-0 text-center font-display text-[1.125rem] leading-none text-ink-2">{rank}</span> : null}
+      {rank !== null ? <Place rank={rank} medal={-1} /> : null}
       <Link href={`/e/${entry.id}`} className="flex min-w-0 flex-1 items-center gap-3">
         <EntryThumb drop={drop} entry={entry} size={44} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
