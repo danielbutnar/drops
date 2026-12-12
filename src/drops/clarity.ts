@@ -94,7 +94,8 @@ export function isEntriesLocked(lockAt: string | null | undefined, now: number |
   if (!lockAt) return false;
   if (now === null) return true;
   const at = Date.parse(lockAt);
-  return Number.isFinite(at) && at <= now;
+  // `now` ticks every 15–60s; a lock the owner just set (the server's now()) is already past.
+  return Number.isFinite(at) && at <= Math.max(now, Date.now());
 }
 
 export function dropStatus(drop: StatusInput, now: number | null, opts: { winnerHandle?: string | null } = {}): DropStatusInfo {
