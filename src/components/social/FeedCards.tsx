@@ -184,17 +184,17 @@ function CardFrame({ item, href, label, rail, poster, children, variant }: {
   return (
     <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
-      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 snap-start snap-always">
+      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 snap-start snap-always lg:mx-auto lg:aspect-[9/16] lg:w-auto lg:max-w-[560px] lg:overflow-visible lg:rounded-card">
       <Link href={href} aria-label={label} tabIndex={-1} className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
-      <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col">{children}</div>
-      <div className="absolute bottom-5 right-3 z-20">{rail}</div>
+      <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col lg:overflow-hidden lg:rounded-card">{children}</div>
+      <div className="absolute bottom-5 right-3 z-20 lg:bottom-0 lg:left-[calc(100%+16px)] lg:right-auto">{rail}</div>
     </article>
   );
 }
 
 function Bottom({ children }: { children: ReactNode }) {
-  return <div className="scrim-b flex flex-col gap-2 pb-5 pl-4 pr-[92px] pt-20">{children}</div>;
+  return <div className="scrim-b flex flex-col gap-2 pb-5 pl-4 pr-[92px] pt-20 lg:pr-5">{children}</div>;
 }
 
 function Numeral({ value, label }: { value: number; label: string }) {
@@ -224,7 +224,7 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 pl-6 pr-[64px]">
+      <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 pl-6 pr-[64px] lg:pr-6">
         <Link href={`/d/${drop.id}`} className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
           <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
         </Link>
@@ -282,7 +282,7 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-center justify-center pr-[58px] pl-4">
+      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-center justify-center pr-[58px] pl-4 lg:pr-4">
         <Link href={`/d/${drop.id}`} className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
           <Sleeve drop={drop} lead={lead} now={now} label="Fan winner, made real" real animateStamp={animate} size={232} />
         </Link>
@@ -329,7 +329,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4 lg:pr-4">
         <Link href={`/e/${entry.id}`} aria-label={text}
           className="pointer-events-auto block aspect-[4/5] h-full max-h-[330px] rotate-1 overflow-hidden rounded-card shadow-art ring-[3px] ring-cream">
           <EntryPreview drop={drop} entry={entry} author={entry.author} />
@@ -378,7 +378,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4 lg:pr-4">
         <Link href={`/e/${entry.id}`} className="pointer-events-auto w-full max-w-[290px] rounded-card bg-art-chip p-4 shadow-art">
           <p className="text-micro uppercase">Remix chain &middot; {nodes.length} generations</p>
           <ol className="relative mt-3 flex flex-col gap-3">

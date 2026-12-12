@@ -97,7 +97,7 @@ export function FeedScreen() {
     <div ref={wrapRef} data-testid="feed" className="relative -mb-4 overflow-hidden"
       style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
       <FeedTabs tab={tab} onArt={onArt} onChange={setTab} />
-      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none]">
+      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none] lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
         {feed.isPending ? (
           <div role="status" aria-label="Loading" className="flex h-full flex-col gap-4 px-gutter pt-16">
             <Skeleton className="mx-auto h-[232px] w-[232px] rounded-field" />
