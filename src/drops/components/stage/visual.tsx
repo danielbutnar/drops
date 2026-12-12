@@ -13,7 +13,6 @@ import { formatCount } from "@/components/ui/Bits";
 import { parseEntry, typedDrop } from "@/drops/registry";
 import { splitOption, type ChoiceConfig, type ChoiceEntry } from "@/drops/types/choice/model";
 import type { DesignConfig, DesignEntry } from "@/drops/types/design/model";
-import { SignAtDusk } from "@/drops/types/design/sign";
 import { StageLayer } from "@/drops/types/line/views";
 import type { LineupConfig, LineupEntry } from "@/drops/types/lineup/model";
 import { PosterArt } from "@/drops/types/lineup/poster";
@@ -24,6 +23,7 @@ import { CoverArt } from "@/drops/types/song_title/cover";
 import type { SongConfig, SongEntry } from "@/drops/types/song_title/model";
 import type { RegisteredDropType } from "@/drops/types/types";
 import type { Drop } from "@/lib/types";
+import { Design3D, DesignFlat } from "./design3d";
 import { T } from "./scale";
 
 export type Typed = { type: RegisteredDropType; drop: Drop };
@@ -65,9 +65,13 @@ function ChoiceArt({ drop, payload }: { drop: Drop<ChoiceConfig>; payload: Choic
 
 /**
  * The entry's visual, filling its box. `hero` is the big reveal render (it may show the artist on
- * the cover). Text on the art is decoration; every host repeats it as real text.
+ * the cover). `live` asks for the real-time render where a type has one (a design in 3D, turning:
+ * "card" sways, "hero" walks round); everywhere else, and behind the reveal, the 2D art. Text on
+ * the art is decoration; every host repeats it as real text.
  */
-export function EntryArt({ typed, payload, hero = false }: { typed: Typed; payload: Record<string, unknown>; hero?: boolean }) {
+export function EntryArt({ typed, payload, hero = false, live, delay }: {
+  typed: Typed; payload: Record<string, unknown>; hero?: boolean; live?: "card" | "hero"; delay?: number;
+}) {
   const { type, drop } = typed;
   switch (type.key) {
     case "song_title": {
@@ -83,7 +87,8 @@ export function EntryArt({ typed, payload, hero = false }: { typed: Typed; paylo
       return <FlatLay entry={payload as MerchEntry} className="h-full w-full" />;
     case "design": {
       const config = drop.config as DesignConfig;
-      return <SignAtDusk design={payload as DesignEntry} text={config.locked.text} aspect={config.locked.aspect} className="h-full w-full" />;
+      const p = payload as DesignEntry;
+      return live ? <Design3D config={config} design={p} name={p.name.trim()} tour={live} delay={delay} /> : <DesignFlat config={config} design={p} className="h-full w-full" />;
     }
     case "choice":
       return <ChoiceArt drop={drop as Drop<ChoiceConfig>} payload={payload as ChoiceEntry} />;
@@ -107,7 +112,7 @@ function ChoiceBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
   const lead = Math.max(1, ...rows.map((r) => r.votes ?? 0));
   return (
     <div data-testid={testId} className="flex flex-col gap-[1.4vh]">
-      <h2 className={clsx(showVotes ? "text-[28px] font-semibold uppercase leading-none tracking-[0.08em] text-ink-2" : "font-serif text-[max(36px,5.9vh)] leading-[0.95]")}>{heading}</h2>
+      <h2 className="text-[28px] font-semibold uppercase leading-none tracking-[0.08em] text-ink-2">{heading}</h2>
       <ol className="flex flex-col gap-[1.2vh]">
         {rows.map((row, i) => {
           const p = row.payload as ChoiceEntry | null;
@@ -128,7 +133,7 @@ function ChoiceBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
               </div>
               <div className="relative flex shrink-0 flex-col items-end gap-[0.8vh] [text-shadow:0_1px_12px_var(--paper)]">
                 {showVotes ? <span key={row.votes} className={clsx(T.race, "nums animate-tick font-serif text-cream")}>{formatCount(row.votes ?? 0)}</span> : null}
-                <span className="max-w-[14ch] truncate text-[28px] leading-none text-cream/85" title={`@${row.handle}`}>@{row.handle}</span>
+                <span className="max-w-[14ch] truncate text-[28px] leading-[1.2] text-cream/85" title={`@${row.handle}`}>@{row.handle}</span>
               </div>
               {showVotes ? (
                 <div aria-hidden className="absolute inset-x-0 bottom-0 h-2 bg-[color-mix(in_srgb,var(--paper)_60%,transparent)]">
@@ -162,10 +167,10 @@ function ArtBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
   const ar = aspectFor(typed.type.key);
   const lead = Math.max(1, ...rows.map((r) => r.votes ?? 0));
   // The caption's height: its line of words, the handle and count row, the bar, the gaps.
-  const cap = `calc(max(28px,3.4vh)*1.12 + max(30px,4vh) + ${showVotes ? "8px + " : ""}3.4vh)`;
+  const cap = `calc(max(28px,3.4vh)*1.12 + max(34px,4vh) + ${showVotes ? "8px + " : ""}3.4vh)`;
   return (
     <div data-testid={testId} className="flex min-h-[40vh] flex-1 flex-col gap-[1.4vh]">
-      <h2 className={clsx(showVotes ? "text-[28px] font-semibold uppercase leading-none tracking-[0.08em] text-ink-2" : "font-serif text-[max(36px,5.9vh)] leading-[0.95]")}>{heading}</h2>
+      <h2 className="text-[28px] font-semibold uppercase leading-none tracking-[0.08em] text-ink-2">{heading}</h2>
       <ol className="grid min-h-0 flex-1 grid-cols-3 gap-[2.4vh] [container-type:size]">
         {rows.map((row, i) => {
           const leader = showVotes && i === 0 && (row.votes ?? 0) > 0;
@@ -174,16 +179,16 @@ function ArtBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
               className="flex min-w-0 animate-rise flex-col items-center gap-[1.2vh]" style={{ animationDelay: `${i * 90}ms` }}>
               <div className={clsx("relative shrink-0 overflow-hidden rounded-card shadow-art", leader && "shadow-[0_0_0_4px_var(--ink),var(--sh-art)]")}
                 style={{ aspectRatio: String(ar), width: `min(100%, calc((100cqh - ${cap}) * ${ar}))` } as CSSProperties}>
-                {row.payload ? <EntryArt typed={typed} payload={row.payload} /> : <div className="art h-full w-full" />}
+                {row.payload ? <EntryArt typed={typed} payload={row.payload} live="card" delay={i * 1700} /> : <div className="art h-full w-full" />}
               </div>
-              <div className="flex w-full min-w-0 flex-col gap-[0.8vh]" style={{ maxWidth: `calc((100cqh - ${cap}) * ${ar})` }}>
+              <div className="flex w-full min-w-0 flex-col gap-[0.8vh]">
                 {/* The rank sits with the words, never on the art (a cover's own title can be anywhere on it). */}
-                <p title={row.text} className="flex min-w-0 items-baseline gap-3 text-[max(28px,3.4vh)] font-semibold leading-[1.12] text-ink">
+                <p title={row.text} className="flex min-w-0 items-baseline justify-center gap-3 text-[max(28px,3.4vh)] font-semibold leading-[1.12] text-ink">
                   <span className="nums shrink-0 font-mono text-[28px] font-normal text-ink-3">{showVotes ? i + 1 : String(i + 1).padStart(2, "0")}</span>
                   <span className="min-w-0 truncate">{row.text}</span>
                 </p>
-                <div className="flex min-w-0 items-baseline justify-between gap-3">
-                  <span title={`@${row.handle}`} className="min-w-0 truncate text-[28px] leading-none text-ink-2">@{row.handle}</span>
+                <div className={clsx("flex min-w-0 items-baseline gap-3", showVotes ? "justify-between" : "justify-center")}>
+                  <span title={`@${row.handle}`} className="min-w-0 truncate text-[28px] leading-[1.2] text-ink-2">@{row.handle}</span>
                   {showVotes ? <span key={row.votes} className="nums shrink-0 animate-tick font-serif text-[max(30px,4vh)] leading-none">{formatCount(row.votes ?? 0)}</span> : null}
                 </div>
                 {showVotes ? (
@@ -231,7 +236,7 @@ export function HeroArt({ typed, payload, children }: { typed: Typed; payload: R
   return (
     <div ref={ref} data-testid="stage-winner-art" className="relative overflow-hidden rounded-card shadow-art"
       style={{ aspectRatio: String(ar), width: `min(100cqw, calc(100cqh * ${ar}))` }}>
-      <EntryArt typed={typed} payload={payload} hero />
+      <EntryArt typed={typed} payload={payload} hero live="hero" />
       {children}
     </div>
   );
