@@ -14,7 +14,7 @@ import {
 } from "@/insights/api";
 import { BarList, TimeCurve } from "@/insights/charts";
 import { ContentEngineCard, InsightCard } from "@/insights/InsightCards";
-import { ReleaseVerdict, TopContributors } from "@/insights/LabelCards";
+import { ReleaseVerdict, Takeaway, TopContributors } from "@/insights/LabelCards";
 import { MyImpact } from "@/insights/MyImpact";
 import { TasteMap } from "@/insights/TasteMap";
 import { Wrapped } from "@/insights/Wrapped";
@@ -126,9 +126,10 @@ export function InsightsScreen() {
                 <Kpis data={data} />
                 <ContentEngineCard data={data} />
                 {owner !== null && verdictDrop ? (
-                  <ReleaseVerdict key={verdictDrop.id} drop={verdictDrop} picked={filters.drop === verdictDrop.id} only={data.drops.length === 1} live={live} />
+                  <ReleaseVerdict key={verdictDrop.id} drop={verdictDrop} picked={filters.drop === verdictDrop.id} only={data.drops.length === 1} />
                 ) : null}
-                {owner !== null ? <TopContributors filters={filters} live={live} /> : null}
+                {owner !== null ? <TopContributors filters={filters} /> : null}
+                {owner !== null && verdictDrop ? <Takeaway drop={verdictDrop} /> : null}
                 <section aria-label="Votes over time" className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
                   <p className="text-micro uppercase text-ink-2">Trend</p>
                   <h2 className="font-display text-title">Votes over time</h2>

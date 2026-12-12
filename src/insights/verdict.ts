@@ -11,8 +11,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
  * (insights_verdict_inputs: numbers only, no person), cached per Drop in insights_verdicts with a
  * hash of its inputs. A Drop is re-read at most once per 10 minutes, and only when its numbers
  * moved. Calls are attributed to the Drop's owner, so ai_reserve's per-user caps (6 a minute,
- * 30 a day) limit each owner. Too few data points, or any AI failure, gives a rule-based verdict
- * that says so.
+ * 30 a day) limit each owner. Under 10 voters or 2 entries there is no verdict ("Not enough data
+ * yet", PRODUCT_MODEL §7.3); an AI failure gives a rule-based verdict that says so.
  */
 
 export const VERDICTS = ["Release it", "Test it more", "Not yet"] as const;
@@ -30,8 +30,11 @@ export type VerdictInputs = {
   numbers: VerdictNumbers;
 };
 
+/** Under the minimum (PRODUCT_MODEL §7.3: 10 people) there is no verdict, only this. */
+export const NOT_ENOUGH = "Not enough data yet";
+
 export type Verdict = {
-  verdict: VerdictWord;
+  verdict: VerdictWord | typeof NOT_ENOUGH;
   reasons: string[];
   source: "ai" | "rules";
   note: string | null;
@@ -42,7 +45,7 @@ export type Verdict = {
 const PROMPT_VERSION = "v2";
 const REFRESH_MS = 10 * 60_000;
 
-export const NOTE_FEW = "Rule-based read: too few votes and entries yet for an AI read.";
+export const NOTE_FEW = "No verdict under 10 voters and 2 entries: that is the minimum for a fair read.";
 export const NOTE_AI_DOWN = "Rule-based read: the AI read is unavailable right now.";
 
 const SYSTEM = [
@@ -96,33 +99,32 @@ const nf = new Intl.NumberFormat("en-US");
 const n = (x: number) => nf.format(x);
 const share = (x: number | null) => (x === null ? "–" : `${Math.round(x * 100)}%`);
 
-/** Enough signal for an AI read: votes from a real crowd and a few ideas to compare. */
+/** Enough signal for a read: at least 10 voters (k) and two ideas to compare. */
 export function enoughData(x: VerdictNumbers): boolean {
-  return x.voters >= 30 && x.entries + x.remixes >= 3;
+  return x.voters >= 10 && x.entries + x.remixes >= 2;
 }
 
-/** The plain rule-based read, used when data is thin or the AI is unavailable. */
+/** Under the minimum: no verdict, just where the Drop stands. Never cached, never sent to the AI. */
+export function notEnough(x: VerdictNumbers, demo: boolean): Verdict {
+  return {
+    verdict: NOT_ENOUGH,
+    reasons: [
+      `${n(x.voters)} ${x.voters === 1 ? "fan has" : "fans have"} voted so far; a read needs at least 10`,
+      `${n(x.entries + x.remixes)} ${x.entries + x.remixes === 1 ? "entry" : "entries"} in ${n(x.hours_open)} h; a read needs at least 2 to compare`,
+      `${n(x.shares)} ${x.shares === 1 ? "share" : "shares"} so far: sharing the Drop is how voters arrive`,
+    ],
+    source: "rules", note: NOTE_FEW, generated_at: new Date().toISOString(), demo,
+  };
+}
+
+/** The plain rule-based read, used when the AI is unavailable. */
 export function ruleVerdict(x: VerdictNumbers): { verdict: VerdictWord; reasons: string[] } {
   const lead = x.leader_vote_share ?? 0;
-  const verdict: VerdictWord = !enoughData(x)
-    ? "Not yet"
-    : x.voters >= 500 && lead >= 0.2 && x.countries_10plus >= 3
+  const verdict: VerdictWord = x.voters >= 500 && lead >= 0.2 && x.countries_10plus >= 3
       ? "Release it"
       : x.voters >= 100
         ? "Test it more"
         : "Not yet";
-  if (!enoughData(x)) {
-    return {
-      verdict,
-      reasons: [
-        `${n(x.voters)} ${x.voters === 1 ? "fan has" : "fans have"} voted so far; a fair read needs at least 30`,
-        `${n(x.entries + x.remixes)} ${x.entries + x.remixes === 1 ? "entry" : "entries"} in ${n(x.hours_open)} h; a fair read needs at least 3 to compare`,
-        x.votes > 0
-          ? `The leading entry holds ${share(x.leader_vote_share)} of ${n(x.votes)} votes`
-          : `${n(x.shares)} shares so far: sharing the Drop is how voters arrive`,
-      ],
-    };
-  }
   const reasons = [
     `${n(x.votes)} votes from ${n(x.voters)} fans in ${n(x.hours_open)} h (${x.votes_per_hour}/h)`,
     x.votes === 0
@@ -165,23 +167,18 @@ async function generate(input: VerdictInputs, hash: string): Promise<Verdict> {
   let source: "ai" | "rules" = "rules";
   let note: string | null = null;
   let model: string | null = null;
-  if (!enoughData(input.numbers)) {
-    result = ruleVerdict(input.numbers);
-    note = NOTE_FEW;
+  const ai = await callClaude({
+    feature: "verdict", model: MODELS.sonnet, userId: input.owner_id, system: SYSTEM, prompt: prompt(input),
+    maxTokens: MAX_TOKENS.verdict, schema: SCHEMA, parse, timeoutMs: 25_000,
+  });
+  if (ai.ok) {
+    result = ai.data;
+    source = "ai";
+    model = ai.model;
   } else {
-    const ai = await callClaude({
-      feature: "verdict", model: MODELS.sonnet, userId: input.owner_id, system: SYSTEM, prompt: prompt(input),
-      maxTokens: MAX_TOKENS.verdict, schema: SCHEMA, parse, timeoutMs: 25_000,
-    });
-    if (ai.ok) {
-      result = ai.data;
-      source = "ai";
-      model = ai.model;
-    } else {
-      console.error("verdict: AI read unavailable", ai.reason, ai.detail ?? "");
-      result = ruleVerdict(input.numbers);
-      note = NOTE_AI_DOWN;
-    }
+    console.error("verdict: AI read unavailable", ai.reason, ai.detail ?? "");
+    result = ruleVerdict(input.numbers);
+    note = NOTE_AI_DOWN;
   }
   const row: Row = {
     drop_id: input.drop_id, input_hash: hash, verdict: result.verdict, reasons: result.reasons, source, note, model,
@@ -194,8 +191,9 @@ async function generate(input: VerdictInputs, hash: string): Promise<Verdict> {
 
 /** The cached verdict for this Drop, or a new one when its numbers moved and 10 minutes passed. */
 export async function verdictFor(input: VerdictInputs): Promise<Verdict> {
-  const hash = inputHash(input);
   const demo = !input.is_live_real;
+  if (!enoughData(input.numbers)) return notEnough(input.numbers, demo);
+  const hash = inputHash(input);
   const { data } = await table().select("*").eq("drop_id", input.drop_id).maybeSingle();
   const row = data as Row | null;
   // Same numbers: keep it (an AI outage is retried after 10 minutes). New numbers: at most every 10 minutes.

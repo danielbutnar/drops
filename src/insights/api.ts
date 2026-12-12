@@ -205,7 +205,7 @@ export function useContributors(f: InsightFilters, enabled = true) {
 }
 
 export type Verdict = {
-  verdict: "Release it" | "Test it more" | "Not yet";
+  verdict: "Release it" | "Test it more" | "Not yet" | "Not enough data yet";
   reasons: string[];
   source: "ai" | "rules";
   note: string | null;

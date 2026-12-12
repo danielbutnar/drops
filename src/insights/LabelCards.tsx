@@ -1,10 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { ChevronRight, CircleCheck, CircleDot, Download, Hourglass } from "lucide-react";
+import { ChevronRight, CircleCheck, CircleDot, Download, Hourglass, Sprout } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Avatar, SourceBadge, VerifiedTick, formatCount } from "@/components/ui/Bits";
+import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { StatusChip } from "@/drops/components/Clarity";
@@ -15,7 +15,9 @@ import { useContributors, useVerdict, type Contributor, type InsightFilters, typ
 
 /**
  * Slice 13, label tools: "Your top contributors" (R120, C3-20), the "Worth releasing?" verdict
- * (R123, R103) and the credits CSV (N-40). Everything here is read from owner-checked routes.
+ * (R123, R103) and the takeaway with the credits CSV (N-40). Everything here is read from
+ * owner-checked routes. The page header carries the one "Demo data" notice (PRODUCT_MODEL §6.7),
+ * so these cards carry none; every card ends in a verb whose tap does one defined thing.
  */
 
 const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
@@ -30,7 +32,7 @@ function stats(f: Contributor): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-export function TopContributors({ filters, live }: { filters: InsightFilters; live: boolean }) {
+export function TopContributors({ filters }: { filters: InsightFilters }) {
   const q = useContributors(filters);
   const fans = q.data?.fans ?? [];
   return (
@@ -40,7 +42,6 @@ export function TopContributors({ filters, live }: { filters: InsightFilters; li
           <p className="text-micro uppercase text-ink-2">Superfans</p>
           <h2 id="top-contributors-title" className="font-display text-title">Your top contributors</h2>
         </div>
-        <div className="shrink-0"><SourceBadge live={live} /></div>
       </header>
       <p className="text-caption text-ink-2">
         The fans who made the most in public: wins first, then entries and remixes, then the votes their entries received. Never ranked by how anyone voted.
@@ -73,7 +74,7 @@ export function TopContributors({ filters, live }: { filters: InsightFilters; li
             {q.data && q.data.total > fans.length ? `Top ${fans.length} of ${formatCount(q.data.total)} fans who posted in these Drops.` : `${plural(fans.length, "fan", "fans")} posted in these Drops.`}
             {" "}Entries, remixes and wins are public on every profile.
           </p>
-          <LinkButton href="/open" variant="secondary" size="sm" className="self-start">Open your next Drop for them</LinkButton>
+          <LinkButton href={`/u/${fans[0].handle}`} variant="secondary" size="sm" className="self-start" data-testid="contributors-verb">Meet your #1: @{fans[0].handle}</LinkButton>
         </>
       )}
     </section>
@@ -84,12 +85,13 @@ const TONE: Record<Verdict["verdict"], { className: string; Icon: typeof CircleC
   "Release it": { className: "bg-ok-soft text-ok", Icon: CircleCheck },
   "Test it more": { className: "bg-warn-soft text-warn", Icon: CircleDot },
   "Not yet": { className: "bg-sunken text-ink", Icon: Hourglass },
+  "Not enough data yet": { className: "bg-sunken text-ink-2", Icon: Sprout },
 };
 
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" });
 
 /** "Worth releasing?" for one Drop, with the credits CSV once a winner is credited. */
-export function ReleaseVerdict({ drop, picked, only, live }: { drop: ScopeDrop; picked: boolean; only: boolean; live: boolean }) {
+export function ReleaseVerdict({ drop, picked, only }: { drop: ScopeDrop; picked: boolean; only: boolean }) {
   const q = useVerdict(drop.id);
   const full = useDrop(drop.id);
   const now = useNow(60_000);
@@ -102,7 +104,6 @@ export function ReleaseVerdict({ drop, picked, only, live }: { drop: ScopeDrop; 
           <p className="text-micro uppercase text-ink-2">Release decision</p>
           <h2 id="release-verdict-title" className="font-display text-title">Worth releasing?</h2>
         </div>
-        <div className="shrink-0"><SourceBadge live={v ? !v.demo : live} /></div>
       </header>
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/d/${drop.id}`} className="min-w-0 text-label underline decoration-line-2 underline-offset-4">„{drop.title}”</Link>
@@ -128,12 +129,42 @@ export function ReleaseVerdict({ drop, picked, only, live }: { drop: ScopeDrop; 
             ))}
           </ul>
           <p className="text-caption text-ink-2">
-            {v.source === "ai" ? "AI read of your Drop's numbers, not a promise." : `${v.note ?? "Rule-based read."} Not a promise.`}
-            {" "}Only totals go in, never a fan&apos;s name. Read at {time.format(new Date(v.generated_at))}; refreshed at most every 10 minutes.
+            {v.verdict === "Not enough data yet"
+              ? v.note
+              : <>{v.source === "ai" ? "AI read of your Drop's numbers, not a promise." : `${v.note ?? "Rule-based read."} Not a promise.`}
+                {" "}Only totals go in, never a fan&apos;s name. Read at {time.format(new Date(v.generated_at))}; refreshed at most every 10 minutes.</>}
           </p>
+          <VerdictVerb dropId={drop.id} state={full.data ? dropStatus(full.data, now).state : null} hasWinner={Boolean(full.data?.winner_entry_id)} />
         </>
       )}
+    </section>
+  );
+}
+
+/** The verdict's next step, by the Drop's state (PRODUCT_MODEL §7.3 step 8). */
+function VerdictVerb({ dropId, state, hasWinner }: { dropId: string; state: string | null; hasWinner: boolean }) {
+  if (state === null) return null;
+  const [label, href] =
+    state === "made_real" ? ["Open the next one", "/open"]
+      : state === "ended" && hasWinner ? ["Make it real", `/d/${dropId}`]
+        : state === "ended" ? ["Test it again", "/open"]
+          : ["Get more votes: share the Drop", `/d/${dropId}`];
+  return <LinkButton href={href} variant="secondary" size="sm" className="self-start" data-testid="verdict-verb">{label}</LinkButton>;
+}
+
+/** The takeaway (PRODUCT_MODEL §7.3): the credits and rights sheet, then the next Drop. */
+export function Takeaway({ drop }: { drop: ScopeDrop }) {
+  return (
+    <section data-testid="insights-takeaway" aria-labelledby="takeaway-title" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
+      <div>
+        <p className="text-micro uppercase text-ink-2">Take it with you</p>
+        <h2 id="takeaway-title" className="font-display text-title">Credits, rights and the next one</h2>
+      </div>
       <CreditsDownload drop={drop} />
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <p className="text-caption text-ink-2">The fans above are ready for the next ask. Clips of the top entries are in the content engine card.</p>
+        <LinkButton href="/open" variant="primary" size="sm" className="self-start" data-testid="open-next">Open the next one</LinkButton>
+      </div>
     </section>
   );
 }
@@ -143,8 +174,8 @@ function CreditsDownload({ drop }: { drop: ScopeDrop }) {
   const decided = drop.status === "made_real" || drop.status === "closed";
   if (!decided) {
     return (
-      <p className="border-t border-line pt-3 text-caption text-ink-2">
-        Credits CSV for your rights and royalty paperwork: ready once the winner is chosen.
+      <p className="text-caption text-ink-2">
+        <span className="text-label text-ink">Credits (CSV)</span> for your rights and royalty paperwork: everyone in the winning remix chain, with their share. Ready once the winner is chosen for „{drop.title}”.
       </p>
     );
   }
@@ -168,8 +199,8 @@ function CreditsDownload({ drop }: { drop: ScopeDrop }) {
     }
   };
   return (
-    <div className="flex flex-col gap-2 border-t border-line pt-3">
-      <p className="text-caption text-ink-2">Everyone credited in the winning remix chain, with their share, for your rights and royalty paperwork.</p>
+    <div className="flex flex-col gap-2">
+      <p className="text-caption text-ink-2">Everyone credited in the winning remix chain of „{drop.title}”, with their share, for your rights and royalty paperwork. A credit is not a publishing share.</p>
       <Button variant="secondary" size="sm" className="self-start" data-testid="credits-csv" loading={state === "busy"}
         icon={<Download size={16} strokeWidth={1.75} aria-hidden />} onClick={() => void download()}>
         Download credits (CSV)
