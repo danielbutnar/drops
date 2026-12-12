@@ -10,6 +10,7 @@ import { ArrowLeft, Clock, FileText, Gift, PenLine, Repeat2, ShieldCheck, Sparkl
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar, VerifiedTick, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
+import { useDialogFocus } from "@/components/ui/Sheet";
 import { fillHandle } from "@/drops/components/credit";
 import { buildTerms } from "@/drops/rules";
 import type { DropWithOwner } from "@/lib/types";
@@ -78,6 +79,8 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
 }) {
   const [ticked, setTicked] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog, onClose);
   const rules = { ...drop.rules, credit: fillHandle(drop.rules.credit, viewerHandle) };
   const terms = buildTerms({ ownerName: drop.owner.display_name, context: termsContext, rules });
   const closes = drop.closes_at ? new Date(drop.closes_at) : null;
@@ -91,8 +94,10 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
   }, []);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Rules: ${drop.title}`} data-testid="drop-rules"
-      className="fixed inset-0 z-[70] mx-auto flex w-full max-w-app flex-col bg-paper">
+    <>
+    <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="fixed inset-0 z-[70] hidden bg-dim lg:block" />
+    <div ref={dialog} role="dialog" aria-modal="true" aria-label={`Rules: ${drop.title}`} data-testid="drop-rules"
+      className="fixed inset-0 z-[70] mx-auto flex w-full max-w-app flex-col bg-paper lg:inset-y-6 lg:max-w-[560px] lg:animate-modal lg:overflow-hidden lg:rounded-sheet lg:shadow-2">
       <div ref={scroller} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
         <header className="art relative flex min-h-[260px] flex-col justify-between">
           <svg aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[55%] w-full" viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
@@ -192,5 +197,6 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
         )}
       </footer>
     </div>
+    </>
   );
 }

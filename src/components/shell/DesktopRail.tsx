@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { WIDE, useMedia } from "@/components/shell/useMedia";
-import { artProps, isExpired, leftLabel, sourceLabel } from "@/components/social/social-utils";
-import { formatCount } from "@/components/ui/Bits";
+import { isDemoConcept, isExpired, leftLabel, sourceLabel } from "@/components/social/social-utils";
+import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { entryText, getDropType } from "@/drops/registry";
 import { useDrops } from "@/lib/api/drops";
@@ -26,31 +26,51 @@ function RailSkeleton() {
   );
 }
 
+/** OPEN and FINAL VOTE only (PRODUCT_MODEL §3): ended Drops never sit under "Live Drops now". */
 function LiveNow() {
-  const live = useDrops("live", { limit: 8 });
+  const live = useDrops("live", { limit: 12 });
   const now = useNow(30_000);
-  const drops = (live.data ?? []).filter((d) => d.status === "live" && (now === null || !isExpired(d, now))).slice(0, 4);
+  const drops = (live.data ?? [])
+    .filter((d) => (d.status === "live" && (now === null || !isExpired(d, now))) || (d.status === "finalists" && d.phase === "final"))
+    .slice(0, 4);
   return (
     <section aria-labelledby="rail-live" className="flex flex-col gap-3">
       <h2 id="rail-live" className="flex items-center gap-2 text-micro uppercase text-ink-2">
         <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-heat" />Live Drops now
       </h2>
       {live.isPending ? <RailSkeleton /> : live.isError ? <ErrorState error={live.error} onRetry={() => void live.refetch()} /> : drops.length === 0 ? (
-        <p className="text-body text-ink-2">Nothing is live right now. <Link href="/open" className="text-ink underline underline-offset-2 hover:text-volt">Open a Drop</Link></p>
+        <p className="text-body text-ink-2">Nothing is open right now. <Link href="/open" className="text-ink underline underline-offset-2 hover:text-volt">Open a Drop</Link></p>
       ) : (
-        <ul className="-mx-2 flex flex-col">
+        <ul className="-mx-2 flex flex-col gap-1">
           {drops.map((d) => {
-            const left = leftLabel(d.closes_at, now);
+            const final = d.status === "finalists";
+            const left = final ? null : leftLabel(d.closes_at, now);
             return (
               <li key={d.id}>
-                <Link href={`/d/${d.id}`} className="flex items-center gap-3 rounded-field p-2 transition-colors duration-150 hover:bg-surface">
-                  <span {...artProps(d)} aria-hidden className="art h-12 w-12 shrink-0 rounded-thumb" />
+                <Link href={`/d/${d.id}`} className="flex gap-3 rounded-field p-2 transition-colors duration-150 hover:bg-surface">
+                  <Avatar name={d.owner.display_name} avatar={d.owner.avatar} size={40} className="shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-label">{d.title}</span>
-                    <span className="block truncate text-caption text-ink-2">
-                      {d.owner.display_name} &middot; <span className="nums font-mono">{formatCount(d.participants_count, { compact: true })}</span> fans{left ? <> &middot; <span className="text-volt">{left} left</span></> : null}
+                    <span className="flex items-center gap-1.5 text-caption text-ink-2">
+                      <span className="truncate font-semibold text-ink">{d.owner.display_name}</span>
+                      {d.owner.verified ? <VerifiedTick className="shrink-0 text-ink" /> : null}
+                      <span className="shrink-0">asks:</span>
                     </span>
-                    <span className="block truncate text-caption text-ink-3">{getDropType(d.type)?.label ?? "Drop"} &middot; {sourceLabel(d)}</span>
+                    <span className="mt-0.5 line-clamp-2 text-label">{d.title}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {final ? (
+                        <span className="inline-flex h-6 items-center gap-1.5 rounded-pill px-2 text-micro uppercase text-heat shadow-[inset_0_0_0_1.5px_var(--heat)]">
+                          <span aria-hidden className="h-1.5 w-1.5 animate-live rounded-pill bg-heat" />Final vote &middot; live now
+                        </span>
+                      ) : (
+                        <span className="inline-flex h-6 items-center rounded-pill px-2 text-micro uppercase text-volt shadow-[inset_0_0_0_1.5px_var(--volt-30)]">
+                          Open{left ? <> &middot; {left} left</> : null}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-1 block truncate text-caption text-ink-2">
+                      {getDropType(d.type)?.label ?? "Drop"} &middot; <span className="nums font-mono">{formatCount(d.participants_count, { compact: true })}</span> fans
+                    </span>
+                    <span className="block truncate text-caption text-ink-3">{isDemoConcept(d.owner) ? "Demo concept · " : ""}{sourceLabel(d)}</span>
                   </span>
                 </Link>
               </li>

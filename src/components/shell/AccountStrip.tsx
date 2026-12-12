@@ -32,10 +32,15 @@ export function AccountStrip() {
       ) : status === "signed_in" ? (
         <HeaderAvatar className="-mr-1.5" />
       ) : (
+        <span className="flex items-center gap-2">
+        <Link href="/signup?as=brand" className="hidden h-11 items-center rounded-pill px-4 text-label text-ink-2 transition-colors hover:bg-surface hover:text-ink lg:flex">
+          For artists &amp; brands
+        </Link>
         <Link href="/login" onClick={toLogin} data-testid="login-open"
           className="-mr-1 flex h-11 items-center rounded-pill px-4 text-label text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)] active:scale-[0.97] lg:transition-colors lg:hover:bg-surface">
           Log in
         </Link>
+        </span>
       )}
     </div>
   );
