@@ -131,9 +131,10 @@ export function useTrendingDrops(type: string | null) {
     queryKey: qk.drops(`trending:${type ?? "all"}`),
     staleTime: 60_000,
     queryFn: async (): Promise<DropWithOwner[]> => {
-      let query = getSupabase().from("drops").select(DROP_SELECT).in("status", ["live", "finalists", "made_real"]).eq("owner.is_test", false);
+      // Every state, so Discover can show "Open now", "Final vote" and "Ended · see the winners".
+      let query = getSupabase().from("drops").select(DROP_SELECT).in("status", ["live", "finalists", "closed", "made_real"]).eq("owner.is_test", false);
       if (type) query = query.eq("type", type);
-      const { data, error } = await query.order("participants_count", { ascending: false }).limit(12);
+      const { data, error } = await query.order("participants_count", { ascending: false }).limit(36);
       if (error) throw error;
       const rows = (data ?? []).map((row) => dropOf(row as unknown as RawDrop));
       const rank = (d: DropWithOwner) => (d.status === "made_real" ? 1 : 0);

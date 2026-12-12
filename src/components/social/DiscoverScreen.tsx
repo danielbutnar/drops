@@ -7,43 +7,55 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 import { ScreenHeader } from "@/components/shell/AppFrame";
 import { typeLabel } from "@/components/social/FeedCards";
-import { artProps } from "@/components/social/social-utils";
 import { Avatar, VerifiedTick, formatCount, plural } from "@/components/ui/Bits";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { EntryPreview } from "@/drops/components/EntryRender";
 import { entryText, getDropType } from "@/drops/registry";
+import { DropTile } from "@/components/social/drop-card";
+import { ONE_SENTENCE, dropStatus } from "@/drops/clarity";
+import { useNow } from "@/lib/useNow";
 import { useDiscoverSearch, useDropTypesInUse, useEntryGrid, useTopCreators, useTrendingDrops, type EntryWithDrop } from "@/lib/api/feed";
 
 /** Trending Drops as poster tiles in a horizontal shelf. */
-function TrendingShelf({ type }: { type: string | null }) {
+/**
+ * Discover's Drops in three shelves, one status language (PRODUCT_MODEL §3): "Open now" first,
+ * then "Final vote", then "Ended · see the winners" (made real included).
+ */
+function DropShelves({ type }: { type: string | null }) {
   const trending = useTrendingDrops(type);
+  const now = useNow(60_000);
   if (trending.isLoading) {
     return (
       <div role="status" aria-label="Loading" className="flex gap-3 overflow-hidden px-gutter">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[200px] w-[160px] shrink-0 rounded-card" />)}
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[240px] w-[200px] shrink-0 rounded-card" />)}
       </div>
     );
   }
   if (trending.isError) return <div className="px-gutter"><ErrorState error={trending.error} onRetry={() => void trending.refetch()} /></div>;
-  const drops = trending.data ?? [];
-  if (drops.length === 0) return <div className="px-gutter"><EmptyState title="Nothing here yet" body="When someone opens a Drop of this type, it shows up here." /></div>;
+  const drops = (trending.data ?? []).filter((d) => getDropType(d.type) !== undefined);
+  const states = drops.map((d) => ({ d, state: dropStatus(d, now).state }));
+  const shelves = [
+    { key: "open", title: "Open now", items: states.filter((x) => x.state === "open").map((x) => x.d) },
+    { key: "final", title: "Final vote", items: states.filter((x) => x.state === "final").map((x) => x.d) },
+    { key: "ended", title: "Ended · see the winners", items: states.filter((x) => x.state === "ended" || x.state === "made_real").map((x) => x.d) },
+  ].filter((shelf) => shelf.items.length > 0);
+  if (shelves.length === 0) return <div className="px-gutter"><EmptyState title="Nothing here yet" body={ONE_SENTENCE} /></div>;
   return (
-    <ul className="flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none]">
-      {drops.map((d) => (
-        <li key={d.id} className="shrink-0 snap-start">
-          <Link href={`/d/${d.id}`} data-testid="trending-drop" {...artProps(d)} className="art relative flex h-[200px] w-[160px] flex-col justify-between rounded-card p-3 shadow-1">
-            <span className="self-start rounded-tag bg-ink px-1.5 py-0.5 font-display text-[13px] leading-4 text-paper">{typeLabel(d.type)}</span>
-            {d.status === "made_real" ? <span className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-pill bg-paper"><Stamp size={36} /></span> : null}
-            <span className="scrim-b -mx-3 -mb-3 flex flex-col gap-1 rounded-b-card px-3 pb-3 pt-10">
-              <span className="line-clamp-3 font-display text-[22px] leading-[22px]">{d.title}</span>
-              <span className="truncate text-caption">{d.owner.display_name}</span>
-              <span className="nums font-mono text-[11px] text-volt">{formatCount(d.participants_count, { compact: true })} fans in</span>
-            </span>
-          </Link>
-        </li>
+    <div className="flex flex-col gap-5">
+      {shelves.map((shelf) => (
+        <section key={shelf.key} aria-label={shelf.title} data-testid={`discover-shelf-${shelf.key}`} className="flex flex-col gap-2">
+          <h3 className="px-gutter text-micro uppercase text-ink-2">{shelf.title}</h3>
+          <ul className="flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none]">
+            {shelf.items.map((d) => (
+              <li key={d.id} className="w-[200px] shrink-0 snap-start">
+                <DropTile drop={d} now={now} testId="trending-drop" className="h-full" />
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -177,8 +189,8 @@ export function DiscoverScreen() {
         </section>
       ) : (
         <>
-          <section aria-label="Trending Drops" className="flex flex-col gap-3">
-            <h2 className="px-gutter font-serif text-title">Trending Drops</h2>
+          <section aria-label="Drops" className="flex flex-col gap-3">
+            <h2 className="px-gutter font-serif text-title">Drops</h2>
             <div role="tablist" aria-label="Drop type" className="flex gap-2 overflow-x-auto px-gutter [scrollbar-width:none]">
               {[null, ...(types.data ?? []).filter((key) => getDropType(key) !== undefined)].map((key) => {
                 const active = (key ?? null) === (type ?? null);
@@ -191,7 +203,7 @@ export function DiscoverScreen() {
                 );
               })}
             </div>
-            <TrendingShelf type={type} />
+            <DropShelves type={type} />
           </section>
 
           <TopCreators />

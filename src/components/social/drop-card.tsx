@@ -3,6 +3,13 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
+import { artProps } from "@/components/social/social-utils";
+import { Avatar } from "@/components/ui/Bits";
+import { Stamp } from "@/components/ui/Stamp";
+import { ENDED_ART, EndedRibbon, KindBadge, StatusChip } from "@/drops/components/Clarity";
+import { dropStatus } from "@/drops/clarity";
+import { getDropType } from "@/drops/registry";
+import type { DropWithOwner } from "@/lib/types";
 
 /**
  * Card-side helpers around the shared clarity pieces (src/drops/clarity.ts and
@@ -67,5 +74,37 @@ export function Ask({ title, href, lang, steps = ASK_FIT, as: Tag = "h2", classN
     <Tag ref={ref} lang={lang} data-testid="card-ask" className={clsx("font-display uppercase [text-wrap:balance]", className)} style={fitStyle(steps)}>
       <Link href={href} className="pointer-events-auto">{title}</Link>
     </Tag>
+  );
+}
+
+/**
+ * The compact Drop tile for Discover shelves, profile grids and lists (POLISH_SPEC C6 "tiles"):
+ * the art with the type label (desaturated with the ENDED ribbon once it ended, the stamp once
+ * made real), then who asks (face and name), the ask in whole words, and the status chip.
+ */
+export function DropTile({ drop, now, testId = "drop-tile", className }: {
+  drop: DropWithOwner; now: number | null; testId?: string; className?: string;
+}) {
+  const status = dropStatus(drop, now);
+  const ref = useFit<HTMLSpanElement>(TILE_FIT, drop.title);
+  return (
+    <Link href={`/d/${drop.id}`} data-testid={testId} data-kind="drop" data-state={status.state}
+      className={clsx("flex flex-col overflow-hidden rounded-card bg-surface shadow-1", className)}>
+      <span className="relative block h-[104px] overflow-hidden">
+        <span {...artProps(drop)} className={clsx("art absolute inset-0", status.state === "ended" && ENDED_ART)} />
+        <span className="absolute left-2 top-2 rounded-tag bg-ink px-1.5 py-0.5 font-display text-[12px] uppercase leading-4 text-paper">{getDropType(drop.type)?.label ?? "Drop"}</span>
+        {status.state === "ended" ? <EndedRibbon className="right-[-52px] top-[14px] scale-75" /> : null}
+        {status.state === "made_real" ? <span className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-pill bg-paper"><Stamp size={36} /></span> : null}
+      </span>
+      <span className="flex flex-1 flex-col gap-2 p-2.5">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Avatar name={drop.owner.display_name} avatar={drop.owner.avatar} size={24} />
+          <span className="truncate text-[12px] font-semibold">{drop.owner.display_name}</span>
+          <KindBadge kind={drop.owner.kind} />
+        </span>
+        <span ref={ref} data-testid="card-ask" className="font-display uppercase [text-wrap:balance]" style={fitStyle(TILE_FIT)}>{drop.title}</span>
+        <span className="mt-auto flex"><StatusChip status={status} className="h-[26px] px-2.5 text-[11px]" /></span>
+      </span>
+    </Link>
   );
 }

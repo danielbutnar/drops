@@ -9,6 +9,7 @@ import { AccountFooter, SecureBanner, SecureRow } from "@/components/auth/Accoun
 import { goBack } from "@/components/auth/back";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { BlockedNotice, ProfileMenu } from "@/components/social/ContentMenu";
+import { DropTile } from "@/components/social/drop-card";
 import { typeLabel } from "@/components/social/FeedCards";
 import { artProps, isDemoConcept, shareLink } from "@/components/social/social-utils";
 import { Avatar, UnderlineTabs, VerifiedTick, formatCount } from "@/components/ui/Bits";
@@ -18,6 +19,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { EntryPreview } from "@/drops/components/EntryRender";
+import { dropStatus, statusRank } from "@/drops/clarity";
 import { entryText } from "@/drops/registry";
 import { useDrops } from "@/lib/api/drops";
 import { formatPct } from "@/lib/api/feed";
@@ -25,7 +27,8 @@ import { useAuthorEntries, useFollowList, useMoments, useUpdateProfile, type Ent
 import { useIsFollowing, useProfile, useToggleFollow } from "@/lib/api/social";
 import { useMyBlocks } from "@/lib/api/social2";
 import { useSession } from "@/lib/auth/session";
-import type { DropWithOwner, Profile } from "@/lib/types";
+import type { Profile } from "@/lib/types";
+import { useNow } from "@/lib/useNow";
 
 type Tab = "made-real" | "created" | "drops" | "remixed";
 
@@ -102,21 +105,6 @@ function EntryTile({ entry, kind }: { entry: EntryWithDrop; kind: string }) {
         {won ? <Tag volt>Winner</Tag> : entry.parentHandle ? <span className="truncate text-caption text-ink-2">remix of @{entry.parentHandle}</span> : <span className="truncate text-caption text-ink-2">{drop.title}</span>}
         <span className="nums shrink-0 font-mono text-[11px] text-ink-2">{formatCount(entry.votes_count, { compact: true })} votes</span>
       </div>
-    </Link>
-  );
-}
-
-function DropTile({ drop }: { drop: DropWithOwner }) {
-  return (
-    <Link href={`/d/${drop.id}`} data-testid="profile-item" data-kind="drop" className="flex flex-col gap-2">
-      <div {...artProps(drop)} className="art relative flex aspect-[4/5] flex-col justify-between rounded-card p-3 shadow-1">
-        <span className="self-start rounded-tag bg-ink px-1.5 py-0.5 font-display text-[13px] leading-4 text-paper">{typeLabel(drop.type)}</span>
-        {drop.status === "made_real" ? <span className="absolute right-2 top-2 flex h-12 w-12 items-center justify-center rounded-pill bg-paper"><Stamp size={40} /></span> : null}
-        <span className="scrim-b -mx-3 -mb-3 rounded-b-card px-3 pb-3 pt-8 font-display text-[22px] leading-[22px]">{drop.title}</span>
-      </div>
-      <p className="truncate px-1 text-caption text-ink-2">
-        {drop.status === "made_real" ? "Made real" : drop.status === "live" ? "Live" : drop.status === "finalists" ? "Finalists" : "Closed"} &middot; {formatCount(drop.participants_count, { compact: true })} fans
-      </p>
     </Link>
   );
 }
@@ -226,6 +214,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const following = useIsFollowing(profile?.id);
   const blocks = useMyBlocks();
   const blocked = !!profile && (blocks.data ?? []).includes(profile.id);
+  const now = useNow(60_000);
   const toggleFollow = useToggleFollow();
   const [followOverride, setFollowOverride] = useState<{ following: boolean; followers: number } | null>(null);
   const moments = useMoments(profile?.id, resolved);
@@ -253,7 +242,10 @@ export function ProfileScreen({ handle }: { handle: string }) {
   }
 
   const madeCount = moments.data?.length ?? null;
-  const ownedDrops = (owned.data ?? []).filter((d) => d.owner_id === profile.id);
+  // Open first, then the final vote, made real and ended (PRODUCT_MODEL "Open first").
+  const ownedDrops = (owned.data ?? []).filter((d) => d.owner_id === profile.id)
+    .map((d, i) => ({ d, i, rank: statusRank(dropStatus(d, now).state) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i).map((x) => x.d);
   const defaultTab: Tab = (madeCount ?? 0) > 0 ? "made-real" : isHost && ownedDrops.length > 0 ? "drops" : "created";
   const active: Tab = tab ?? defaultTab;
   const isFollowing = followOverride?.following ?? following.data ?? false;
@@ -378,7 +370,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           ) : <Grid>{(remixed.data ?? []).map((e) => <EntryTile key={e.id} entry={e} kind="remixed" />)}</Grid>
         ) : owned.isLoading ? <GridSkeleton /> : ownedDrops.length === 0 ? (
           <EmptyState title="No Drops yet" body={isSelf ? "Open one and let people create with you." : "When they open a Drop, it shows up here."} action={isSelf ? <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton> : undefined} />
-        ) : <Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} />)}</Grid>}
+        ) : <Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} now={now} testId="profile-item" />)}</Grid>}
       </div>
 
       {editing && isSelf ? <EditProfileSheet profile={profile} onClose={() => setEditing(false)} /> : null}

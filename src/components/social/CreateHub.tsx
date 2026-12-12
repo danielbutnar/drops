@@ -1,10 +1,12 @@
 "use client";
 
-import { ChevronRight, Megaphone } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { ScreenHeader } from "@/components/shell/AppFrame";
-import { Chip, plural } from "@/components/ui/Bits";
+import { Avatar, Chip } from "@/components/ui/Bits";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/States";
+import { StatusChip } from "@/drops/components/Clarity";
+import { ONE_SENTENCE, dropStatus } from "@/drops/clarity";
 import { dropVerb, getDropType } from "@/drops/registry";
 import { isExpired } from "@/components/social/social-utils";
 import { useDrops } from "@/lib/api/drops";
@@ -20,19 +22,35 @@ export function CreateHub() {
     && (d.entries_lock_at === null || new Date(d.entries_lock_at).getTime() > now));
   return (
     <div className="flex flex-col gap-4">
-      <ScreenHeader title="Create" caption="Enter a live Drop, or open your own." />
-      <section aria-label="Live Drops" className="flex flex-col gap-2 px-gutter">
+      <ScreenHeader title="Create" caption="Open your own Drop, or answer one that's open." />
+      {/* Open a Drop first, for everyone (POLISH_SPEC C2): artists, brands, festivals and fans. */}
+      <section aria-label="For artists & brands" className="flex flex-col gap-2 px-gutter">
+        <p className="text-micro uppercase text-ink-2">For artists &amp; brands, and fans too</p>
+        <Link href="/open" data-testid="open-drop-link" className="flex min-h-[88px] items-center gap-3 rounded-card bg-surface p-4 shadow-1 ring-1 ring-volt-30">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-well bg-raised text-volt"><Plus size={26} strokeWidth={2.25} aria-hidden /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-[1.375rem] uppercase leading-6">Open your own Drop</span>
+            <span className="block text-caption text-ink-2">Artists, brands, festivals and fans: ask people to make something with you.</span>
+          </span>
+          <ChevronRight size={22} strokeWidth={1.75} aria-hidden />
+        </Link>
+      </section>
+      <section aria-label="Open Drops" className="flex flex-col gap-2 px-gutter">
+        <h2 className="text-micro uppercase text-ink-2">Or take part in an open Drop</h2>
         {live.isLoading || now === null ? <SkeletonRows rows={4} /> : live.isError ? <ErrorState error={live.error} onRetry={() => void live.refetch()} /> : open.length === 0 ? (
-          <EmptyState title="No Drops are taking entries right now" body="Open one yourself: it takes a minute." />
+          <EmptyState title="No Drops are taking entries right now" body={ONE_SENTENCE} />
         ) : (
           <ul className="flex flex-col gap-2">
             {open.map((drop) => (
               <li key={drop.id}>
                 <Link href={`/d/${drop.id}`} data-testid="create-drop-option" className="flex min-h-[72px] items-center gap-3 rounded-field bg-surface p-3 shadow-1">
-                  <span data-type={drop.type} className="art h-12 w-12 shrink-0 rounded-well" aria-hidden />
+                  <Avatar name={drop.owner.display_name} avatar={drop.owner.avatar} size={40} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-serif text-[1rem] font-semibold">{drop.title}</span>
-                    <span className="block truncate text-caption text-ink-2">{drop.owner.display_name} &middot; {getDropType(drop.type)?.label ?? "Drop"} &middot; {plural(drop.entries_count, "entry", "entries")}</span>
+                    <span className="block truncate text-caption font-semibold">{drop.owner.display_name} <span className="font-medium text-ink-2">asks:</span></span>
+                    <span className="block font-display text-[1.0625rem] uppercase leading-5 [text-wrap:balance]">{drop.title}</span>
+                    <span className="mt-1 flex items-center gap-2">
+                      <StatusChip status={dropStatus(drop, now)} className="h-6 px-2 text-[11px]" />
+                    </span>
                   </span>
                   <Chip>{dropVerb(drop.type)}</Chip>
                 </Link>
@@ -40,16 +58,6 @@ export function CreateHub() {
             ))}
           </ul>
         )}
-      </section>
-      <section className="px-gutter">
-        <Link href="/open" data-testid="open-drop-link" className="flex min-h-[72px] items-center gap-3 rounded-card bg-sunken p-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-well bg-surface"><Megaphone size={22} strokeWidth={1.75} aria-hidden /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-serif text-heading">Open a Drop</span>
-            <span className="block text-caption text-ink-2">Ask your people to create with you. Anyone can.</span>
-          </span>
-          <ChevronRight size={22} strokeWidth={1.75} aria-hidden />
-        </Link>
       </section>
     </div>
   );

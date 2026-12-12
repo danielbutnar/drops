@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useFeedNavigation } from "@/components/shell/useFeedNavigation";
 import { CommentsSheet } from "@/components/social/Comments";
 import { FeedCard, type OpenComments } from "@/components/social/FeedCards";
+import { ONE_SENTENCE } from "@/drops/clarity";
 import { LinkButton } from "@/components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { useFeed, type FeedTab } from "@/lib/api/feed";
@@ -121,10 +122,10 @@ export function FeedScreen() {
                 body="Find artists, festivals and fans in Discover, then their Drops and entries land here."
                 action={<LinkButton href="/discover" variant="secondary" size="sm">Open Discover</LinkButton>} />
             ) : tab === "live" ? (
-              <EmptyState className="w-full" title="Nothing is live right now" body="Open a Drop and let people create with you."
+              <EmptyState className="w-full" title="Nothing is open right now" body={ONE_SENTENCE}
                 action={<LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>} />
             ) : (
-              <EmptyState className="w-full" title="No Drops yet" body="Be the one who starts: open a Drop and let people create with you."
+              <EmptyState className="w-full" title="No Drops yet" body={ONE_SENTENCE}
                 action={<LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>} />
             )}
           </div>
