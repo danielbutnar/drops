@@ -80,7 +80,7 @@ await db.exec(fs.readFileSync(path.join(root, "supabase", "seed", "minimal.sql")
 console.log("loaded supabase/seed/minimal.sql twice (idempotent)\n");
 // The posting rate (4 entries a minute per person) is real-time; this suite posts faster than a
 // person, so it runs without it. The moderation pass (the server's "ok" for the exact text) is
-// tested on its own in section 13; the other sections publish without one.
+// tested on its own in "security 4"; the other sections publish without one.
 await db.exec(`alter table public.entries disable trigger entries_rate_limit;
   alter table public.comments disable trigger comments_rate_limit;
   alter table public.entries disable trigger entries_require_pass;
@@ -460,6 +460,201 @@ console.log("\nclient contract");
   }
 }
 
+// --- security 1. room votes: one network's devices per Drop phase ----------------------------------
+console.log("\nroom votes per network");
+{
+  /** Runs fn with the service role, as the vote route does. */
+  async function asService(fn) {
+    await db.exec("set role service_role");
+    try {
+      return await fn();
+    } finally {
+      await db.exec("reset role");
+    }
+  }
+  const ro = await mkUser("room_owner", "artist");
+  const rf = await mkUser("room_fan");
+  const roomDrop = await openDrop(ro, {});
+  const roomEntry = await newEntry(rf, roomDrop.id, { option: "A" });
+  const dev = (n) => `bbbb0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const roomVote = (n, key) => asService(() => q(
+    `insert into public.room_votes (drop_id, phase, device_id, entry_id, voter_key) values ($1, 'open', $2, $3, $4)
+     on conflict (drop_id, phase, device_id) do nothing returning device_id`,
+    [roomDrop.id, dev(n), roomEntry.id, key],
+  ));
+  for (let n = 1; n <= 300; n += 1) await roomVote(n, "net-one");
+  eq((await one(`select count(*)::int as n from public.room_votes where drop_id = $1`, [roomDrop.id])).n, 300, "room vote: 300 devices on one network (a venue behind one NAT) all count");
+  await fails(roomVote(301, "net-one"), "room_network_cap", "room vote: the 301st device on the same network in the phase is refused");
+  eq((await roomVote(1, "net-one")).length, 0, "room vote: a repeat tap by a device that voted is a quiet no-op, not an error");
+  eq((await roomVote(301, "net-two")).length, 1, "room vote: a device on another network still votes");
+  eq((await roomVote(302, null)).length, 1, "room vote: a row without a network key (written before the cap) is not refused");
+  await fails(as(rf, () => q(`insert into public.room_votes (drop_id, phase, device_id, entry_id, voter_key) values ($1, 'open', $2, $3, 'x')`, [roomDrop.id, dev(999), roomEntry.id])), "permission denied", "room vote: users cannot insert room votes directly");
+}
+
+// --- security 2. the owner's approval of held entries ----------------------------------------------
+console.log("\nowner approval");
+{
+  const ao = await mkUser("approve_owner", "artist");
+  const af = await mkUser("approve_fan");
+  const aDrop = await openDrop(ao, { max_entries_per_user: 10 });
+  const blocked = await newEntry(ao, aDrop.id, { option: "A", why: "a badword on stage" });
+  eq([blocked.status, blocked.moderation?.held_by], ["pending", "blocklist"], "approval: the owner's own blocklisted entry is held");
+  await fails(rpc(ao, "hide_entry", { p_entry_id: blocked.id, p_hidden: false }), "content_blocked", "approval: the owner cannot publish an entry with a blocked term");
+  eq((await one(`select status from public.entries where id = $1`, [blocked.id])).status, "pending", "approval: the blocked entry stays held");
+  await rpc(ao, "hide_entry", { p_entry_id: blocked.id, p_hidden: true });
+  eq((await one(`select status from public.entries where id = $1`, [blocked.id])).status, "hidden", "approval: the owner can still hide it");
+  await q(`insert into public.moderation_flags (user_id, kind, text_norm, text_json, category) values ($1, 'entry', 'a line the model held', 'a line the model held', 'copied_lyrics')`, [af]);
+  const aiHeld = await newEntry(af, aDrop.id, { option: "B", why: "A line the model held" });
+  eq([aiHeld.status, aiHeld.moderation?.held_by], ["pending", "ai_precheck"], "approval: an AI-held entry waits for the owner");
+  await rpc(ao, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: false });
+  eq((await one(`select status from public.entries where id = $1`, [aiHeld.id])).status, "published", "approval: the owner still approves an AI hold (the owner is the reviewer)");
+  await fails(rpc(af, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: true }), "not_owner", "approval: only the Drop's owner");
+}
+
+// --- security 3. the AI budget keeps room for moderation -------------------------------------------
+console.log("\nAI budget");
+{
+  const spender = await mkUser("ai_spender");
+  const poster = await mkUser("ai_poster");
+  /** ai_reserve as the server calls it: the service role. */
+  async function reserve(uid, feature) {
+    await db.exec("set role service_role");
+    try {
+      return (await one(`select public.ai_reserve($1, $2, 'claude-haiku-5-5', 0.01) as r`, [uid, feature])).r;
+    } finally {
+      await db.exec("reset role");
+    }
+  }
+  await fails(rpc(spender, "ai_reserve", { p_user_id: spender, p_feature: "spark", p_model: "m", p_reserve_usd: 0.01 }), "permission denied", "ai_reserve: not callable by users");
+  eq((await reserve(spender, "spark")).ok, true, "ai_reserve: spark is served while the day is young");
+  // Someone spends $15 of today's $20 on Spark (rows as the server writes them).
+  await q(`insert into public.ai_calls (user_id, feature, model, status, cost_usd) select $1, 'spark', 'claude-sonnet-5-5', 'done', 0.5 from generate_series(1, 30)`, [spender]);
+  eq((await reserve(poster, "spark")).reason, "day_cap", "ai_reserve: spark stops $5 short of the day cap");
+  eq((await reserve(poster, "draft")).reason, "day_cap", "ai_reserve: drafts stop there too");
+  eq((await reserve(poster, "moderation")).ok, true, "ai_reserve: moderation still runs in the $5 kept for it");
+  // Earlier days: the event total reaches $56 of $60 (today is quiet again).
+  await q(`insert into public.ai_calls (user_id, feature, model, status, cost_usd, created_at) select $1, 'spark', 'claude-sonnet-5-5', 'done', 1, now() - interval '3 days' from generate_series(1, 56)`, [spender]);
+  await q(`delete from public.ai_calls where user_id = $1 and created_at > now() - interval '1 day'`, [spender]);
+  await q(`delete from public.ai_calls where user_id = $1 and status = 'reserved'`, [poster]);
+  eq((await reserve(poster, "spark")).reason, "event_cap", "ai_reserve: spark stops $5 short of the event cap");
+  eq((await reserve(poster, "moderation")).ok, true, "ai_reserve: moderation still runs near the event cap");
+  await q(`delete from public.ai_calls where user_id in ($1, $2)`, [spender, poster]);
+}
+
+// --- security 4. entries and comments publish only with the server's moderation pass ----------------
+console.log("\nmoderation pass");
+{
+  await db.exec(`alter table public.entries enable trigger entries_require_pass;
+    alter table public.comments enable trigger comments_require_pass;`);
+  const mo = await mkUser("pass_owner", "artist");
+  const [ma, mb] = [await mkUser("pass_a"), await mkUser("pass_b")];
+  const mDrop = await openDrop(mo, { max_entries_per_user: 20 });
+  /** What the moderate route does after an "ok": record_moderation_pass with the service role. */
+  async function pass(uid, kind, args) {
+    await db.exec("set role service_role");
+    try {
+      const keys = Object.keys(args);
+      const list = keys.map((k, i) => `${k} => $${i + 3}`).join(", ");
+      const params = keys.map((k) => (args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
+      await q(`select public.record_moderation_pass(p_user_id => $1, p_kind => $2${list ? `, ${list}` : ""})`, [uid, kind, ...params]);
+    } finally {
+      await db.exec("reset role");
+    }
+  }
+  const create = (uid, payload, caption = null, drop = mDrop.id) =>
+    rpc(uid, "create_entry", { p_drop_id: drop, p_payload: payload, p_caption: caption, p_parent_id: null, ...T });
+  const latest = (uid, drop = mDrop.id) => one(`select * from public.entries where drop_id = $1 and author_id = $2 order by created_at desc limit 1`, [drop, uid]);
+
+  await fails(create(ma, { option: "A", why: "Straight to the stage" }), "check_unavailable", "pass: an entry sent without the check is refused");
+  await pass(ma, "entry", { p_payload: { why: "Straight to the stage", option: "A" }, p_caption: "  Hear me  " });
+  await create(ma, { option: "A", why: "Straight to the stage" }, "Hear me");
+  eq((await latest(ma))?.status, "published", "pass: the checked entry publishes (key order and caption spaces don't matter)");
+  await fails(create(ma, { option: "A", why: "Straight to the stage!" }, "Hear me"), "check_unavailable", "pass: a different text than the one checked is refused");
+  await fails(create(ma, { option: "A", why: "Straight to the stage" }, "Hear me now"), "check_unavailable", "pass: a different caption than the one checked is refused");
+  await fails(create(mb, { option: "A", why: "Straight to the stage" }, "Hear me"), "check_unavailable", "pass: another person's pass does not count");
+  await pass(mb, "entry", { p_payload: { option: "B", why: "Older pass" } });
+  await q(`update public.moderation_passes set expires_at = now() - interval '1 second' where user_id = $1`, [mb]);
+  await fails(create(mb, { option: "B", why: "Older pass" }), "check_unavailable", "pass: an expired pass does not count");
+  await pass(mb, "comment", { p_body: "Older pass" });
+  await fails(create(mb, { option: "B", why: "Older pass" }), "check_unavailable", "pass: a comment's pass does not publish an entry");
+
+  // Held rows need no pass: the blocklist, the AI's hold, a curated Drop.
+  const held = await newEntry(mb, mDrop.id, { option: "B", why: "a badword again" });
+  eq([held?.status, held?.moderation?.held_by], ["pending", "blocklist"], "pass: a blocklisted entry is still stored as held, without a pass");
+  await q(`insert into public.moderation_flags (user_id, kind, text_norm, text_json, category) values ($1, 'entry', 'the model held this', 'the model held this', 'harassment')`, [mb]);
+  const aiHeld = await newEntry(mb, mDrop.id, { option: "B", why: "The model held this" });
+  eq([aiHeld?.status, aiHeld?.moderation?.held_by], ["pending", "ai_precheck"], "pass: an AI-held entry is still stored as held, without a pass");
+  await rpc(mo, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: false });
+  eq((await one(`select status from public.entries where id = $1`, [aiHeld.id])).status, "published", "pass: the owner's approval of a held entry needs no pass");
+  await rpc(mo, "set_drop_quality_bar", { p_drop_id: mDrop.id, p_bar: "curated" });
+  const curated = await newEntry(mb, mDrop.id, { option: "A", why: "For the owner to see" });
+  eq([curated?.status, curated?.moderation?.held_by], ["pending", "owner_review"], "pass: a curated Drop's entry waits for the owner, without a pass");
+  await rpc(mo, "set_drop_quality_bar", { p_drop_id: mDrop.id, p_bar: "open" });
+
+  // Edits: new words need a new pass; the same words don't.
+  const mine = await latest(ma);
+  await fails(rpc(ma, "edit_entry", { p_entry_id: mine.id, p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" }), "check_unavailable", "pass: an edit to unchecked words is refused");
+  eq((await one(`select payload ->> 'why' as why from public.entries where id = $1`, [mine.id])).why, "Straight to the stage", "pass: the refused edit changed nothing");
+  await pass(ma, "entry", { p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" });
+  await rpc(ma, "edit_entry", { p_entry_id: mine.id, p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" });
+  eq((await one(`select status, payload ->> 'why' as why from public.entries where id = $1`, [mine.id])), { status: "published", why: "Straight to the back" }, "pass: an edit to checked words is saved");
+
+  // Comments.
+  await fails(rpc(mb, "add_comment", { p_target_kind: "entry", p_target_id: mine.id, p_body: "Loud and clear" }), "check_unavailable", "pass: a comment sent without the check is refused");
+  await pass(mb, "comment", { p_body: "Loud and clear " });
+  await rpc(mb, "add_comment", { p_target_kind: "entry", p_target_id: mine.id, p_body: " Loud and clear" });
+  eq((await one(`select status from public.comments where author_id = $1 order by created_at desc limit 1`, [mb])).status, "published", "pass: the checked comment publishes");
+  await rpc(mb, "add_comment", { p_target_kind: "drop", p_target_id: mDrop.id, p_body: "what a BadWord" });
+  eq((await one(`select status from public.comments where author_id = $1 order by created_at desc limit 1`, [mb])).status, "pending", "pass: a blocklisted comment is still stored as held, without a pass");
+
+  // Only the server records passes; nobody reads them.
+  await fails(rpc(ma, "record_moderation_pass", { p_user_id: ma, p_kind: "entry", p_payload: { option: "C" } }), "permission denied", "pass: users cannot record a pass");
+  await fails(rpc(null, "record_moderation_pass", { p_user_id: ma, p_kind: "comment", p_body: "x" }), "permission denied", "pass: anon cannot record a pass");
+  await fails(as(ma, () => q(`select * from public.moderation_passes`)), "permission denied", "pass: users cannot read passes");
+  await fails(as(ma, () => q(`insert into public.moderation_passes (user_id, kind, subject) values ($1, 'entry', repeat('0', 64))`, [ma])), "permission denied", "pass: users cannot write passes");
+  await fails(pass(ma, "entry", { p_body: "no payload" }), "invalid_input", "pass: an entry pass needs a payload");
+  // Writes without a signed-in author (seeds, the server) are not affected.
+  await q(`insert into public.entries (drop_id, author_id, payload, status) values ($1, $2, '{"option":"A"}', 'published')`, [mDrop.id, mb]);
+  ok(true, "pass: a service write needs no pass");
+  await db.exec(`alter table public.entries disable trigger entries_require_pass;
+    alter table public.comments disable trigger comments_require_pass;`);
+}
+
+// --- security 5. reports: what holds an entry or comment for review --------------------------------
+console.log("\nreports");
+{
+  const ro = await mkUser("report_owner", "artist");
+  const ra = await mkUser("report_author");
+  const guests = [await mkUser("report_guest_1"), await mkUser("report_guest_2"), await mkUser("report_guest_3")];
+  await q(`update public.profiles set is_guest = true where id = any($1::uuid[])`, [guests]);
+  const accounts = [await mkUser("report_acct_1"), await mkUser("report_acct_2"), await mkUser("report_acct_3"), await mkUser("report_acct_4")];
+  const rDrop = await openDrop(ro, { max_entries_per_user: 10 });
+  const target = await newEntry(ra, rDrop.id, { option: "A", why: "Leading the vote" });
+  const status = async (id, table = "entries") => (await one(`select status from public.${table} where id = $1`, [id])).status;
+  const report = (uid, kind, id) => rpc(uid, "report_content", { p_target_kind: kind, p_target_id: id, p_reason: "spam" });
+
+  for (const g of guests) await report(g, "entry", target.id);
+  eq(await status(target.id), "published", "reports: three guest reports do not pull an entry");
+  eq((await one(`select count(*)::int as n from public.reports where target_id = $1`, [target.id])).n, 3, "reports: the guests' reports are still recorded");
+  for (const a of accounts.slice(0, 3)) await report(a, "entry", target.id);
+  const pulled = await one(`select status, moderation ->> 'held_by' as held_by from public.entries where id = $1`, [target.id]);
+  eq([pulled.status, pulled.held_by], ["pending", "reports"], "reports: three accounts' reports still hold it for review");
+  await rpc(ro, "hide_entry", { p_entry_id: target.id, p_hidden: false });
+  await report(accounts[3], "entry", target.id);
+  eq(await status(target.id), "published", "reports: after the owner's approval, reports alone don't pull it again");
+  await rpc(ra, "edit_entry", { p_entry_id: target.id, p_payload: { option: "A", why: "Leading the vote, edited" } });
+  await report(accounts[2], "entry", target.id);
+  eq(await status(target.id), "pending", "reports: an approved entry edited since can be held by reports again");
+
+  const other = await newEntry(ra, rDrop.id, { option: "B", why: "Another one" });
+  await rpc(ra, "add_comment", { p_target_kind: "entry", p_target_id: other.id, p_body: "A comment to report" });
+  const c = await one(`select id from public.comments where author_id = $1 order by created_at desc limit 1`, [ra]);
+  for (const g of guests) await report(g, "comment", c.id);
+  eq(await status(c.id, "comments"), "published", "reports: three guest reports do not pull a comment");
+  for (const a of accounts.slice(0, 3)) await report(a, "comment", c.id);
+  eq(await status(c.id, "comments"), "pending", "reports: three accounts' reports hold a comment");
+}
+
 // --- 9. quality bar (slice 12): the 'checked' rules in SQL, the owner's switch ---------------------
 console.log("\nquality bar");
 {
@@ -582,201 +777,6 @@ console.log("\nquality bar");
   const reedited = await one(`select status, moderation from public.entries where id = $1`, [approved.id]);
   eq([reedited.status, reedited.moderation?.held_by], ["pending", "owner_review"], "curated: an approved entry that is edited goes back to the owner's review");
   await fails(as(qo, () => q(`update public.drops set config = config || '{"quality_bar":"open"}' where id = $1`, [openLine.id])), "permission denied", "the bar can't be changed with a direct table write");
-}
-
-// --- 10. room votes: one network's devices per Drop phase ----------------------------------------
-console.log("\nroom votes per network");
-{
-  /** Runs fn with the service role, as the vote route does. */
-  async function asService(fn) {
-    await db.exec("set role service_role");
-    try {
-      return await fn();
-    } finally {
-      await db.exec("reset role");
-    }
-  }
-  const ro = await mkUser("room_owner", "artist");
-  const rf = await mkUser("room_fan");
-  const roomDrop = await openDrop(ro, {});
-  const roomEntry = await newEntry(rf, roomDrop.id, { option: "A" });
-  const dev = (n) => `bbbb0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const roomVote = (n, key) => asService(() => q(
-    `insert into public.room_votes (drop_id, phase, device_id, entry_id, voter_key) values ($1, 'open', $2, $3, $4)
-     on conflict (drop_id, phase, device_id) do nothing returning device_id`,
-    [roomDrop.id, dev(n), roomEntry.id, key],
-  ));
-  for (let n = 1; n <= 300; n += 1) await roomVote(n, "net-one");
-  eq((await one(`select count(*)::int as n from public.room_votes where drop_id = $1`, [roomDrop.id])).n, 300, "room vote: 300 devices on one network (a venue behind one NAT) all count");
-  await fails(roomVote(301, "net-one"), "room_network_cap", "room vote: the 301st device on the same network in the phase is refused");
-  eq((await roomVote(1, "net-one")).length, 0, "room vote: a repeat tap by a device that voted is a quiet no-op, not an error");
-  eq((await roomVote(301, "net-two")).length, 1, "room vote: a device on another network still votes");
-  eq((await roomVote(302, null)).length, 1, "room vote: a row without a network key (written before the cap) is not refused");
-  await fails(as(rf, () => q(`insert into public.room_votes (drop_id, phase, device_id, entry_id, voter_key) values ($1, 'open', $2, $3, 'x')`, [roomDrop.id, dev(999), roomEntry.id])), "permission denied", "room vote: users cannot insert room votes directly");
-}
-
-// --- 11. the owner's approval of held entries ----------------------------------------------------
-console.log("\nowner approval");
-{
-  const ao = await mkUser("approve_owner", "artist");
-  const af = await mkUser("approve_fan");
-  const aDrop = await openDrop(ao, { max_entries_per_user: 10 });
-  const blocked = await newEntry(ao, aDrop.id, { option: "A", why: "a badword on stage" });
-  eq([blocked.status, blocked.moderation?.held_by], ["pending", "blocklist"], "approval: the owner's own blocklisted entry is held");
-  await fails(rpc(ao, "hide_entry", { p_entry_id: blocked.id, p_hidden: false }), "content_blocked", "approval: the owner cannot publish an entry with a blocked term");
-  eq((await one(`select status from public.entries where id = $1`, [blocked.id])).status, "pending", "approval: the blocked entry stays held");
-  await rpc(ao, "hide_entry", { p_entry_id: blocked.id, p_hidden: true });
-  eq((await one(`select status from public.entries where id = $1`, [blocked.id])).status, "hidden", "approval: the owner can still hide it");
-  await q(`insert into public.moderation_flags (user_id, kind, text_norm, text_json, category) values ($1, 'entry', 'a line the model held', 'a line the model held', 'copied_lyrics')`, [af]);
-  const aiHeld = await newEntry(af, aDrop.id, { option: "B", why: "A line the model held" });
-  eq([aiHeld.status, aiHeld.moderation?.held_by], ["pending", "ai_precheck"], "approval: an AI-held entry waits for the owner");
-  await rpc(ao, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: false });
-  eq((await one(`select status from public.entries where id = $1`, [aiHeld.id])).status, "published", "approval: the owner still approves an AI hold (the owner is the reviewer)");
-  await fails(rpc(af, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: true }), "not_owner", "approval: only the Drop's owner");
-}
-
-// --- 12. the AI budget keeps room for moderation -------------------------------------------------
-console.log("\nAI budget");
-{
-  const spender = await mkUser("ai_spender");
-  const poster = await mkUser("ai_poster");
-  /** ai_reserve as the server calls it: the service role. */
-  async function reserve(uid, feature) {
-    await db.exec("set role service_role");
-    try {
-      return (await one(`select public.ai_reserve($1, $2, 'claude-haiku-5-5', 0.01) as r`, [uid, feature])).r;
-    } finally {
-      await db.exec("reset role");
-    }
-  }
-  await fails(rpc(spender, "ai_reserve", { p_user_id: spender, p_feature: "spark", p_model: "m", p_reserve_usd: 0.01 }), "permission denied", "ai_reserve: not callable by users");
-  eq((await reserve(spender, "spark")).ok, true, "ai_reserve: spark is served while the day is young");
-  // Someone spends $15 of today's $20 on Spark (rows as the server writes them).
-  await q(`insert into public.ai_calls (user_id, feature, model, status, cost_usd) select $1, 'spark', 'claude-sonnet-5-5', 'done', 0.5 from generate_series(1, 30)`, [spender]);
-  eq((await reserve(poster, "spark")).reason, "day_cap", "ai_reserve: spark stops $5 short of the day cap");
-  eq((await reserve(poster, "draft")).reason, "day_cap", "ai_reserve: drafts stop there too");
-  eq((await reserve(poster, "moderation")).ok, true, "ai_reserve: moderation still runs in the $5 kept for it");
-  // Earlier days: the event total reaches $56 of $60 (today is quiet again).
-  await q(`insert into public.ai_calls (user_id, feature, model, status, cost_usd, created_at) select $1, 'spark', 'claude-sonnet-5-5', 'done', 1, now() - interval '3 days' from generate_series(1, 56)`, [spender]);
-  await q(`delete from public.ai_calls where user_id = $1 and created_at > now() - interval '1 day'`, [spender]);
-  await q(`delete from public.ai_calls where user_id = $1 and status = 'reserved'`, [poster]);
-  eq((await reserve(poster, "spark")).reason, "event_cap", "ai_reserve: spark stops $5 short of the event cap");
-  eq((await reserve(poster, "moderation")).ok, true, "ai_reserve: moderation still runs near the event cap");
-  await q(`delete from public.ai_calls where user_id in ($1, $2)`, [spender, poster]);
-}
-
-// --- 13. entries and comments publish only with the server's moderation pass ----------------------
-console.log("\nmoderation pass");
-{
-  await db.exec(`alter table public.entries enable trigger entries_require_pass;
-    alter table public.comments enable trigger comments_require_pass;`);
-  const mo = await mkUser("pass_owner", "artist");
-  const [ma, mb] = [await mkUser("pass_a"), await mkUser("pass_b")];
-  const mDrop = await openDrop(mo, { max_entries_per_user: 20 });
-  /** What the moderate route does after an "ok": record_moderation_pass with the service role. */
-  async function pass(uid, kind, args) {
-    await db.exec("set role service_role");
-    try {
-      const keys = Object.keys(args);
-      const list = keys.map((k, i) => `${k} => $${i + 3}`).join(", ");
-      const params = keys.map((k) => (args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
-      await q(`select public.record_moderation_pass(p_user_id => $1, p_kind => $2${list ? `, ${list}` : ""})`, [uid, kind, ...params]);
-    } finally {
-      await db.exec("reset role");
-    }
-  }
-  const create = (uid, payload, caption = null, drop = mDrop.id) =>
-    rpc(uid, "create_entry", { p_drop_id: drop, p_payload: payload, p_caption: caption, p_parent_id: null, ...T });
-  const latest = (uid, drop = mDrop.id) => one(`select * from public.entries where drop_id = $1 and author_id = $2 order by created_at desc limit 1`, [drop, uid]);
-
-  await fails(create(ma, { option: "A", why: "Straight to the stage" }), "check_unavailable", "pass: an entry sent without the check is refused");
-  await pass(ma, "entry", { p_payload: { why: "Straight to the stage", option: "A" }, p_caption: "  Hear me  " });
-  await create(ma, { option: "A", why: "Straight to the stage" }, "Hear me");
-  eq((await latest(ma))?.status, "published", "pass: the checked entry publishes (key order and caption spaces don't matter)");
-  await fails(create(ma, { option: "A", why: "Straight to the stage!" }, "Hear me"), "check_unavailable", "pass: a different text than the one checked is refused");
-  await fails(create(ma, { option: "A", why: "Straight to the stage" }, "Hear me now"), "check_unavailable", "pass: a different caption than the one checked is refused");
-  await fails(create(mb, { option: "A", why: "Straight to the stage" }, "Hear me"), "check_unavailable", "pass: another person's pass does not count");
-  await pass(mb, "entry", { p_payload: { option: "B", why: "Older pass" } });
-  await q(`update public.moderation_passes set expires_at = now() - interval '1 second' where user_id = $1`, [mb]);
-  await fails(create(mb, { option: "B", why: "Older pass" }), "check_unavailable", "pass: an expired pass does not count");
-  await pass(mb, "comment", { p_body: "Older pass" });
-  await fails(create(mb, { option: "B", why: "Older pass" }), "check_unavailable", "pass: a comment's pass does not publish an entry");
-
-  // Held rows need no pass: the blocklist, the AI's hold, a curated Drop.
-  const held = await newEntry(mb, mDrop.id, { option: "B", why: "a badword again" });
-  eq([held?.status, held?.moderation?.held_by], ["pending", "blocklist"], "pass: a blocklisted entry is still stored as held, without a pass");
-  await q(`insert into public.moderation_flags (user_id, kind, text_norm, text_json, category) values ($1, 'entry', 'the model held this', 'the model held this', 'harassment')`, [mb]);
-  const aiHeld = await newEntry(mb, mDrop.id, { option: "B", why: "The model held this" });
-  eq([aiHeld?.status, aiHeld?.moderation?.held_by], ["pending", "ai_precheck"], "pass: an AI-held entry is still stored as held, without a pass");
-  await rpc(mo, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: false });
-  eq((await one(`select status from public.entries where id = $1`, [aiHeld.id])).status, "published", "pass: the owner's approval of a held entry needs no pass");
-  await rpc(mo, "set_drop_quality_bar", { p_drop_id: mDrop.id, p_bar: "curated" });
-  const curated = await newEntry(mb, mDrop.id, { option: "A", why: "For the owner to see" });
-  eq([curated?.status, curated?.moderation?.held_by], ["pending", "owner_review"], "pass: a curated Drop's entry waits for the owner, without a pass");
-  await rpc(mo, "set_drop_quality_bar", { p_drop_id: mDrop.id, p_bar: "open" });
-
-  // Edits: new words need a new pass; the same words don't.
-  const mine = await latest(ma);
-  await fails(rpc(ma, "edit_entry", { p_entry_id: mine.id, p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" }), "check_unavailable", "pass: an edit to unchecked words is refused");
-  eq((await one(`select payload ->> 'why' as why from public.entries where id = $1`, [mine.id])).why, "Straight to the stage", "pass: the refused edit changed nothing");
-  await pass(ma, "entry", { p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" });
-  await rpc(ma, "edit_entry", { p_entry_id: mine.id, p_payload: { option: "A", why: "Straight to the back" }, p_caption: "Hear me" });
-  eq((await one(`select status, payload ->> 'why' as why from public.entries where id = $1`, [mine.id])), { status: "published", why: "Straight to the back" }, "pass: an edit to checked words is saved");
-
-  // Comments.
-  await fails(rpc(mb, "add_comment", { p_target_kind: "entry", p_target_id: mine.id, p_body: "Loud and clear" }), "check_unavailable", "pass: a comment sent without the check is refused");
-  await pass(mb, "comment", { p_body: "Loud and clear " });
-  await rpc(mb, "add_comment", { p_target_kind: "entry", p_target_id: mine.id, p_body: " Loud and clear" });
-  eq((await one(`select status from public.comments where author_id = $1 order by created_at desc limit 1`, [mb])).status, "published", "pass: the checked comment publishes");
-  await rpc(mb, "add_comment", { p_target_kind: "drop", p_target_id: mDrop.id, p_body: "what a BadWord" });
-  eq((await one(`select status from public.comments where author_id = $1 order by created_at desc limit 1`, [mb])).status, "pending", "pass: a blocklisted comment is still stored as held, without a pass");
-
-  // Only the server records passes; nobody reads them.
-  await fails(rpc(ma, "record_moderation_pass", { p_user_id: ma, p_kind: "entry", p_payload: { option: "C" } }), "permission denied", "pass: users cannot record a pass");
-  await fails(rpc(null, "record_moderation_pass", { p_user_id: ma, p_kind: "comment", p_body: "x" }), "permission denied", "pass: anon cannot record a pass");
-  await fails(as(ma, () => q(`select * from public.moderation_passes`)), "permission denied", "pass: users cannot read passes");
-  await fails(as(ma, () => q(`insert into public.moderation_passes (user_id, kind, subject) values ($1, 'entry', repeat('0', 64))`, [ma])), "permission denied", "pass: users cannot write passes");
-  await fails(pass(ma, "entry", { p_body: "no payload" }), "invalid_input", "pass: an entry pass needs a payload");
-  // Writes without a signed-in author (seeds, the server) are not affected.
-  await q(`insert into public.entries (drop_id, author_id, payload, status) values ($1, $2, '{"option":"A"}', 'published')`, [mDrop.id, mb]);
-  ok(true, "pass: a service write needs no pass");
-  await db.exec(`alter table public.entries disable trigger entries_require_pass;
-    alter table public.comments disable trigger comments_require_pass;`);
-}
-
-// --- 14. reports: what holds an entry or comment for review --------------------------------------
-console.log("\nreports");
-{
-  const ro = await mkUser("report_owner", "artist");
-  const ra = await mkUser("report_author");
-  const guests = [await mkUser("report_guest_1"), await mkUser("report_guest_2"), await mkUser("report_guest_3")];
-  await q(`update public.profiles set is_guest = true where id = any($1::uuid[])`, [guests]);
-  const accounts = [await mkUser("report_acct_1"), await mkUser("report_acct_2"), await mkUser("report_acct_3"), await mkUser("report_acct_4")];
-  const rDrop = await openDrop(ro, { max_entries_per_user: 10 });
-  const target = await newEntry(ra, rDrop.id, { option: "A", why: "Leading the vote" });
-  const status = async (id, table = "entries") => (await one(`select status from public.${table} where id = $1`, [id])).status;
-  const report = (uid, kind, id) => rpc(uid, "report_content", { p_target_kind: kind, p_target_id: id, p_reason: "spam" });
-
-  for (const g of guests) await report(g, "entry", target.id);
-  eq(await status(target.id), "published", "reports: three guest reports do not pull an entry");
-  eq((await one(`select count(*)::int as n from public.reports where target_id = $1`, [target.id])).n, 3, "reports: the guests' reports are still recorded");
-  for (const a of accounts.slice(0, 3)) await report(a, "entry", target.id);
-  const pulled = await one(`select status, moderation ->> 'held_by' as held_by from public.entries where id = $1`, [target.id]);
-  eq([pulled.status, pulled.held_by], ["pending", "reports"], "reports: three accounts' reports still hold it for review");
-  await rpc(ro, "hide_entry", { p_entry_id: target.id, p_hidden: false });
-  await report(accounts[3], "entry", target.id);
-  eq(await status(target.id), "published", "reports: after the owner's approval, reports alone don't pull it again");
-  await rpc(ra, "edit_entry", { p_entry_id: target.id, p_payload: { option: "A", why: "Leading the vote, edited" } });
-  await report(accounts[2], "entry", target.id);
-  eq(await status(target.id), "pending", "reports: an approved entry edited since can be held by reports again");
-
-  const other = await newEntry(ra, rDrop.id, { option: "B", why: "Another one" });
-  await rpc(ra, "add_comment", { p_target_kind: "entry", p_target_id: other.id, p_body: "A comment to report" });
-  const c = await one(`select id from public.comments where author_id = $1 order by created_at desc limit 1`, [ra]);
-  for (const g of guests) await report(g, "comment", c.id);
-  eq(await status(c.id, "comments"), "published", "reports: three guest reports do not pull a comment");
-  for (const a of accounts.slice(0, 3)) await report(a, "comment", c.id);
-  eq(await status(c.id, "comments"), "pending", "reports: three accounts' reports hold a comment");
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
