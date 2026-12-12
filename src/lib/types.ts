@@ -10,7 +10,7 @@ export type { DropRules, Reward, Decision, RewardKind } from "@/drops/rules";
 
 export const PROFILE_KINDS = [
   "fan", "artist", "festival", "venue", "label", "brand", "film", "creator", "club", "studio",
-  "streamer", "comedian",
+  "streamer", "comedian", "actor",
 ] as const;
 export type ProfileKind = (typeof PROFILE_KINDS)[number];
 

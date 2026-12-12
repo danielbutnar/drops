@@ -10,6 +10,7 @@
 //    labelled demo concept, never made real. The surrounding lines are our own concept text
 //    (not the artists' lyrics); the entries are fictional fans' lines.
 
+import { addActor } from "./actor.mjs";
 import { applyModelV2 } from "./model-v2.mjs";
 import { addMusicDrops } from "./music.mjs";
 
@@ -65,6 +66,7 @@ export function applyPatches(content) {
   }
   addGlobalRecordsLineDrops(c);
   addMusicDrops(c); // slice 10: Global Records tracks on line Drops (scripts/seed/music.mjs)
+  addActor(c); // R033: one fictional actor and a choice Drop (scripts/seed/actor.mjs)
   return applyModelV2(c); // the product model v2, last (scripts/seed/model-v2.mjs)
 }
 
