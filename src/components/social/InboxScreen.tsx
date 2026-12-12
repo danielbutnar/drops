@@ -100,7 +100,7 @@ function Celebration({ n, now, onOpen }: { n: NotificationWithContext; now: numb
           <span className="block font-serif text-heading">{title}</span>
           {proof ? <span className="mt-1 line-clamp-2 block text-body text-ink-2">{proof}</span> : <span className="mt-1 block text-body text-ink-2">You helped make this.</span>}
         </span>
-        {unread ? <span aria-label="Unread" className="mt-1 h-2 w-2 shrink-0 rounded-pill bg-heat" /> : null}
+        {unread ? <span aria-label="Unread" className="mt-1 h-2 w-2 shrink-0 rounded-pill bg-ink" /> : null}
       </div>
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2">
@@ -145,7 +145,7 @@ function Row({ group, now, onOpen }: { group: Group; now: number | null; onOpen:
           <span className={clsx("line-clamp-2 block text-body", unread && "font-semibold")}>{line}</span>
           {now ? <span className="block text-caption text-ink-2">{timeAgo(n.created_at, now)}</span> : null}
         </span>
-        {unread ? <span aria-label="Unread" className="h-2 w-2 shrink-0 rounded-pill bg-heat" /> : null}
+        {unread ? <span aria-label="Unread" className="h-2 w-2 shrink-0 rounded-pill bg-ink" /> : null}
       </Link>
       {n.kind === "follow" && single ? <FollowBack personId={single.id} handle={single.handle} /> : null}
     </div>

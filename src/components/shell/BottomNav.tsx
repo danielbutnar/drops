@@ -53,7 +53,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
             </span>
           ) : <Icon size={22} strokeWidth={active ? 2.25 : 1.75} aria-hidden />}
           {item.key === "inbox" && count > 0 ? (
-            <span data-testid="inbox-badge" aria-label={`${count} unread`} className="nums absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-heat px-1 text-[11px] font-bold leading-none text-paper">
+            <span data-testid="inbox-badge" aria-label={`${count} unread`} className="nums absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-ink px-1 text-[11px] font-bold leading-none text-paper">
               {count > 99 ? "99" : count}
             </span>
           ) : null}

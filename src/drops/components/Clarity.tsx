@@ -88,7 +88,7 @@ export function OwnerRow({ profile, size = 44, verb = "asks:", demo = false, lin
 }
 
 const TONES: Record<StatusTone, string> = {
-  volt: "bg-live-soft text-live shadow-[inset_0_0_0_1px_var(--live-line)]",
+  volt: "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]",
   heat: "bg-final-soft text-final shadow-[inset_0_0_0_1px_var(--final-line)]",
   grey: "bg-sunken text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]",
   cream: "bg-win text-win-ink",
@@ -101,7 +101,7 @@ export function StatusChip({ status, className, testId = "status-chip" }: { stat
     <span data-testid={testId} data-state={status.state}
       className={clsx("inline-flex h-[30px] shrink-0 items-center gap-[7px] whitespace-nowrap rounded-pill px-3 text-[0.8125rem] font-extrabold leading-4 tracking-[0.02em]", TONES[status.tone], className)}>
       {status.state === "open" || status.state === "final"
-        ? <span aria-hidden className={clsx("h-2 w-2 rounded-pill bg-current", status.pulse && "animate-live")} /> : null}
+        ? <span aria-hidden className={clsx("h-2 w-2 rounded-pill", status.tone === "volt" ? "bg-live" : "bg-current", status.pulse && "animate-live")} /> : null}
       {status.state === "ended" || status.state === "draft" ? <Flag size={14} strokeWidth={2} aria-hidden /> : null}
       {status.state === "made_real" ? <Check size={15} strokeWidth={2.5} aria-hidden /> : null}
       <span><span className="uppercase">{head}</span>{rest.length ? ` · ${rest.join(" · ")}` : ""}</span>

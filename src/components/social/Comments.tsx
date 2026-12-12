@@ -31,7 +31,7 @@ function CommentLike({ comment }: { comment: CommentWithAuthor }) {
   return (
     <button type="button" onClick={like.toggle} disabled={like.pending} aria-pressed={like.liked} data-testid="comment-like"
       aria-label={like.liked ? "Unlike comment" : "Like comment"}
-      className={clsx("flex h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-pill", like.liked ? "text-heat" : "text-ink-2")}>
+      className={clsx("flex h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-pill", like.liked ? "text-ink" : "text-ink-2")}>
       <Heart size={16} strokeWidth={1.75} fill={like.liked ? "currentColor" : "none"} aria-hidden />
       <span className="nums text-[11px] leading-3">{like.count > 0 ? formatCount(like.count, { compact: true }) : ""}</span>
     </button>

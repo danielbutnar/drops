@@ -46,10 +46,10 @@ export function illustratedFace(seed: string): string {
   return uri;
 }
 
-/** Light, saturated disc behind the black line art: readable on Night's dark surfaces. */
+/** Light, muted disc behind the black line art (Gallery Night: no neon): readable on dark surfaces. */
 export function faceBackground(seed: string): string {
   const hue = hueOf(seed);
-  return `linear-gradient(160deg, hsl(${hue} 78% 78%), hsl(${(hue + 42) % 360} 72% 66%))`;
+  return `linear-gradient(160deg, hsl(${hue} 34% 76%), hsl(${(hue + 42) % 360} 28% 64%))`;
 }
 
 /** "Global Records" → "GR", "Beach, Please!" → "BP", "Nibiru" → "N". */

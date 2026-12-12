@@ -5,141 +5,167 @@
    table is DESIGN §2. New A tokens (volt, heat, amber, raised …) sit beside. */
 
 /* ── 1. Tokens ─────────────────────────────────────────────── */
+/* Palette "Gallery Night" (ops/design/palette-final.css, 12 Dec 20:45) */
 :root {
   color-scheme: dark;
 
-  /* chrome: no hue. Depth is lightness: paper < surface < sunken < raised */
-  --paper: #050507;      /* A ink-0: app background, desktop side rails */
-  --surface: #0E0E13;    /* A ink-1: cards, sheets, nav, rail discs; text on a light (ink) pill */
-  --sunken: #17171F;     /* A ink-2: wells, inputs, neutral chips, skeletons, disabled */
-  --raised: #24242F;     /* A ink-3: icon tiles, selected segment, pressed, toasts */
-  --line: rgba(255, 255, 255, 0.12);   /* hairline; card edge, field and ghost-button ring */
-  --line-2: rgba(255, 255, 255, 0.2);  /* chips, tags, glass buttons */
-  --ink: #F6F6F1;        /* A text: primary text, icons, display type */
-  --ink-2: #ABABB8;      /* A text-2: secondary text, inactive tabs */
-  --ink-3: #80808E;      /* A text-3: tertiary text >= 11px (not on raised), dashed slots, grabber */
+  /* CHROME: warm graphite, no hue. Depth is lightness: paper < surface < sunken < raised */
+  --paper: #09090B;      /* app background, desktop side rails */
+  --surface: #121215;    /* cards, sheets, nav */
+  --sunken: #1A1A1F;     /* wells, inputs, neutral chips (incl. OPEN chip), skeletons, disabled */
+  --raised: #25252C;     /* icon tiles, selected segment, nav "+" tile, toasts */
+  --line: rgba(244, 241, 234, 0.10);   /* hairline: card edge, field and ghost-button ring */
+  --line-2: rgba(244, 241, 234, 0.17); /* chips, tags, glass buttons, neutral vote ring */
+  --ink: #F4F1EA;        /* bone: primary text, icons, display type */
+  --ink-2: #B4B0A7;      /* secondary text, inactive tabs, labels */
+  --ink-3: #97938A;      /* tertiary text >= 11px, rank 4+ numerals. Passes 4.5 on raised too */
 
-  /* PURPOSE TOKENS (Daniel 12 Dec 20:20: "everything has a purpose, including colour"). Code
-     names the purpose; the palette (ops/design/palette-final.css) sets only these values. */
-  /* action: the ONE primary action of a screen (Take part, Post, Open a Drop, Sign up) */
-  --action: #C9FF2F;
-  --action-ink: #0A0B05; /* text and icons on the action fill */
-  --action-12: color-mix(in srgb, var(--action) 12%, transparent);
-  --action-30: color-mix(in srgb, var(--action) 30%, transparent);
-  /* live: OPEN / voting now. A dot plus text and the countdown seconds; never a big fill */
-  --live: #C9FF2F;
-  --live-soft: color-mix(in srgb, var(--live) 14%, transparent);
-  --live-line: color-mix(in srgb, var(--live) 40%, transparent);
-  /* final: FINAL VOTE (and the last hour of a countdown) */
-  --final: #FF3B6B;
-  --final-soft: color-mix(in srgb, var(--final) 14%, transparent);
-  --final-line: color-mix(in srgb, var(--final) 40%, transparent);
-  /* win: the winner, MADE REAL, "leading right now" */
-  --win: #F6F6F1;
-  --win-ink: #0A0B05;
-  --win-soft: color-mix(in srgb, var(--win) 12%, transparent);
-  --win-line: color-mix(in srgb, var(--win) 45%, transparent);
-  /* podium places (the leaderboard); 4th and below stay ink-3 */
-  --rank-1: var(--win);
-  --rank-2: #BCC2CC;
-  --rank-3: #C98C5F;
-  /* valid: a check that passes */
-  --valid: #C9FF2F;
-  --valid-soft: color-mix(in srgb, var(--valid) 10%, transparent);
-  /* focus: the keyboard focus ring */
-  --focus: #C9FF2F;
-
-  /* legacy name: anything not yet re-pointed reads as the primary action */
+  /* PRIMARY ACTION: solid bone pill, near-black label. ONE per screen region.
+     Legacy name --volt kept: every bg-volt / text-volt now means "the action". */
+  --action: #F4F1EA;
+  --action-ink: #0B0B0D;
   --volt: var(--action);
   --volt-ink: var(--action-ink);
-  --volt-12: var(--action-12);
-  --volt-30: var(--action-30);
+  --volt-12: rgba(244, 241, 234, 0.08);  /* selected option tint (neutral) */
+  --volt-30: rgba(244, 241, 234, 0.22);  /* selected option ring (neutral) */
 
-  /* heat: liked heart, unread badge, last-hour countdown */
-  --heat: #FF3B6B;
-  --heat-14: var(--final-soft);  /* legacy: FINAL VOTE chip fill */
-  --heat-40: var(--final-line);  /* legacy: FINAL VOTE chip ring */
-  /* amber: soft warning, always with an icon, never red */
-  --amber: #FFB224;
+  /* FOCUS: where you are, not a meaning. 2px outline, 2px offset, so it sits on the
+     page background and never disappears into the bone button fill. */
+  --focus: #F4F1EA;
 
-  /* seal = "this is real": cream (approved 12 Dec 15:22, POLISH_SPEC). Volt now means only
-     "you can act now" (OPEN, Take part, Vote), so open never reads as done. */
-  --seal: var(--cream);
-  --seal-soft: rgba(246, 246, 241, 0.1);
+  /* LIVE / OPEN: aqua. "You can take part right now." An 8px dot beside ink text, never a fill. */
+  --live: #3FD9C1;
+  --live-ink: #0B0B0D;
+  --live-soft: rgba(63, 217, 193, 0.18);  /* 3-4px halo around the dot */
+  --live-14: rgba(63, 217, 193, 0.14);
+  --live-40: rgba(63, 217, 193, 0.40);
 
-  /* feedback: always with an icon */
-  --ok: var(--valid);
-  --ok-soft: var(--valid-soft);
+  /* FINAL VOTE / last hour: rose. Nothing else (liked heart moves to ink). */
+  --heat: #FF5C93;
+  --final: var(--heat);
+  --heat-ink: #0B0B0D;
+  --heat-14: rgba(255, 92, 147, 0.14);   /* FINAL VOTE chip fill */
+  --heat-40: rgba(255, 92, 147, 0.40);   /* FINAL VOTE chip ring */
+
+  /* WIN / MADE REAL: gold. A solid gold seal/pill with a label = this became real.
+     Gold is earned: only made real, winner and place 1. Never decoration. */
+  --win: #E8C673;
+  --win-ink: #0B0B0D;
+  --win-soft: rgba(232, 198, 115, 0.12);
+  --win-line: rgba(232, 198, 115, 0.40);
+  --seal: var(--win);   /* "this is real" seal, flash, "we did that": now gold (was cream) */
+  --seal-soft: var(--win-soft);
+
+  /* PODIUM: three metals that differ in hue (warm gold, cool silver, copper) AND
+     lightness (gold > silver > bronze, readable in grayscale). Places 4+ are neutral. */
+  --rank-1: var(--win);  /* #E8C673 gold: the leader is what gets made real */
+  --rank-2: #A9B1BE;     /* silver, cool */
+  --rank-3: #BF8257;     /* bronze, copper */
+  --rank-n: var(--ink-3);
+  --rank-ink: #0B0B0D;   /* numeral on a filled medal disc */
+  --rank-1-ink: var(--rank-ink);
+  --rank-2-ink: var(--rank-ink);
+  --rank-3-ink: var(--rank-ink);
+  --rank-1-soft: rgba(232, 198, 115, 0.12);  /* row tint, place 1 */
+  --rank-2-soft: rgba(169, 177, 190, 0.08);  /* row tint, place 2 */
+  --rank-3-soft: rgba(191, 130, 87, 0.08);   /* row tint, place 3 */
+  --rank-1-line: var(--win-line);            /* 1px inset ring, place 1 only */
+
+  /* SPONSOR / presented-by: quiet on purpose. Same value as ink-2 because it plays the
+     same role (secondary metadata); set apart by the mono "PRESENTED BY" label, not hue. */
+  --sponsor: var(--ink-2);
+
+  /* AI-ASSISTED: lilac outline tag + sparkle. Never a fill, never a button. */
+  --ai: #B9A2FF;
+  --ai-soft: rgba(185, 162, 255, 0.12);
+
+  /* FEEDBACK: forms only, always with an icon and words */
+  --ok: #7DDA92;         /* valid check. No longer the action colour */
+  --ok-soft: rgba(125, 218, 146, 0.10);
+  --amber: #FFA24C;      /* warning, always with a triangle icon */
   --warn: var(--amber);
-  --warn-soft: rgba(255, 178, 36, 0.12);
+  --warn-soft: rgba(255, 162, 76, 0.12);
+  --error: #FF6B5E;      /* error text + icon, destructive confirm. Never a dot */
+  --error-soft: rgba(255, 107, 94, 0.12);
 
-  /* on art */
-  --cream: #F6F6F1;
-  --art-chip: rgba(5, 5, 7, 0.72);
-  --glass: rgba(18, 18, 24, 0.55);
+  /* ON ART */
+  --cream: #F4F1EA;      /* text on cover art */
+  --art-chip: rgba(9, 9, 11, 0.72);
+  --glass: rgba(18, 18, 21, 0.58);
   --dim: rgba(0, 0, 0, 0.62);
-  --scrim-b: linear-gradient(to top, rgba(5, 5, 7, 0.94) 0%, rgba(5, 5, 7, 0.8) 45%, rgba(5, 5, 7, 0) 100%);
-  --scrim-t: linear-gradient(to bottom, rgba(5, 5, 7, 0.66) 0%, rgba(5, 5, 7, 0) 100%);
+  --scrim-b: linear-gradient(to top, rgba(9, 9, 11, 0.94) 0%, rgba(9, 9, 11, 0.78) 45%, rgba(9, 9, 11, 0) 100%);
+  --scrim-t: linear-gradient(to bottom, rgba(9, 9, 11, 0.66) 0%, rgba(9, 9, 11, 0) 100%);
   --scrim: var(--scrim-b);
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
-  /* art defaults (overridden per type, then per owner). Cover hues: magenta
-     #FF2E7E, violet #7A1BFF, cobalt #2E6BFF, aqua #2EE6D6, orange #FF7A1F,
-     sun #FFE45C. No green or lime in art: Volt has no rival. */
-  --art-a: #7A1BFF;
-  --art-b: #2E6BFF;
-  --art-glow: #FF2E7E;
-  --type: #9D6BFF;
+  /* COVER ART = which kind of Drop. Deep jewel duotone per type: near-black base (a),
+     mid jewel (b), and a light leak of the SAME hue (glow). Cream passes 4.5:1 on all
+     three stops. No neon, no red, no orange. Default = line (midnight steel). */
+  --art-a: #0A1530;
+  --art-b: #27457E;
+  --art-glow: #46679F;
+  --type: #8FB0E8;       /* type swatch: only beside the type's name (filter dot) */
 
-  /* data (all >= 4.5:1 on surface; Volt never in charts) */
-  --chart-1: #9D7BFF;
-  --chart-2: #FFE45C;
-  --chart-3: #4D8BFF;
-  --chart-4: #2EE6D6;
-  --chart-5: #FF5FB4;
-  --chart-6: #FF7A1F;
-  --chart-7: #FF2E7E;
-  --chart-8: #ABABB8;
-  --seq-1: #24242F;
-  --seq-2: #3A3A48;
-  --seq-3: #565666;
-  --seq-4: #80808E;
-  --seq-5: #ABABB8;
-  --seq-6: #F6F6F1;
+  /* CHARTS: category series inside a chart frame with a legend (insights categories,
+     stage joined wall). Pastel and low-chroma; no gold, rose or aqua, so a chart never
+     borrows a status meaning. chart-8 = "brand / other" stone. */
+  --chart-1: #8FB0E8;    /* music: steel */
+  --chart-2: #D59CE0;    /* festival: orchid */
+  --chart-3: #8CCDE8;    /* film: sky */
+  --chart-4: #9CCB7A;    /* sport: leaf */
+  --chart-5: #F0A07A;    /* design: apricot */
+  --chart-6: #E3DC8A;    /* merch: straw */
+  --chart-7: #A3A6E8;    /* game: periwinkle */
+  --chart-8: #97938A;    /* brand / other: stone */
+  --seq-1: #25252C;
+  --seq-2: #3A3943;
+  --seq-3: #57555E;
+  --seq-4: #97938A;
+  --seq-5: #B4B0A7;
+  --seq-6: #F4F1EA;
 
-  /* depth: hairlines on chrome, black shadows only over art, glow is Volt only */
-  --sh-1: 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --sh-2: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 18px 48px rgba(0, 0, 0, 0.6);
+  /* DEPTH: no coloured glow anywhere. Lift = hairline + black shadow */
+  --sh-1: 0 0 0 1px rgba(244, 241, 234, 0.07);
+  --sh-2: 0 0 0 1px rgba(244, 241, 234, 0.09), 0 18px 48px rgba(0, 0, 0, 0.6);
   --sh-art: 0 30px 60px rgba(0, 0, 0, 0.55);
   --sh-sheet: 0 -24px 64px rgba(0, 0, 0, 0.6);
-  /* no coloured glow: the action fill carries itself; focus is a ring */
-  --sh-action: 0 0 0 1px var(--action-30);
-  --ring-focus: 0 0 0 1.5px var(--focus), 0 0 0 4px color-mix(in srgb, var(--focus) 14%, transparent);
-  --sh-volt: var(--sh-action);
-  --ring-volt: var(--ring-focus);
+  --sh-volt: 0 0 0 1px rgba(244, 241, 234, 0.16), 0 8px 24px rgba(0, 0, 0, 0.55); /* was a neon glow */
+  --ring-volt: 0 0 0 1.5px var(--focus), 0 0 0 4px rgba(244, 241, 234, 0.10);   /* selected / focused field */
 
   /* fonts: the code still says var(--font-anton) / font-serif; these aliases keep it valid */
   --font-anton: var(--font-big-shoulders);
   --font-fraunces: var(--font-big-shoulders);
   --font-instrument: var(--font-inter);
 
+  /* purpose helpers the app's classes use (derived; the palette above sets the meanings) */
+  --action-12: var(--volt-12);
+  --action-30: var(--volt-30);
+  --live-line: var(--live-40);
+  --final-soft: var(--heat-14);
+  --final-line: var(--heat-40);
+  --valid: var(--ok);
+  --valid-soft: var(--ok-soft);
+  --sh-action: var(--sh-volt);
+  --ring-focus: var(--ring-volt);
+
   /* layout */
   --nav-h: 64px;
   --app-w: 430px;
 }
 
-/* per-Drop-type accent: art gradient (a → b), light shape (glow), solid for dots and bars */
-[data-type="line"]         { --art-a: #7A1BFF; --art-b: #2E6BFF; --art-glow: #FF2E7E; --type: #9D6BFF; }
-[data-type="song_title"]   { --art-a: #FF2E7E; --art-b: #7A1BFF; --art-glow: #FFE45C; --type: #FF2E7E; }
-[data-type="lineup"]       { --art-a: #FF7A1F; --art-b: #FFE45C; --art-glow: #FF2E7E; --type: #FF7A1F; }
-[data-type="choice"]       { --art-a: #FF7A1F; --art-b: #FF2E7E; --art-glow: #FFE45C; --type: #FF5FB4; }
-[data-type="design"]       { --art-a: #2EE6D6; --art-b: #FF2E7E; --art-glow: #7A1BFF; --type: #2EE6D6; }
-[data-type="merch"]        { --art-a: #FFE45C; --art-b: #FF7A1F; --art-glow: #FF2E7E; --type: #FFE45C; }
-[data-type="video_moment"] { --art-a: #2E6BFF; --art-b: #2EE6D6; --art-glow: #FF2E7E; --type: #4D8BFF; }
+/* per-Drop-type art: a → b gradient, glow = light leak of the same hue, --type = swatch.
+   These rules MUST stay (same specificity as before, later wins over :root). */
+[data-type="line"]         { --art-a: #0A1530; --art-b: #27457E; --art-glow: #46679F; --type: #8FB0E8; } /* midnight steel */
+[data-type="song_title"]   { --art-a: #1A0B3D; --art-b: #4A2A96; --art-glow: #6A4BB8; --type: #BBA4F2; } /* amethyst */
+[data-type="lineup"]       { --art-a: #04201F; --art-b: #1F5C58; --art-glow: #2B736C; --type: #8ED1C6; } /* deep teal */
+[data-type="choice"]       { --art-a: #2A0A2E; --art-b: #7A2466; --art-glow: #9A3F86; --type: #E79BD3; } /* mulberry */
+[data-type="design"]       { --art-a: #0B1E12; --art-b: #285C3A; --art-glow: #387249; --type: #9FD4AE; } /* emerald */
+[data-type="merch"]        { --art-a: #241A05; --art-b: #6B4E10; --art-glow: #846519; --type: #D6B98A; } /* ochre */
+[data-type="video_moment"] { --art-a: #071A24; --art-b: #1D5470; --art-glow: #2A6F8E; --type: #8CCDE8; } /* night cyan */
 
-/* owner palettes override the type gradient (never the chrome) */
-[data-owner="beach-please"] { --art-a: #2A0B5E; --art-b: #FF2E7E; --art-glow: #FFB224; }
-[data-owner="nibiru"]       { --art-a: #140B2E; --art-b: #5A1E8C; --art-glow: #FF5FB4; }
+/* owner palettes override the type gradient (never the chrome): deep too */
+[data-owner="beach-please"] { --art-a: #1A0F2E; --art-b: #6B2E5A; --art-glow: #9E4F63; } /* dusk plum-rose */
+[data-owner="nibiru"]       { --art-a: #0E0A1F; --art-b: #3A2266; --art-glow: #5A3E99; } /* deep violet */
 
 /* ── 2. Tailwind v4 mapping ────────────────────────────────── */
 @theme inline {
@@ -206,6 +232,20 @@
   --color-seq-4: var(--seq-4);
   --color-seq-5: var(--seq-5);
   --color-seq-6: var(--seq-6);
+  --color-live-ink: var(--live-ink);
+  --color-live-14: var(--live-14);
+  --color-live-40: var(--live-40);
+  --color-rank-n: var(--rank-n);
+  --color-rank-ink: var(--rank-ink);
+  --color-rank-1-soft: var(--rank-1-soft);
+  --color-rank-2-soft: var(--rank-2-soft);
+  --color-rank-3-soft: var(--rank-3-soft);
+  --color-rank-1-line: var(--rank-1-line);
+  --color-sponsor: var(--sponsor);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
 
   /* font-serif keeps its name and now means Display (Big Shoulders 900 caps, §4) */
   --font-serif: var(--font-big-shoulders), Impact, "Arial Narrow", sans-serif;
@@ -331,9 +371,9 @@
     100% { clip-path: inset(0 0 0 0); }
   }
   @keyframes vote {
-    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(201, 255, 47, 0.5); }
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(244, 241, 234, 0.45); }
     35% { transform: scale(0.9); }
-    70% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(201, 255, 47, 0); }
+    70% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(244, 241, 234, 0); }
     100% { transform: scale(1); }
   }
   @keyframes tick {
@@ -476,7 +516,7 @@ body {
   border: 1px solid transparent;
   background:
     linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(90deg, var(--art-glow), var(--art-a), var(--art-b)) border-box;
+    linear-gradient(90deg, var(--ai), color-mix(in srgb, var(--ai) 15%, transparent)) border-box;
 }
 @utility nums {
   font-variant-numeric: tabular-nums lining-nums;

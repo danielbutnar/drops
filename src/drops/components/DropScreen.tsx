@@ -51,7 +51,7 @@ function VoteControl({ pressed, disabled, onClick, final = false }: { pressed: b
   return (
     <button type="button" data-testid={final ? "final-vote" : "vote-button"} aria-pressed={pressed} aria-label={pressed ? "Voted" : "Vote"} disabled={disabled} onClick={onClick}
       className={clsx("flex h-11 w-11 shrink-0 items-center justify-center rounded-pill transition-transform duration-[120ms] ease-drop active:scale-[0.92]",
-        pressed ? "animate-vote bg-volt text-volt-ink" : disabled ? "text-ink-3 shadow-[inset_0_0_0_2px_var(--line-2)]" : "text-volt shadow-[inset_0_0_0_2px_var(--volt)]")}>
+        pressed ? "animate-vote bg-volt text-volt-ink" : disabled ? "text-ink-3 shadow-[inset_0_0_0_2px_var(--line-2)]" : "text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)]")}>
       {pressed ? <Check size={22} strokeWidth={2.75} aria-hidden /> : <ArrowUp size={22} strokeWidth={2.25} aria-hidden />}
     </button>
   );

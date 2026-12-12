@@ -51,10 +51,10 @@ export function LikeDisc({ kind, targetId, count, state }: { kind: LikeTarget; t
   return (
     <div className="flex flex-col items-center">
       <button type="button" data-testid="like-button" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"} disabled={like.pending} onClick={onClick} className={disc}>
-        <span key={liked ? `on-${burst}` : "off"} className={clsx("flex", liked && "text-heat", liked && burst > 0 && "animate-vote")}>
+        <span key={liked ? `on-${burst}` : "off"} className={clsx("flex", liked && "text-ink", liked && burst > 0 && "animate-vote")}>
           <Heart size={22} strokeWidth={1.75} fill={liked ? "currentColor" : "none"} aria-hidden />
         </span>
-        <Burst id={liked ? burst : 0} className="border-heat" />
+        <Burst id={liked ? burst : 0} className="border-ink" />
       </button>
       <Count testId="like-count">{formatCount(shown, { compact: true })}</Count>
     </div>

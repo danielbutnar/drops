@@ -28,10 +28,12 @@ export type DeskDrop = Pick<
   "id" | "type" | "title" | "config" | "rules" | "status" | "phase" | "closes_at" | "closed_at" | "is_live_real" | "winner_entry_id" | "result"
 > & { owner: ProfileLite };
 
+/** A grid or shelf shows many cards, so their buttons are secondary (neutral): the one
+    action-coloured element stays the screen's own primary action. Made real is the win colour. */
 const CTA_TONE: Record<DropStatusInfo["ctaTone"], string> = {
-  volt: "bg-action text-action-ink",
-  outline: "bg-transparent text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]",
-  cream: "bg-cream text-paper",
+  volt: "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--line-2)]",
+  outline: "bg-transparent text-ink shadow-[inset_0_0_0_1px_var(--line-2)]",
+  cream: "bg-transparent text-win shadow-[inset_0_0_0_1px_var(--win-line)]",
 };
 
 /** Display 30/29; long asks step down a size instead of being cut (the mock: never an ellipsis). */
