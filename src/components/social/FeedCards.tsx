@@ -1,0 +1,421 @@
+"use client";
+
+import clsx from "clsx";
+import { GitFork } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CommentDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
+import { artProps, burstHours, isDemoConcept, statusLabel } from "@/components/social/social-utils";
+import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
+import { buttonClass } from "@/components/ui/Button";
+import { Stamp } from "@/components/ui/Stamp";
+import { useToast } from "@/components/ui/Toast";
+import { EntryPreview } from "@/drops/components/EntryRender";
+import { dropVerb, entryText, getDropType } from "@/drops/registry";
+import { creditSplit, formatPct, type FeedItem } from "@/lib/api/feed";
+import { useIsFollowing, useToggleFollow } from "@/lib/api/social";
+import { useSession } from "@/lib/auth/session";
+import type { DropWithOwner, EntryWithAuthor, ProfileLite } from "@/lib/types";
+import { useNow } from "@/lib/useNow";
+
+export type OpenComments = (target: { kind: "entry" | "drop"; id: string; title: string }) => void;
+
+const NOUNS: Record<string, string> = {
+  line: "line", song_title: "title", lineup: "pick", choice: "pick", design: "design", merch: "design", video_moment: "scene",
+};
+/** What one entry is called for a type: "title", "line", "pick". */
+export function nounOf(type: string): string {
+  return getDropType(type)?.noun ?? NOUNS[type] ?? "pick";
+}
+
+/**
+ * The MADE REAL stamp lands once per moment per device (DESIGN §7): the first time the card is
+ * 60% on screen; afterwards it simply sits there.
+ */
+function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null);
+  const [animate, setAnimate] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e?.isIntersecting) return;
+      io.disconnect();
+      const key = `drops.stamped.${dropId}`;
+      try {
+        if (window.localStorage.getItem(key)) return;
+        window.localStorage.setItem(key, "1");
+      } catch {
+        return;
+      }
+      setAnimate(true);
+      navigator.vibrate?.(30);
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [dropId]);
+  return [ref, animate];
+}
+
+// --- art pieces ------------------------------------------------------------------------------------------
+
+/** Giant Anton words in the art: decoration only, the same words appear as real text on the card. */
+function PosterWords({ words, className }: { words: string; className?: string }) {
+  return (
+    <div aria-hidden className={clsx("pointer-events-none absolute inset-x-0 z-0 select-none overflow-hidden whitespace-nowrap font-poster uppercase leading-[0.82] text-cream opacity-[0.16]", className)}>
+      <div className="-ml-6 -rotate-6 text-[112px]">{words} &middot; {words}</div>
+      <div className="-ml-24 -rotate-6 text-[112px]">{words} &middot; {words}</div>
+    </div>
+  );
+}
+
+/** 12-point burst sticker: time left under a day. */
+function BurstSticker({ hours }: { hours: number }) {
+  return (
+    <span aria-label={`${hours} hours left`} className="absolute -right-5 -top-5 z-20 flex h-[68px] w-[68px] rotate-[8deg] items-center justify-center">
+      {[0, 30, 60].map((deg) => <span key={deg} aria-hidden className="absolute h-[52px] w-[52px] bg-surface shadow-1" style={{ transform: `rotate(${deg}deg)` }} />)}
+      <span className="relative flex flex-col items-center text-ink">
+        <span className="font-poster text-[17px] leading-none">{hours}H</span>
+        <span className="text-[9px] font-semibold uppercase leading-3 tracking-[0.08em]">left</span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The record sleeve (DESIGN §8): the Drop's art with stops swapped, tilted, the owner in Anton,
+ * and the dashed fan slot holding the leading entry. Made real: solid line + the stamp.
+ */
+export function Sleeve({ drop, lead, label, real = false, animateStamp = false, now, size = 232 }: {
+  drop: DropWithOwner; lead: EntryWithAuthor | null; label: string; real?: boolean; animateStamp?: boolean; now: number | null; size?: number;
+}) {
+  const hours = drop.status === "live" ? burstHours(drop.closes_at, now) : null;
+  const text = lead ? entryText(drop.type, lead.payload) : null;
+  const swapped: CSSProperties = {
+    width: size, height: size,
+    background: "radial-gradient(60% 45% at 30% 24%, var(--art-glow) 0%, transparent 70%), linear-gradient(160deg, var(--art-b) 0%, var(--art-a) 100%)",
+  };
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <div {...artProps(drop)} className="art -rotate-2 rounded-field shadow-art" style={swapped}>
+        <span className={clsx("absolute left-3 top-3 line-clamp-2 font-poster text-[28px] uppercase leading-[0.95]", real || hours !== null ? "right-16" : "right-3")}>{drop.owner.display_name}</span>
+        <div className="scrim-b absolute inset-x-0 bottom-0 rounded-b-field px-3 pb-3 pt-10">
+          <p className="text-micro uppercase">Fan {nounOf(drop.type)} &middot; {real || drop.winner_entry_id ? "winner" : "leading"}</p>
+          <div className={clsx("mt-1.5 px-3 py-2", real ? "rounded-well shadow-[inset_0_0_0_1.5px_var(--cream)]" : "slot-on-art")}>
+            {text ? (
+              <p className="line-clamp-2 font-serif text-[24px] font-semibold leading-[26px]">{text}</p>
+            ) : (
+              <p className="font-serif text-[22px] font-semibold leading-[26px] opacity-[0.72]">Your {nounOf(drop.type)} here</p>
+            )}
+          </div>
+        </div>
+      </div>
+      {hours !== null ? <BurstSticker hours={hours} /> : null}
+      {real ? (
+        <span className="absolute -right-8 -top-8 z-20 flex h-[104px] w-[104px] items-center justify-center rounded-pill bg-surface shadow-1">
+          <Stamp size={96} animate={animateStamp} />
+          {animateStamp ? <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-2 border-seal" /> : null}
+        </span>
+      ) : null}
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+// --- card chrome -----------------------------------------------------------------------------------------
+
+function FollowGhost({ owner }: { owner: ProfileLite }) {
+  const { userId } = useSession();
+  const following = useIsFollowing(owner.id);
+  const toggle = useToggleFollow();
+  const { toastError } = useToast();
+  const [override, setOverride] = useState<boolean | null>(null);
+  if (userId === owner.id) return null;
+  const isFollowing = override ?? following.data ?? false;
+  return (
+    <button type="button" data-testid="feed-follow" aria-pressed={isFollowing} disabled={toggle.isPending}
+      onClick={() => {
+        setOverride(!isFollowing);
+        toggle.mutate(owner.id, { onSuccess: (r) => setOverride(r.following), onError: (e) => { setOverride(isFollowing); toastError(e); } });
+      }}
+      className="pointer-events-auto ml-1 h-8 shrink-0 rounded-pill px-3 text-chip text-cream shadow-[inset_0_0_0_1.5px_var(--cream)] transition-transform duration-[120ms] active:scale-[0.97]">
+      {isFollowing ? "Following" : "Follow"}
+    </button>
+  );
+}
+
+function PersonRow({ person, caption, follow = false, demo = false }: { person: ProfileLite; caption?: ReactNode; follow?: boolean; demo?: boolean }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <Link href={`/u/${person.handle}`} className="pointer-events-auto flex min-w-0 items-center gap-2">
+        <Avatar name={person.display_name} avatar={person.avatar} size={36} className="shadow-[0_0_0_2px_var(--cream)]" />
+        <span className="min-w-0">
+          <span className="flex items-center gap-1 text-label">
+            <span className="truncate">{person.display_name}</span>
+            {person.verified ? <VerifiedTick className="text-cream" /> : null}
+          </span>
+          {caption ? <span className="block truncate text-caption opacity-90">{caption}</span> : null}
+        </span>
+      </Link>
+      {demo ? <span className="shrink-0 rounded-pill bg-art-chip px-2 py-1 text-micro uppercase">demo concept</span> : null}
+      {follow ? <FollowGhost owner={person} /> : null}
+    </div>
+  );
+}
+
+/** The card frame: full-bleed art, a stretched link under everything, the rail on the right. */
+function CardFrame({ item, href, label, rail, poster, children, variant }: {
+  item: FeedItem; href: string; label: string; rail: ReactNode; poster: string; children: ReactNode; variant?: string;
+}) {
+  const kind = item.kind === "chain" ? "entry" : item.kind;
+  return (
+    <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
+      data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
+      {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 snap-start snap-always">
+      <Link href={href} aria-label={label} tabIndex={-1} className="absolute inset-0 z-0" />
+      <PosterWords words={poster} className="top-[30%]" />
+      <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col">{children}</div>
+      <div className="absolute bottom-5 right-3 z-20">{rail}</div>
+    </article>
+  );
+}
+
+function Bottom({ children }: { children: ReactNode }) {
+  return <div className="scrim-b flex flex-col gap-2 pb-5 pl-gutter pr-[84px] pt-20">{children}</div>;
+}
+
+function Numeral({ value, label }: { value: number; label: string }) {
+  return (
+    <span className="flex flex-col leading-none">
+      <span className="nums font-serif text-numeral">{formatCount(value, { compact: true })}</span>
+      <span className="mt-1 text-micro uppercase opacity-90">{label}</span>
+    </span>
+  );
+}
+
+function SourceLine({ drop, now }: { drop: DropWithOwner; now: number | null }) {
+  const live = drop.status === "live" || drop.status === "finalists";
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
+      {live ? <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-seal shadow-[0_0_0_2px_var(--cream)]" /> : null}
+      <span className="font-semibold">{statusLabel(drop, now)}</span>
+      <span aria-hidden>&middot;</span>
+      <span>{drop.is_live_real ? "Live · real people" : "Demo data"}</span>
+    </p>
+  );
+}
+
+// --- the four card kinds -----------------------------------------------------------------------------------
+
+function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "drop" }>; onComments: OpenComments }) {
+  const now = useNow(30_000);
+  const { drop, lead } = item;
+  const [leadVotes, setLeadVotes] = useState<number | null>(null);
+  const verb = drop.status === "live" ? dropVerb(drop.type) : drop.status === "finalists" && drop.phase === "final" ? "Vote in the final" : "See the Drop";
+  return (
+    <CardFrame item={item} href={`/d/${drop.id}`} label={drop.title} poster={drop.owner.display_name}
+      rail={(
+        <Rail>
+          <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} />
+          <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title })} />
+          <RemixDisc drop={drop} entry={lead} />
+          <VoteDisc drop={drop} entry={lead} onVoted={setLeadVotes} />
+          <ShareDisc path={`/d/${drop.id}`} title={drop.title} text={`${drop.title} · on Drops`} dropId={drop.id} entryId={lead?.id ?? null} />
+        </Rail>
+      )}>
+      <div className="h-14 shrink-0" />
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 pr-[58px] pl-4">
+        <Link href={`/d/${drop.id}`} className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
+          <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
+        </Link>
+        {lead ? (
+          <Link href={`/e/${lead.id}`} className="pointer-events-auto flex max-w-[260px] items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
+            <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
+            <span className="truncate">@{lead.author.handle}</span>
+            <span aria-hidden>&middot;</span>
+            <span data-testid="vote-count" className="nums shrink-0">{formatCount(leadVotes ?? lead.votes_count, { compact: true })} votes</span>
+            {lead.remixes_count > 0 ? <span className="shrink-0">&middot; {formatCount(lead.remixes_count)} {lead.remixes_count === 1 ? "remix" : "remixes"}</span> : null}
+          </Link>
+        ) : (
+          <span className="rounded-pill bg-art-chip px-3 py-1.5 text-chip">No entries yet. Be the first.</span>
+        )}
+      </div>
+      <Bottom>
+        <PersonRow person={drop.owner} follow demo={isDemoConcept(drop.owner)} />
+        <h2 className="line-clamp-3 font-serif text-display">
+          <Link href={`/d/${drop.id}`} className="pointer-events-auto">{drop.title}</Link>
+        </h2>
+        <p className="line-clamp-2 text-body">{drop.brief}</p>
+        <SourceLine drop={drop} now={now} />
+        <div className="mt-1 flex items-center gap-4">
+          <Link href={`/d/${drop.id}`} data-testid="feed-card-open" className={buttonClass({ variant: "primary", onArt: true, className: "pointer-events-auto h-[52px] px-7" })}>{verb}</Link>
+          <Numeral value={drop.participants_count} label={drop.participants_count === 1 ? "fan in" : "fans in"} />
+        </div>
+      </Bottom>
+    </CardFrame>
+  );
+}
+
+function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "moment" }>; onComments: OpenComments }) {
+  const now = useNow(60_000);
+  const { drop, lead, credits, tookPart } = item;
+  const [ref, animate] = useStampMoment<HTMLDivElement>(drop.id);
+  const winner = credits.find((c) => c.role === "winner")?.handle ?? lead?.author.handle;
+  const root = credits.length > 1 ? credits[0]?.handle : null;
+  const heading = drop.made_real?.text || drop.title;
+  const others = Math.max(drop.participants_count - (tookPart ? 1 : 0), 0);
+  return (
+    <CardFrame item={item} href={lead ? `/e/${lead.id}` : `/d/${drop.id}`} label={heading} poster="Made real"
+      rail={(
+        <Rail>
+          <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} />
+          <CommentDisc count={drop.comments_count} onOpen={() => onComments({ kind: "drop", id: drop.id, title: drop.title })} />
+          <ShareDisc path={lead ? `/e/${lead.id}` : `/d/${drop.id}`} title={heading} text={`${heading} · made real on Drops`} dropId={drop.id} entryId={lead?.id ?? null} kind="winner_clip" />
+        </Rail>
+      )}>
+      <div className="h-14 shrink-0" />
+      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-center justify-center pr-[58px] pl-4">
+        <Link href={`/d/${drop.id}`} className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
+          <Sleeve drop={drop} lead={lead} now={now} label="Fan winner, made real" real animateStamp={animate} size={232} />
+        </Link>
+      </div>
+      <Bottom>
+        <PersonRow person={drop.owner} demo={isDemoConcept(drop.owner)} />
+        <h2 className="line-clamp-3 font-serif text-display">{heading}</h2>
+        <p className="truncate text-caption">
+          {winner ? <>Winner @{winner}</> : "Made real"}
+          {root && root !== winner ? <> &middot; originally @{root}</> : null}
+          {credits.length > 2 ? <> &middot; {credits.length} in the chain</> : null}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-pill bg-surface py-1 pl-3 pr-3 text-ink shadow-1">
+            <span className={clsx("font-hand text-[26px] leading-7 text-seal", animate && "animate-write")}>we did that</span>
+            <span className="nums text-chip">{tookPart ? `you + ${formatCount(others)} fans` : `${formatCount(drop.participants_count)} fans`}</span>
+          </span>
+        </div>
+        <p className="text-caption">Made real &middot; {drop.is_live_real ? "Live · real people" : "Demo data"}</p>
+        <div className="mt-1">
+          <Link href={lead ? `/e/${lead.id}` : `/d/${drop.id}`} data-testid="feed-card-open" className={buttonClass({ variant: "primary", onArt: true, className: "pointer-events-auto h-[52px] px-7" })}>See the credits</Link>
+        </div>
+      </Bottom>
+    </CardFrame>
+  );
+}
+
+function remixOpen(drop: DropWithOwner): boolean {
+  return drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && drop.entries_lock_at === null;
+}
+
+function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "entry" }>; onComments: OpenComments }) {
+  const { drop, entry, parentAuthor } = item;
+  const text = entryText(drop.type, entry.payload);
+  return (
+    <CardFrame item={item} href={`/e/${entry.id}`} label={text} poster={entry.author.display_name}
+      rail={(
+        <Rail>
+          <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} />
+          <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text })} />
+          <RemixDisc drop={drop} entry={entry} />
+          <VoteDisc drop={drop} entry={entry} />
+          <ShareDisc path={`/e/${entry.id}`} title={text} text={`${text} · in "${drop.title}" on Drops`} dropId={drop.id} entryId={entry.id} />
+        </Rail>
+      )}>
+      <div className="h-14 shrink-0" />
+      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
+        <Link href={`/e/${entry.id}`} aria-label={text}
+          className="pointer-events-auto block aspect-[4/5] h-full max-h-[330px] rotate-1 overflow-hidden rounded-card shadow-art ring-[3px] ring-cream">
+          <EntryPreview drop={drop} entry={entry} author={entry.author} />
+        </Link>
+      </div>
+      <Bottom>
+        <PersonRow person={entry.author} follow caption={parentAuthor ? <>remix of @{parentAuthor.handle}</> : entry.generation === 0 ? "original" : undefined} />
+        <p className="line-clamp-2 font-serif text-quote font-semibold">{text}</p>
+        {entry.caption ? <p className="line-clamp-2 text-body">{entry.caption}</p> : null}
+        <p className="truncate text-caption">
+          in <Link href={`/d/${drop.id}`} className="pointer-events-auto font-semibold underline">{drop.title}</Link>
+          {" · "}{drop.is_live_real ? "Live · real people" : "Demo data"}
+        </p>
+        <div className="mt-1 flex items-center gap-4">
+          {remixOpen(drop) ? (
+            <Link href={`/d/${drop.id}?remix=${entry.id}`} className={buttonClass({ variant: "secondary", onArt: true, className: "pointer-events-auto h-[52px] px-6" })}>
+              <GitFork size={18} aria-hidden /> Remix
+            </Link>
+          ) : (
+            <Link href={`/e/${entry.id}`} className={buttonClass({ variant: "secondary", onArt: true, className: "pointer-events-auto h-[52px] px-6" })}>See it</Link>
+          )}
+          <Numeral value={entry.votes_count} label={entry.votes_count === 1 ? "vote" : "votes"} />
+        </div>
+      </Bottom>
+    </CardFrame>
+  );
+}
+
+function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "chain" }>; onComments: OpenComments }) {
+  const { drop, entry, ancestors } = item;
+  const nodes = [...ancestors.map((a) => ({ id: a.id, generation: a.generation, payload: a.payload, author: a.author })),
+    { id: entry.id, generation: entry.generation, payload: entry.payload, author: entry.author }];
+  const shares = creditSplit(nodes.length);
+  const shown = nodes.length > 4 ? [nodes[0], { ...nodes[nodes.length - 3], skipped: nodes.length - 3 }, nodes[nodes.length - 2], nodes[nodes.length - 1]] : nodes;
+  const text = entryText(drop.type, entry.payload);
+  const authors = new Set(nodes.map((n) => n.author.id)).size;
+  return (
+    <CardFrame item={item} variant="chain" href={`/e/${entry.id}`} label={`Remix chain: ${text}`} poster="Remix"
+      rail={(
+        <Rail>
+          <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} />
+          <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text })} />
+          <RemixDisc drop={drop} entry={entry} />
+          <VoteDisc drop={drop} entry={entry} />
+          <ShareDisc path={`/e/${entry.id}`} title={text} text={`${text} · a remix chain in "${drop.title}" on Drops`} dropId={drop.id} entryId={entry.id} />
+        </Rail>
+      )}>
+      <div className="h-14 shrink-0" />
+      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4">
+        <Link href={`/e/${entry.id}`} className="pointer-events-auto w-full max-w-[290px] rounded-card bg-art-chip p-4 shadow-art">
+          <p className="text-micro uppercase">Remix chain &middot; {nodes.length} generations</p>
+          <ol className="relative mt-3 flex flex-col gap-3">
+            <span aria-hidden className="absolute bottom-4 left-[15px] top-4 w-[1.5px] bg-cream opacity-60" />
+            {shown.map((node, i) => {
+              const index = nodes.findIndex((n) => n.id === node.id);
+              const isLeaf = index === nodes.length - 1;
+              const skipped = "skipped" in node ? (node as { skipped: number }).skipped : 0;
+              return (
+                <li key={`${node.id}-${i}`} className="relative flex items-center gap-3">
+                  <Avatar name={node.author.display_name} avatar={node.author.avatar} size={32} className="shadow-[0_0_0_2px_var(--cream)]" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-caption opacity-90">
+                      <span className="text-micro uppercase">{index === 0 ? "Original" : isLeaf ? "Latest remix" : skipped > 1 ? `+ ${skipped - 1} more · remix ${index}` : `Remix ${index}`}</span> &middot; @{node.author.handle}
+                    </span>
+                    <span className={clsx("block truncate font-serif", isLeaf ? "text-[18px] font-semibold leading-6" : "text-[15px] leading-5")}>{entryText(drop.type, node.payload)}</span>
+                  </span>
+                  <span className="nums shrink-0 font-serif text-[19px] font-semibold">{formatPct(shares[index] ?? 0)}</span>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="mt-3 text-caption opacity-90">Credit split if the latest one wins</p>
+        </Link>
+      </div>
+      <Bottom>
+        <p className="font-poster text-[34px] uppercase leading-[0.95]">{authors} fans, one {nounOf(drop.type)}</p>
+        <p className="truncate text-caption">
+          in <Link href={`/d/${drop.id}`} className="pointer-events-auto font-semibold underline">{drop.title}</Link>
+          {" · "}{drop.is_live_real ? "Live · real people" : "Demo data"}
+        </p>
+        <div className="mt-1 flex items-center gap-4">
+          <Link href={`/e/${entry.id}`} className={buttonClass({ variant: "secondary", onArt: true, className: "pointer-events-auto h-[52px] px-6" })}>See the chain</Link>
+          <Numeral value={entry.votes_count} label={entry.votes_count === 1 ? "vote" : "votes"} />
+        </div>
+      </Bottom>
+    </CardFrame>
+  );
+}
+
+export function FeedCard({ item, onComments }: { item: FeedItem; onComments: OpenComments }) {
+  switch (item.kind) {
+    case "drop": return <DropFeedCard item={item} onComments={onComments} />;
+    case "moment": return <MomentFeedCard item={item} onComments={onComments} />;
+    case "entry": return <EntryFeedCard item={item} onComments={onComments} />;
+    case "chain": return <ChainFeedCard item={item} onComments={onComments} />;
+  }
+}

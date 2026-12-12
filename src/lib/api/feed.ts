@@ -1,0 +1,206 @@
+"use client";
+
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useSession } from "@/lib/auth/session";
+import type { Tables } from "@/lib/database.types";
+import { qk } from "@/lib/query/keys";
+import { getSupabase } from "@/lib/supabase/browser";
+import {
+  PROFILE_LITE, toDrop, toEntry, type DropWithOwner, type EntryWithAuthor, type ProfileLite,
+} from "@/lib/types";
+
+/**
+ * Slice 2 (social) reads: the ranked home feed, Discover shelves, the remix tree. Writes reuse
+ * the hooks in drops.ts / social.ts (likes, votes, follows, comments).
+ */
+
+type RawDrop = Tables<"drops"> & { owner: ProfileLite };
+type RawEntry = Tables<"entries"> & { author: ProfileLite };
+
+/** RPCs added by this slice's migration; typed here until database.types.ts is regenerated. */
+async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const client = getSupabase() as unknown as {
+    rpc: (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+  };
+  const { data, error } = await client.rpc(fn, args);
+  if (error) throw error;
+  return data as T;
+}
+
+export function dropOf(row: RawDrop): DropWithOwner {
+  return { ...toDrop(row), owner: row.owner };
+}
+export function entryOf(row: RawEntry): EntryWithAuthor {
+  return { ...toEntry(row), author: row.author };
+}
+
+// --- feed ----------------------------------------------------------------------------------------------
+
+export type FeedTab = "for-you" | "following" | "live";
+export type ChainNode = { id: string; generation: number; payload: Record<string, unknown>; author: ProfileLite };
+export type CreditLine = { handle: string; role: "winner" | "chain"; share_pct: number; generation: number };
+
+export type FeedItem =
+  | { kind: "drop"; key: string; drop: DropWithOwner; lead: EntryWithAuthor | null }
+  | { kind: "moment"; key: string; drop: DropWithOwner; lead: EntryWithAuthor | null; credits: CreditLine[]; tookPart: boolean }
+  | { kind: "entry"; key: string; drop: DropWithOwner; entry: EntryWithAuthor; parentAuthor: ProfileLite | null }
+  | { kind: "chain"; key: string; drop: DropWithOwner; entry: EntryWithAuthor; ancestors: ChainNode[] };
+
+type RawPage = {
+  page: number;
+  drops: { drop: RawDrop; lead: RawEntry | null }[];
+  moments: { drop: RawDrop; lead: RawEntry | null; credits: CreditLine[]; took_part: boolean }[];
+  entries: { entry: RawEntry; drop: RawDrop; parent_author: ProfileLite | null }[];
+  chains: { entry: RawEntry; drop: RawDrop; ancestors: ChainNode[] }[];
+};
+
+const PAGE_SIZE = 4;
+/** Mix per page: a Drop first, a made-real moment second (seen in the first three cards). */
+const PATTERN: FeedItem["kind"][] = ["drop", "moment", "entry", "drop", "chain", "entry", "drop", "entry", "drop"];
+
+function interleave(page: RawPage): FeedItem[] {
+  const queues: Record<FeedItem["kind"], FeedItem[]> = {
+    drop: page.drops.map((r) => ({ kind: "drop", key: `drop:${r.drop.id}`, drop: dropOf(r.drop), lead: r.lead ? entryOf(r.lead) : null })),
+    moment: page.moments.map((r) => ({
+      kind: "moment", key: `moment:${r.drop.id}`, drop: dropOf(r.drop), lead: r.lead ? entryOf(r.lead) : null,
+      credits: (r.credits ?? []).map((c) => ({ ...c, share_pct: Number(c.share_pct) })), tookPart: r.took_part,
+    })),
+    entry: page.entries.map((r) => ({ kind: "entry", key: `entry:${r.entry.id}`, drop: dropOf(r.drop), entry: entryOf(r.entry), parentAuthor: r.parent_author })),
+    chain: page.chains.map((r) => ({ kind: "chain", key: `chain:${r.entry.id}`, drop: dropOf(r.drop), entry: entryOf(r.entry), ancestors: r.ancestors ?? [] })),
+  };
+  const out: FeedItem[] = [];
+  for (const kind of PATTERN) {
+    const next = queues[kind].shift();
+    if (next) out.push(next);
+  }
+  for (const kind of ["drop", "entry", "moment", "chain"] as const) out.push(...queues[kind]);
+  return out;
+}
+
+function hasMore(page: RawPage): boolean {
+  return page.drops.length === PAGE_SIZE || page.entries.length === PAGE_SIZE - 1 || page.moments.length === 1 || page.chains.length === 1;
+}
+
+/** The home feed for a tab, page by page (infinite scroll). Items are unique across pages. */
+export function useFeed(tab: FeedTab) {
+  const { userId, status } = useSession();
+  const query = useInfiniteQuery({
+    queryKey: qk.feed(tab, userId),
+    enabled: status !== "loading",
+    initialPageParam: 0,
+    staleTime: 30_000,
+    queryFn: ({ pageParam }) => rpc<RawPage>("get_feed", { p_tab: tab, p_page: pageParam, p_size: PAGE_SIZE }),
+    getNextPageParam: (last) => (hasMore(last) ? last.page + 1 : undefined),
+  });
+  const seen = new Set<string>();
+  const items: FeedItem[] = [];
+  for (const page of query.data?.pages ?? []) {
+    for (const item of interleave(page)) {
+      if (seen.has(item.key)) continue;
+      seen.add(item.key);
+      items.push(item);
+    }
+  }
+  return { ...query, items, isPending: query.isPending || status === "loading" };
+}
+
+// --- discover ------------------------------------------------------------------------------------------
+
+export type TopCreator = ProfileLite & { entries: number; votes: number; remixes: number; wins: number };
+
+/** Top creators of the last week, aggregated in the database. */
+export function useTopCreators(days = 7) {
+  return useQuery({
+    queryKey: [...qk.drops("top-creators"), days] as const,
+    staleTime: 60_000,
+    queryFn: () => rpc<TopCreator[]>("top_creators", { p_days: days, p_limit: 5 }),
+  });
+}
+
+// `!inner` + the is_test filters keep test accounts out of every public shelf.
+const DROP_SELECT = `*, owner:profiles!drops_owner_id_fkey!inner(${PROFILE_LITE})`;
+const ENTRY_WITH_DROP = `*, author:profiles!entries_author_id_fkey!inner(${PROFILE_LITE}), drop:drops!entries_drop_id_fkey!inner(*, owner:profiles!drops_owner_id_fkey!inner(${PROFILE_LITE}))`;
+
+/** Drops of one type (or all), people-in first; live and finalists before the rest. */
+export function useTrendingDrops(type: string | null) {
+  return useQuery({
+    queryKey: qk.drops(`trending:${type ?? "all"}`),
+    staleTime: 60_000,
+    queryFn: async (): Promise<DropWithOwner[]> => {
+      let query = getSupabase().from("drops").select(DROP_SELECT).in("status", ["live", "finalists", "made_real"]).eq("owner.is_test", false);
+      if (type) query = query.eq("type", type);
+      const { data, error } = await query.order("participants_count", { ascending: false }).limit(12);
+      if (error) throw error;
+      const rows = (data ?? []).map((row) => dropOf(row as unknown as RawDrop));
+      const rank = (d: DropWithOwner) => (d.status === "made_real" ? 1 : 0);
+      return rows.sort((a, b) => rank(a) - rank(b));
+    },
+  });
+}
+
+/** Type keys that have at least one visible Drop (the filter chips of Discover). */
+export function useDropTypesInUse() {
+  return useQuery({
+    queryKey: qk.drops("types-in-use"),
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await getSupabase().from("drops").select("type").in("status", ["live", "finalists", "made_real"]).limit(500);
+      if (error) throw error;
+      return [...new Set((data ?? []).map((row) => row.type))];
+    },
+  });
+}
+
+export type EntryWithDrop = EntryWithAuthor & { drop: DropWithOwner };
+
+/** The Pinterest-style grid: the most-loved entries across Drops. */
+export function useEntryGrid() {
+  return useQuery({
+    queryKey: qk.drops("entry-grid"),
+    staleTime: 60_000,
+    queryFn: async (): Promise<EntryWithDrop[]> => {
+      const { data, error } = await getSupabase().from("entries").select(ENTRY_WITH_DROP)
+        .eq("status", "published").eq("author.is_test", false).neq("drop.status", "draft").eq("drop.owner.is_test", false)
+        .order("likes_count", { ascending: false }).order("votes_count", { ascending: false }).limit(24);
+      if (error) throw error;
+      return (data ?? [])
+        .map((row) => {
+          const r = row as unknown as RawEntry & { drop: RawDrop | null };
+          return r.drop ? { ...entryOf(r), drop: dropOf(r.drop) } : null;
+        })
+        .filter((e): e is EntryWithDrop => e !== null && e.drop.status !== "draft");
+    },
+  });
+}
+
+// --- remix tree ----------------------------------------------------------------------------------------
+
+/** Every published entry of one remix tree (root first by generation), for the tree view. */
+export function useRemixTree(rootId: string | null | undefined) {
+  return useQuery({
+    queryKey: [...qk.entry(rootId ?? ""), "tree"] as const,
+    enabled: !!rootId,
+    queryFn: async (): Promise<EntryWithAuthor[]> => {
+      const { data, error } = await getSupabase().from("entries").select(`*, author:profiles!entries_author_id_fkey(${PROFILE_LITE})`)
+        .or(`root_id.eq.${rootId},id.eq.${rootId}`).eq("status", "published")
+        .order("generation", { ascending: true }).order("votes_count", { ascending: false }).limit(200);
+      if (error) throw error;
+      return (data ?? []).map((row) => entryOf(row as unknown as RawEntry));
+    },
+  });
+}
+
+/**
+ * SPEC §4: winner 50%, root 25%, the rest shared equally by everyone in between; two
+ * generations 50/50; no ancestors 100%. Returns shares root first, winner last.
+ */
+export function creditSplit(length: number): number[] {
+  if (length <= 1) return [100];
+  if (length === 2) return [50, 50];
+  const middle = 25 / (length - 2);
+  return [25, ...Array.from({ length: length - 2 }, () => middle), 50];
+}
+
+export function formatPct(value: number): string {
+  return `${value.toLocaleString("en", { maximumFractionDigits: 1 })}%`;
+}

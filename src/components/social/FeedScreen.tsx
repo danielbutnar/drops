@@ -1,71 +1,150 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { DropCard } from "@/components/social/DropCard";
-import { UnderlineTabs } from "@/components/ui/Bits";
+import clsx from "clsx";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CommentsSheet } from "@/components/social/Comments";
+import { FeedCard, type OpenComments } from "@/components/social/FeedCards";
 import { LinkButton } from "@/components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
-import { useDrops } from "@/lib/api/drops";
+import { useFeed, type FeedTab } from "@/lib/api/feed";
 import { useSession } from "@/lib/auth/session";
-import { qk } from "@/lib/query/keys";
-import { getSupabase } from "@/lib/supabase/browser";
 
-type Tab = "for-you" | "following" | "live";
+const TABS: { value: FeedTab; label: string }[] = [
+  { value: "for-you", label: "For you" },
+  { value: "following", label: "Following" },
+  { value: "live", label: "Live" },
+];
 
-/** Ids of the accounts the signed-in user follows. */
-function useFolloweeIds() {
-  const { userId } = useSession();
-  return useQuery({
-    queryKey: qk.feed("followees", userId),
-    enabled: userId !== null,
-    queryFn: async (): Promise<string[]> => {
-      const { data, error } = await getSupabase().from("follows").select("followee_id").eq("follower_id", userId as string).limit(500);
-      if (error) throw error;
-      return (data ?? []).map((row) => row.followee_id);
-    },
-  });
+function parseTab(value: string | null): FeedTab {
+  return value === "following" || value === "live" ? value : "for-you";
 }
 
-/** Home. Tabs: For you (live first, then made real), Following, Live. */
-export function FeedScreen() {
-  const [tab, setTab] = useState<Tab>("for-you");
-  const { userId } = useSession();
-  const all = useDrops("all", { limit: 40 });
-  const followees = useFolloweeIds();
-
-  const drops = all.data ?? [];
-  const order = { live: 0, finalists: 0, made_real: 1, closed: 2, draft: 3 } as const;
-  const visible =
-    tab === "live" ? drops.filter((d) => d.status === "live" || d.status === "finalists")
-    : tab === "following" ? drops.filter((d) => (followees.data ?? []).includes(d.owner_id))
-    : [...drops].sort((a, b) => order[a.status] - order[b.status]);
-
+/** For you / Following / Live. Cream over art with the top scrim; ink on paper when empty. */
+function FeedTabs({ tab, onArt, onChange }: { tab: FeedTab; onArt: boolean; onChange: (tab: FeedTab) => void }) {
   return (
-    <div className="flex flex-col gap-4">
-      <UnderlineTabs label="Feed" value={tab} onChange={setTab} options={[
-        { value: "for-you", label: "For you", testId: "feed-tab-for-you" },
-        { value: "following", label: "Following", testId: "feed-tab-following" },
-        { value: "live", label: "Live", testId: "feed-tab-live" },
-      ]} />
-      <div className="flex flex-col gap-3 px-gutter">
-        {all.isLoading ? (
-          <div role="status" aria-label="Loading" className="flex flex-col gap-3">
-            <Skeleton className="h-[380px] rounded-card" />
-            <Skeleton className="h-[380px] rounded-card" />
+    <div className={clsx("pointer-events-none absolute inset-x-0 top-0 z-30 flex h-[110px] justify-center pt-2", onArt && "scrim-t")}>
+      <div role="tablist" aria-label="Feed" className="pointer-events-auto flex h-11 items-center gap-6">
+        {TABS.map((t) => {
+          const active = t.value === tab;
+          return (
+            <button key={t.value} type="button" role="tab" aria-selected={active} data-testid={`feed-tab-${t.value}`} onClick={() => onChange(t.value)}
+              className={clsx("relative flex h-11 items-center gap-1.5 border-b-2 text-label",
+                onArt ? "text-cream [text-shadow:0_1px_3px_rgba(20,16,12,.5)]" : "text-ink",
+                active ? (onArt ? "border-cream" : "border-ink") : clsx("border-transparent font-medium", onArt ? "opacity-80" : "text-ink-2"))}>
+              {t.value === "live" ? <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-seal" /> : null}
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Home: full-screen cards that snap one per screen (Drops, entries, made-real moments, remix
+ * chains), ranked in the database (live first, engagement, recency, people you follow), with
+ * infinite scroll. The tab lives in the URL (?tab=live).
+ */
+export function FeedScreen() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const tab = parseTab(params.get("tab"));
+  const { userId, status, isGuest } = useSession();
+  const feed = useFeed(tab);
+  const { items, hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(52);
+  const [comments, setComments] = useState<{ kind: "entry" | "drop"; id: string; title: string } | null>(null);
+
+  // The feed fills the screen between whatever sits above it (the account strip) and the nav.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = wrapRef.current;
+      if (el) setTop(Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [status, isGuest]);
+
+  // Infinite scroll: fetch the next page when the end is within a screen and a half.
+  useEffect(() => {
+    const root = scrollerRef.current;
+    const target = sentinelRef.current;
+    if (!root || !target || !hasNextPage) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e?.isIntersecting && !isFetchingNextPage) void fetchNextPage();
+    }, { root, rootMargin: "0px 0px 150% 0px" });
+    io.observe(target);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
+
+  const setTab = (next: FeedTab) => {
+    scrollerRef.current?.scrollTo({ top: 0 });
+    router.replace(next === "for-you" ? pathname : `${pathname}?tab=${next}`, { scroll: false });
+  };
+  const openComments = useCallback<OpenComments>((target) => setComments(target), []);
+  const closeComments = useCallback(() => setComments(null), []);
+
+  const onArt = items.length > 0;
+  return (
+    <div ref={wrapRef} data-testid="feed" className="relative -mb-4 overflow-hidden"
+      style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
+      <FeedTabs tab={tab} onArt={onArt} onChange={setTab} />
+      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none]">
+        {feed.isPending ? (
+          <div role="status" aria-label="Loading" className="flex h-full flex-col gap-4 px-gutter pt-16">
+            <Skeleton className="mx-auto h-[232px] w-[232px] rounded-field" />
+            <div className="mt-auto flex flex-col gap-3 pb-6">
+              <Skeleton className="h-9 w-40 rounded-pill" />
+              <Skeleton className="h-16 w-4/5" />
+              <Skeleton className="h-[52px] w-36 rounded-pill" />
+            </div>
           </div>
-        ) : all.isError ? (
-          <ErrorState error={all.error} onRetry={() => void all.refetch()} />
-        ) : visible.length === 0 ? (
-          tab === "following" ? (
-            <EmptyState title={userId ? "Nobody you follow has a Drop yet" : "Follow artists to fill this tab"} body="Find artists, festivals and brands in Discover." action={<LinkButton href="/discover" variant="secondary" size="sm">Open Discover</LinkButton>} />
-          ) : (
-            <EmptyState title="No Drops are live yet" body="Be the one who starts: open a Drop and let people create with you." action={<LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>} />
-          )
+        ) : feed.isError && items.length === 0 ? (
+          <div className="flex h-full items-center px-gutter pt-12">
+            <ErrorState error={feed.error} onRetry={() => void feed.refetch()} className="w-full" />
+          </div>
+        ) : items.length === 0 ? (
+          <div className="flex h-full items-center px-gutter pt-12">
+            {tab === "following" ? (
+              <EmptyState className="w-full" title={userId ? "Nobody you follow has posted yet" : "Follow artists to fill this tab"}
+                body="Find artists, festivals and fans in Discover, then their Drops and entries land here."
+                action={<LinkButton href="/discover" variant="secondary" size="sm">Open Discover</LinkButton>} />
+            ) : tab === "live" ? (
+              <EmptyState className="w-full" title="Nothing is live right now" body="Open a Drop and let people create with you."
+                action={<LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>} />
+            ) : (
+              <EmptyState className="w-full" title="No Drops yet" body="Be the one who starts: open a Drop and let people create with you."
+                action={<LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>} />
+            )}
+          </div>
         ) : (
-          visible.map((drop) => <DropCard key={drop.id} drop={drop} />)
+          <>
+            {items.map((item) => <FeedCard key={item.key} item={item} onComments={openComments} />)}
+            <div ref={sentinelRef} aria-hidden className="h-px" />
+            {isFetchingNextPage ? (
+              <div role="status" aria-label="Loading more" className="flex h-full snap-start flex-col justify-end gap-3 bg-sunken px-gutter pb-6">
+                <Skeleton className="h-9 w-40 rounded-pill bg-paper" />
+                <Skeleton className="h-16 w-4/5 bg-paper" />
+              </div>
+            ) : !hasNextPage ? (
+              <div className="flex h-[60%] snap-start flex-col items-center justify-center gap-2 px-gutter text-center">
+                <p className="font-serif text-heading">You&rsquo;re all caught up</p>
+                <p className="text-body text-ink-2">Find more Drops, entries and people in Discover.</p>
+                <LinkButton href="/discover" variant="secondary" size="sm" className="mt-2">Open Discover</LinkButton>
+              </div>
+            ) : null}
+          </>
         )}
       </div>
+      {comments ? <CommentsSheet kind={comments.kind} targetId={comments.id} title={comments.title} onClose={closeComments} /> : null}
     </div>
   );
 }
