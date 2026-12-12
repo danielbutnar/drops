@@ -307,9 +307,9 @@ export function placements(input: RecoInput, limit = 3): Suggestion[] {
       else if (shape.lines === 1 && area.startsWith("sleeve") && shape.chars <= 10) reasons.push("A short word runs down the sleeve like a stripe");
       else if (shape.lines === 1 && area === "left_chest" && shape.chars <= 10) reasons.push("A short word sits neatly on the chest");
     }
-    if (area === "back_full" && !reasons.length) reasons.push("In a crowd, the back is what people read");
+    if (!reasons.length) reasons.push(AREA_WHY[area] ?? "Another spot from the owner's list");
+    // The width is in the title; the letter height is what tells you if it reads.
     if (fit.letter !== null) reasons.push(`letters ${cm(fit.letter)} cm tall`);
-    else reasons.push(`${cm(fit.w)} cm wide`);
     const share = byArea.get(area)?.share ?? 0;
     if (crowd && share >= 0.2) reasons.push(`${area === "left_chest" ? "chest" : AREA_LABEL[area].toLowerCase()} prints got ${pct(share)} of ${votesOf(crowd)}`);
     // Letters under 1 cm don't read from a metre away: such a spot is only offered if nothing else fits.
@@ -326,13 +326,23 @@ export function placements(input: RecoInput, limit = 3): Suggestion[] {
 }
 
 /** Inks that pass the contrast rule on the chosen colour, best first. */
+/** Why a spot, when the print's shape gives no sharper reason. */
+const AREA_WHY: Partial<Record<Area, string>> = {
+  front_center: "The front is what people see first",
+  back_full: "In a crowd, the back is what people read",
+  left_chest: "A small crest over the heart",
+  sleeve_left: "A detail people catch side-on",
+  sleeve_right: "A detail people catch side-on",
+};
+
 export function inks(input: RecoInput, limit = 3): Suggestion[] {
   const { design } = input;
   if (design.print.kind === "design_entry") return [];
   const palette = input.palette ?? [];
   const cloth = design.color.hex;
+  // Offered with a margin over the 2.2:1 rule, like the colourways.
   return readableInks(cloth, palette)
-    .filter((i) => !same(i.hex, design.print.colors[0] ?? ""))
+    .filter((i) => i.ratio >= KEEP && !same(i.hex, design.print.colors[0] ?? ""))
     .slice(0, limit)
     .map((i, n) => {
       const print = withInk(design.print, i.hex, cloth, palette);
