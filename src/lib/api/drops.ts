@@ -1,5 +1,6 @@
 "use client";
 
+import { qualityBar, qualityFailure, QualityBarError } from "@/drops/quality";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { assertChecked, payloadTexts, precheck } from "@/ai/precheck";
 import { ensureAccount } from "@/lib/auth/actions";
@@ -260,6 +261,16 @@ export function useCreateEntry(dropId: string) {
   return useMutation({
     mutationFn: async (input: { payload: Record<string, unknown>; caption?: string | null; parentId?: string | null; termsAccepted: boolean; aiAssisted?: boolean }): Promise<Entry> => {
       await ensureAccount();
+      // Quality bar "checked" (src/drops/quality.ts): the type's own rules, before anything is sent.
+      const drop = queryClient.getQueryData<DropWithOwner | null>(qk.drop(dropId))
+        ?? (await getSupabase().from("drops").select("type, config").eq("id", dropId).maybeSingle()).data;
+      if (drop && qualityBar(drop.config) === "checked") {
+        const parent = input.parentId
+          ? (await getSupabase().from("entries").select("payload").eq("id", input.parentId).maybeSingle()).data?.payload ?? null
+          : null;
+        const hint = qualityFailure(drop as DropWithOwner, input.payload, parent);
+        if (hint) throw new QualityBarError(hint);
+      }
       // AI moderation before publish: a hold makes create_entry store the entry as pending.
       assertChecked(await precheck("entry", [input.caption ?? "", ...payloadTexts(input.payload)]));
       const { data, error } = await getSupabase().rpc("create_entry", {

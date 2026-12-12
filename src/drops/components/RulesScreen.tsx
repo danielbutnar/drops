@@ -6,6 +6,7 @@
  * accept it. Read-only from the Drop page's "Read all". Acceptance is remembered per Drop and
  * user (localStorage; the create RPC still records it with every entry).
  */
+import { QUALITY_COPY, qualityBar } from "@/drops/quality";
 import { ArrowLeft, Clock, FileText, Gift, PenLine, Repeat2, ShieldCheck, Sparkles, Trophy, Vote } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar, VerifiedTick, plural } from "@/components/ui/Bits";
@@ -176,6 +177,11 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
             <Row icon={<FileText size={18} strokeWidth={1.75} aria-hidden />} label="What's allowed">
               {rules.allowed !== "" ? rules.allowed : "Your own work only."} Up to {plural(rules.max_entries_per_user, "entry", "entries")} per fan.
             </Row>
+            {qualityBar(drop.config) !== "open" ? (
+              <Row icon={<ShieldCheck size={18} strokeWidth={1.75} aria-hidden />} label="Quality bar">
+                <span data-testid="rules-quality-bar">{QUALITY_COPY[qualityBar(drop.config)].rule}.</span>
+              </Row>
+            ) : null}
           </Section>
 
           <Section title="The terms" icon={<ShieldCheck size={18} strokeWidth={1.75} aria-hidden />}>

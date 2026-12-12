@@ -9,6 +9,7 @@
 import { DEFAULT_RULES, defaultDecision, type Decision, type DropRules, type RewardKind } from "@/drops/rules";
 import type { DropSuggestion, RegisteredDropType } from "@/drops/types/types";
 import type { DropDraft } from "@/lib/api/ai";
+import type { QualityBar } from "@/drops/quality";
 import type { DropCoverValue } from "./CoverSlot";
 
 export const STEPS = [
@@ -148,6 +149,8 @@ export type Deal = {
   credit: string;
   remix: boolean;
   ownerTerms: boolean;
+  /** How strict entry is (src/drops/quality.ts); missing in older drafts = "open". */
+  quality?: QualityBar;
   /** From the one-sentence helper. */
   aiNote: string | null;
   unofficial: boolean;

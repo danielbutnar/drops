@@ -257,7 +257,9 @@ export function EntryScreen({ entryId }: { entryId: string }) {
         </div>
         {entry.status === "pending" ? (
           <p role="status" data-testid="entry-held" className="rounded-card bg-sunken p-4 text-body text-ink-2">
-            Held for a quick check. Only you can see it for now; it joins the Drop once someone clears it.
+            {(entry.moderation as { held_by?: string } | null)?.held_by === "owner_review"
+              ? `Waiting for @${drop.owner.handle}'s review. Only you can see it until then.`
+              : "Held for a quick check. Only you can see it for now; it joins the Drop once someone clears it."}
           </p>
         ) : null}
         {entry.caption ? <p lang={langOf(entry.caption)} className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}

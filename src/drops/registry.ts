@@ -34,7 +34,10 @@ export function getDropType(key: string | null | undefined): RegisteredDropType 
 export function parseConfig(type: RegisteredDropType | undefined, config: unknown): Record<string, unknown> | null {
   if (!type) return null;
   const parsed = type.configSchema.safeParse(config ?? {});
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) return null;
+  // The quality bar (src/drops/quality.ts) is shared by every type: keep it through the type's schema.
+  const bar = config !== null && typeof config === "object" ? (config as Record<string, unknown>).quality_bar : undefined;
+  return typeof bar === "string" ? { ...parsed.data, quality_bar: bar } : parsed.data;
 }
 
 /** entries.payload through the type's schema. Null when it does not fit (render the fallback). */
