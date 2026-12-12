@@ -63,7 +63,7 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
   const label = typeLabel(drop.type);
   const H = heading;
   return (
-    <article data-testid={testId} data-state={status.state} data-drop-id={drop.id} data-type={drop.type}
+    <article data-testid={testId} data-state={status.state} data-drop-id={drop.id} data-drop-type={drop.type} data-type={drop.type}
       className={clsx(
         "group relative grid min-h-[340px] w-full max-w-[560px] grid-cols-[220px_minmax(0,1fr)] overflow-hidden rounded-[20px] bg-surface shadow-[var(--sh-1),0_24px_60px_rgba(0,0,0,0.5)]",
         // Hover and keyboard focus lift the card (DESKTOP_DIRECTION §5); no movement under reduced motion.
@@ -78,7 +78,7 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
         <div aria-hidden {...artProps(drop)} className={clsx("art absolute! inset-0 -z-10 transition-transform duration-[600ms] ease-[var(--ease-drop)] motion-safe:group-hover:scale-[1.06]", status.state === "ended" && ENDED_ART)} />
         {status.state === "ended" ? <EndedRibbon className="right-[-46px]! top-[18px]!" /> : null}
         <div className="flex items-start justify-between gap-2">
-          <span className={clsx("min-w-0 rounded-[6px] bg-ink px-2 py-[3px] font-display text-[0.9375rem] uppercase leading-[18px] tracking-[0.03em] text-paper", status.state === "ended" && "max-w-[104px]")}>{label}</span>
+          <span className={clsx("min-w-0 rounded-[6px] bg-ink px-2 py-[3px] font-sans text-[0.6875rem] font-bold uppercase leading-[18px] tracking-[0.08em] text-paper", status.state === "ended" && "max-w-[104px]")}>{label}</span>
           {status.state === "made_real" ? (
             <span className="-mr-0.5 -mt-0.5 flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-pill bg-paper"><Stamp size={66} /></span>
           ) : null}
@@ -106,7 +106,7 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
           {/* v2 §6: a long chip (MADE REAL · …) wraps inside the card instead of running out of it. */}
           <StatusChip status={status} className="h-auto! min-h-[30px] min-w-0 max-w-full self-start whitespace-normal! py-1" />
           <span aria-hidden className={clsx(
-            "flex min-h-11 max-w-full items-center justify-center gap-2 self-end rounded-pill px-[18px] py-2 text-center font-display text-[1.0625rem] uppercase leading-none tracking-[0.04em] transition-[filter] duration-150 group-hover:brightness-110",
+            "flex min-h-11 max-w-full items-center justify-center gap-2 self-end rounded-pill px-[18px] py-2 text-center font-sans text-[0.9375rem] font-semibold leading-none tracking-[-0.01em] transition-[filter] duration-150 group-hover:brightness-110",
             CTA_TONE[status.ctaTone],
           )}>
             {status.cta}{ctaIcon}

@@ -71,6 +71,10 @@ const TYPE_GUIDE: Record<string, { ask: string; critique: string }> = {
     ask: "Each suggestion is a song title (respect the maximum number of words if given) that fits the mood tags and the story in the brief. Not the title of a well-known existing song.",
     critique: "Say whether the fan's title fits the mood tags and the story, and one way to make it sharper or more memorable. If there is no draft, say what a strong title here does.",
   },
+  lineup: {
+    ask: "Each suggestion is the fan's REASON for their pick (the draft's artist; if none, pick one act from the candidates): one line, 40 to 180 characters, in the brief's language. Tie the act to this exact slot: name the day or the hour, or one of the slot's wants (the 'wants' setting), or what the act's set would do at that moment. Never invent facts about the act (no awards, streams, chart positions, past bookings, or claims about real people).",
+    critique: "Say whether the fan's reason names something specific to this slot (the day, the hour, a slot want) and to the act, and one way to make it more concrete. If there is no draft, say what a strong reason here does.",
+  },
 };
 const GENERIC_GUIDE = {
   ask: "Each suggestion is the text of one entry for this Drop, short and specific.",

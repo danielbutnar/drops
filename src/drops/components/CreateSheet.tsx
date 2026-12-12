@@ -2,7 +2,7 @@
 
 import { QUALITY_COPY, qualityBar } from "@/drops/quality";
 import clsx from "clsx";
-import { Check, Coffee, Loader2, Sparkles, Undo2 } from "lucide-react";
+import { AlertTriangle, Check, Coffee, Loader2, Sparkles, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -126,29 +126,51 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     );
   };
 
+  // Studio types (a 3D object): the stage is pinned above the editor, wide from 1024 px.
+  const studio = type.studio === true;
+  const preview = (
+    <div data-testid="create-preview" className={clsx(studio ? "h-[clamp(200px,36dvh,380px)] lg:h-full lg:rounded-card" : clsx(type.createPreviewClass ?? "h-56", "rounded-card"), "overflow-hidden")}>
+      <type.Preview drop={drop} payload={draft} author={profile} live />
+    </div>
+  );
+  const first = feedback.checks.find((c) => !c.ok);
+  const creditLine = (
+    <p className="flex items-start gap-2 text-caption text-ink-2">
+      <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-valid" />
+      <span>Rules accepted. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{credit}&rdquo;</span></span>
+    </p>
+  );
+
   return (
     <Sheet tall testId="create-sheet" onClose={requestClose}
-      title={parent ? `Remix @${parent.author.handle}` : type.label}
-      caption={`${drop.owner.display_name} · ${drop.title}`}
-      footer={
-        <div className="flex flex-col gap-3">
-          <p className="flex items-start gap-2 text-caption text-ink-2">
-            <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-valid" />
-            <span>Rules accepted. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{credit}&rdquo;</span></span>
+      title={parent ? `Remix @${parent.author.handle}` : studio ? drop.title : type.label}
+      caption={studio ? `${type.label} · ${drop.owner.display_name}` : `${drop.owner.display_name} · ${drop.title}`}
+      hero={studio ? preview : undefined} wide={studio}
+      footer={studio ? (
+        <div className="flex items-center gap-3">
+          <p aria-live="polite" data-testid="create-status" className="flex min-w-0 flex-1 items-center gap-2 text-[0.875rem] leading-5">
+            {!first ? <span className="grid size-[18px] shrink-0 place-items-center rounded-pill bg-ok text-paper"><Check size={12} strokeWidth={3} aria-hidden /></span>
+              : first.warn ? <AlertTriangle size={18} className="shrink-0 text-warn" aria-hidden />
+              : <span aria-hidden className="size-[18px] shrink-0 rounded-pill border-[1.5px] border-dashed border-ink-3" />}
+            <span className="min-w-0 truncate font-semibold text-ink">{first ? (first.short ?? first.hint) : `${feedback.checks.length} of ${feedback.checks.length} checks pass`}</span>
           </p>
+          <Button loading={create.isPending} disabled={!ready || !termsAccepted} onClick={onPost} data-testid="create-submit" className="shrink-0">Post {type.noun}</Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {creditLine}
           <Button block loading={create.isPending} disabled={!ready || !termsAccepted} onClick={onPost} data-testid="create-submit">
             Post {type.noun}
           </Button>
         </div>
-      }>
+      )}>
       <div className="flex flex-col gap-4">
-        <div data-testid="create-preview" className={clsx(type.createPreviewClass ?? "h-56", "overflow-hidden rounded-card")}>
-          <type.Preview drop={drop} payload={draft} author={profile} live />
-        </div>
+        {studio ? null : preview}
 
         <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} ai={{ assisted: aiAssisted, set: setAiAssisted }} />
 
         <Checklist checks={feedback.checks} />
+        {studio ? creditLine : null}
 
         {type.ownSpark ? null : <div className="flex flex-col gap-3">
           {/* Spark: a quiet row, not a button that competes with Post. */}

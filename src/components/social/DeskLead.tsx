@@ -121,7 +121,7 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
 
   return (
     <div {...artProps(drop)} data-slot="lead-art" onClickCapture={onClickCapture}
-      className="art on-art relative isolate flex min-h-0 flex-col gap-3.5 overflow-hidden p-5 [container-type:size]">
+      className="art on-art relative isolate flex min-h-0 flex-col gap-3.5 overflow-hidden p-5 [container-type:size] [--art-logo-inset:3%_30%_75%] [--art-photo-inset:0_0_45%_0] [--art-photo-mask:linear-gradient(180deg,#000_55%,transparent)]">
       <Link href={`/d/${drop.id}`} aria-label={`Open ${drop.title}`} tabIndex={-1} data-dbltap className="absolute inset-0 -z-10" />
       <div className="flex items-center justify-between gap-3">
         <span className="text-micro uppercase opacity-90">{TAB_LABEL[tab]}</span>
@@ -167,7 +167,7 @@ function LeadAnswers({ slide }: { slide: Slide }) {
     <div key={drop.id} className="flex min-w-0 animate-rise flex-col justify-center gap-5 px-[clamp(28px,3vw,48px)] py-8 [@media(max-height:720px)]:gap-3.5 [@media(max-height:720px)]:py-6">
       <OwnerRow profile={drop.owner} size={56} verb={status.ended ? "asked:" : "asks:"} demo={status.demo} />
       <h2 data-testid="lead-title" className="break-words pb-[0.06em] font-display text-[length:var(--d-hero)] font-black uppercase leading-[0.9] [text-wrap:balance]">
-        <Link href={`/d/${drop.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">{drop.title}</Link>
+        <Link href={`/d/${drop.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">{drop.title.split(/(„[^”]+”)/).map((p, i) => (i % 2 ? <em key={i} className="italic">{p}</em> : p))}</Link>
       </h2>
       {drop.brief ? (
         <p className="line-clamp-3 text-[1.0625rem] leading-[26px] text-ink-2 [@media(max-height:760px)]:hidden">{drop.brief}</p>
@@ -183,7 +183,7 @@ function LeadAnswers({ slide }: { slide: Slide }) {
         <CtaButton status={status} href={`/d/${drop.id}`} testId="lead-cta" className="min-w-0 flex-1 transition-transform duration-200 hover:-translate-y-0.5" />
         {drop.entries_count > 0 ? (
           <Link href={`/d/${drop.id}#entries`}
-            className="flex h-14 shrink-0 items-center rounded-pill px-6 font-display text-[1.25rem] font-black uppercase tracking-[0.04em] shadow-[inset_0_0_0_1.5px_var(--line-2)] transition-colors duration-150 hover:bg-raised">
+            className="flex h-14 shrink-0 items-center rounded-pill px-6 font-sans text-[1.0625rem] font-semibold tracking-[-0.01em] shadow-[inset_0_0_0_1.5px_var(--line-2)] transition-colors duration-150 hover:bg-raised">
             {formatCount(drop.entries_count, { compact: true })} {drop.entries_count === 1 ? "entry" : "entries"}
           </Link>
         ) : null}

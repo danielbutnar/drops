@@ -48,6 +48,8 @@ const MESSAGES: Record<string, string> = {
   update_failed: "We couldn't save that. Try again.",
   rate_limited: "Too many tries. Wait a few seconds and try again.",
   posting_fast: "You're posting fast. Try again in a minute.",
+  // Quality bar "checked" (slice 12): the database's copy of the Drop's rules said no.
+  quality_rules: "That doesn't meet this Drop's rules yet. Check the hints while you write and try again.",
   check_unavailable: "We couldn't check that just now. Try again.",
   not_configured: "Drops can't reach its backend right now.",
   network: "You're offline or the connection dropped. Try again.",
