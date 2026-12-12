@@ -22,6 +22,7 @@ const COPY: Record<JoinIntent, { title: string; caption: string }> = {
   comment: { title: "Join Drops to comment", caption: "Say it where the fans are." },
   spark: { title: "Join Drops to use Spark", caption: "Spark suggests ideas while you write. You choose what to keep." },
   open: { title: "Join Drops to open a Drop", caption: "Ask your fans to create with you." },
+  keep: { title: "Keep it on your profile", caption: "Your room vote and the result stay on your Drops profile." },
   default: { title: "Join Drops", caption: "Create, remix and vote with the artists you love." },
 };
 

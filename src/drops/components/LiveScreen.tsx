@@ -15,7 +15,7 @@ import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { entryText } from "@/drops/registry";
 import { useIsParticipant } from "@/lib/api/drops";
-import { useRoomVote, useRoomVotes, type RoomPhase } from "@/lib/api/roomVote";
+import { keepWanted, useKeepRoomVote, useRoomVote, useRoomVotes, type RoomPhase } from "@/lib/api/roomVote";
 import { rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import { qk } from "@/lib/query/keys";
@@ -54,6 +54,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   const inFinal = status === "finalists" && state?.phase === "final";
   const roomVotes = useRoomVotes(dropId);
   const vote = useRoomVote(dropId);
+  const keep = useKeepRoomVote(dropId);
   const participant = useIsParticipant(dropId, status === "made_real" && !!userId);
 
   useEffect(() => {
@@ -65,6 +66,15 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   const trackCredit = state?.track ? [state.track.title, state.track.artist].filter(Boolean).join(" · ") : null;
   const demoConcept = state?.demo_concept === true;
   const mine = roomVotes.data ?? { open: null, final: null };
+  const hasRoomVote = mine.open !== null || mine.final !== null;
+
+  // "Keep it on your profile" was tapped, then the sign-up reloaded the page: finish the claim now.
+  const keepNow = keep.mutate;
+  const keepBusy = keep.isPending || keep.isSuccess || keep.isError;
+  useEffect(() => {
+    if (!userId || !hasRoomVote || mine.kept || keepBusy || !keepWanted(dropId)) return;
+    keepNow();
+  }, [userId, hasRoomVote, mine.kept, keepBusy, dropId, keepNow]);
 
   // The made-real moment reached this phone: record it so the stage can count "N phones got it".
   const isParticipant = participant.data === true || mine.open !== null || mine.final !== null;
@@ -245,6 +255,17 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
             )}
           </section>
         )}
+
+        {hasRoomVote ? (
+          mine.kept || keep.isSuccess ? (
+            <p data-testid="room-kept" className="text-center text-caption text-ink-2">Kept on your profile.</p>
+          ) : (
+            <div className="flex flex-col items-center gap-1">
+              <Button block variant="secondary" data-testid="room-keep" loading={keep.isPending} onClick={() => keep.mutate(undefined, { onError: (e) => toastError(e) })}>Keep it on your profile</Button>
+              <p className="text-caption text-ink-2">Your vote and the result, on your Drops profile.</p>
+            </div>
+          )
+        ) : null}
 
         <footer className="mt-auto flex flex-col items-center gap-2 pt-4 text-center lg:mt-0">
           {inOpen ? <Link href={`/d/${dropId}`} className="flex h-11 items-center text-chip underline">Write your own entry</Link> : null}

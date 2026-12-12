@@ -157,7 +157,15 @@ export type DropState = Omit<DropTally, "entry_votes"> & {
   /** Made-real notifications actually shown on a device. */
   got_it: number;
   /** Added by the state route (src/lib/server/roomVotes.ts): the account-free room vote. The counts above already include it. */
-  room?: { open_total: number; final_total: number; devices: number };
+  room?: {
+    open_total: number; final_total: number;
+    /** Devices that voted and were not kept on a profile (a kept one counts as a participant). */
+    devices: number;
+    /** Device votes per entry in the open round (public, like entries.votes_count). */
+    open_by_entry?: Record<string, number>;
+    /** Device votes per finalist, only once the Drop is closed. */
+    final_by_entry?: Record<string, number> | null;
+  };
   /** Room votes per finalist, only once the Drop is closed. */
   room_final_split?: Record<string, number> | null;
   /** The open ballot (top 12, account + room votes), so /live needs no per-phone entries read. */

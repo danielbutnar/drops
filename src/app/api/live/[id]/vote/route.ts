@@ -36,19 +36,22 @@ function withCookie(body: unknown, device: { id: string; fromCookie: boolean }, 
   return Response.json(body, { ...init, headers });
 }
 
-type Mine = { open: string | null; final: string | null };
+type Mine = { open: string | null; final: string | null; kept: boolean };
 
 async function readMine(dropId: string, deviceId: string): Promise<Mine | null> {
   const admin = roomAdmin();
   if (!admin) return null;
-  const { data, error } = await admin.from("room_votes").select("phase, entry_id").eq("drop_id", dropId).eq("device_id", deviceId).returns<{ phase: "open" | "final"; entry_id: string }[]>();
+  const { data, error } = await admin.from("room_votes").select("phase, entry_id, claimed_by").eq("drop_id", dropId).eq("device_id", deviceId).returns<{ phase: "open" | "final"; entry_id: string; claimed_by: string | null }[]>();
   if (error) return null;
-  const mine: Mine = { open: null, final: null };
-  for (const row of data ?? []) mine[row.phase] = row.entry_id;
+  const mine: Mine = { open: null, final: null, kept: false };
+  for (const row of data ?? []) {
+    mine[row.phase] = row.entry_id;
+    if (row.claimed_by) mine.kept = true;
+  }
   return mine;
 }
 
-/** This device's votes on the Drop: { open, final } entry ids (or null). */
+/** This device's votes on the Drop: { open, final } entry ids (or null), and whether an account kept them. */
 export async function GET(request: Request, context: RouteContext<"/api/live/[id]/vote">) {
   const { id } = await context.params;
   if (!UUID_RE.test(id)) return Response.json({ error: "not_found" }, { status: 404, headers: noStore });
