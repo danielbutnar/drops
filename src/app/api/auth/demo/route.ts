@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { safeNext } from "@/lib/auth/next";
 import { NotConfiguredError } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -51,8 +52,7 @@ export async function GET(request: Request) {
     if (error) ({ error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" }));
     if (error) return json({ error: "login_failed" }, 500);
 
-    const next = url.searchParams.get("next") ?? "/";
-    const target = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    const target = safeNext(url.searchParams.get("next"));
     return NextResponse.redirect(new URL(target, url.origin), { status: 303 });
   } catch (error) {
     if (error instanceof NotConfiguredError) return json({ error: "not_configured" }, 503);

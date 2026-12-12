@@ -1,6 +1,22 @@
-/** A relative, same-origin path to return to after auth (`?next=`); anything else becomes the fallback. */
+const SAME_ORIGIN = "https://drops.invalid";
+
+/**
+ * A relative, same-origin path to return to after auth (`?next=`); anything else becomes the
+ * fallback. URL parsers drop tabs and newlines and read "\\" as "/", so "/\t/host" or "/\\host"
+ * would leave the site: control characters and backslashes are refused, and the path must
+ * resolve to this origin.
+ */
 export function safeNext(next: string | null | undefined, fallback = "/"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return fallback;
+  for (let i = 0; i < next.length; i += 1) {
+    const code = next.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return fallback;
+  }
+  try {
+    if (new URL(next, SAME_ORIGIN).origin !== SAME_ORIGIN) return fallback;
+  } catch {
+    return fallback;
+  }
   return next;
 }
 
