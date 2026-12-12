@@ -18,10 +18,11 @@ import type { DropWithOwner } from "@/lib/types";
  */
 /** [font px, line px, max lines], largest first. */
 export type FitStep = readonly [number, number, number];
-export const ASK_FIT: readonly FitStep[] = [[38, 36, 3], [32, 30, 3], [26, 26, 4]];
-export const ASK_FIT_COMPACT: readonly FitStep[] = [[30, 29, 3], [25, 25, 3], [21, 22, 4]];
-export const TILE_FIT: readonly FitStep[] = [[22, 22, 2], [18, 19, 3]];
-export const SLOT_FIT: readonly FitStep[] = [[24, 24, 3], [21, 21, 3], [18, 18, 4]];
+// Instrument Serif's line box is 1.3em: lines at ~1.1em keep its descenders inside the 4px fit padding.
+export const ASK_FIT: readonly FitStep[] = [[40, 44, 3], [34, 38, 3], [28, 31, 4]];
+export const ASK_FIT_COMPACT: readonly FitStep[] = [[32, 36, 3], [27, 30, 3], [22, 25, 4]];
+export const TILE_FIT: readonly FitStep[] = [[22, 25, 2], [19, 22, 3]];
+export const SLOT_FIT: readonly FitStep[] = [[18, 22, 3], [16, 20, 3], [14, 18, 4]];
 
 /**
  * Display faces draw descenders and diacritics past a tight line box; 4 px of bottom padding
@@ -117,7 +118,7 @@ export function DropTile({ drop, now, testId = "drop-tile", className }: {
       className={clsx("flex flex-col overflow-hidden rounded-card bg-surface shadow-1", className)}>
       <span className="relative block h-[104px] overflow-hidden">
         <span {...artProps(drop)} className={clsx("art absolute inset-0", status.state === "ended" && ENDED_ART)} />
-        <span className="absolute left-2 top-2 rounded-tag bg-ink px-1.5 py-0.5 font-display text-[12px] uppercase leading-4 text-paper">{getDropType(drop.type)?.label ?? "Drop"}</span>
+        <span className="absolute left-2 top-2 rounded-tag bg-ink px-1.5 py-0.5 font-sans text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-paper">{getDropType(drop.type)?.label ?? "Drop"}</span>
         {status.state === "ended" ? <EndedRibbon className="right-[-52px] top-[14px] scale-75" /> : null}
         {status.state === "made_real" ? <span className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-pill bg-paper"><Stamp size={36} /></span> : null}
       </span>

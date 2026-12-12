@@ -139,7 +139,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
               <Place rank={1} medal={0} />
               <span data-testid="entry-lead" className="truncate text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.09em] text-rank-1">{lead}{gap ? ` · ${gap}` : ""}</span>
             </span>
-            <span className="mt-1 line-clamp-3 break-words font-display text-[1.5rem] uppercase leading-[28px]">{title}</span>
+            <span className="mt-1 line-clamp-3 break-words font-sans text-[1.25rem] font-semibold leading-[26px] tracking-[-0.01em]">&bdquo;{title}&rdquo;</span>
             {meta}
           </span>
         </Link>
@@ -161,7 +161,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
           <Place rank={rank ?? 0} medal={top} />
           <EntryThumb drop={drop} entry={entry} size={56} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="line-clamp-3 break-words font-display text-[1.125rem] uppercase leading-[21px]">{title}</span>
+            <span className="line-clamp-3 break-words font-sans text-[1.0625rem] font-semibold leading-[21px] tracking-[-0.01em]">&bdquo;{title}&rdquo;</span>
             {meta}
           </span>
         </Link>
@@ -184,7 +184,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
       <Link href={`/e/${entry.id}`} className="flex min-w-0 flex-1 items-center gap-3">
         <EntryThumb drop={drop} entry={entry} size={44} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 break-words text-[15px] font-semibold leading-5">{title}</span>
+          <span className="line-clamp-2 break-words text-[15px] font-semibold leading-5">&bdquo;{title}&rdquo;</span>
           {meta}
           {chase ? <span data-testid="entry-chase" className="nums text-[0.6875rem] font-semibold leading-4 text-ink-2">{chase}</span> : null}
         </span>
@@ -574,7 +574,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
               {sponsor.label}
             </Link>
           ) : null}
-          <h1 data-testid="drop-title" className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px] lg:mt-4 lg:pb-[0.06em] lg:text-[length:var(--d-hero)] lg:leading-[0.9]">{drop.title}</h1>
+          <h1 data-testid="drop-title" className="mt-2.5 text-balance break-words font-display text-[2.75rem] leading-[42px] lg:mt-4 lg:pb-[0.08em] lg:text-[length:var(--d-hero)] lg:leading-[0.9]">{drop.title.split(/(„[^”]+”)/).map((p, i) => (i % 2 ? <em key={i} className="italic">{p}</em> : p))}</h1>
           {drop.brief ? <p className="mt-2 line-clamp-2 text-[0.9375rem] leading-[21px] text-ink-2 lg:mt-4 lg:line-clamp-3 lg:text-[1.0625rem] lg:leading-[26px]">{drop.brief}</p> : null}
         </div>
       </header>

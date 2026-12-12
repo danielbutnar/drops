@@ -71,7 +71,7 @@ export function OwnerRow({ profile, size = 44, verb = "asks:", demo = false, lin
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-display text-[1.1875rem] font-black uppercase leading-5 tracking-[0.01em]">{profile.display_name}</span>
+          <span className="truncate font-sans text-[1.0625rem] font-semibold leading-5 tracking-[-0.01em]">{profile.display_name}</span>
           {profile.handle === OFFICIAL_HANDLE ? <VerifiedTick className="text-cream" /> : null}
           <KindBadge kind={profile.kind} />
         </span>
@@ -202,7 +202,7 @@ export function AskBlock({ drop, now, winnerHandle, heading = "h2", titleTestId,
   return (
     <div data-testid="ask-block" data-state={status.state} className={clsx("flex flex-col", className)}>
       <OwnerRow profile={drop.owner} link={link} verb={past(status.state) ? "asked:" : "asks:"} demo={status.demo} />
-      <H data-testid={titleTestId} className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px]">{drop.title}</H>
+      <H data-testid={titleTestId} className="mt-2.5 text-balance break-words font-display text-[2.5rem] leading-[40px]">{drop.title.split(/(„[^”]+”)/).map((p, i) => (i % 2 ? <em key={i} className="italic">{p}</em> : p))}</H>
       <Deal drop={drop} state={status.state} promise={promise && !isDemoConcept(drop) ? { handle: drop.owner.handle } : null} className="mt-3" />
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <StatusChip status={status} />
@@ -279,7 +279,7 @@ export function CtaButton({ status, label, icon, onClick, href, testId, classNam
   testId?: string;
   className?: string;
 }) {
-  const cls = clsx("flex h-14 w-full items-center justify-center gap-2 rounded-pill font-display text-[1.375rem] font-black uppercase leading-none tracking-[0.04em]", CTA[status.ctaTone], className);
+  const cls = clsx("flex h-14 w-full items-center justify-center gap-2 rounded-pill font-sans text-[1.0625rem] font-semibold leading-none tracking-[-0.01em]", CTA[status.ctaTone], className);
   const body = <>{label ?? status.cta}{icon}</>;
   return href
     ? <Link href={href} data-testid={testId} className={cls}>{body}</Link>
