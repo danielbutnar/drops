@@ -457,30 +457,33 @@ body {
 
 /* ── 6b. Home feed: the header melts into the art (POLISH_SPEC festival #3) ──
    On the feed only, the account row floats over the card on its top scrim: no paper
-   bar, the Volt droplet instead of the wordmark, "Log in" as a glass pill (the link
-   keeps its 44 px tap target). The row is 60 px so it centres on the feed tabs. */
-[data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] {
-  position: absolute;
-  inset: 0 0 auto 0;
-  z-index: 40;
-  height: 60px;
-  pointer-events: none;
-}
-[data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] > * {
-  pointer-events: auto;
-}
-[data-slot="app-column"]:has([data-testid="feed"]) [data-slot="wordmark-text"] {
-  display: none;
-}
-[data-slot="app-column"]:has([data-testid="feed"]) [data-slot="login-pill"] {
-  height: 36px;
-  padding-inline: 14px;
-  font-size: 0.8125rem;
-  color: var(--cream);
-  background-color: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+   bar, the droplet instead of the wordmark, "Log in" as a glass pill (the link
+   keeps its 44 px tap target). The row is 60 px so it centres on the feed tabs.
+   Phones and tablets only: from 1024 px the strip is the desktop top bar (§7). */
+@media (max-width: 1023px) {
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 40;
+    height: 60px;
+    pointer-events: none;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="account-strip"] > * {
+    pointer-events: auto;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="wordmark-text"] {
+    display: none;
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="login-pill"] {
+    height: 36px;
+    padding-inline: 14px;
+    font-size: 0.8125rem;
+    color: var(--cream);
+    background-color: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
 }
 /* The feed tabs sit between the droplet and the account control, never under them (COMMON
    "Layout integrity"). Below 1024 px the tab row reserves both widths as padding, and the
@@ -540,24 +543,39 @@ body {
   :root {
     --nav-h: 0px;
     --read-w: 720px;
+    /* DESKTOP_DIRECTION §4: the desktop space and type scale. */
+    --nav-w: clamp(224px, 15.5vw, 264px); /* left nav */
+    --gutter: clamp(24px, 2.5vw, 48px);   /* page side padding */
+    --max: 1520px;                        /* widest content, centred in the main area */
+    --top: 72px;                          /* sticky top bar */
+    --d-hero: clamp(52px, 4.3vw, 88px);   /* lead ask, Drop page ask; line-height .9 */
+    --d-1: clamp(48px, 4.4vw, 88px);      /* screen titles, profile name; line-height .88 */
+    --d-2: clamp(30px, 2.2vw, 40px);      /* section titles; line-height .95 */
+    --d-3: clamp(26px, 1.9vw, 32px);      /* card asks; line-height .95 */
+    --d-section: clamp(40px, 4vw, 64px);  /* gap between home sections */
   }
-  [data-slot="app-column"] {
-    max-width: var(--read-w);
-  }
-  [data-slot="app-column"]:has([data-testid="feed"]) {
+  /* The column (top bar + main) takes the whole main area, so the top bar spans it on every
+     screen; the content width is set on <main>. The doubled attribute outranks per-screen
+     column widths set elsewhere (ai/open/open.css), which now apply to <main> below. */
+  [data-slot="app-frame"] > [data-slot="app-column"][data-slot="app-column"] {
     max-width: none;
   }
-  [data-slot="app-column"]:has([data-testid="drop-page"]) {
+  [data-slot="app-column"] > main {
+    max-width: var(--read-w);
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) > main {
+    max-width: var(--max);
+  }
+  [data-slot="app-column"]:has([data-testid="drop-page"]) > main,
+  [data-slot="app-column"]:has([data-testid="open-wizard"]) > main {
     max-width: 1120px;
   }
-  [data-slot="app-frame"]:has([data-testid="drop-page"]) [data-slot="rail-right"] {
-    display: none;
-  }
-  /* Insights is a dashboard: the full middle, no global rail (DESKTOP_AUDIT row 6). */
-  [data-slot="app-column"]:has([data-slot="insights"]) {
+  /* Insights is a dashboard: the full middle (DESKTOP_AUDIT row 6). */
+  [data-slot="app-column"]:has([data-slot="insights"]) > main {
     max-width: 1120px;
   }
-  [data-slot="app-frame"]:has([data-slot="insights"]) [data-slot="rail-right"] {
+  /* The feed's own tab row moves into the top bar (TopFeedTabs). */
+  [data-testid="feed"] :has(> [role="tablist"][aria-label="Feed"]) {
     display: none;
   }
   /* PageFrame (account pages, /live): a screen built as a full-height phone page shrinks to
