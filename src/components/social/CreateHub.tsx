@@ -7,7 +7,7 @@ import { ScreenHeader } from "@/components/shell/AppFrame";
 import { Avatar, Chip } from "@/components/ui/Bits";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/States";
 import { StatusChip } from "@/drops/components/Clarity";
-import { ONE_SENTENCE, dropStatus } from "@/drops/clarity";
+import { ONE_SENTENCE, dropStatus, isEntriesLocked } from "@/drops/clarity";
 import { dropVerb, getDropType } from "@/drops/registry";
 import { isExpired } from "@/components/social/social-utils";
 import { useDrops } from "@/lib/api/drops";
@@ -24,7 +24,7 @@ export function CreateHub() {
   // Taking entries now: live, not locked, deadline not passed (expired Drops are never offered).
   const open = now === null ? [] : (live.data ?? []).filter((d) =>
     d.status === "live" && d.phase === "open" && !isExpired(d, now) && getDropType(d.type) !== undefined
-    && (d.entries_lock_at === null || new Date(d.entries_lock_at).getTime() > now));
+    && !isEntriesLocked(d.entries_lock_at, now));
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader title="Create" caption="Take part in a Drop, or open your own." />

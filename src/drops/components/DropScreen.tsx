@@ -18,7 +18,7 @@ import { EmptyState, ErrorState, ScreenSkeleton, SkeletonRows } from "@/componen
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
 import { CtaButton, Deal, ENDED_ART, EndedRibbon, OwnerRow, StatusChip, StepsStrip, WinnerRow } from "@/drops/components/Clarity";
-import { dropStatus, leaderRows, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type LeaderRow, type OwnerStep } from "@/drops/clarity";
+import { dropStatus, isEntriesLocked, leaderRows, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type LeaderRow, type OwnerStep } from "@/drops/clarity";
 import { YoureIn } from "@/drops/components/YoureIn";
 import { RunPanel } from "@/drops/components/RunPanel";
 import { TrackPlay } from "@/drops/components/TrackPlay";
@@ -43,6 +43,7 @@ import { useRoomCounts } from "@/lib/api/roomVote";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
 import { resultNote } from "@/lib/resultNote";
 import { goBack } from "@/components/auth/back";
+import { qualityBar } from "@/drops/quality";
 
 const PROOF_LABELS: Record<ProofKind, string> = {
   release: "Released", booking: "Booked", filming: "Filmed", install: "Installed", on_sale: "On sale", announcement: "Announced",
@@ -412,7 +413,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const openVoting = status === "live" && drop.phase === "open" && !expired && type !== undefined;
   const inFinal = status === "finalists" && drop.phase === "final";
   const picking = status === "finalists" && drop.phase === "open";
-  const entriesLocked = drop.entries_lock_at !== null;
+  const entriesLocked = isEntriesLocked(drop.entries_lock_at, now);
   const canEnter = openVoting && !entriesLocked && typed !== null;
   const votesOf = (entry: EntryWithAuthor) => (tally?.entry_votes[entry.id] ?? entry.votes_count) + (room.open_by_entry[entry.id] ?? 0);
   const shortlist = drop.final_shortlist.map((id) => byId.get(id)).filter((e): e is EntryWithAuthor => e !== undefined);
@@ -798,7 +799,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           termsAccepted onClose={closeCreate} onPosted={setPosted} />
       ) : null}
       {posted ? (
-        <YoureIn entryId={posted.id} held={posted.status !== "published"} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
+        <YoureIn entryId={posted.id} held={posted.status !== "published"} reviewBy={qualityBar(drop.config) === "curated" ? drop.owner.handle : null} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
           onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} />
       ) : null}
       {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (

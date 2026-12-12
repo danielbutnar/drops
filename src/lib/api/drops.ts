@@ -1,7 +1,7 @@
 "use client";
 
-import { qualityBar, qualityFailure, QualityBarError } from "@/drops/quality";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { qualityBar, qualityFailure, QualityBarError, type QualityBar } from "@/drops/quality";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { assertChecked, payloadTexts, precheck } from "@/ai/precheck";
 import { ensureAccount } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
@@ -256,21 +256,29 @@ export function useVote(dropId: string) {
 
 // --- entries and owner actions --------------------------------------------------------------------------
 
+/**
+ * Quality bar "checked" (src/drops/quality.ts): the type's own rules, before anything is sent, so
+ * the toast names the rule. The database enforces the same rules (quality_rules) as a backstop.
+ */
+export async function assertQualityBar(
+  queryClient: QueryClient, dropId: string, payload: Record<string, unknown>, parentId: string | null, saving = false,
+): Promise<void> {
+  const drop = queryClient.getQueryData<DropWithOwner | null>(qk.drop(dropId))
+    ?? (await getSupabase().from("drops").select("type, config").eq("id", dropId).maybeSingle()).data;
+  if (!drop || qualityBar(drop.config) !== "checked") return;
+  const parent = parentId
+    ? (await getSupabase().from("entries").select("payload").eq("id", parentId).maybeSingle()).data?.payload ?? null
+    : null;
+  const hint = qualityFailure(drop as DropWithOwner, payload, parent);
+  if (hint) throw new QualityBarError(hint, saving);
+}
+
 export function useCreateEntry(dropId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { payload: Record<string, unknown>; caption?: string | null; parentId?: string | null; termsAccepted: boolean; aiAssisted?: boolean }): Promise<Entry> => {
       await ensureAccount();
-      // Quality bar "checked" (src/drops/quality.ts): the type's own rules, before anything is sent.
-      const drop = queryClient.getQueryData<DropWithOwner | null>(qk.drop(dropId))
-        ?? (await getSupabase().from("drops").select("type, config").eq("id", dropId).maybeSingle()).data;
-      if (drop && qualityBar(drop.config) === "checked") {
-        const parent = input.parentId
-          ? (await getSupabase().from("entries").select("payload").eq("id", input.parentId).maybeSingle()).data?.payload ?? null
-          : null;
-        const hint = qualityFailure(drop as DropWithOwner, input.payload, parent);
-        if (hint) throw new QualityBarError(hint);
-      }
+      await assertQualityBar(queryClient, dropId, input.payload, input.parentId ?? null);
       // AI moderation before publish: a hold makes create_entry store the entry as pending.
       assertChecked(await precheck("entry", [input.caption ?? "", ...payloadTexts(input.payload)]));
       const { data, error } = await getSupabase().rpc("create_entry", {
@@ -317,7 +325,8 @@ export type OwnerAction =
   | { kind: "close"; winnerEntryId?: string }
   | { kind: "made_real"; proof: Omit<MadeRealProof, "at"> }
   | { kind: "lock_entries" }
-  | { kind: "hide_entry"; entryId: string; hidden: boolean };
+  | { kind: "hide_entry"; entryId: string; hidden: boolean }
+  | { kind: "quality_bar"; bar: QualityBar };
 
 /** Owner controls of a Drop. The database checks ownership; the UI only hides the buttons. */
 export function useOwnerAction(dropId: string) {
@@ -330,6 +339,7 @@ export function useOwnerAction(dropId: string) {
         : action.kind === "close" ? await supabase.rpc("close_drop", { p_drop_id: dropId, p_winner_entry_id: action.winnerEntryId ?? null })
         : action.kind === "made_real" ? await supabase.rpc("mark_made_real", { p_drop_id: dropId, p_proof: action.proof as Json })
         : action.kind === "lock_entries" ? await supabase.rpc("lock_entries", { p_drop_id: dropId })
+        : action.kind === "quality_bar" ? await supabase.rpc("set_drop_quality_bar", { p_drop_id: dropId, p_bar: action.bar })
         : await supabase.rpc("hide_entry", { p_entry_id: action.entryId, p_hidden: action.hidden });
       if (error) throw error;
     },

@@ -18,6 +18,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { EntryFull } from "@/drops/components/EntryRender";
+import { isEntriesLocked } from "@/drops/clarity";
 import { entryText } from "@/drops/registry";
 import { useDrop, useDropCredits, useEntry, useEntryChain, useMyVotes, useVote } from "@/lib/api/drops";
 import { creditSplit, formatPct } from "@/lib/api/feed";
@@ -204,7 +205,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
   }
 
   const title = entryText(drop.type, entry.payload);
-  const canRemix = drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && drop.entries_lock_at === null;
+  const canRemix = drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && !isEntriesLocked(drop.entries_lock_at, now);
   const isWinner = drop.winner_entry_id === entry.id && (drop.status === "closed" || drop.status === "made_real");
   const madeReal = isWinner && drop.status === "made_real";
 
