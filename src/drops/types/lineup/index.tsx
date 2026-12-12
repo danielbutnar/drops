@@ -8,6 +8,7 @@ import { Ticket } from "lucide-react";
 import { defineDropType } from "@/drops/types/types";
 import { ConfigEditor, Create } from "./create";
 import { clip, configSchema, differs, entrySchema, feedback, posterFor, type LineupConfig, type LineupEntry } from "./model";
+import { Board } from "./board";
 import { Full, Preview, RealView } from "./views";
 
 const POOL = [
@@ -62,6 +63,7 @@ export default defineDropType<LineupConfig, LineupEntry>({
   Preview,
   Full,
   RealView,
+  Board,
 
   // A remix keeps the pick and the poster; the fan gives their own reason.
   remix: (payload) => ({ ...payload, reason: "", poster: { ...payload.poster, palette: [...payload.poster.palette] } }),
