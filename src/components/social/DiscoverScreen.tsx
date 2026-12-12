@@ -105,12 +105,12 @@ function GridTile({ entry, index }: { entry: EntryWithDrop; index: number }) {
     <Link href={`/e/${entry.id}`} data-testid="entry-tile" data-entry-id={entry.id} className="mb-3 flex break-inside-avoid flex-col gap-1.5">
       <span className={clsx("relative block overflow-hidden rounded-card shadow-1", SHAPES[index % SHAPES.length])}>
         <EntryPreview drop={drop} entry={entry} author={entry.author} />
-        {won ? <span className="absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-pill bg-paper"><Stamp size={36} /></span> : null}
       </span>
       <span className="line-clamp-2 px-1 text-label">{entryText(drop.type, entry.payload)}</span>
       <span className="flex items-center gap-1.5 px-1 text-caption text-ink-2">
         <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={18} />
         <span className="min-w-0 flex-1 truncate">@{entry.author.handle}</span>
+        {won ? <Stamp size={22} /> : null}
         <Heart size={12} aria-hidden /><span className="nums font-mono">{formatCount(entry.likes_count, { compact: true })}</span>
       </span>
     </Link>

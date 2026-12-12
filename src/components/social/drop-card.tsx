@@ -54,6 +54,8 @@ export function useFit<T extends HTMLElement>(steps: readonly FitStep[], text: s
         el.style.maxHeight = `${fitHeight(line, lines)}px`;
         if (el.scrollHeight <= el.clientHeight + 1) return;
       }
+      // Even the smallest step needs more lines: take them, never cut the text.
+      el.style.maxHeight = "none";
     };
     fit();
     let width = el.clientWidth;

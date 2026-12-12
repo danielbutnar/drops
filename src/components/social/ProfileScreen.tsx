@@ -54,19 +54,21 @@ function FeaturedMoment({ moment, isSelf }: { moment: Moment; isSelf: boolean })
       className="art relative flex flex-col gap-3 overflow-hidden rounded-card p-4 shadow-1">
       <span aria-hidden className="absolute inset-0 -z-0 bg-paper opacity-70" />
       <div className="relative flex items-start justify-between gap-3">
-        <p className="min-w-0 truncate text-micro uppercase">{typeLabel(drop.type)} &middot; {drop.title}</p>
+        <p className="min-w-0 break-words text-micro uppercase">{typeLabel(drop.type)} &middot; {drop.title}</p>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-volt px-2 py-1 font-display text-[15px] leading-4 text-volt-ink"><Check size={14} strokeWidth={3} aria-hidden />Made real</span>
       </div>
       <p className="relative font-display text-display-m text-volt [text-wrap:balance]">{line}</p>
-      <p className="relative line-clamp-3 pr-16 text-body">{drop.made_real?.text ?? "It's real now."}</p>
+      <p className="relative break-words text-body">{drop.made_real?.text ?? "It's real now."}</p>
       <div className="relative flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <span className="font-hand text-hand text-seal">we did that</span>
           <span className="nums text-chip">{isSelf ? `you + ${formatCount(others)} fans` : `${formatCount(drop.participants_count)} fans`}</span>
         </span>
-        <Tag volt={moment.role === "winner"}>{roleTag(moment)}</Tag>
+        <span className="flex items-center gap-2">
+          <Tag volt={moment.role === "winner"}>{roleTag(moment)}</Tag>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-paper"><Stamp size={48} /></span>
+        </span>
       </div>
-      <span className="absolute -bottom-3 -right-3 flex h-[88px] w-[88px] items-center justify-center rounded-pill bg-paper opacity-90"><Stamp size={80} /></span>
     </Link>
   );
 }
@@ -77,10 +79,12 @@ function MomentTile({ moment }: { moment: Moment }) {
     <Link href={winner ? `/e/${winner.id}` : `/d/${drop.id}`} data-testid="moment-card" className="flex flex-col gap-2 rounded-card bg-surface p-2 shadow-1">
       <div className="relative aspect-[4/5] overflow-hidden rounded-field">
         {winner ? <EntryPreview drop={drop} entry={winner} author={winner.author} /> : <div {...artProps(drop)} className="art h-full w-full" />}
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-tag bg-volt px-1.5 py-0.5 font-display text-[13px] leading-4 text-volt-ink"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
-        <span className="absolute -bottom-1 -right-1 flex h-12 w-12 items-center justify-center rounded-pill bg-paper"><Stamp size={40} /></span>
       </div>
-      <p className="line-clamp-2 px-1 text-label">{drop.made_real?.text ?? drop.title}</p>
+      <div className="flex items-center justify-between gap-1 px-1">
+        <span className="inline-flex items-center gap-1 rounded-tag bg-volt px-1.5 py-0.5 font-display text-[13px] leading-4 text-volt-ink"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
+        <Stamp size={32} />
+      </div>
+      <p className="break-words px-1 text-label">{drop.made_real?.text ?? drop.title}</p>
       <div className="flex items-center justify-between gap-1 px-1 pb-1">
         <Tag volt={moment.role === "winner"}>{roleTag(moment)}</Tag>
         <span className="nums truncate font-mono text-[11px] text-ink-2">{formatCount(drop.participants_count, { compact: true })} fans</span>
@@ -98,11 +102,10 @@ function EntryTile({ entry, kind }: { entry: EntryWithDrop; kind: string }) {
       className={clsx("flex flex-col gap-2 rounded-card bg-surface p-2 shadow-1", won && "shadow-[inset_0_0_0_1.5px_var(--volt)]")}>
       <div className="relative aspect-[4/5] overflow-hidden rounded-field">
         <EntryPreview drop={drop} entry={entry} author={entry.author} />
-        {won && drop.status === "made_real" ? <span className="absolute -bottom-1 -right-1 flex h-12 w-12 items-center justify-center rounded-pill bg-paper"><Stamp size={40} /></span> : null}
       </div>
       <p className="line-clamp-2 px-1 text-label">{entryText(drop.type, entry.payload)}</p>
       <div className="flex items-center justify-between gap-1 px-1 pb-1">
-        {won ? <Tag volt>Winner</Tag> : entry.parentHandle ? <span className="truncate text-caption text-ink-2">remix of @{entry.parentHandle}</span> : <span className="truncate text-caption text-ink-2">{drop.title}</span>}
+        {won ? <span className="flex items-center gap-1.5"><Tag volt>Winner</Tag>{drop.status === "made_real" ? <Stamp size={28} /> : null}</span> : entry.parentHandle ? <span className="truncate text-caption text-ink-2">remix of @{entry.parentHandle}</span> : <span className="truncate text-caption text-ink-2">{drop.title}</span>}
         <span className="nums shrink-0 font-mono text-[11px] text-ink-2">{formatCount(entry.votes_count, { compact: true })} votes</span>
       </div>
     </Link>

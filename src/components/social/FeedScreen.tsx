@@ -15,7 +15,7 @@ import { useSession } from "@/lib/auth/session";
 const TABS: { value: FeedTab; label: string }[] = [
   { value: "following", label: "Following" },
   { value: "for-you", label: "For you" },
-  { value: "live", label: "Live" },
+  { value: "live", label: "Open now" },
 ];
 
 function parseTab(value: string | null): FeedTab {
@@ -25,7 +25,7 @@ function parseTab(value: string | null): FeedTab {
 /** For you / Following / Live. Cream over art with the top scrim; ink on paper when empty. */
 function FeedTabs({ tab, onArt, onChange }: { tab: FeedTab; onArt: boolean; onChange: (tab: FeedTab) => void }) {
   return (
-    <div className={clsx("pointer-events-none absolute inset-x-0 top-0 z-30 flex h-[110px] justify-center pt-2", onArt && "scrim-t")}>
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-14 justify-center pt-2">
       <div role="tablist" aria-label="Feed" className="pointer-events-auto flex h-11 items-center gap-6">
         {TABS.map((t) => {
           const active = t.value === tab;
@@ -34,7 +34,6 @@ function FeedTabs({ tab, onArt, onChange }: { tab: FeedTab; onArt: boolean; onCh
               className={clsx("relative flex h-11 items-center gap-1.5 border-b-2 text-label font-bold",
                 onArt ? "text-cream [text-shadow:0_1px_3px_rgba(20,16,12,.5)]" : "text-ink",
                 active ? (onArt ? "border-cream" : "border-ink") : clsx("border-transparent font-medium", onArt ? "opacity-80" : "text-ink-2"))}>
-              {t.value === "live" ? <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-heat" /> : null}
               {t.label}
             </button>
           );
@@ -101,7 +100,7 @@ export function FeedScreen() {
       style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
       <h1 className="sr-only">Drops: what fans are making now</h1>
       <FeedTabs tab={tab} onArt={onArt} onChange={setTab} />
-      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none] lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
+      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [container-type:size] [scrollbar-width:none] lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
         {feed.isPending ? (
           <div role="status" aria-label="Loading" className="flex h-full flex-col gap-4 px-gutter pt-16">
             <Skeleton className="mx-auto h-[232px] w-[232px] rounded-field" />
