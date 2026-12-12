@@ -271,7 +271,8 @@ export function buildScene(e: Engine, opts: {
   const rig = createRig(e, {
     mode: "orbit", pose: poseOf(shots[opts.shot ?? "hero"]), spring: opts.spring, zoom: opts.zoom ?? !opts.spring,
     yawLimit: [-1.3, 1.3], pitchLimit: [deg(-22), deg(34)], distLimit: [9, 110], pitchDrag: !opts.spring,
-    minY: 0.6, minAspect: 1.25, sensitivity: 0.006, onTouched: opts.onTouched,
+    // A narrow box widens the lens just enough for the object: the 14 m sign needs more width than the globe.
+    minY: 0.6, minAspect: model === "globe" ? 0.9 : 1.25, sensitivity: 0.006, onTouched: opts.onTouched,
   });
 
   let lastFace = 0;
