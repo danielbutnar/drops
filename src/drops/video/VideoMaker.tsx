@@ -76,6 +76,7 @@ export function VideoMaker({ bucket, dropId, maxSeconds, maxBytes, texts, onMade
     } catch {
       if (!knownDuration) { URL.revokeObjectURL(local); setProblem("That video can't be read in this browser. Try an mp4."); return; }
     }
+    if (!(duration > 0.4)) { URL.revokeObjectURL(local); setProblem("That video seems empty. Try another one."); return; }
     if (duration > maxSeconds + 0.5) { URL.revokeObjectURL(local); setProblem(`That video is ${Math.round(duration)} s. Keep it to ${maxSeconds} s or less.`); return; }
     setPhase({ kind: "review", url: local, duration, step: "uploading", made: null });
     try {
@@ -167,7 +168,7 @@ function Review({ phase, maxSeconds, onTrim, onRecheck, onReset }: {
   const check = phase.made?.check;
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative mx-auto aspect-[9/16] w-full max-w-[240px] overflow-hidden rounded-card bg-ink shadow-art">
+      <div className="relative mx-auto aspect-[9/16] w-full max-w-[240px] overflow-hidden rounded-card bg-sunken shadow-art">
         <video ref={video} src={phase.url} data-testid="video-review" muted autoPlay playsInline loop={start === 0} className="h-full w-full object-cover" />
         <button type="button" onClick={onReset} aria-label="Discard this video" data-testid="video-discard"
           className="glass absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-pill text-cream">
@@ -213,12 +214,16 @@ function CameraRecorder({ maxSeconds, onRecorded, onCancel, onProblem }: {
   const [ready, setReady] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState<number | null>(null);
+  // The parent re-renders often (live counters): keep its callbacks out of the effects' deps,
+  // or a re-render would restart the camera mid-recording.
+  const callbacks = useRef({ onRecorded, onProblem });
+  useEffect(() => { callbacks.current = { onRecorded, onProblem }; }, [onRecorded, onProblem]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia || !recorderType()) {
-        onProblem("This browser can't record video here. Upload one instead.");
+        callbacks.current.onProblem("This browser can't record video here. Upload one instead.");
         return;
       }
       try {
@@ -234,15 +239,18 @@ function CameraRecorder({ maxSeconds, onRecorded, onCancel, onProblem }: {
         }
         setReady(true);
       } catch {
-        if (!cancelled) onProblem("The camera is blocked. Allow it in your browser settings, or upload a video instead.");
+        if (!cancelled) callbacks.current.onProblem("The camera is blocked. Allow it in your browser settings, or upload a video instead.");
       }
     })();
     return () => {
       cancelled = true;
+      // Leaving the camera mid-recording discards the take.
+      const rec = recorder.current;
+      if (rec && rec.state === "recording") { rec.onstop = null; rec.stop(); }
       stream.current?.getTracks().forEach((t) => t.stop());
       stream.current = null;
     };
-  }, [facing, onProblem]);
+  }, [facing]);
 
   // 3-2-1, then record until stopped or maxSeconds.
   useEffect(() => {
@@ -260,13 +268,13 @@ function CameraRecorder({ maxSeconds, onRecorded, onCancel, onProblem }: {
     rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
     rec.onstop = () => {
       const seconds = Math.min(maxSeconds, (performance.now() - started) / 1000);
-      onRecorded(new Blob(chunks, { type: type.split(";")[0] }), seconds);
+      callbacks.current.onRecorded(new Blob(chunks, { type: type.split(";")[0] }), seconds);
     };
     rec.start(250);
     recorder.current = rec;
     setCount(null);
     setElapsed(0);
-  }, [count, maxSeconds, onRecorded]);
+  }, [count, maxSeconds]);
 
   useEffect(() => {
     if (elapsed === null) return;
@@ -280,9 +288,9 @@ function CameraRecorder({ maxSeconds, onRecorded, onCancel, onProblem }: {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative mx-auto aspect-[9/16] w-full max-w-[280px] overflow-hidden rounded-card bg-ink shadow-art">
+      <div className="relative mx-auto aspect-[9/16] w-full max-w-[280px] overflow-hidden rounded-card bg-sunken shadow-art">
         <video ref={preview} muted playsInline autoPlay data-testid="video-camera" className={clsx("h-full w-full object-cover", facing === "user" && "-scale-x-100")} />
-        {!ready ? <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-body text-cream">Opening the camera&hellip;</p> : null}
+        {!ready ? <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-body text-ink-2">Opening the camera&hellip;</p> : null}
         {count !== null && count > 0 ? (
           <span aria-live="assertive" data-testid="video-countdown" className="absolute inset-0 flex items-center justify-center font-display text-[6rem] leading-none text-cream [text-shadow:0_2px_16px_rgb(0_0_0/0.5)]">{count}</span>
         ) : null}

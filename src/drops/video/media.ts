@@ -18,8 +18,10 @@ export function probeVideo(url: string): Promise<ProbedVideo> {
     video.muted = true;
     video.playsInline = true;
     const done = () => {
+      // Read first: cleanup() unloads the element and resets its duration.
+      const probed = { duration: video.duration, width: video.videoWidth, height: video.videoHeight };
       cleanup();
-      resolve({ duration: video.duration, width: video.videoWidth, height: video.videoHeight });
+      resolve(probed);
     };
     const fail = () => { cleanup(); reject(new Error("unreadable_video")); };
     const timer = window.setTimeout(fail, 15_000);

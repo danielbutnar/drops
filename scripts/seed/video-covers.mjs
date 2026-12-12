@@ -118,36 +118,41 @@ function render(promo, drop, dir) {
     const start = p === 0 ? 0.6 : ends[p - 1];
     const end = ends[p];
     const labelAnim = anim(start, end);
-    draw.push(`drawtext=fontfile=small.ttf:textfile=${text(phase.label)}:fontsize=34:fontcolor=${promo.colors.ink}:x=(w-text_w)/2:y='448+${labelAnim.rise}':alpha='${labelAnim.alpha}'`);
+    draw.push(`drawtext=fontfile=small.ttf:textfile=${text(phase.label)}:fontsize=34:fontcolor=${promo.colors.ink}:x=(w-text_w)/2:y='404+${labelAnim.rise}':alpha='${labelAnim.alpha}'`);
     phase.lines.forEach((line, i) => {
       const s = start + beat * (i + 1);
       const a = anim(s, end);
       const color = i === phase.accent ? promo.colors.accent : promo.colors.ink;
-      draw.push(`drawtext=fontfile=big.ttf:textfile=${text(line)}:fontsize=104:fontcolor=${color}:x=(w-text_w)/2:y='${500 + i * 108}+${a.rise}':alpha='${a.alpha}':shadowcolor=black@0.35:shadowx=0:shadowy=4`);
+      draw.push(`drawtext=fontfile=big.ttf:textfile=${text(line)}:fontsize=100:fontcolor=${color}:x=(w-text_w)/2:y='${454 + i * 104}+${a.rise}':alpha='${a.alpha}':shadowcolor=black@0.35:shadowx=0:shadowy=4`);
     });
   });
   draw.push(`drawtext=fontfile=small.ttf:textfile=${text("DEMO CONCEPT · ON DROPS")}:fontsize=24:fontcolor=${promo.colors.ink}@0.85:x=(w-text_w)/2:y=96`);
 
   // The owner's image (or their designed mark): pulses on the beat, masked to a circle or a
   // rounded square, with a soft ring.
-  const size = 300;
+  const size = 260;
   const mask = promo.shape === "circle"
     ? `if(lt(hypot(X-W/2,Y-H/2),W/2-1),255,0)`
     : `if(lt(hypot(max(abs(X-W/2)-(W/2-44),0),max(abs(Y-H/2)-(H/2-44),0)),44),255,0)`;
-  const face = hasImage
-    ? `[1:v]scale=${size}:${size},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${mask}'[face]`
-    : `color=c=${promo.colors.c}:s=${size}x${size}:r=${FPS}:d=${SECONDS},format=rgba,geq=r='255*(X/W)':g='61':b='127':a='${mask}'[face]`;
+  // Masked once to a PNG (geq per frame would be slow), then looped.
+  const still = hasImage
+    ? `scale=${size}:${size},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${mask}'`
+    : `format=rgba,geq=r='255*(X/W)':g='61':b='127':a='${mask}'`;
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
+    ...(hasImage ? ["-i", "face.webp"] : ["-f", "lavfi", "-i", `color=c=${promo.colors.c}:s=${size}x${size}:d=1`]),
+    "-frames:v", "1", "-vf", still, "face.png"], { cwd: dir, stdio: "inherit" });
+  const face = `[1:v]format=rgba[face]`;
   const pulse = `${size}+14*exp(-7*mod(t,${beat.toFixed(4)}))`;
 
   const filter = [
     `[0:v]format=yuv420p,vignette=angle=0.6[bg]`,
     face,
     `[face]scale=w='${pulse}':h='${pulse}':eval=frame,fade=t=in:st=0.1:d=0.6:alpha=1[facep]`,
-    `[bg][facep]overlay=x=(W-w)/2:y=150-(h-${size})/2:eval=frame:format=auto,${draw.join(",")},format=yuv420p[v]`,
+    `[bg][facep]overlay=x=(W-w)/2:y=128-(h-${size})/2:eval=frame:format=auto,${draw.join(",")},format=yuv420p[v]`,
   ].join(";");
 
   const inputs = ["-f", "lavfi", "-i", `gradients=s=${W}x${H}:r=${FPS}:d=${SECONDS}:c0=${promo.colors.a}:c1=${promo.colors.b}:c2=${promo.colors.c}:nb_colors=3:speed=0.012:type=linear:seed=7`];
-  if (hasImage) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", String(SECONDS), "-i", "face.webp");
+  inputs.push("-loop", "1", "-framerate", String(FPS), "-t", String(SECONDS), "-i", "face.png");
   const audio = [];
   if (promo.sound === "original") {
     // An original four-on-the-floor loop: kick, off-beat hats and a sub line (A F C G).
@@ -157,7 +162,7 @@ function render(promo, drop, dir) {
     const f = `if(eq(mod(floor(t/${br}),4),0),55,if(eq(mod(floor(t/${br}),4),1),43.65,if(eq(mod(floor(t/${br}),4),2),65.41,49)))`;
     const bass = `0.32*sin(2*PI*${f}*t)*(0.35+0.65*exp(-9*mod(t+${(beat / 2).toFixed(5)},${b})))`;
     inputs.push("-f", "lavfi", "-i", `aevalsrc=exprs='0.8*(${k})+${hat}+${bass}':s=44100:d=${SECONDS}`);
-    audio.push("-map", `${hasImage ? 2 : 1}:a`, "-af", "alimiter=limit=0.9,afade=t=in:d=0.2,afade=t=out:st=19.4:d=0.6,aformat=channel_layouts=stereo", "-c:a", "aac", "-b:a", "128k");
+    audio.push("-map", "2:a", "-af", "alimiter=limit=0.9,afade=t=in:d=0.2,afade=t=out:st=19.4:d=0.6,aformat=channel_layouts=stereo", "-c:a", "aac", "-b:a", "128k");
   }
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...inputs,
     "-filter_complex", filter, "-map", "[v]", ...audio,
@@ -175,19 +180,25 @@ for (const promo of PROMOS) {
   const drop = (drops ?? []).find(promo.find);
   if (!drop) { console.log(`skip ${promo.handle}: no matching Drop`); continue; }
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `drop-video-${promo.handle}-`));
-  const out = render(promo, drop, dir);
   const id = uuidFrom(`${drop.id}:${VERSION}:${JSON.stringify(promo.phases(drop))}`);
   const videoPath = `${owner.id}/${id}.mp4`;
   const posterPath = `${owner.id}/${id}.jpg`;
-  const mb = (fs.statSync(out.video).size / 1048576).toFixed(1);
-  console.log(`${promo.handle}: "${drop.title}" → ${videoPath} (${mb} MB${out.hasImage ? "" : ", designed mark"})`);
-  if (dry) { console.log(`  dry run: files in ${dir}`); continue; }
-
   const bucket = sb.storage.from("drop-video");
-  for (const [key, file, type] of [[videoPath, out.video, "video/mp4"], [posterPath, out.poster, "image/jpeg"]]) {
-    const { error } = await bucket.upload(key, fs.readFileSync(file), { contentType: type, upsert: true, cacheControl: "86400" });
-    if (error) throw new Error(`upload ${key}: ${error.message}`);
+  // Same inputs, same keys: skip the render when both files are already there.
+  const { data: existing } = await bucket.list(owner.id, { search: id });
+  const have = new Set((existing ?? []).map((f) => f.name));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `drop-video-${promo.handle}-`));
+  if (have.has(`${id}.mp4`) && have.has(`${id}.jpg`) && !dry) {
+    console.log(`${promo.handle}: "${drop.title}" → ${videoPath} (already uploaded)`);
+  } else {
+    const out = render(promo, drop, dir);
+    const mb = (fs.statSync(out.video).size / 1048576).toFixed(1);
+    console.log(`${promo.handle}: "${drop.title}" → ${videoPath} (${mb} MB${out.hasImage ? "" : ", designed mark"})`);
+    if (dry) { console.log(`  dry run: files in ${dir}`); continue; }
+    for (const [key, file, type] of [[videoPath, out.video, "video/mp4"], [posterPath, out.poster, "image/jpeg"]]) {
+      const { error } = await bucket.upload(key, fs.readFileSync(file), { contentType: type, upsert: true, cacheControl: "86400" });
+      if (error) throw new Error(`upload ${key}: ${error.message}`);
+    }
   }
   // Our own motion graphics, reviewed by the team that made them: recorded as checked.
   const { error: checkError } = await sb.from("video_checks").upsert(

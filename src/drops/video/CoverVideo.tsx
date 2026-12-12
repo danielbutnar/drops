@@ -11,7 +11,7 @@
  */
 import clsx from "clsx";
 import { Clock3, RefreshCw, ShieldAlert, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { audioSchema } from "@/drops/types/shared/audio";
 import { mediaUrl } from "@/drops/types/shared/credits";
 import { useSession } from "@/lib/auth/session";
@@ -34,9 +34,8 @@ export function useVisibleVideoCover(drop: CoverDrop): { cover: VideoCover; mine
 const SOUND_EVENT = "drops:video-sound";
 let soundWanted = false;
 
-function trackOf(drop: CoverDrop, cover: VideoCover) {
-  if (cover.sound !== "track") return null;
-  const raw = (drop.config as { audio?: unknown } | null | undefined)?.audio;
+function trackOf(config: unknown) {
+  const raw = (config as { audio?: unknown } | null | undefined)?.audio;
   const parsed = audioSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 }
@@ -48,7 +47,9 @@ export function DropCoverVideo({ drop, variant, className }: { drop: CoverDrop; 
   const [inView, setInView] = useState(false);
   const [sound, setSound] = useState(false);
   const cover = visible?.cover ?? null;
-  const track = cover ? trackOf(drop, cover) : null;
+  const coverSound = cover?.sound ?? null;
+  // Stable across renders: the playback effect re-seeks the track whenever it changes.
+  const track = useMemo(() => (coverSound === "track" ? trackOf(drop.config) : null), [drop.config, coverSound]);
   const hasSound = cover !== null && variant !== "thumb" && (cover.sound === "original" || track !== null);
   const start = cover?.start_s ?? 0;
 
@@ -154,7 +155,7 @@ export function DropCoverVideo({ drop, variant, className }: { drop: CoverDrop; 
 
   return (
     <div data-testid="cover-video" data-variant={variant} data-cleared={cover.cleared} data-playing={inView}
-      className={clsx("pointer-events-none absolute inset-0 overflow-hidden bg-ink", className)}>
+      className={clsx("pointer-events-none absolute inset-0 overflow-hidden", className)}>
       <video ref={video} src={videoUrl("drop-video", cover.video_path)} poster={poster} muted playsInline preload="metadata"
         aria-label={drop.title ? `Video: ${drop.title}` : "Drop video"} className="h-full w-full object-cover" />
       {track ? <audio ref={audio} src={mediaUrl(track.path)} preload="none" /> : null}
@@ -188,7 +189,7 @@ function OwnerNote({ cover, variant }: { cover: VideoCover; variant: "feed" | "h
   return (
     <div data-testid="cover-video-note" data-status={status}
       className={clsx("glass pointer-events-auto absolute left-3 z-30 flex max-w-[calc(100%-1.5rem)] items-start gap-2 rounded-field px-3 py-2 text-caption text-cream",
-        variant === "feed" ? "top-28" : "top-16 max-w-[60%]")}>
+        "top-28")}>
       {status === "hold" ? <ShieldAlert size={16} aria-hidden className="mt-px shrink-0" /> : <Clock3 size={16} aria-hidden className="mt-px shrink-0" />}
       <span>
         {status === "hold" ? "Held: this video can't be shown. Only you see it; everyone else sees the art cover." : "Only you see the video for now. It shows to everyone once it's checked."}

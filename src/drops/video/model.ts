@@ -19,7 +19,7 @@ export const videoCoverSchema = z.object({
   kind: z.literal("video"),
   video_path: z.string().min(10).max(300),
   poster_path: z.string().min(10).max(300).nullish(),
-  duration_s: z.number().min(0.5).max(60),
+  duration_s: z.number().min(0).max(60).catch(0),
   /** Trim: playback starts here and loops back to it. */
   start_s: z.number().min(0).max(60).catch(0).default(0),
   /** 'track' plays the Drop's official track (config.audio) under the muted clip; 'original' its own sound. */
