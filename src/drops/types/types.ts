@@ -84,6 +84,11 @@ export type CreateProps<Config, Payload> = {
   onChange: (next: Payload) => void;
   /** Set when remixing: the parent's payload. */
   parent: Payload | null;
+  /**
+   * The sheet's AI-assisted flag (it tags the posted entry). A type whose Create hosts its own
+   * Spark (see `ownSpark`) sets it when the fan tries an AI idea, and restores it on undo.
+   */
+  ai?: { assisted: boolean; set: (on: boolean) => void };
 };
 
 export type EntryViewProps<Config, Payload> = {
@@ -141,6 +146,8 @@ export interface DropTypeDef<Config, Payload> {
 
   /** The creator: playful, full-height, calls onChange on every change. */
   Create: ComponentType<CreateProps<Config, Payload>>;
+  /** The Create hosts its own Spark (merch's suggestions panel): the sheet hides its generic Spark row. */
+  ownSpark?: boolean;
   /** Card in feeds, grids and the create preview. Fills its container; renders on `art`. */
   Preview: ComponentType<EntryViewProps<Config, Payload>>;
   /** Height of the create preview box; default "h-56". Merch's 3D garment needs more room. */
