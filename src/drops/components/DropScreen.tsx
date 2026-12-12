@@ -228,11 +228,15 @@ export function DropScreen({ dropId }: { dropId: string }) {
 
   // /d/<id>#entries (the feed rail's Vote link) lands on the leaderboard once it has rendered;
   // scroll-mt on the section keeps its title clear of the top bar.
-  const loaded = dropQuery.data != null;
+  const loaded = dropQuery.data != null && entriesQuery.data != null && topQuery.data != null;
   useEffect(() => {
     if (!loaded || typeof window === "undefined" || window.location.hash !== "#entries") return;
-    const frame = window.requestAnimationFrame(() => document.getElementById("entries")?.scrollIntoView({ block: "start" }));
-    return () => window.cancelAnimationFrame(frame);
+    // After the lists above have laid out (two frames), then once more for late images and fonts.
+    const go = () => document.getElementById("entries")?.scrollIntoView({ block: "start" });
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => { inner = window.requestAnimationFrame(go); });
+    const late = window.setTimeout(go, 600);
+    return () => { window.cancelAnimationFrame(outer); window.cancelAnimationFrame(inner); window.clearTimeout(late); };
   }, [loaded]);
 
   // A status change seen on the tally (owner closed, final started) refreshes the Drop itself.
