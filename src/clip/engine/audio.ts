@@ -297,11 +297,12 @@ export function beatPhase(buffer: AudioBuffer, startS: number, bpm: number): num
   const beat = 60 / Math.max(40, Math.min(220, bpm));
   const rate = buffer.sampleRate;
   const hop = Math.round(rate / 100);
+  const fps = rate / hop;
   const from = Math.max(0, Math.floor(startS * rate));
   const to = Math.min(buffer.length, from + 8 * rate);
   const frames = Math.floor((to - from) / hop);
   let phase = 0;
-  if (frames > 2 * beat * 100) {
+  if (frames > 2 * beat * fps) {
     const channels = Array.from({ length: Math.min(buffer.numberOfChannels, 2) }, (_, c) => buffer.getChannelData(c));
     const energy = new Float32Array(frames);
     for (let f = 0; f < frames; f += 1) {
@@ -315,8 +316,8 @@ export function beatPhase(buffer: AudioBuffer, startS: number, bpm: number): num
     let best = -1;
     for (let p = 0; p < beat; p += 0.01) {
       let score = 0;
-      for (let t = p; t * 100 < frames - 1; t += beat) {
-        const f = Math.round(t * 100);
+      for (let t = p; t * fps < frames - 1; t += beat) {
+        const f = Math.round(t * fps);
         score += Math.max(onset[f], 0.5 * onset[f - 1] || 0, 0.5 * onset[f + 1] || 0);
       }
       if (score > best) {

@@ -1,0 +1,62 @@
+import "server-only";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_URL } from "@/lib/env";
+import type { DropState } from "@/lib/types";
+
+/**
+ * The account-free room vote (ops/LOAD_REPORT.md §4, fix (f)), server side. Phones on /live vote
+ * with a device id; the vote is one INSERT into room_votes. The state the stage and phones poll
+ * (cached 1 s at the CDN) gets the room's tally added here, so a room of phones costs about one
+ * read per second, and no vote writes drops, drop_tallies, drop_participants or realtime.
+ */
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const DEVICE_COOKIE = "drops_device";
+
+let client: SupabaseClient | null | undefined;
+/** Untyped service client (room_votes and room_tally are not in the generated types). */
+export function roomAdmin(): SupabaseClient | null {
+  if (client !== undefined) return client;
+  const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  client = SUPABASE_URL && secret ? createClient(SUPABASE_URL, secret, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) : null;
+  return client;
+}
+
+/**
+ * The state /live and the stage poll, with the room's device votes added (get_room_state: one
+ * round trip, service role). `undefined` when the service read is unavailable: the caller then
+ * serves plain get_drop_state.
+ */
+export async function readRoomState(dropId: string): Promise<DropState | null | undefined> {
+  const admin = roomAdmin();
+  if (!admin) return undefined;
+  const { data, error } = await admin.rpc("get_room_state", { p_drop_id: dropId });
+  if (error) return undefined;
+  return (data as DropState | null) ?? null;
+}
+
+type Ballot = { status: string; phase: string; shortlist: string[]; entryIds: Set<string>; at: number };
+const ballots = new Map<string, Ballot>();
+
+/** The Drop's ballot, memoised 1 s per server instance (a room's votes don't each read the Drop). */
+export async function readBallot(dropId: string, fresh = false): Promise<Ballot | null> {
+  const cached = ballots.get(dropId);
+  if (cached && !fresh && Date.now() - cached.at < 1000) return cached;
+  const admin = roomAdmin();
+  if (!admin) return null;
+  const [d, e] = await Promise.all([
+    admin.from("drops").select("status, phase, final_shortlist").eq("id", dropId).maybeSingle<{ status: string; phase: string; final_shortlist: string[] | null }>(),
+    admin.from("entries").select("id").eq("drop_id", dropId).eq("status", "published").limit(2000).returns<{ id: string }[]>(),
+  ]);
+  if (d.error || !d.data) return null;
+  const ballot: Ballot = { status: d.data.status, phase: d.data.phase, shortlist: d.data.final_shortlist ?? [], entryIds: new Set((e.data ?? []).map((row) => row.id)), at: Date.now() };
+  ballots.set(dropId, ballot);
+  if (ballots.size > 500) for (const [k, b] of ballots) if (Date.now() - b.at > 60_000) ballots.delete(k);
+  return ballot;
+}
+
+export function devicePhase(ballot: Ballot): "open" | "final" | null {
+  if (ballot.status === "live" && ballot.phase === "open") return "open";
+  if (ballot.status === "finalists" && ballot.phase === "final") return "final";
+  return null;
+}

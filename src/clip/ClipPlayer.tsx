@@ -93,10 +93,14 @@ function createPlayback(canvas: HTMLCanvasElement, plan: ClipPlan, look: ClipLoo
  * `loop`: the preview loops silently after the sound run; otherwise it holds on the end card.
  * `autoSound`: start with sound at once if audio was already unlocked by an earlier tap.
  */
-export function ClipPlayer({ plan, look, loop = true, autoSound = false, className, buttonClassName, onEnded }: {
+/** The stage's Space key: sound on (from the top) or off (back to the silent loop). */
+export const CLIP_SPACE_EVENT = "drops:clip-space";
+
+export function ClipPlayer({ plan, look, loop = true, autoSound = false, spaceKey = false, className, buttonClassName, onEnded }: {
   plan: ClipPlan;
   look: ClipLook;
   loop?: boolean;
+  spaceKey?: boolean;
   autoSound?: boolean;
   className?: string;
   /** The play button's size and type (the stage needs 28 px and up). */
@@ -133,6 +137,13 @@ export function ClipPlayer({ plan, look, loop = true, autoSound = false, classNa
       playback.current = null;
     };
   }, [plan, look, loop, autoSound]);
+
+  useEffect(() => {
+    if (!spaceKey) return;
+    const onSpace = () => playback.current?.start(mode !== "sound");
+    window.addEventListener(CLIP_SPACE_EVENT, onSpace);
+    return () => window.removeEventListener(CLIP_SPACE_EVENT, onSpace);
+  }, [spaceKey, mode]);
 
   return (
     <div className={clsx("relative overflow-hidden rounded-card bg-ink shadow-art", className)} style={{ aspectRatio: "9 / 16" }}>
