@@ -8,6 +8,7 @@ import { getSupabase } from "@/lib/supabase/browser";
 import {
   PROFILE_LITE, toDrop, toEntry, type DropWithOwner, type EntryWithAuthor, type ProfileLite,
 } from "@/lib/types";
+import { withRoom } from "@/lib/api/roomTotals";
 
 /**
  * Slice 2 (social) reads: the ranked home feed, Discover shelves, the remix tree. Writes reuse
@@ -93,7 +94,7 @@ export function useFeed(tab: FeedTab) {
     enabled: status !== "loading",
     initialPageParam: 0,
     staleTime: 30_000,
-    queryFn: ({ pageParam }) => rpc<RawPage>("get_feed", { p_tab: tab, p_page: pageParam, p_size: PAGE_SIZE }),
+    queryFn: ({ pageParam }) => rpc<RawPage>("get_feed", { p_tab: tab, p_page: pageParam, p_size: PAGE_SIZE }).then(withRoom),
     getNextPageParam: (last) => (hasMore(last) ? last.page + 1 : undefined),
   });
   const seen = new Set<string>();
@@ -137,7 +138,7 @@ export function useTrendingDrops(type: string | null) {
       if (error) throw error;
       const rows = (data ?? []).map((row) => dropOf(row as unknown as RawDrop));
       const rank = (d: DropWithOwner) => (d.status === "made_real" ? 1 : 0);
-      return rows.sort((a, b) => rank(a) - rank(b));
+      return withRoom(rows.sort((a, b) => rank(a) - rank(b)));
     },
   });
 }
@@ -167,12 +168,12 @@ export function useEntryGrid() {
         .eq("status", "published").eq("author.is_test", false).neq("drop.status", "draft").eq("drop.owner.is_test", false)
         .order("likes_count", { ascending: false }).order("votes_count", { ascending: false }).limit(24);
       if (error) throw error;
-      return (data ?? [])
+      return withRoom((data ?? [])
         .map((row) => {
           const r = row as unknown as RawEntry & { drop: RawDrop | null };
           return r.drop ? { ...entryOf(r), drop: dropOf(r.drop) } : null;
         })
-        .filter((e): e is EntryWithDrop => e !== null && e.drop.status !== "draft");
+        .filter((e): e is EntryWithDrop => e !== null && e.drop.status !== "draft"));
     },
   });
 }
@@ -189,7 +190,7 @@ export function useRemixTree(rootId: string | null | undefined) {
         .or(`root_id.eq.${rootId},id.eq.${rootId}`).eq("status", "published")
         .order("generation", { ascending: true }).order("votes_count", { ascending: false }).limit(200);
       if (error) throw error;
-      return (data ?? []).map((row) => entryOf(row as unknown as RawEntry));
+      return withRoom((data ?? []).map((row) => entryOf(row as unknown as RawEntry)));
     },
   });
 }
@@ -228,7 +229,7 @@ export function useDiscoverSearch(term: string) {
       if (drops.error) throw drops.error;
       return {
         profiles: (profiles.data ?? []) as unknown as (ProfileLite & { followers_count: number })[],
-        drops: (drops.data ?? []).map((d) => ({ id: d.id, title: d.title, type: d.type, status: d.status, participants_count: d.participants_count })),
+        drops: await withRoom((drops.data ?? []).map((d) => ({ id: d.id, title: d.title, type: d.type, status: d.status, participants_count: d.participants_count }))),
       };
     },
   });

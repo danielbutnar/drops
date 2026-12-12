@@ -10,6 +10,7 @@ import {
   PROFILE_LITE, toProfile, type AppNotification, type CommentTarget, type CommentWithAuthor, type FollowResult,
   type LikeResult, type LikeTarget, type NotificationKind, type NotificationWithContext, type Profile, type ProfileLite,
 } from "@/lib/types";
+import { withRoom } from "@/lib/api/roomTotals";
 
 // --- likes -------------------------------------------------------------------------------------------
 
@@ -116,7 +117,7 @@ export function useSearch(term: string) {
       if (drops.error) throw drops.error;
       return {
         profiles: (profiles.data ?? []) as unknown as (ProfileLite & { followers_count: number })[],
-        drops: drops.data ?? [],
+        drops: await withRoom(drops.data ?? []),
       };
     },
   });

@@ -12,6 +12,7 @@ import {
   type Entry, type EntryWithAuthor, type MadeRealProof, type ProfileLite, type Reward, type VoteResult,
 } from "@/lib/types";
 import type { DropRules } from "@/drops/rules";
+import { withRoom } from "@/lib/api/roomTotals";
 
 const DROP_SELECT = `*, owner:profiles!drops_owner_id_fkey(${PROFILE_LITE})`;
 const ENTRY_SELECT = `*, author:profiles!entries_author_id_fkey(${PROFILE_LITE})`;
@@ -44,7 +45,7 @@ export function useDrops(filter: DropFilter = "live", options: { ownerId?: strin
         .order("created_at", { ascending: false })
         .limit(options.limit ?? 30);
       if (error) throw error;
-      return (data ?? []).map(withOwner);
+      return withRoom((data ?? []).map(withOwner));
     },
   });
 }
@@ -84,7 +85,7 @@ export function useEntry(entryId: string) {
     queryFn: async (): Promise<EntryWithAuthor | null> => {
       const { data, error } = await getSupabase().from("entries").select(ENTRY_SELECT).eq("id", entryId).maybeSingle();
       if (error) throw error;
-      return data ? withAuthor(data) : null;
+      return data ? withRoom(withAuthor(data)) : null;
     },
   });
 }
@@ -109,7 +110,7 @@ export function useEntryChain(entry: Pick<Entry, "id" | "root_id" | "parent_id" 
         chain.unshift(node);
         cursor = node.parent_id;
       }
-      return chain;
+      return withRoom(chain);
     },
   });
 }
@@ -121,7 +122,7 @@ export function useEntryRemixes(entryId: string) {
       const { data, error } = await getSupabase().from("entries").select(ENTRY_SELECT)
         .eq("parent_id", entryId).eq("status", "published").order("votes_count", { ascending: false }).limit(50);
       if (error) throw error;
-      return (data ?? []).map(withAuthor);
+      return withRoom((data ?? []).map(withAuthor));
     },
   });
 }
