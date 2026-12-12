@@ -6,11 +6,16 @@
  * Request:  { drop_id: string, type: string, draft: object, parent?: object | null }
  * Response: { ideas: { text: string, payload?: object, note?: string }[] }
  *
- * Any failure (route missing, rate limit, API down) resolves to { ok: false }: the sheet then
- * shows "Spark is offline — you can keep creating" and never blocks posting.
+ * Ideas carry `note` = why; the critique arrives as a last idea with note "critique" and no
+ * payload, and is returned apart. Any failure resolves to { ok: false, reason }: the sheet shows
+ * a calm inline line (resting, busy or offline) and never blocks posting.
  */
 export type SparkIdea = { text: string; payload?: Record<string, unknown>; note?: string };
-export type SparkResult = { ok: true; ideas: SparkIdea[] } | { ok: false };
+/** Why Spark gave nothing: the AI is resting (off or capped, 503), busy (429), or unreachable. */
+export type SparkFailure = "resting" | "busy" | "signin" | "offline";
+export type SparkResult = { ok: true; ideas: SparkIdea[]; critique: string | null } | { ok: false; reason: SparkFailure; message: string | null };
+
+const fail = (reason: SparkFailure, message: string | null = null): SparkResult => ({ ok: false, reason, message });
 
 export async function askSpark(input: { dropId: string; type: string; draft: Record<string, unknown>; parent?: Record<string, unknown> | null }): Promise<SparkResult> {
   try {
@@ -19,14 +24,18 @@ export async function askSpark(input: { dropId: string; type: string; draft: Rec
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ drop_id: input.dropId, type: input.type, draft: input.draft, parent: input.parent ?? null }),
     });
-    if (!response.ok) return { ok: false };
-    const data = (await response.json()) as { ideas?: unknown };
-    if (!Array.isArray(data.ideas)) return { ok: false };
-    const ideas = data.ideas
-      .filter((idea): idea is SparkIdea => idea !== null && typeof idea === "object" && typeof (idea as SparkIdea).text === "string")
-      .slice(0, 4);
-    return ideas.length > 0 ? { ok: true, ideas } : { ok: false };
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
+      const message = typeof body?.message === "string" ? body.message : null;
+      return fail(response.status === 429 ? "busy" : response.status === 503 ? "resting" : response.status === 401 ? "signin" : "offline", message);
+    }
+    const data = (await response.json()) as { ideas?: unknown; critique?: unknown };
+    if (!Array.isArray(data.ideas)) return fail("offline");
+    const all = data.ideas.filter((idea): idea is SparkIdea => idea !== null && typeof idea === "object" && typeof (idea as SparkIdea).text === "string");
+    const critique = all.find((idea) => idea.note === "critique")?.text ?? (typeof data.critique === "string" && data.critique ? data.critique : null);
+    const ideas = all.filter((idea) => idea.note !== "critique").slice(0, 3);
+    return ideas.length > 0 || critique ? { ok: true, ideas, critique } : fail("offline");
   } catch {
-    return { ok: false };
+    return fail("offline");
   }
 }
