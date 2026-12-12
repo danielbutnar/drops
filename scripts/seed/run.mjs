@@ -199,8 +199,15 @@ async function load(sql, plan) {
       ["cover", "jsonb"], ["config", "jsonb"], ["rules", "jsonb"], ["status", "text"], ["opens_at", "timestamptz"],
       ["closes_at", "timestamptz"], ["closed_at", "timestamptz"], ["phase", "text"], ["final_shortlist", "uuid[]"],
       ["result", "jsonb"], ["result_note", "text"], ["is_live_real", "boolean"], ["made_real", "jsonb"], ["created_at", "timestamptz"]];
+    // cover is MERGED, never replaced: other tools add to a seeded Drop's cover after the seed (slice 11
+    // posts video covers with scripts/seed/video-covers.mjs), and a reseed must keep what they added.
+    // The seed's own keys (style, motif, palette, …) update; the video keys are never written here.
+    const COVER_KEEP = ["kind", "video_path", "poster_path", "duration_s", "start_s", "sound", "cleared"];
+    const setCol = (c) => c === "cover"
+      ? `cover = coalesce(public.drops.cover, '{}'::jsonb) || (excluded.cover - array[${COVER_KEEP.map((k) => `'${k}'`).join(", ")}]::text[])`
+      : `${c} = excluded.${c}`;
     await insertRows(tx, "public.drops", dropCols, dropRows,
-      `on conflict (id) do update set ${dropCols.slice(1).map(([c]) => `${c} = excluded.${c}`).join(", ")}, final_votes_count = 0, entries_lock_at = null, final_started_at = null, final_closes_at = null`);
+      `on conflict (id) do update set ${dropCols.slice(1).map(([c]) => setCol(c)).join(", ")}, final_votes_count = 0, entries_lock_at = null, final_started_at = null, final_closes_at = null`);
     console.log(`  drops ${dropRows.length}`);
 
     // 6. entries, parents first
