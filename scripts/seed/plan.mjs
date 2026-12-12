@@ -967,9 +967,9 @@ export function buildPlan(content, opts) {
     for (const d of drops.values()) {
       if (d.src.status === "live" && followedByFan.has(d.owner)) note(`live:${d.local}`, "drop_live", d.owner, d, null, { drop_title: d.title }, d.openedAt + 60e3);
     }
-    const followers = [...follows.values()].filter((f) => f.followee === demoFan).sort((a, b) => b.at - a.at).slice(0, 6);
+    const followers = [...follows.values()].filter((f) => f.followee === demoFan).sort((a, b) => b.at - a.at).slice(0, 4);
     for (const f of followers) note(`follow:${f.follower.id}`, "follow", f.follower, null, null, {}, f.at);
-    const likesOnMine = [...likes.values()].filter((l) => l.kind === "entry" && l.target.author === demoFan && l.user.visible !== false).sort((a, b) => b.at - a.at).slice(0, 5);
+    const likesOnMine = [...likes.values()].filter((l) => l.kind === "entry" && l.target.author === demoFan && l.user.visible !== false).sort((a, b) => b.at - a.at).slice(0, 2);
     for (const l of likesOnMine) note(`like:${l.user.id}:${l.target.local}`, "like", l.user, l.target.drop, l.target, { target_kind: "entry", drop_title: l.target.drop.title }, l.at);
     notifications.sort((a, b) => b.at - a.at);
     notifications.forEach((n, i) => {
