@@ -19,6 +19,9 @@ import { Countdown } from "@/drops/components/Countdown";
 import { CreateSheet } from "@/drops/components/CreateSheet";
 import { RulesScreen, hasAcceptedRules, rememberRules } from "@/drops/components/RulesScreen";
 import { EntryPreview, EntryReal } from "@/drops/components/EntryRender";
+import { DropCoverVideo } from "@/drops/video/CoverVideo";
+import { CoverButton } from "@/drops/video/CoverSheet";
+import { videoCoverOf } from "@/drops/video/model";
 import { dropVerb, entryText, getDropType, typedDrop } from "@/drops/registry";
 import { precheck } from "@/ai/precheck";
 import { fillHandle } from "@/drops/components/credit";
@@ -271,6 +274,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
 
   const type = getDropType(drop.type);
   const isOwner = userId !== null && userId === drop.owner_id;
+  const coverVideo = videoCoverOf(drop) !== null && (isOwner || videoCoverOf(drop)?.cleared === true);
   const rules = drop.rules;
   const status = tally?.status ?? drop.status;
   const mine = myVotes.data ?? { open: [], final: null };
@@ -358,8 +362,9 @@ export function DropScreen({ dropId }: { dropId: string }) {
 
   return (
     <article className="pb-28 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:px-6 lg:pb-10 lg:pt-2 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-8" data-type={drop.type} data-testid="drop-page" data-status={status}>
-      <header className="art relative flex min-h-[340px] flex-col justify-between lg:col-start-1 lg:row-start-1 lg:rounded-card">
-        <svg aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[46%] w-full" viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
+      <header data-cover={coverVideo ? "video" : "post"} className={clsx("art relative flex flex-col justify-between lg:col-start-1 lg:row-start-1 lg:overflow-hidden lg:rounded-card", coverVideo ? "min-h-[min(72svh,640px)]" : "min-h-[340px]")}>
+        {coverVideo ? <DropCoverVideo drop={drop} variant="header" /> : null}
+        <svg aria-hidden className={clsx("pointer-events-none absolute inset-x-0 top-0 h-[46%] w-full", coverVideo && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
           <defs>
             <linearGradient id="drop-sun" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="var(--cream)" stopOpacity=".95" />
@@ -546,6 +551,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
               {status === "made_real" ? <Chip tone="outline">Made real</Chip> : null}
               {status === "closed" && !drop.winner_entry_id ? <Chip tone="outline">Closed without a winner</Chip> : null}
               {status === "live" || status === "finalists" ? <InviteButton drop={drop} /> : null}
+              {status === "live" || status === "finalists" ? <CoverButton drop={drop} /> : null}
               <Link href={`/insights?drop=${drop.id}`} data-testid="drop-insights"
                 className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-sunken px-4 text-chip shadow-[inset_0_0_0_1px_var(--line-2)] active:scale-[0.97]">
                 <BarChart3 size={16} strokeWidth={1.75} aria-hidden /> See insights
