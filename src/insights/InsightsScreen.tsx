@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SourceBadge, formatCount } from "@/components/ui/Bits";
 import { LinkButton } from "@/components/ui/Button";
+import { ScrollRow } from "@/components/ui/ScrollRow";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { ownerPalette } from "@/components/social/social-utils";
 import { useDrops } from "@/lib/api/drops";
@@ -184,7 +185,7 @@ function Filters({ data, filters, setParams }: { data: Overview; filters: Insigh
           ))}
         </select>
       </div>
-      <div className="flex items-center gap-2 overflow-x-auto px-gutter pb-0.5 [scrollbar-width:none]">
+      <ScrollRow className="flex items-center gap-2 overflow-x-auto px-gutter pb-0.5 [scrollbar-width:none] lg:px-6">
         <div role="group" aria-label="Time window" className="flex shrink-0 gap-2">
           {WINDOWS.map((w) => (
             <button key={w.value} type="button" aria-pressed={filters.window === w.value} className={chip(filters.window === w.value)}
@@ -206,7 +207,7 @@ function Filters({ data, filters, setParams }: { data: Overview; filters: Insigh
             </div>
           </>
         ) : null}
-      </div>
+      </ScrollRow>
     </section>
   );
 }
