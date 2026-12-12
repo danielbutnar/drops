@@ -7,6 +7,10 @@ import { useState } from "react";
 import { Avatar, SourceBadge, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
+import { StatusChip } from "@/drops/components/Clarity";
+import { dropStatus } from "@/drops/clarity";
+import { useDrop } from "@/lib/api/drops";
+import { useNow } from "@/lib/useNow";
 import { useContributors, useVerdict, type Contributor, type InsightFilters, type ScopeDrop, type Verdict } from "@/insights/api";
 
 /**
@@ -87,6 +91,8 @@ const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digi
 /** "Worth releasing?" for one Drop, with the credits CSV once a winner is credited. */
 export function ReleaseVerdict({ drop, picked, only, live }: { drop: ScopeDrop; picked: boolean; only: boolean; live: boolean }) {
   const q = useVerdict(drop.id);
+  const full = useDrop(drop.id);
+  const now = useNow(60_000);
   const v = q.data;
   const tone = v ? TONE[v.verdict] : null;
   return (
@@ -98,9 +104,11 @@ export function ReleaseVerdict({ drop, picked, only, live }: { drop: ScopeDrop; 
         </div>
         <div className="shrink-0"><SourceBadge live={v ? !v.demo : live} /></div>
       </header>
-      <p className="text-caption text-ink-2">
-        For „{drop.title}”{picked || only ? "" : ", your most-voted Drop. Pick another Drop above to read it"}.
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`/d/${drop.id}`} className="min-w-0 text-label underline decoration-line-2 underline-offset-4">„{drop.title}”</Link>
+        {full.data ? <StatusChip status={dropStatus(full.data, now)} testId="verdict-drop-status" /> : null}
+      </div>
+      {picked || only ? null : <p className="text-caption text-ink-2">Your most-voted Drop. Pick another Drop above to read it.</p>}
       {q.isLoading ? (
         <div className="flex flex-col gap-2"><Skeleton className="h-12 w-44 rounded-pill" /><Skeleton className="h-20 rounded-field" /></div>
       ) : q.isError || !v || !tone ? (

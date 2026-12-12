@@ -111,6 +111,18 @@ export function ruleVerdict(x: VerdictNumbers): { verdict: VerdictWord; reasons:
       : x.voters >= 100
         ? "Test it more"
         : "Not yet";
+  if (!enoughData(x)) {
+    return {
+      verdict,
+      reasons: [
+        `${n(x.voters)} ${x.voters === 1 ? "fan has" : "fans have"} voted so far; a fair read needs at least 30`,
+        `${n(x.entries + x.remixes)} ${x.entries + x.remixes === 1 ? "entry" : "entries"} in ${n(x.hours_open)} h; a fair read needs at least 3 to compare`,
+        x.votes > 0
+          ? `The leading entry holds ${share(x.leader_vote_share)} of ${n(x.votes)} votes`
+          : `${n(x.shares)} shares so far: sharing the Drop is how voters arrive`,
+      ],
+    };
+  }
   const reasons = [
     `${n(x.votes)} votes from ${n(x.voters)} fans in ${n(x.hours_open)} h (${x.votes_per_hour}/h)`,
     x.votes === 0
