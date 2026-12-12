@@ -3,8 +3,9 @@
 import { Droplet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { MouseEvent } from "react";
+import { Suspense, type MouseEvent } from "react";
 import { HeaderAvatar } from "@/components/auth/HeaderAvatar";
+import { TopFeedTabs, TopSearch } from "@/components/shell/TopBar";
 import { nextFrom } from "@/lib/auth/next";
 import { useSession } from "@/lib/auth/session";
 
@@ -25,20 +26,24 @@ export function AccountStrip() {
     router.push(`/login?next=${encodeURIComponent(nextFrom(window.location.pathname, window.location.search))}`);
   };
 
-  // data-slot hooks: on the home feed globals.css lifts this row over the art (transparent,
+  // data-slot hooks: on the phone home feed globals.css lifts this row over the art (transparent,
   // the droplet instead of the wordmark, a glass "Log in"); everywhere else it is a solid row.
+  // From 1024 px it is the sticky top bar of the main area (DESKTOP_DIRECTION §2 item 2): the feed
+  // tabs on Home, search, then the account controls. The logo is ink: colour is state only.
   return (
-    <div data-slot="account-strip" className="flex h-[52px] items-center justify-between gap-3 px-gutter lg:justify-end lg:px-6">
+    <div data-slot="account-strip" className="flex h-[52px] items-center justify-between gap-3 px-gutter lg:sticky lg:top-0 lg:z-40 lg:h-(--top) lg:justify-start lg:gap-4 lg:bg-paper/80 lg:px-(--gutter) lg:backdrop-blur-[14px]">
       <Link href="/" aria-label="Drops, home" className="flex items-center gap-1.5 font-display text-title leading-none lg:hidden">
-        <Droplet size={20} strokeWidth={2} fill="currentColor" aria-hidden className="text-volt" />
+        <Droplet size={20} strokeWidth={2} fill="currentColor" aria-hidden />
         <span data-slot="wordmark-text">Drops</span>
       </Link>
+      <Suspense fallback={null}><TopFeedTabs /></Suspense>
+      <TopSearch />
       {status === "loading" ? (
-        <span aria-hidden className="h-11 w-11" />
+        <span aria-hidden className="h-11 w-11 lg:ml-auto" />
       ) : status === "signed_in" ? (
-        <HeaderAvatar className="-mr-1.5" />
+        <HeaderAvatar className="-mr-1.5 lg:ml-auto" />
       ) : (
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-1 lg:ml-auto lg:gap-2">
           {/* The organiser path, from anywhere (PRODUCT_MODEL §5); short on a phone. */}
           <Link href="/signup?as=brand" data-testid="for-artists" className="flex h-11 items-center rounded-pill px-2.5 text-chip text-ink-2 transition-colors hover:text-ink hover:underline md:px-3">
             <span className="md:hidden">For artists</span><span className="hidden md:inline">For artists &amp; brands</span>
@@ -47,6 +52,9 @@ export function AccountStrip() {
             <span data-slot="login-pill" className="flex h-11 items-center rounded-pill px-4 text-label text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)] lg:transition-colors lg:hover:bg-surface">
               Log in
             </span>
+          </Link>
+          <Link href="/signup" className="hidden h-11 items-center rounded-pill bg-glass px-5 text-label font-semibold text-ink shadow-[inset_0_0_0_1px_var(--line-2)] backdrop-blur-[14px] transition-colors duration-150 hover:bg-raised lg:flex">
+            Sign up
           </Link>
         </span>
       )}
