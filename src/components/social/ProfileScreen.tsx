@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
+import { BlockedNotice, ProfileMenu } from "@/components/social/ContentMenu";
 import { typeLabel } from "@/components/social/FeedCards";
 import { artProps, isDemoConcept, shareLink } from "@/components/social/social-utils";
 import { Avatar, UnderlineTabs, VerifiedTick, formatCount } from "@/components/ui/Bits";
@@ -20,6 +21,7 @@ import { useDrops } from "@/lib/api/drops";
 import { formatPct } from "@/lib/api/feed";
 import { useAuthorEntries, useFollowList, useMoments, useUpdateProfile, type EntryWithDrop, type Moment } from "@/lib/api/profile";
 import { useIsFollowing, useProfile, useToggleFollow } from "@/lib/api/social";
+import { useMyBlocks } from "@/lib/api/social2";
 import { logOut } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, Profile } from "@/lib/types";
@@ -220,6 +222,8 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const [editing, setEditing] = useState(false);
 
   const following = useIsFollowing(profile?.id);
+  const blocks = useMyBlocks();
+  const blocked = !!profile && (blocks.data ?? []).includes(profile.id);
   const toggleFollow = useToggleFollow();
   const [followOverride, setFollowOverride] = useState<{ following: boolean; followers: number } | null>(null);
   const moments = useMoments(profile?.id, resolved);
@@ -291,6 +295,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
         </button>
         <p data-testid="profile-handle" className="min-w-0 flex-1 truncate font-display text-title normal-case">@{profile.handle}</p>
+        {!isSelf && session.userId !== null ? <ProfileMenu person={profile} /> : null}
         <button type="button" onClick={() => void onShare()} aria-label="Share profile" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface shadow-1">
           <Share2 size={20} strokeWidth={1.75} aria-hidden />
         </button>
@@ -336,7 +341,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
               <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>
               <Button variant="tertiary" size="sm" onClick={() => void onLogout()} data-testid="logout">Log out</Button>
             </>
-          ) : (
+          ) : blocked ? null : (
             <Button size="sm" variant={isFollowing ? "secondary" : "primary"} aria-pressed={isFollowing} onClick={onFollow} data-testid="follow-button"
               icon={isFollowing ? <Check size={16} strokeWidth={2.5} aria-hidden /> : undefined} className="min-w-36">
               {isFollowing ? "Following" : "Follow"}
@@ -345,6 +350,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         </div>
       </header>
 
+      {!isSelf ? <BlockedNotice person={profile} /> : null}
       <UnderlineTabs label="Profile sections" value={active} onChange={setTab} options={tabs} />
 
       <div className="px-gutter">
