@@ -75,11 +75,22 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
       step(scroller, e.deltaY > 0 ? 1 : -1);
     };
 
+    // As on TikTok web, the wheel over the nav, the header or the margins moves the feed too;
+    // the right rail keeps its own scrolling.
+    const onFrameWheel = (e: WheelEvent) => {
+      const t = e.target instanceof Element ? e.target : null;
+      if (!t || scroller.contains(t) || !t.closest('[data-slot="app-frame"]')) return;
+      if (t.closest('[data-slot="rail-right"], [role="dialog"]')) return;
+      onWheel(e);
+    };
+
     window.addEventListener("keydown", onKey);
     scroller.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("wheel", onFrameWheel, { passive: false });
     return () => {
       window.removeEventListener("keydown", onKey);
       scroller.removeEventListener("wheel", onWheel);
+      window.removeEventListener("wheel", onFrameWheel);
     };
   }, [scrollerRef]);
 }
