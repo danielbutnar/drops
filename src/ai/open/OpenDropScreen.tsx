@@ -424,7 +424,9 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
   const { profile } = useSession();
   const { toast, toastError } = useToast();
   const publish = usePublishDrop();
-  const [held, setHeld] = useState(false);
+  // null = not held; "blocklist" = words Drops never publishes (the database refuses even a draft).
+  const [held, setHeld] = useState<string | null>(null);
+  const draftable = held !== null && held !== "blocklist";
   const rules = rulesOf(deal);
   const fullRules: DropRules = { ...DEFAULT_RULES, ...rules };
   const ownerName = profile?.display_name ?? "You";
@@ -438,7 +440,7 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
       { type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), config: config.data, rules, closesInHours: Number(deal.hours), asDraft },
       {
         onSuccess: (result) => {
-          if (result.held) { setHeld(true); return; }
+          if (result.held) { setHeld(result.category ?? "hold"); return; }
           if (asDraft) { toast("Saved as a private draft. It needs a quick check before it can go live."); router.push("/"); return; }
           toast("Your Drop is live.");
           router.push(`/d/${result.drop.id}`);
@@ -452,13 +454,13 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
     <SheetFrame testId="open-preview-step" title="Preview" caption="This is what fans see before they enter." step="3 / 3" onClose={onEdit} closeLabel="Back"
       bar={
         <div className="flex items-center gap-3">
-          {held ? (
+          {draftable ? (
             <button type="button" aria-label="Save as a private draft" onClick={() => go(true)} disabled={publish.isPending} data-testid="open-save-draft"
               className="flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)]">
               <Bookmark size={22} strokeWidth={1.75} aria-hidden />
             </button>
           ) : null}
-          <Button block loading={publish.isPending} disabled={!config.success || held} onClick={() => go(false)} data-testid="open-publish">Publish Drop</Button>
+          <Button block loading={publish.isPending} disabled={!config.success || held !== null} onClick={() => go(false)} data-testid="open-publish">Publish Drop</Button>
         </div>
       }>
       <article data-type={type.key} className="overflow-hidden rounded-card shadow-1">
@@ -499,10 +501,12 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
         </div>
       </article>
 
-      {held ? (
+      {held !== null ? (
         <div role="status" data-testid="open-held" className="flex flex-col gap-3 rounded-card bg-warn-soft p-4">
           <p className="flex items-start gap-2 text-body text-warn"><AlertTriangle size={18} aria-hidden className="mt-0.5 shrink-0" />
-            Some of this wording needs a quick check before it can go live. Edit it, or keep it as a private draft (the bookmark).</p>
+            {draftable
+              ? "Some of this wording needs a quick check before it can go live. Edit it, or keep it as a private draft (the bookmark)."
+              : "Some words here can\u2019t go on Drops. Edit the wording to continue."}</p>
           <Button size="sm" variant="secondary" className="self-start" onClick={onEdit}>Edit the wording</Button>
         </div>
       ) : null}
