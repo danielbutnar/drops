@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { Droplet, FlaskConical, RefreshCw } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useQuery } from "@tanstack/react-query";
 import qrcode from "qrcode-generator";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { unlockAudio } from "@/clip/audioUnlock";
@@ -39,6 +40,24 @@ function clientOrigin(): string {
 function useOrigin(): string {
   return useSyncExternalStore(noopSubscribe, clientOrigin, () => "");
 }
+
+/** The Drop's short join code (/j/<code>, UX audit #11); the long /live URL stands in until it loads. */
+function useJoinCode(dropId: string): string | null {
+  const query = useQuery({
+    queryKey: ["drop-join-code", dropId],
+    staleTime: Infinity,
+    retry: 3,
+    queryFn: async (): Promise<string> => {
+      const response = await fetch(`/api/drops/${dropId}/join-code`, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("join_code_unavailable");
+      return ((await response.json()) as { code: string }).code;
+    },
+  });
+  return query.data ?? null;
+}
+
+/** Where phones join: the short /j/<code> link, or the /live URL while the code loads. */
+type Join = { url: string; host: string; code: string | null };
 
 /** A QR code as one SVG path; globals.css keeps `stage-qr` black on white for every phone. */
 function QrCode({ value, label }: { value: string; label: string }) {
@@ -125,6 +144,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const { tally, mode } = useDropTally(dropId, { enabled: state !== null });
   const owner = useOwnerAction(dropId);
   const drop = useDrop(dropId);
+  const joinCode = useJoinCode(dropId);
   const [makingReal, setMakingReal] = useState(false);
 
   // Remixes and the demo-concept mark come from the Drop row; it changes slowly.
@@ -145,7 +165,11 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const isOwner = !!profile && !!state.owner && profile.handle === state.owner.handle;
   const demoConcept = drop.data ? isDemoConcept(drop.data) : false;
   const remixes = drop.data?.remixes_count ?? null;
-  const liveUrl = origin ? `${origin}/live/${dropId}` : "";
+  const join: Join = {
+    url: origin ? (joinCode ? `${origin}/j/${joinCode}` : `${origin}/live/${dropId}`) : "",
+    host: origin.replace(/^https?:\/\//, ""),
+    code: joinCode,
+  };
   const revealing = status === "closed" || status === "made_real";
   // Every owner tap also unlocks audio, so the winner clip that follows Close plays with sound.
   const act = (action: Parameters<typeof owner.mutate>[0], done: string) => {
@@ -170,9 +194,9 @@ export function StageScreen({ dropId }: { dropId: string }) {
       </header>
 
       {revealing ? (
-        <Reveal state={state} status={status} dropId={dropId} liveUrl={liveUrl} demoConcept={demoConcept} />
+        <Reveal state={state} status={status} dropId={dropId} join={join} demoConcept={demoConcept} />
       ) : (
-        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} liveUrl={liveUrl} />
+        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} join={join} />
       )}
 
       {isOwner ? (
@@ -195,19 +219,28 @@ export function StageScreen({ dropId }: { dropId: string }) {
 }
 
 /** Open or in the final: the QR to join, the live total, the room, and the shortlist or the wall. */
-function Lobby({ state, live, status, inFinal, total, remixes, liveUrl }: {
-  state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; liveUrl: string;
+function Lobby({ state, live, status, inFinal, total, remixes, join }: {
+  state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; join: Join;
 }) {
   const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${state.shortlist_entries.map((e) => e.id).join(",")}|${remixes !== null}|${formatCount(total).length}`);
   return (
-    <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,40fr)_minmax(0,60fr)] gap-[4vh]">
-      <section aria-label="Join" className="art flex min-h-0 flex-col items-center justify-center gap-[2.5vh] rounded-card p-[4vh]">
-        <p className={clsx(T.title, "shrink-0 rounded-pill bg-art-chip px-7 py-3 font-serif")}>Scan to vote</p>
-        <div className="aspect-square max-h-[46vh] min-h-[220px] max-w-full flex-1">
-          {liveUrl ? <QrCode value={liveUrl} label={`QR code to vote: ${liveUrl}`} /> : <div className="h-full w-full animate-skeleton rounded-card bg-sunken" />}
+    <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-[4vh]">
+      {/* The QR takes whatever height is left (about 36vh at 720p, 46vh at 1080p); nothing else shrinks. */}
+      <section aria-label="Join" className="art flex min-h-0 flex-col items-center justify-center gap-[2.4vh] overflow-hidden rounded-card p-[3vh]">
+        <p className={clsx(T.title, "shrink-0 rounded-pill bg-art-chip px-7 py-[1vh] font-serif")}>Scan to vote</p>
+        <div className="aspect-square min-h-0 max-h-[46vh] max-w-full flex-1">
+          {join.url ? <QrCode value={join.url} label={`QR code to vote: ${join.url}`} /> : <div className="h-full w-full animate-skeleton rounded-card bg-sunken" />}
         </div>
-        <p data-testid="stage-url" className="max-w-full shrink-0 rounded-field bg-art-chip px-5 py-2 text-center font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{liveUrl.replace(/^https?:\/\//, "")}</p>
-        <p className={clsx(T.body, "shrink-0 rounded-pill bg-art-chip px-6 py-2 text-center")}>No app. No sign-up.</p>
+        <div className="flex max-w-full shrink-0 flex-col items-center gap-[0.6vh] rounded-field bg-art-chip px-6 py-[1.2vh] text-center">
+          {join.code ? (
+            <p data-testid="stage-url" data-url={join.url} className="text-[max(28px,3.3vh)] font-semibold leading-tight [overflow-wrap:anywhere]">
+              {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-volt">{join.code}</span>
+            </p>
+          ) : (
+            <p data-testid="stage-url" data-url={join.url} className="font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{join.url.replace(/^https?:\/\//, "")}</p>
+          )}
+          <p className={clsx(T.body, "text-ink-2")}>No app. No sign-up.</p>
+        </div>
       </section>
 
       <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2.6vh] overflow-hidden [&>*]:shrink-0">
@@ -311,7 +344,7 @@ function useFitColumn(key: string, min = 0.55) {
 }
 
 /** Closed or made real: the winner clip, the words, the credits, and the stamp when it is real. */
-function Reveal({ state, status, dropId, liveUrl, demoConcept }: { state: DropState; status: "closed" | "made_real"; dropId: string; liveUrl: string; demoConcept: boolean }) {
+function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState; status: "closed" | "made_real"; dropId: string; join: Join; demoConcept: boolean }) {
   const winner = state.winner;
   const { source } = useClipSource(winner?.id ?? null);
   const madeReal = status === "made_real" && !demoConcept;
@@ -368,10 +401,11 @@ function Reveal({ state, status, dropId, liveUrl, demoConcept }: { state: DropSt
       </section>
 
       <aside aria-label="Join" className="flex flex-col items-center justify-end gap-3">
-        <div className="size-[min(300px,28vh)] min-w-[200px]">
-          {liveUrl ? <QrCode value={liveUrl} label={`QR code for the result: ${liveUrl}`} /> : null}
+        <div className="size-[min(380px,35vh)]">
+          {join.url ? <QrCode value={join.url} label={`QR code for the result: ${join.url}`} /> : null}
         </div>
         <p className={clsx(T.micro, "text-ink-2")}>Scan for the result</p>
+        {join.code ? <p className="font-mono text-[28px] leading-none text-ink-2">/j/<span className="text-ink">{join.code}</span></p> : null}
       </aside>
 
       {madeReal ? <div aria-hidden className="pointer-events-none absolute inset-0 z-40 animate-flash bg-volt opacity-0" /> : null}
