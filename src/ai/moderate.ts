@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { callClaude, type AiResult } from "@/ai/client";
-import { CHECK_PIECES, checkPieces, payloadTexts, type CheckSubject } from "@/ai/precheck";
+import { CHECK_PIECES, checkPieces, subjectTexts, type CheckSubject } from "@/ai/precheck";
 import { MAX_TOKENS, MODELS } from "@/ai/pricing";
 import { normalize, redact } from "@/ai/redact";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -240,7 +240,12 @@ export async function recordPass(userId: string, kind: "entry" | "comment", subj
     const admin = getSupabaseAdmin() as unknown as {
       rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
     };
-    const { error } = await admin.rpc("record_moderation_pass", args);
+    const { error } = await admin.rpc("record_moderation_pass", args) as { error: { message: string; code?: string } | null };
+    // Code deployed before its migration: there is no pass to record, and none is required yet.
+    if (error?.code === "PGRST202") {
+      console.warn("record_moderation_pass is not in the database yet");
+      return true;
+    }
     if (error) console.error("record_moderation_pass failed", error.message);
     return !error;
   } catch {
@@ -275,7 +280,7 @@ export async function recheckUnavailable(max = 2): Promise<number> {
   let done = 0;
   for (const entry of data ?? []) {
     // The same pieces the check before publish reads; more than one call's worth goes to review.
-    const pieces = checkPieces([entry.caption ?? "", ...payloadTexts(entry.payload)]);
+    const pieces = checkPieces(subjectTexts({ payload: (entry.payload ?? {}) as Record<string, unknown>, caption: entry.caption }));
     const texts = pieces ?? [];
     const redacted = texts.map((text) => redact(text, 600));
     const prompt = ["Kind: entry", "Texts:", ...redacted.map((text, i) => `[${i}] ${text}`)].join("\n");

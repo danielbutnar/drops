@@ -24,9 +24,16 @@ process.env.SUPABASE_SECRET_KEY = "unit-test-secret-not-real";
 const precheck = await import("../../src/ai/precheck.ts");
 
 describe("checkPieces", () => {
-  test("an entry's caption and payload words, without colours, ids or repeats", () => {
+  test("an entry's caption and payload words, then its other strings, without colours or repeats", () => {
     const texts = precheck.subjectTexts({ payload: { option_id: "x-1", why: "Loud", colors: ["#fff"], line: "Loud" }, caption: "Hear me" });
-    assert.deepEqual(precheck.checkPieces(texts), ["Hear me", "Loud"]);
+    assert.deepEqual(precheck.checkPieces(texts), ["Hear me", "Loud", "x-1"]);
+  });
+
+  test("strings a view may show under colour or style keys are checked too, colours and ids are not", () => {
+    const merch = precheck.subjectTexts({ payload: { garment: "tee", color: { name: "Midnight", hex: "#111111" }, print: { kind: "text", lines: ["HI THERE"], font: "Grotesk Black", colors: ["#FFFFFF"] }, placement: ["front_center"] } });
+    assert.deepEqual(merch, ["", "tee", "HI THERE", "front_center", "Midnight · text · Grotesk Black"]);
+    const design = precheck.subjectTexts({ payload: { name: "Night sign", colors: { background: "#0B0B2B", gradient: "sea to sunrise" }, shape: { kind: "ellipse_ring" }, ref_id: "11111111-1111-4111-8111-111111111111", phone: "0722 000 000" } });
+    assert.deepEqual(design, ["", "Night sign", "sea to sunrise · ellipse_ring · 0722 000 000"]);
   });
 
   test("long texts are cut at spaces into pieces the moderator reads whole, and nothing is lost", () => {
@@ -114,7 +121,7 @@ describe("POST /api/ai/moderate with a subject", () => {
     const subject = { payload: { option: "A", why: "the real words" }, caption: "and a caption" };
     const res = await send({ kind: "entry", texts: ["something harmless"], subject });
     assert.equal(res.status, 200);
-    assert.deepEqual(calls.moderate[0].texts, ["and a caption", "the real words"]);
+    assert.deepEqual(calls.moderate[0].texts, ["and a caption", "the real words", "A"]);
     assert.deepEqual(calls.pass, [{ userId: "44444444-4444-4444-8444-444444444444", kind: "entry", subject }]);
   });
 
@@ -186,6 +193,20 @@ describe("recordPass", () => {
     });
     assert.equal(await recordPass("44444444-4444-4444-8444-444444444444", "comment", { body: " hi " }), true);
     assert.deepEqual(bodies.at(-1).body, { p_user_id: "44444444-4444-4444-8444-444444444444", p_kind: "comment", p_body: " hi " });
+  });
+
+  test("before its migration (no record_moderation_pass yet) there is nothing to record", async () => {
+    status = 404;
+    const body = { code: "PGRST202", message: "Could not find the function public.record_moderation_pass", details: null, hint: null };
+    const realEnd = http.ServerResponse.prototype.end;
+    http.ServerResponse.prototype.end = function (chunk, ...rest) {
+      return realEnd.call(this, this.statusCode === 404 ? JSON.stringify(body) : chunk, ...rest);
+    };
+    try {
+      assert.equal(await recordPass("44444444-4444-4444-8444-444444444444", "comment", { body: "hi" }), true);
+    } finally {
+      http.ServerResponse.prototype.end = realEnd;
+    }
   });
 
   test("a failed write is reported as false", async () => {

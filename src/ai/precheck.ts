@@ -47,10 +47,28 @@ export function payloadTexts(payload: unknown, out: string[] = []): string[] {
 // They are ours, not user text: neutralise them so the moderator never reads them as spam.
 const neutral = (t: string) => t.replace(/@(handle|parent|root|you|owner)\b/g, "a fan");
 
-/** The words of a subject, as an entry or comment shows them. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function allStrings(value: unknown, out: string[] = []): string[] {
+  if (typeof value === "string") out.push(value);
+  else if (Array.isArray(value)) for (const item of value) allStrings(item, out);
+  else if (value !== null && typeof value === "object") for (const item of Object.values(value)) allStrings(item, out);
+  return out;
+}
+
+/**
+ * The words of a subject, as an entry or comment shows them. For an entry: the caption, the
+ * payload's words (payloadTexts), and every other string in the payload (names under colour or
+ * style keys, short or letterless values), joined into one more text, since a view may show any
+ * of them. Colours and ids are left out.
+ */
 export function subjectTexts(subject: CheckSubject): string[] {
   if ("body" in subject) return [subject.body];
-  return [subject.caption ?? "", ...payloadTexts(subject.payload)];
+  const words = payloadTexts(subject.payload);
+  const seen = new Set(words.map((t) => t.trim()));
+  const rest = [...new Set(allStrings(subject.payload).map((t) => t.trim()))]
+    .filter((t) => t !== "" && !seen.has(t) && !HEX.test(t) && !UUID.test(t));
+  return [subject.caption ?? "", ...words, ...(rest.length > 0 ? [rest.join(" · ")] : [])];
 }
 
 /** At most this many pieces per check, each short enough that the moderator reads all of it. */
