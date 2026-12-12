@@ -167,7 +167,7 @@ function LeadAnswers({ slide }: { slide: Slide }) {
     <div key={drop.id} className="flex min-w-0 animate-rise flex-col justify-center gap-5 px-[clamp(28px,3vw,48px)] py-8 [@media(max-height:720px)]:gap-3.5 [@media(max-height:720px)]:py-6">
       <OwnerRow profile={drop.owner} size={56} verb={status.ended ? "asked:" : "asks:"} demo={status.demo} />
       <h2 data-testid="lead-title" className="break-words pb-[0.06em] font-display text-[length:var(--d-hero)] font-black uppercase leading-[0.9] [text-wrap:balance]">
-        <Link href={`/d/${drop.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">{drop.title}</Link>
+        <Link href={`/d/${drop.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">{drop.title.split(/(„[^”]+”)/).map((p, i) => (i % 2 ? <em key={i} className="italic">{p}</em> : p))}</Link>
       </h2>
       {drop.brief ? (
         <p className="line-clamp-3 text-[1.0625rem] leading-[26px] text-ink-2 [@media(max-height:760px)]:hidden">{drop.brief}</p>

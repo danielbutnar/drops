@@ -67,11 +67,11 @@ function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T |
 }
 
 /** The sleeve slot's line: whole words, stepped down until it fits (POLISH_SPEC item 2). */
-function SlotText({ text, lang, caret }: { text: string; lang?: string; caret: boolean }) {
+function SlotText({ text, lang, caret, real = false }: { text: string; lang?: string; caret: boolean; real?: boolean }) {
   const ref = useFit<HTMLParagraphElement>(SLOT_FIT, text);
   return (
-    <p ref={ref} lang={lang} className="font-display uppercase [text-wrap:balance]" style={fitStyle(SLOT_FIT)}>
-      {text}{caret ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-live align-baseline" /> : null}
+    <p ref={ref} lang={lang} className={real ? "text-real [text-wrap:balance]" : "font-sans font-semibold tracking-[-0.01em] [text-wrap:balance]"} style={fitStyle(SLOT_FIT)}>
+      &bdquo;{text}&rdquo;{caret ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-live align-baseline" /> : null}
     </p>
   );
 }
@@ -129,7 +129,7 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
           <div className={clsx("mt-1.5 px-3 pb-2 pt-1.5", real ? "rounded-well shadow-[inset_0_0_0_1.5px_var(--win)]" : "slot-on-art")}>
             <p className="font-mono text-[10px] uppercase leading-4 tracking-[0.08em] opacity-90">{real ? "the winner" : drop.winner_entry_id ? "picked by the fans" : ended ? (lead ? "top entry" : "no entries") : lead ? "leading right now" : "open slot"}</p>
             {text ? (
-              <SlotText text={text} lang={langOf(text, drop.config.language ?? lead?.payload.lang)} caret={!real && !ended && drop.status === "live"} />
+              <SlotText text={text} lang={langOf(text, drop.config.language ?? lead?.payload.lang)} caret={!real && !ended && drop.status === "live"} real={real} />
             ) : (
               <p className="font-display text-display-m opacity-60">Your {noun} here</p>
             )}
@@ -172,7 +172,7 @@ function KindTag({ kind }: { kind: keyof typeof KIND_TAG }) {
 }
 
 /** The ask's size steps by screen height: full, short (phones with browser bars, 1366×657), tiny. */
-const ASK_FIT_TINY: readonly FitStep[] = [[25, 25, 3], [21, 22, 3], [19, 20, 4]];
+const ASK_FIT_TINY: readonly FitStep[] = [[26, 29, 3], [22, 25, 3], [19, 22, 4]];
 function useAskSteps(): readonly FitStep[] {
   const [steps, setSteps] = useState<readonly FitStep[]>(ASK_FIT);
   useEffect(() => {

@@ -261,30 +261,30 @@
   --color-error-soft: var(--error-soft);
 
   /* font-serif keeps its name and now means Display (Big Shoulders 900 caps, §4) */
-  --font-serif: var(--font-big-shoulders), Impact, "Arial Narrow", sans-serif;
-  --font-display: var(--font-big-shoulders), Impact, "Arial Narrow", sans-serif;
-  --font-poster: var(--font-big-shoulders), Impact, "Arial Narrow", sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-poster: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", monospace;
+  --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-hand: var(--font-caveat), "Segoe Print", cursive;
 
   /* type scale: text-display, text-title … (size, line, tracking, weight) */
-  --text-display-xl: 3.125rem;
-  --text-display-xl--line-height: 2.8125rem;
-  --text-display-xl--letter-spacing: 0.005em;
-  --text-display-xl--font-weight: 900;
-  --text-display: 2.6875rem;
-  --text-display--line-height: 2.4375rem;
-  --text-display--letter-spacing: 0.005em;
-  --text-display--font-weight: 900;
-  --text-display-m: 2rem;
-  --text-display-m--line-height: 1.9rem;
-  --text-display-m--letter-spacing: 0.005em;
-  --text-display-m--font-weight: 900;
-  --text-title: 1.5rem;
-  --text-title--line-height: 1.625rem;
-  --text-title--letter-spacing: 0.01em;
-  --text-title--font-weight: 800;
+  --text-display-xl: 3.25rem;
+  --text-display-xl--line-height: 3.125rem;
+  --text-display-xl--letter-spacing: -0.01em;
+  --text-display-xl--font-weight: 400;
+  --text-display: 2.75rem;
+  --text-display--line-height: 2.625rem;
+  --text-display--letter-spacing: -0.01em;
+  --text-display--font-weight: 400;
+  --text-display-m: 2.125rem;
+  --text-display-m--line-height: 2.125rem;
+  --text-display-m--letter-spacing: -0.01em;
+  --text-display-m--font-weight: 400;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.875rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 400;
   --text-heading: 1.25rem;
   --text-heading--line-height: 1.375rem;
   --text-heading--letter-spacing: 0.01em;
@@ -461,21 +461,47 @@ body {
 
 /* ── 4. Display role (font-serif / font-display / font-poster) ─ */
 @layer utilities {
-  /* Display shouts: Big Shoulders 900. Beats font-semibold on purpose. */
+  /* Display = the owner's voice: Instrument Serif, ONE weight, sentence case.
+     font-synthesis:none because ~100 call sites say font-black and the face has one weight. */
   .font-serif,
   .font-display,
   .font-poster {
-    font-weight: 900;
+    font-weight: 400;
+    font-synthesis: none;
+    letter-spacing: -0.01em;
   }
-  /* caps by default; `normal-case` still wins (zero specificity) */
-  :where(.font-serif, .font-display, .font-poster) {
-    text-transform: uppercase;
+  /* also beats the responsive caps (lg:uppercase) the Big Shoulders headings carried */
+  :is(.font-serif, .font-display, .font-poster)[class*="uppercase"] {
+    text-transform: none;
   }
-  /* Inter talks: a fan's words stay Inter until sung or made real (rule 3) */
+  /* numbers are Inter tabular everywhere (counts, KPIs, places, percentages), never the serif */
+  .nums:is(.font-serif, .font-display, .font-poster) {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  /* rule 3: a fan's words stay Inter until made real */
   .font-serif.text-quote {
     font-family: var(--font-sans);
     font-weight: 600;
+    font-style: normal;
+  }
+  /* made real: the winning words take the owner's voice */
+  .text-real {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 400;
+    font-synthesis: none;
     text-transform: none;
+    letter-spacing: -0.005em;
+  }
+  /* the DROPS wordmark keeps Big Shoulders */
+  .font-wordmark {
+    font-family: var(--font-big-shoulders), Impact, sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    font-synthesis: none;
   }
 }
 

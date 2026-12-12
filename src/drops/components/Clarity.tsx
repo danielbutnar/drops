@@ -202,7 +202,7 @@ export function AskBlock({ drop, now, winnerHandle, heading = "h2", titleTestId,
   return (
     <div data-testid="ask-block" data-state={status.state} className={clsx("flex flex-col", className)}>
       <OwnerRow profile={drop.owner} link={link} verb={past(status.state) ? "asked:" : "asks:"} demo={status.demo} />
-      <H data-testid={titleTestId} className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px]">{drop.title}</H>
+      <H data-testid={titleTestId} className="mt-2.5 text-balance break-words font-display text-[2.5rem] leading-[40px]">{drop.title.split(/(„[^”]+”)/).map((p, i) => (i % 2 ? <em key={i} className="italic">{p}</em> : p))}</H>
       <Deal drop={drop} state={status.state} promise={promise && !isDemoConcept(drop) ? { handle: drop.owner.handle } : null} className="mt-3" />
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <StatusChip status={status} />
