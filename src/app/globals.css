@@ -480,6 +480,13 @@ body {
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
   }
+  /* A phone on its side: the card's ask reaches the top of the art, and the header row floats
+     over it, so the DEMO pill stays off the feed there (Discover and profiles keep it). */
+  @media (orientation: landscape) and (max-height: 500px) {
+    [data-slot="app-column"]:has([data-testid="feed"]) [data-testid="demo-pill"] {
+      display: none;
+    }
+  }
   [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="login-pill"] {
     height: 36px;
     padding-inline: 14px;
