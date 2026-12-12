@@ -96,6 +96,7 @@ export function FeedScreen() {
   return (
     <div ref={wrapRef} data-testid="feed" className="relative -mb-4 overflow-hidden"
       style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
+      <h1 className="sr-only">Drops: what fans are making now</h1>
       <FeedTabs tab={tab} onArt={onArt} onChange={setTab} />
       <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none]">
         {feed.isPending ? (

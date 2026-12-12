@@ -11,7 +11,7 @@ import { EntryMenu } from "@/components/social/ContentMenu";
 import { LikeButton } from "@/components/social/LikeButton";
 import { useDoubleTap, useHeartBursts, useLikeState } from "@/components/social/likes";
 import { RemixTree } from "@/components/social/RemixTree";
-import { artProps, isDemoConcept, isDemoData, shareLink } from "@/components/social/social-utils";
+import { artProps, isDemoConcept, isDemoData, langOf, shareLink } from "@/components/social/social-utils";
 import { Avatar, Chip, SourceBadge, VerifiedTick, formatCount, timeAgo } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
@@ -246,7 +246,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           </Link>
           <EntryMenu drop={drop} entry={entry} />
         </div>
-        <h1 data-testid="entry-title" className="font-serif text-display">{title}</h1>
+        <h1 data-testid="entry-title" lang={langOf(title, drop.config.language ?? entry.payload.lang)} className="font-serif text-display">{title}</h1>
         <div className="flex flex-wrap gap-2">
           {isWinner ? <Chip tone="outline" className="uppercase">Winner</Chip> : null}
           {entry.generation > 0 ? <Chip>Remix &middot; gen {entry.generation}</Chip> : <Chip>Original</Chip>}
@@ -254,7 +254,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           {isDemoConcept(drop.owner) ? <Chip>demo concept</Chip> : null}
           <SourceBadge live={!isDemoData(drop)} />
         </div>
-        {entry.caption ? <p className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
+        {entry.caption ? <p lang={langOf(entry.caption)} className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
         {madeReal ? (
           <div className="flex items-center gap-3 rounded-card bg-seal-soft p-4">
             <Stamp size={40} />
