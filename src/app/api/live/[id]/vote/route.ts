@@ -1,4 +1,4 @@
-import { DEVICE_COOKIE, UUID_RE, devicePhase, landedLate, readBallot, readClock, roomAdmin } from "@/lib/server/roomVotes";
+import { DEVICE_COOKIE, UUID_RE, devicePhase, landedLate, readBallot, readClock, roomAdmin, roomVoterKey } from "@/lib/server/roomVotes";
 import { clientIp, takeToken } from "@/lib/server/rate-limit";
 
 /**
@@ -91,8 +91,10 @@ export async function POST(request: Request, context: RouteContext<"/api/live/[i
   if (!admin) return Response.json({ error: "not_configured" }, { status: 503, headers: noStore });
   const { data, error } = await admin
     .from("room_votes")
-    .upsert({ drop_id: id, phase, device_id: device.id, entry_id: entryId }, { onConflict: "drop_id,phase,device_id", ignoreDuplicates: true })
+    .upsert({ drop_id: id, phase, device_id: device.id, entry_id: entryId, voter_key: roomVoterKey(clientIp(request)) }, { onConflict: "drop_id,phase,device_id", ignoreDuplicates: true })
     .select("entry_id, created_at");
+  // The database caps device votes per network in one phase (room_votes_network_cap).
+  if (error?.message?.includes("room_network_cap")) return withCookie({ error: "rate_limited" }, device, { status: 429, headers: { "Retry-After": "30" } });
   if (error) return withCookie({ error: "unavailable" }, device, { status: 503 });
   const counted = (data ?? []).length === 1;
   if (counted) {

@@ -581,6 +581,37 @@ console.log("\nquality bar");
   await fails(as(qo, () => q(`update public.drops set config = config || '{"quality_bar":"open"}' where id = $1`, [openLine.id])), "permission denied", "the bar can't be changed with a direct table write");
 }
 
+// --- 10. room votes: one network's devices per Drop phase ----------------------------------------
+console.log("\nroom votes per network");
+{
+  /** Runs fn with the service role, as the vote route does. */
+  async function asService(fn) {
+    await db.exec("set role service_role");
+    try {
+      return await fn();
+    } finally {
+      await db.exec("reset role");
+    }
+  }
+  const ro = await mkUser("room_owner", "artist");
+  const rf = await mkUser("room_fan");
+  const roomDrop = await openDrop(ro, {});
+  const roomEntry = await newEntry(rf, roomDrop.id, { option: "A" });
+  const dev = (n) => `bbbb0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const roomVote = (n, key) => asService(() => q(
+    `insert into public.room_votes (drop_id, phase, device_id, entry_id, voter_key) values ($1, 'open', $2, $3, $4)
+     on conflict (drop_id, phase, device_id) do nothing returning device_id`,
+    [roomDrop.id, dev(n), roomEntry.id, key],
+  ));
+  for (let n = 1; n <= 300; n += 1) await roomVote(n, "net-one");
+  eq((await one(`select count(*)::int as n from public.room_votes where drop_id = $1`, [roomDrop.id])).n, 300, "room vote: 300 devices on one network (a venue behind one NAT) all count");
+  await fails(roomVote(301, "net-one"), "room_network_cap", "room vote: the 301st device on the same network in the phase is refused");
+  eq((await roomVote(1, "net-one")).length, 0, "room vote: a repeat tap by a device that voted is a quiet no-op, not an error");
+  eq((await roomVote(301, "net-two")).length, 1, "room vote: a device on another network still votes");
+  eq((await roomVote(302, null)).length, 1, "room vote: a row without a network key (written before the cap) is not refused");
+  await fails(as(rf, () => q(`insert into public.room_votes (drop_id, phase, device_id, entry_id, voter_key) values ($1, 'open', $2, $3, 'x')`, [roomDrop.id, dev(999), roomEntry.id])), "permission denied", "room vote: users cannot insert room votes directly");
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {
   for (const f of failures) console.log(`  FAILED: ${f}`);

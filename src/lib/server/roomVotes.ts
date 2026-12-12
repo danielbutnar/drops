@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "@/lib/env";
 import type { DropState } from "@/lib/types";
@@ -20,6 +21,15 @@ export function roomAdmin(): SupabaseClient | null {
   const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   client = SUPABASE_URL && secret ? createClient(SUPABASE_URL, secret, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) : null;
   return client;
+}
+
+/**
+ * The network a room vote comes from, as room_votes.voter_key: a keyed hash of the IP address
+ * (never the address itself). The database caps device votes per key, Drop and phase.
+ */
+export function roomVoterKey(ip: string): string {
+  const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  return createHmac("sha256", `room-voter:${secret}`).update(ip).digest("hex").slice(0, 32);
 }
 
 /**
