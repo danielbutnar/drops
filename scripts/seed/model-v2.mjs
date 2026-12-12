@@ -105,6 +105,42 @@ export function applyModelV2(input) {
     entry_shares: { e_nsn_1: 34, e_nsn_2: 27, e_nsn_3: 22, e_nsn_4: 17 },
   };
 
+  // Row 29 / §6.10: the CODRU video_moment Drop (an unregistered type, so never loaded) becomes a choice
+  // Drop. Same owner, state (FINALISTS, the team picks), entries, remix and votes; each entry is now a pick.
+  const codru = c.drops.find((d) => d.id === "drop_codru_trailer");
+  if (codru && codru.type === "video_moment") {
+    const options = [
+      { id: "o1", label: "A frozen lake: eyes open under the ice" },
+      { id: "o2", label: "Fog in a beech forest: wolves circle closer" },
+      { id: "o3", label: "A frozen village hora: every mask turns at once" },
+      { id: "o4", label: "An empty wooden church: the bell rings by itself" },
+      { id: "o5", label: "A shepherd's hut: the legend, then the teller is gone" },
+    ];
+    Object.assign(codru, {
+      type: "choice",
+      title: "Pick the first 20 seconds of the CODRU trailer",
+      brief: "CODRU's reveal trailer opens in silence. Pick the opening scene and say why in one line. The team animates one of the fans' top 3.",
+      config: {
+        event: "CODRU reveal trailer", moment: "The first 20 seconds, before the title", dj_account: null,
+        options, fans_may_add: 0, fan_added_options: [], options_rule: "Openings only; no real people, no other games.",
+      },
+    });
+    codru.rules.allowed = "Pick one opening and say why in one line.";
+    const picks = {
+      e_cd_1: ["o1", "Horror is the silence after the crack: two eyes under the ice, then nothing."],
+      e_cd_2: ["o2", "Classic, but embers drifting through the fog make it ours."],
+      e_cd_3: ["o3", "Folklore that looks back at you. Every mask turning at once gives me chills."],
+      e_cd_4: ["o4", "Show the game fast: one bell, falling dust, then straight to gameplay."],
+      e_cd_5: ["o3", "Same hora, but the child's laugh becomes the sound of the title slam."],
+      e_cd_6: ["o5", "The quietest scare is the best one: a whisper, a candle, an empty chair."],
+    };
+    for (const e of c.entries) {
+      const p = picks[e.id];
+      if (e.drop !== codru.id || !p) continue;
+      e.payload = { option_id: p[0], option_label: options.find((o) => o.id === p[0]).label, why: p[1], fan_added: false };
+    }
+  }
+
   // Every demo-concept Drop: OPEN for the event, most votes wins, no disclaimers in its copy
   for (const d of c.drops) {
     if (!accounts.get(d.owner)?.demo_note) continue;
