@@ -21,3 +21,17 @@ export function creditRoll<P>(chain: ChainLink<P>[], by: string): string[] {
   return lines;
 }
 
+
+/**
+ * Real-artist Drops (Global Records) are demo concepts: tagged, never shown as made real
+ * (SPEC §10). The engine hands types a DropWithOwner at runtime; the owner's demo_note marks it.
+ */
+export function isDemoConcept(drop: unknown): boolean {
+  const owner = (drop as { owner?: { demo_note?: string | null; verified?: boolean } | null } | null)?.owner;
+  return Boolean(owner && ((owner.demo_note ?? "").trim() !== "" || owner.verified));
+}
+
+/** The URL the app serves an official media file at (signed redirect from the private bucket). */
+export function mediaUrl(path: string): string {
+  return `/api/media/${path.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")}`;
+}

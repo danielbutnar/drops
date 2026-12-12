@@ -10,11 +10,11 @@ import { orderChain } from "./credits";
 export { creditRoll, orderChain } from "./credits";
 
 export const fieldClass =
-  "rounded-field bg-surface px-4 shadow-[inset_0_0_0_1.5px_var(--line)] focus:shadow-[inset_0_0_0_2px_var(--ink)] focus:outline-none";
+  "rounded-field bg-sunken px-4 text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-3 focus:shadow-ring-volt focus:outline-none";
 
-/** Anton has no verified Romanian diacritics (DESIGN §4): those words go to Fraunces caps. */
-export function posterFont(text: string): string {
-  return /[^\x20-\x7E’‘“”–—…]/.test(text) ? "font-serif font-semibold" : "font-poster";
+/** Big Shoulders carries latin-ext, so every poster word can use it (DESIGN §4). */
+export function posterFont(): string {
+  return "font-poster";
 }
 
 /** Credit rows: handle, role and share, the winner last (SPEC §4). */
@@ -29,7 +29,7 @@ export function CreditList<P>({ chain, by }: { chain: ChainLink<P>[]; by: string
             <span className="text-caption text-ink-2">{i === 0 ? by : i === ordered.length - 1 ? "originally" : "remixed from"} </span>
             <span className="font-semibold">@{link.author.handle}</span>
           </span>
-          {link.sharePct !== null ? <span className="nums font-serif text-[1.1875rem] font-semibold">{Math.round(link.sharePct)}%</span> : null}
+          {link.sharePct !== null ? <span className="nums font-mono text-[0.9375rem] font-bold">{Math.round(link.sharePct)}%</span> : null}
         </li>
       ))}
     </ul>
@@ -42,8 +42,8 @@ export function PlayButton({ playing, onClick, label, playingLabel = "Stop", tes
   return (
     <button type="button" onClick={onClick} data-testid={testId} aria-pressed={playing}
       className={clsx(
-        "inline-flex h-11 select-none items-center gap-2 rounded-pill px-4 text-chip transition-transform duration-[120ms] ease-drop active:scale-[0.97]",
-        onArt ? "bg-surface text-ink" : playing ? "bg-ink text-surface" : "bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)]",
+        "inline-flex h-11 select-none items-center gap-2 rounded-pill px-4 font-display text-[1.0625rem] leading-none tracking-[0.04em] transition-transform duration-[120ms] ease-drop active:scale-[0.97]",
+        onArt ? "glass text-cream" : playing ? "bg-ink text-paper" : "bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)]",
         className,
       )}>
       {playing ? <Pause size={16} strokeWidth={2.25} aria-hidden /> : <Play size={16} strokeWidth={2.25} aria-hidden />}
@@ -61,7 +61,7 @@ export function Stepper({ value, min, max, onChange, label, suffix }: { value: n
           className="flex h-11 w-11 items-center justify-center rounded-pill bg-sunken text-ink disabled:text-ink-2">
           <Minus size={16} aria-hidden />
         </button>
-        <span className="nums w-16 text-center font-serif text-[1.1875rem] font-semibold">{value}{suffix ? <span className="text-caption font-sans text-ink-2"> {suffix}</span> : null}</span>
+        <span className="nums w-16 text-center font-mono text-[1.0625rem] font-bold">{value}{suffix ? <span className="text-caption font-sans text-ink-2"> {suffix}</span> : null}</span>
         <button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}
           className="flex h-11 w-11 items-center justify-center rounded-pill bg-sunken text-ink disabled:text-ink-2">
           <Plus size={16} aria-hidden />

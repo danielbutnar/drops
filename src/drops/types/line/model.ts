@@ -4,11 +4,21 @@
  */
 import { z } from "zod";
 import type { ChainLink, ClipKind, ClipScene, FeedbackCheck, FeedbackContext, FeedbackResult } from "@/drops/types/types";
-import { creditRoll } from "@/drops/types/shared/credits";
+import { creditRoll, isDemoConcept } from "@/drops/types/shared/credits";
 import { countSyllables, hash, rhymeCheck, sameText, syllabify, words } from "@/drops/types/shared/text";
 import type { Drop, Entry } from "@/lib/types";
 
 const text = (max: number) => z.string().trim().max(max);
+
+export const audioSchema = z.object({
+  title: text(120).default(""),
+  artist: text(80).default(""),
+  /** Path inside the private `event-media` bucket, served by /api/media/<path>. */
+  path: z.string().trim().min(1).max(300),
+  start_s: z.number().min(0).max(1200).catch(0).default(0),
+  bpm: z.number().min(50).max(200),
+});
+export type LineAudio = z.infer<typeof audioSchema>;
 
 export const configSchema = z.object({
   /** lyric: a line of a song or chant; script: a line of dialogue (film, series, stand-up). */
@@ -27,6 +37,8 @@ export const configSchema = z.object({
   /** Optional endings that count as a rhyme, "|"-separated: "-ol", "-ight|-ite". */
   rhyme_sound: text(40).nullish(),
   bpm: z.number().int().min(50).max(200).catch(96).default(96),
+  /** The artist's official instrumental (SPEC §10): played under the karaoke instead of our beat. */
+  audio: audioSchema.nullish().catch(null),
 
   production: text(80).default(""),
   episode: text(30).optional(),
@@ -139,6 +151,7 @@ export function feedback(payload: LineEntry, drop: Drop<LineConfig>, { others, p
 export const differs = (parent: LineEntry, draft: LineEntry) => draft.line.trim() !== "" && !sameText(parent.line, draft.line);
 
 export function realLabel(drop: Drop<LineConfig>): string {
+  if (isDemoConcept(drop)) return "Demo concept · picked by the fans";
   const proof = drop.made_real as (Drop["made_real"] & { real_view?: string }) | null;
   if (proof?.real_view) return proof.real_view;
   if (drop.config.mode === "script") return drop.config.episode ? `Said on screen in ${drop.config.episode}` : "Said on screen";
@@ -175,7 +188,7 @@ export function clip(drop: Drop<LineConfig>, entry: Entry<LineEntry>, chain: Cha
     return [
       title,
       { ...scene, label: realLabel(drop) },
-      { kind: "credits", durationMs: 4000, label: "Made real", lines: [...creditRoll(chain, script ? "dialogue by" : "line by"), `voted by ${drop.participants_count} people`] },
+      { kind: "credits", durationMs: 4000, label: isDemoConcept(drop) ? "Demo concept" : "Made real", lines: [...creditRoll(chain, script ? "dialogue by" : "line by"), `voted by ${drop.participants_count} people`] },
     ];
   }
   return [title, scene, { kind: "cta", durationMs: 3000, text: "Vote for mine", lines: [drop.title] }];

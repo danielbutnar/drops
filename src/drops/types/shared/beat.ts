@@ -47,6 +47,25 @@ export function useKaraoke(): KaraokeSnapshot {
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 let current: { bus: GainNode; frame: number } | null = null;
+/** Bumped on every play/stop so a track that finishes loading late never starts. */
+let generation = 0;
+const tracks = new Map<string, Promise<AudioBuffer | null>>();
+
+/** An official instrumental (served by /api/media from the private bucket), decoded once. */
+function loadTrack(c: AudioContext, url: string): Promise<AudioBuffer | null> {
+  let pending = tracks.get(url);
+  if (!pending) {
+    pending = fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => c.decodeAudioData(data))
+      .catch(() => {
+        tracks.delete(url);
+        return null;
+      });
+    tracks.set(url, pending);
+  }
+  return pending;
+}
 
 function audio(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -147,6 +166,7 @@ function melody(seed: number, steps: number): number[] {
 }
 
 export function stopKaraoke() {
+  generation += 1;
   if (current) {
     const { bus, frame } = current;
     cancelAnimationFrame(frame);
@@ -159,16 +179,35 @@ export function stopKaraoke() {
   publish(IDLE);
 }
 
+export type KaraokeTrack = { url: string; startS: number; bpm: number };
+
 /**
  * Plays a one-bar count-in, then one syllable per step over the beat, then a short tail.
- * Slow songs (under 100 bpm) sing on eighth notes so a line never drags.
+ * Slow songs (under 100 bpm) sing on eighth notes so a line never drags. With `track` (an
+ * artist's official instrumental) the track plays from `startS` (its first bar is the count-in)
+ * and the highlight follows its bpm; if it cannot load, the procedural beat plays instead.
  * Returns false when this browser has no WebAudio (the view then stays static).
  */
-export function playKaraoke(opts: { key: string; bpm: number; steps: number; seed: number; sing?: boolean }): boolean {
+export function playKaraoke(opts: { key: string; bpm: number; steps: number; seed: number; sing?: boolean; track?: KaraokeTrack | null }): boolean {
   stopKaraoke();
   const c = audio();
   if (!c) return false;
-  const bpm = Math.max(60, Math.min(180, Math.round(opts.bpm || 96)));
+  const mine = generation;
+  if (opts.track) {
+    publish({ key: opts.key, phase: "count", step: -1, count: 4, progress: 0 });
+    const track = opts.track;
+    void loadTrack(c, track.url).then((buffer) => {
+      if (mine !== generation) return;
+      schedule(c, { ...opts, bpm: buffer ? track.bpm : opts.bpm }, buffer ? { buffer, startS: track.startS } : null);
+    });
+    return true;
+  }
+  schedule(c, opts, null);
+  return true;
+}
+
+function schedule(c: AudioContext, opts: { key: string; bpm: number; steps: number; seed: number; sing?: boolean }, track: { buffer: AudioBuffer; startS: number } | null) {
+  const bpm = Math.max(50, Math.min(200, opts.bpm || 96));
   const beat = 60 / bpm;
   const perBeat = bpm < 100 ? 2 : 1;
   const step = beat / perBeat;
@@ -187,30 +226,43 @@ export function playKaraoke(opts: { key: string; bpm: number; steps: number; see
   const bars = 1 + Math.ceil(lineBeats / 4) + 1;
   const end = t0 + bars * 4 * beat;
 
-  for (let b = 0; b < bars * 4; b += 1) {
-    const t = t0 + b * beat;
-    const inBar = b % 4;
-    const bar = Math.floor(b / 4);
-    if (bar === 0) {
-      // Count-in: hats and a rim click on every beat, the kick only on one.
+  if (track) {
+    const src = c.createBufferSource();
+    src.buffer = track.buffer;
+    const g = c.createGain();
+    g.gain.setValueAtTime(1, t0);
+    g.gain.setValueAtTime(1, end - 0.6);
+    g.gain.linearRampToValueAtTime(0.0001, end);
+    src.connect(g);
+    g.connect(bus);
+    src.start(t0, Math.max(0, Math.min(track.buffer.duration - 1, track.startS)));
+    src.stop(end + 0.05);
+  } else {
+    for (let b = 0; b < bars * 4; b += 1) {
+      const t = t0 + b * beat;
+      const inBar = b % 4;
+      const bar = Math.floor(b / 4);
+      if (bar === 0) {
+        // Count-in: hats and a rim click on every beat, the kick only on one.
+        noiseHit(c, bus, t, "hat");
+        tone(c, bus, t, inBar === 0 ? 1568 : 1046.5, 0.05, "square", 0.08);
+        if (inBar === 0) kick(c, bus, t);
+        continue;
+      }
+      if (halfTime ? inBar === 0 : inBar === 0 || inBar === 2) kick(c, bus, t);
+      if (halfTime ? inBar === 2 : inBar === 1 || inBar === 3) noiseHit(c, bus, t, "clap");
+      if (!halfTime && inBar === 1) kick(c, bus, t + beat / 2);
       noiseHit(c, bus, t, "hat");
-      tone(c, bus, t, inBar === 0 ? 1568 : 1046.5, 0.05, "square", 0.08);
-      if (inBar === 0) kick(c, bus, t);
-      continue;
+      noiseHit(c, bus, t + beat / 2, "hat");
+      if (inBar === 0 || inBar === 2) tone(c, bus, t, BASS[(bar - 1) % 4], beat * 1.6, "sawtooth", 0.22, 520);
     }
-    if (halfTime ? inBar === 0 : inBar === 0 || inBar === 2) kick(c, bus, t);
-    if (halfTime ? inBar === 2 : inBar === 1 || inBar === 3) noiseHit(c, bus, t, "clap");
-    if (!halfTime && inBar === 1) kick(c, bus, t + beat / 2);
-    noiseHit(c, bus, t, "hat");
-    noiseHit(c, bus, t + beat / 2, "hat");
-    if (inBar === 0 || inBar === 2) tone(c, bus, t, BASS[(bar - 1) % 4], beat * 1.6, "sawtooth", 0.22, 520);
-  }
-  if (opts.sing !== false) {
-    melody(opts.seed, steps).forEach((freq, i) => {
-      const t = lineStart + i * step;
-      tone(c, bus, t, freq, Math.min(0.45, step * 0.9), "triangle", 0.2);
-      tone(c, bus, t, freq * 2, 0.12, "sine", 0.05);
-    });
+    if (opts.sing !== false) {
+      melody(opts.seed, steps).forEach((freq, i) => {
+        const t = lineStart + i * step;
+        tone(c, bus, t, freq, Math.min(0.45, step * 0.9), "triangle", 0.2);
+        tone(c, bus, t, freq * 2, 0.12, "sine", 0.05);
+      });
+    }
   }
 
   const tick = () => {
@@ -221,7 +273,7 @@ export function playKaraoke(opts: { key: string; bpm: number; steps: number; see
     }
     const progress = Math.max(0, Math.min(1, (now - t0) / (end - t0)));
     if (now < lineStart) {
-      publish({ key: opts.key, phase: "count", step: -1, count: Math.max(1, 4 - Math.floor((now - t0) / beat)), progress });
+      publish({ key: opts.key, phase: "count", step: -1, count: Math.max(1, Math.min(4, 4 - Math.floor((now - t0) / beat))), progress });
     } else {
       const index = Math.floor((now - lineStart) / step);
       publish(index < steps
@@ -232,5 +284,9 @@ export function playKaraoke(opts: { key: string; bpm: number; steps: number; see
   };
   current = { bus, frame: requestAnimationFrame(tick) };
   publish({ key: opts.key, phase: "count", step: -1, count: 4, progress: 0 });
-  return true;
+}
+
+/** A loop under a now-playing card: just the beat (or the track), no sung melody. */
+export function playLoop(opts: { key: string; bpm: number; seed: number; bars?: number; track?: KaraokeTrack | null }): boolean {
+  return playKaraoke({ key: opts.key, bpm: opts.bpm, steps: Math.max(1, (opts.bars ?? 3) * 4 * (opts.bpm < 100 ? 2 : 1) - 1), seed: opts.seed, sing: false, track: opts.track });
 }
