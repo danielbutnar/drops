@@ -19,7 +19,7 @@ import { ArrowRight, Check, Flag, Gift, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar, VerifiedTick } from "@/components/ui/Bits";
 import {
-  dropStatus, howItWorks, kindLabel, promiseLine, winnerGets, youMake, type DropState, type DropStatusInfo, type StatusTone,
+  dropStatus, fundedLine, howItWorks, kindLabel, promiseLine, sponsorOf, winnerGets, youMake, type DropState, type DropStatusInfo, type StatusTone,
 } from "@/drops/clarity";
 import { isDemoConcept } from "@/drops/types/shared/credits";
 import type { Drop, ProfileLite } from "@/lib/types";
@@ -112,14 +112,17 @@ export function StatusChip({ status, className, testId = "status-chip" }: { stat
 const past = (state: DropState) => state === "ended" || state === "made_real";
 
 /** What exactly do you make, and what does the winner get? (questions 3 and 4) */
-export function Deal({ drop, state, promise, className }: {
+export function Deal({ drop, state, promise, funding = false, className }: {
   drop: Pick<Drop, "type" | "config" | "rules">;
   state: DropState;
   /** Adds "Promised by @owner · Drops doesn't hold or guarantee rewards" under the reward. Real Drops only. */
   promise?: { handle: string } | null;
+  /** Adds "Funded by {sponsor}: {what}" under the reward on a sponsored Drop (the Drop page). */
+  funding?: boolean;
   className?: string;
 }) {
   const { icon: Icon, text } = youMake(drop);
+  const sponsor = funding ? sponsorOf(drop.config) : null;
   const rows: { testId: string; k: string; v: string; icon: ReactNode }[] = [
     { testId: "you-make", k: past(state) ? "You made" : "You make", v: text, icon: <Icon size={18} strokeWidth={1.75} aria-hidden /> },
     { testId: "winner-gets", k: past(state) ? "Winner got" : "Winner gets", v: winnerGets(drop), icon: <Gift size={18} strokeWidth={1.75} aria-hidden /> },
@@ -132,6 +135,9 @@ export function Deal({ drop, state, promise, className }: {
           <span className="min-w-0">
             <span className="block text-[0.625rem] font-bold uppercase leading-[13px] tracking-[0.09em] text-ink-2">{r.k}</span>
             <span className="block break-words text-[0.875rem] font-semibold leading-[18px]">{r.v}</span>
+            {r.testId === "winner-gets" && sponsor ? (
+              <span data-testid="funded-by" className="mt-0.5 block text-[0.75rem] font-medium leading-4 text-ink-2">{fundedLine(sponsor)}</span>
+            ) : null}
             {r.testId === "winner-gets" && promise ? (
               <span data-testid="promised-by" className="mt-0.5 block text-[0.75rem] font-medium leading-4 text-ink-2">{promiseLine(promise.handle)}</span>
             ) : null}

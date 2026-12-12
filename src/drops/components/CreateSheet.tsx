@@ -33,7 +33,7 @@ function readDraft(key: string): SavedDraft | null {
  * Create, deterministic feedback chips, Spark, the terms tick, then Post.
  * `drop.config` has already been validated for `type` by the caller (typedDrop).
  */
-export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose }: {
+export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose, onPosted }: {
   drop: DropWithOwner;
   type: RegisteredDropType;
   /** The entry being remixed, if any. */
@@ -43,6 +43,8 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   /** The viewer accepted the Drop's rules on the full-page rules screen (RulesScreen). */
   termsAccepted: boolean;
   onClose: () => void;
+  /** After Post: the caller turns the post into a stake ("You're in", PRODUCT_MODEL §5). */
+  onPosted?: (entry: { id: string; status: string }) => void;
 }) {
   const { profile } = useSession();
   const { toast, toastError } = useToast();
@@ -95,7 +97,8 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
       { payload: valid.data, parentId: parent?.id ?? null, termsAccepted, aiAssisted },
       {
         onSuccess: (entry) => {
-          toast(entry.status === "published" ? "Posted. It's open to votes and remixes." : "Held for a quick check before it goes live.");
+          if (onPosted) onPosted({ id: entry.id, status: entry.status });
+          else toast(entry.status === "published" ? "Posted. It's open to votes and remixes." : "Held for a quick check before it goes live.");
           discard();
         },
         onError: toastError,

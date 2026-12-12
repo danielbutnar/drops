@@ -15,12 +15,14 @@ const InviteKit = dynamic(() => import("@/clip/InviteKit"), {
 });
 
 /** The owner's "Invite your fans" button on the Drop page: link, QR and story poster. */
-export function InviteButton({ drop }: { drop: DropWithOwner }) {
+/** `primary`: the Run panel's one next step ("Share the Drop"), full width, in Volt. */
+export function InviteButton({ drop, primary = false, label = "Invite your fans" }: { drop: DropWithOwner; primary?: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="secondary" data-testid="invite-open" icon={<Megaphone size={16} strokeWidth={1.75} aria-hidden />} onClick={() => setOpen(true)}>
-        Invite your fans
+      <Button size={primary ? undefined : "sm"} variant={primary ? undefined : "secondary"} block={primary} data-testid="invite-open"
+        icon={<Megaphone size={primary ? 18 : 16} strokeWidth={1.75} aria-hidden />} onClick={() => setOpen(true)}>
+        {label}
       </Button>
       {open ? (
         <Sheet title="Invite your fans" caption="A link, a QR and a story poster for this Drop" onClose={() => setOpen(false)} testId="invite-sheet" tall>
