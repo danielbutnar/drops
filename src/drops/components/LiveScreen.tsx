@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, Droplet, RefreshCw } from "lucide-react";
+import { Check, Droplet } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -61,6 +61,11 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   }, [dropId]);
 
   // Real artists' Drops are a demo concept: never shown as made real (DESIGN rule 8).
+  // The Drop's official track, credited here; phones stay silent (the stage speakers carry it).
+  const audioRaw = (drop.data?.config as { audio?: { title?: unknown; artist?: unknown; path?: unknown } } | undefined)?.audio;
+  const trackCredit = audioRaw && typeof audioRaw.path === "string" && audioRaw.path !== ""
+    ? [typeof audioRaw.title === "string" && audioRaw.title.trim() !== "" ? audioRaw.title.trim() : "Official audio", typeof audioRaw.artist === "string" ? audioRaw.artist.trim() : ""].filter(Boolean).join(" · ")
+    : null;
   const demoNote = drop.data?.owner?.demo_note;
   const demoConcept = typeof demoNote === "string" && demoNote.trim() !== "";
   const rules = (drop.data?.rules ?? {}) as Record<string, unknown>;
@@ -95,6 +100,12 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
 
   const mine = myVotes.data ?? { open: [], final: null };
   const total = inFinal ? state.final_votes_count : state.votes_count;
+  const phaseLabel =
+    status === "live" ? "Voting open"
+    : status === "finalists" ? (inFinal ? "Final vote" : "Finalists")
+    : status === "made_real" && !demoConcept ? "Made real"
+    : status === "closed" || status === "made_real" ? "Results"
+    : "Not open yet";
   const votesLeft = Math.max(votesPerUser - mine.open.length, 0);
   const others = Math.max(state.participants_count - 1, 0);
 
@@ -141,9 +152,11 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
             <span className="flex flex-wrap items-center justify-end gap-1.5">
               {demoConcept ? <span data-testid="demo-concept" className="inline-flex h-[30px] items-center rounded-pill bg-art-chip px-3 text-chip">Demo concept</span> : null}
               <SourceBadge live={state.is_live_real} />
-              <span data-testid="live-indicator" data-mode={fresh ? "polling" : "reconnecting"} className="inline-flex h-[30px] items-center gap-1.5 rounded-pill bg-art-chip px-3 text-chip">
-                <RefreshCw size={14} strokeWidth={1.75} aria-hidden />
-                {fresh ? "Polling" : "Reconnecting"}
+              {/* Plain status, with the connection as a tiny dot; words only when it is degraded (UX audit #18). */}
+              <span data-testid="live-status" className="inline-flex h-[30px] items-center gap-2 rounded-pill bg-art-chip px-3 text-chip">
+                <span data-testid="live-indicator" data-mode={fresh ? "polling" : "reconnecting"} role="img" aria-label={fresh ? "Connected" : "Reconnecting"}
+                  className={clsx("size-2 shrink-0 rounded-pill", fresh ? "bg-ok" : "animate-live bg-warn")} />
+                {fresh ? phaseLabel : "Reconnecting…"}
               </span>
               <HeaderAvatar size={30} className="-my-2 -mr-2" />
             </span>
@@ -151,6 +164,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
           <div className="flex flex-col gap-0.5">
             {state.owner ? <p className="text-caption">{state.owner.display_name} asks</p> : null}
             <h1 data-testid="drop-title" className="font-serif text-display-m [text-wrap:balance]">{state.title}</h1>
+            {trackCredit ? <p data-testid="live-track" className="truncate text-caption">&#9834; {trackCredit}</p> : null}
           </div>
         </div>
       </header>

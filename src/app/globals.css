@@ -359,6 +359,7 @@ body {
     position: absolute;
     inset: 0;
     z-index: -1;
+    border-radius: inherit;
     background-image: var(--grain);
     background-size: 160px 160px;
     mix-blend-mode: overlay;
@@ -425,4 +426,31 @@ body {
 @keyframes fade {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* ── 7. Desktop layout (>= 1024 px; DESIGN §6 "Layout") ────────
+   Below 1024 px nothing here applies: the phone column stays as it is.
+   The bottom tab bar becomes the left nav (BottomNav), so the nav height is
+   0 for everything that sat above it (main padding, StickyBar, toasts, feed).
+   The column width follows the screen type:
+   - feed: the whole middle (a centred card with its action rail beside it);
+   - Drop page: two columns (main + a sticky right panel), no global rail;
+   - every other screen reads at 720 px. */
+@media (min-width: 1024px) {
+  :root {
+    --nav-h: 0px;
+    --read-w: 720px;
+  }
+  [data-slot="app-column"] {
+    max-width: var(--read-w);
+  }
+  [data-slot="app-column"]:has([data-testid="feed"]) {
+    max-width: none;
+  }
+  [data-slot="app-column"]:has([data-testid="drop-page"]) {
+    max-width: 1120px;
+  }
+  [data-slot="app-frame"]:has([data-testid="drop-page"]) [data-slot="rail-right"] {
+    display: none;
+  }
 }

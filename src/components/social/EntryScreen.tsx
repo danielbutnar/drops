@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { Comments } from "@/components/social/Comments";
+import { EntryMenu } from "@/components/social/ContentMenu";
 import { LikeButton } from "@/components/social/LikeButton";
 import { useDoubleTap, useHeartBursts, useLikeState } from "@/components/social/likes";
 import { RemixTree } from "@/components/social/RemixTree";
-import { artProps, isDemoConcept, isDemoData, shareLink } from "@/components/social/social-utils";
+import { artProps, isDemoConcept, isDemoData, langOf, shareLink } from "@/components/social/social-utils";
 import { Avatar, Chip, SourceBadge, VerifiedTick, formatCount, timeAgo } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
@@ -193,6 +194,15 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     );
   }
 
+  if (entry.status === "hidden") {
+    return (
+      <div className="px-gutter py-6">
+        <EmptyState testId="entry-removed" title="This entry was removed" body={entry.author_id === userId ? "You deleted it, or the Drop's owner hid it. It no longer counts in the Drop." : "Its author or the Drop's owner took it down."}
+          action={<LinkButton href={`/d/${drop.id}`} variant="secondary" size="sm">Back to the Drop</LinkButton>} />
+      </div>
+    );
+  }
+
   const title = entryText(drop.type, entry.payload);
   const canRemix = drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && drop.entries_lock_at === null;
   const isWinner = drop.winner_entry_id === entry.id && (drop.status === "closed" || drop.status === "made_real");
@@ -227,14 +237,17 @@ export function EntryScreen({ entryId }: { entryId: string }) {
       </div>
 
       <header className="flex flex-col gap-3 px-gutter">
-        <Link href={`/u/${entry.author.handle}`} className="flex items-center gap-3">
-          <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={40} />
-          <span className="min-w-0">
-            <span className="flex items-center gap-1 text-label"><span className="truncate">{entry.author.display_name}</span>{entry.author.verified ? <VerifiedTick /> : null}</span>
-            <span className="block truncate text-caption text-ink-2">@{entry.author.handle}{now ? ` · ${timeAgo(entry.created_at, now)}` : ""}</span>
-          </span>
-        </Link>
-        <h1 data-testid="entry-title" className="font-serif text-display">{title}</h1>
+        <div className="flex items-center gap-2">
+          <Link href={`/u/${entry.author.handle}`} className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={40} />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1 text-label"><span className="truncate">{entry.author.display_name}</span>{entry.author.verified ? <VerifiedTick /> : null}</span>
+              <span className="block truncate text-caption text-ink-2">@{entry.author.handle}{now ? ` · ${timeAgo(entry.created_at, now)}` : ""}</span>
+            </span>
+          </Link>
+          <EntryMenu drop={drop} entry={entry} />
+        </div>
+        <h1 data-testid="entry-title" lang={langOf(title, drop.config.language ?? entry.payload.lang)} className="font-serif text-display">{title}</h1>
         <div className="flex flex-wrap gap-2">
           {isWinner ? <Chip tone="outline" className="uppercase">Winner</Chip> : null}
           {entry.generation > 0 ? <Chip>Remix &middot; gen {entry.generation}</Chip> : <Chip>Original</Chip>}
@@ -242,7 +255,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           {isDemoConcept(drop.owner) ? <Chip>demo concept</Chip> : null}
           <SourceBadge live={!isDemoData(drop)} />
         </div>
-        {entry.caption ? <p className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
+        {entry.caption ? <p lang={langOf(entry.caption)} className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
         {madeReal ? (
           <div className="flex items-center gap-3 rounded-card bg-seal-soft p-4">
             <Stamp size={40} />
