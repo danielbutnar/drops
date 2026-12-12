@@ -6,6 +6,7 @@ import { Check, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { precheck } from "@/ai/precheck";
 import { LegalLine } from "@/components/auth/LegalLine";
 import { AuthHeading, AuthPage, InlineError, inputClass, linkClass } from "@/components/auth/ui";
 import { Avatar } from "@/components/ui/Bits";
@@ -54,7 +55,7 @@ export function Onboarding() {
 
   if (session.status === "loading" || (session.status === "signed_in" && !session.profile)) return <ScreenSkeleton />;
   if (session.status === "signed_out" || !session.profile || !session.userId) return <WelcomeSignedOut next={next} />;
-  return <OnboardingSteps userId={session.userId} handle={session.profile.handle} name={session.profile.display_name ?? session.profile.handle}
+  return <OnboardingSteps userId={session.userId} handle={session.profile.handle} savedName={session.profile.display_name || session.profile.handle}
     savedPalette={Array.isArray(session.profile.avatar?.palette) ? (session.profile.avatar.palette as unknown[]).join(",") : ""}
     onDone={() => router.replace(next)} />;
 }
@@ -78,10 +79,11 @@ function WelcomeSignedOut({ next }: { next: string }) {
   );
 }
 
-function OnboardingSteps({ userId, handle, name, savedPalette, onDone }: { userId: string; handle: string; name: string; savedPalette: string; onDone: () => void }) {
+function OnboardingSteps({ userId, handle, savedName, savedPalette, onDone }: { userId: string; handle: string; savedName: string; savedPalette: string; onDone: () => void }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [index, setIndex] = useState(0);
+  const [name, setName] = useState(savedName);
   const [look, setLook] = useState<string>(() => LOOKS.find((l) => l.palette.join(",") === savedPalette)?.key ?? LOOKS[0].key);
   const [picked, setPicked] = useState<string[]>([]);
   const [city, setCity] = useState("");
@@ -105,7 +107,7 @@ function OnboardingSteps({ userId, handle, name, savedPalette, onDone }: { userI
     try {
       await task();
     } catch (e) {
-      setError(friendlyError(e));
+      setError(e instanceof Error && e.message === "name_held" ? "That name can't be used. Try another." : friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -122,7 +124,11 @@ function OnboardingSteps({ userId, handle, name, savedPalette, onDone }: { userI
   const onContinue = () => {
     if (step === "look") {
       void run(async () => {
-        const { error: updateError } = await getSupabase().from("profiles").update({ avatar: { seed: handle, palette } }).eq("id", userId);
+        const displayName = name.trim().slice(0, 40) || handle;
+        // The name is public: same AI precheck as Edit profile; held words are not saved.
+        const check = displayName === savedName ? { verdict: "ok" } : await precheck("bio", [displayName]);
+        if (check.verdict === "hold") throw new Error("name_held");
+        const { error: updateError } = await getSupabase().from("profiles").update({ avatar: { seed: handle, palette }, display_name: displayName }).eq("id", userId);
         if (updateError) throw updateError;
         void queryClient.invalidateQueries({ queryKey: qk.me(userId) });
         setIndex(1);
@@ -141,7 +147,7 @@ function OnboardingSteps({ userId, handle, name, savedPalette, onDone }: { userI
   };
 
   const titles: Record<Step, { title: string; caption: string }> = {
-    look: { title: "Pick your look", caption: "Your avatar on entries, votes and credits. Generated, never a photo." },
+    look: { title: "Your name and look", caption: "How you appear on entries, votes and credits. The avatar is generated, never a photo." },
     interests: { title: "What are you into?", caption: "Pick a few. We follow the right accounts so your feed starts full." },
     follow: { title: "Follow a few", caption: "Their new Drops land in your feed first." },
     city: { title: "Where are you?", caption: "Optional. It helps artists see where their fans are." },
@@ -157,15 +163,20 @@ function OnboardingSteps({ userId, handle, name, savedPalette, onDone }: { userI
 
         {step === "look" ? (
           <div className="flex flex-col items-center gap-6">
-            <Avatar name={name} avatar={{ seed: handle, palette }} size={112} className="shadow-art" />
+            <Avatar name={name || handle} avatar={{ seed: handle, palette }} size={112} className="shadow-art" />
             <div role="radiogroup" aria-label="Avatar colours" className="grid grid-cols-6 gap-3">
               {LOOKS.map((l) => (
                 <button key={l.key} type="button" role="radio" aria-checked={look === l.key} aria-label={`Colours: ${l.key}`} onClick={() => setLook(l.key)}
                   data-testid="onboarding-look" className={clsx("flex h-12 w-12 items-center justify-center rounded-pill transition-shadow duration-[120ms]", look === l.key && "shadow-[0_0_0_2px_var(--ink)]")}>
-                  <Avatar name={name} avatar={{ seed: handle, palette: l.palette }} size={40} />
+                  <Avatar name={name || handle} avatar={{ seed: handle, palette: l.palette }} size={40} />
                 </button>
               ))}
             </div>
+            <label className="flex w-full flex-col gap-2">
+              <span className="text-label text-ink-2">Your name</span>
+              <input value={name} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} data-testid="onboarding-name" className={inputClass} />
+              <span className="text-caption text-ink-2">Shown on your profile. Your username stays @{handle}.</span>
+            </label>
           </div>
         ) : step === "interests" ? (
           <fieldset>

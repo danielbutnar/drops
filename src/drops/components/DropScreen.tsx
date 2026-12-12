@@ -29,6 +29,7 @@ import { ensureAccount, rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import { useDropTally } from "@/lib/realtime/useDropTally";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
+import { goBack } from "@/components/auth/back";
 
 const PROOF_LABELS: Record<ProofKind, string> = {
   release: "Released", booking: "Booked", filming: "Filmed", install: "Installed", on_sale: "On sale", announcement: "Announced",
@@ -367,7 +368,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           {[0, 1, 2, 3, 4].map((i) => <rect key={i} x="0" y={37 + i * 3.1} width="100" height={0.5 + i * 0.5} fill="var(--art-a)" />)}
         </svg>
         <div className="relative flex items-center justify-between px-gutter pt-2">
-          <button type="button" onClick={() => router.back()} aria-label="Back" className="glass flex h-11 w-11 items-center justify-center rounded-pill text-cream">
+          <button type="button" onClick={() => goBack(router, "/")} aria-label="Back" className="glass flex h-11 w-11 items-center justify-center rounded-pill text-cream">
             <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
           </button>
           <button type="button" aria-label="Share this Drop" className="glass flex h-11 w-11 items-center justify-center rounded-pill text-cream"

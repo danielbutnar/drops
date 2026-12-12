@@ -197,6 +197,27 @@ export async function ensureAccount(intent?: JoinIntent): Promise<AccountResult>
   return gate(intent ?? recent);
 }
 
+/** Settings → Change password. With an email login, the current password is checked first. */
+export async function changePassword(input: { email: string | null; current: string | null; next: string }): Promise<void> {
+  const supabase = getSupabase();
+  if (input.email && input.current !== null) {
+    const { error } = await supabase.auth.signInWithPassword({ email: input.email, password: input.current });
+    if (error) throw new AppError("wrong_current_password");
+  }
+  const { error } = await supabase.auth.updateUser({ password: input.next });
+  if (error) {
+    if (/should be different|same/i.test(error.message)) throw new AppError("same_password");
+    throw error;
+  }
+}
+
+/** Settings → Change email (the server checks the current password). */
+export async function changeEmail(input: { email: string; currentPassword: string }): Promise<void> {
+  await postJson("/api/auth/email", { email: input.email.trim().toLowerCase(), current_password: input.currentPassword });
+  // New JWT, so the new address shows everywhere.
+  await getSupabase().auth.refreshSession();
+}
+
 /**
  * Settings → Delete account: the server ends the sessions, clears the auth cookies and deletes the
  * user (everything cascades). The caller then reloads the app (window.location) so no in-memory
