@@ -2,12 +2,13 @@
 
 /**
  * `design` — "Design it" (P2, the visual remix showcase): fans redesign a physical thing (the
- * NIBIRU entrance sign) inside the dimensions the owner opened; the preview is the sign at dusk.
+ * NIBIRU lattice globe, an entrance sign) inside the dimensions the owner opened; the preview is
+ * the object itself in 3D, on the shared engine.
  */
 import { Shapes } from "lucide-react";
 import { defineDropType } from "@/drops/types/types";
 import { ConfigEditor, Create } from "./create";
-import { clip, configSchema, designFor, differs, entrySchema, feedback, type DesignConfig, type DesignEntry } from "./model";
+import { clip, configSchema, designFor, differs, entrySchema, feedback, lookEntry, PINK_GLOBE, type DesignConfig, type DesignEntry } from "./model";
 import { Full, Preview, RealView } from "./views";
 
 export default defineDropType<DesignConfig, DesignEntry>({
@@ -21,6 +22,12 @@ export default defineDropType<DesignConfig, DesignEntry>({
   tier: 2,
 
   suggestions: [
+    {
+      title: "Design our festival globe",
+      brief: "The lattice globe in the middle of the festival field: 18 m of light, seen from every stage. The name stays; the colours, lettering, ring, pattern and light are yours. Most votes gets built for next summer.",
+      config: configSchema.parse({ object: "Lattice globe, 18 m, the festival centrepiece", model: "globe", locked: { text: "NIBIRU", aspect: "5:1" } }),
+      rules: { decision: "artist_pick", votes_per_user: 3, vote_threshold: 50, credit: "Globe designed by @handle and the fans" },
+    },
     {
       title: "Redesign our entrance sign",
       brief: "The sign at the gate is 14 m of LED and everyone photographs it. The name stays; the shape, colours, lettering, pattern and light are yours. Most votes gets built for the season.",
@@ -45,7 +52,7 @@ export default defineDropType<DesignConfig, DesignEntry>({
   ConfigEditor,
 
   entrySchema,
-  emptyEntry: (drop) => designFor(drop.id),
+  emptyEntry: (drop) => (drop.config.model === "globe" ? lookEntry(PINK_GLOBE) : designFor(drop.id)),
   entryText: (payload) => payload.name,
   termsContext: (drop) => `the ${drop.config.object.split(",")[0].toLowerCase()} and its promotion`,
 
@@ -53,6 +60,7 @@ export default defineDropType<DesignConfig, DesignEntry>({
   Preview,
   Full,
   RealView,
+  studio: true,
 
   // A remix keeps the look and asks for a new name and at least one changed dimension.
   remix: (payload) => ({ ...payload, name: "", colors: { ...payload.colors } }),

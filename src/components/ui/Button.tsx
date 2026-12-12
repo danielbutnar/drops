@@ -7,8 +7,8 @@ type Variant = "primary" | "secondary" | "tertiary";
 type Size = "lg" | "sm";
 
 const base =
-  "inline-flex select-none items-center justify-center gap-2 rounded-pill font-display leading-none tracking-[0.04em] transition-transform duration-[120ms] ease-drop active:scale-[0.97] disabled:pointer-events-none";
-const sizes: Record<Size, string> = { lg: "h-14 px-6 text-[1.375rem]", sm: "h-11 px-4 text-[1.0625rem]" };
+  "inline-flex select-none items-center justify-center gap-2 rounded-pill font-sans font-semibold leading-none tracking-[-0.01em] transition-transform duration-[120ms] ease-drop active:scale-[0.97] disabled:pointer-events-none";
+const sizes: Record<Size, string> = { lg: "h-14 px-6 text-[1.0625rem]", sm: "h-11 px-4 text-[0.9375rem]" };
 
 function variantClass(variant: Variant, onArt: boolean): string {
   if (variant === "primary") {

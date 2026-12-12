@@ -151,9 +151,10 @@ function EditEntrySheet({ drop, entry, onClose }: { drop: DropWithOwner; entry: 
       setProblem("Something in there doesn't fit this Drop. Check the words and try again.");
       return;
     }
-    edit.mutate({ entryId: entry.id, dropId: drop.id, payload: parsed?.success ? (parsed.data as Record<string, unknown>) : payload, caption: caption.trim() || null, texts: [...keys.map((k) => values[k]), caption] }, {
+    edit.mutate({ entryId: entry.id, dropId: drop.id, parentId: entry.parent_id ?? null, payload: parsed?.success ? (parsed.data as Record<string, unknown>) : payload, caption: caption.trim() || null, texts: [...keys.map((k) => values[k]), caption] }, {
       onSuccess: (r) => {
         if (r.held) { setProblem("Held for a quick check: those words weren't saved. Try saying it another way."); return; }
+        if (r.review) { toast(`Saved. Waiting for @${drop.owner.handle}'s review again.`); onClose(); return; }
         toast("Entry updated.");
         onClose();
       },

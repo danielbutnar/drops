@@ -71,7 +71,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Main" className={clsx("fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-app border-t border-line bg-surface pb-safe",
       "lg:sticky lg:inset-auto lg:top-0 lg:mx-0 lg:flex lg:h-dvh lg:w-(--nav-w) lg:max-w-none lg:shrink-0 lg:flex-col lg:gap-1.5 lg:overflow-y-auto lg:border-r lg:border-t-0 lg:bg-paper lg:px-3 lg:pb-4 lg:pt-5 lg:[scrollbar-width:none] lg:*:shrink-0")}>
-      <Link href="/" aria-label="Drops, home" className="hidden items-center gap-2 px-2.5 pb-2 font-display text-[2.125rem] uppercase leading-none tracking-[0.01em] lg:flex">
+      <Link href="/" aria-label="Drops, home" className="hidden items-center gap-2 px-2.5 pb-2 font-wordmark text-[2.125rem] leading-none lg:flex">
         <Droplet size={24} strokeWidth={2} fill="currentColor" aria-hidden />Drops
       </Link>
       <div className="flex h-nav items-stretch lg:h-auto lg:flex-col lg:gap-1">
@@ -89,7 +89,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
       </div>
       {/* PRODUCT_MODEL v2 §5: "Open a Drop" (Volt: an action you can take now) for everyone. */}
       <div className="hidden lg:block lg:py-2">
-        <Link href="/open" className={buttonClass({ variant: "secondary", block: true, className: "h-[50px]! text-[1.25rem]!" })}>Open a Drop</Link>
+        <Link href="/open" className={buttonClass({ variant: "secondary", block: true, className: "h-[50px]! text-[1.0625rem]!" })}>Open a Drop</Link>
       </div>
       {/* Mounted on desktop only, so a phone never fetches a list it cannot see. */}
       {desktop ? <NavOpenNow /> : null}
