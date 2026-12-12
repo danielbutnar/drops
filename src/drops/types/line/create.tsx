@@ -96,6 +96,7 @@ function LyricCreate({ drop, value, onChange, parent }: CreateProps<LineConfig, 
         <span className="w-full text-caption text-ink-2">
           {config.audio ? `Over the official instrumental of „${config.audio.title}”.` : "Our own beat, made in your browser: no samples, no AI music."}
         </span>
+        {config.concept_note ? <span className="w-full text-caption text-ink-2">{config.concept_note}</span> : null}
       </div>
 
       <FieldLabel label={parent ? "What did you change? (optional)" : "A note for the artist (optional)"} aside={`${value.note.length} / 200`}>
