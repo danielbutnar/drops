@@ -154,6 +154,11 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
           {signals.isError ? "Fan numbers are unavailable right now; the owner's facts still show. " : ""}
           Tap an act to pick it. Tap <span className="font-semibold text-ink">Vs</span> on two acts to see them side by side.
         </p>
+        {signals.data?.demo ? (
+          <p data-testid="lineup-demo-note" className="rounded-field bg-sunken px-3.5 py-2.5 text-caption text-ink-2">
+            <b className="font-semibold text-ink">Demo concept, demo data.</b> {festival} has not promised this slot to anyone. The numbers are fans&rsquo; activity on Drops, seeded for the demo; no streaming or chart data.
+          </p>
+        ) : null}
         <div ref={compareRef} className="scroll-mt-4">
           {pair.length === 2 ? (
             <ComparePanel acts={[pair[0], pair[1]]} config={config} festival={festival} picked={value.artist}
@@ -290,7 +295,7 @@ export function ConfigEditor({ value, onChange }: ConfigEditorProps<LineupConfig
   const [wants, setWants] = useState(v.wants.join(", "));
   const add = () => {
     const n = name.trim();
-    if (n !== "" && v.candidates.length < 24 && !findCandidate(v, n)) set({ candidates: [...v.candidates, { name: n, fictional: true, tags: [] }] });
+    if (n !== "" && v.candidates.length < 24 && !findCandidate(v, n)) set({ candidates: [...v.candidates, { name: n, fictional: null, tags: [] }] });
     setName("");
   };
   const field = (label: string, key: "festival" | "location" | "dates" | "stage" | "slot", max: number) => (
