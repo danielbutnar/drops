@@ -20,7 +20,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   if (!row?.drop || !row.author) return fallbackCard();
   const { drop } = row;
   const demo = !!drop.owner?.demo_note;
-  const madeReal = !demo && drop.status === "made_real" && drop.winner_entry_id === row.id;
+  const madeReal = drop.status === "made_real" && drop.winner_entry_id === row.id;
   return renderCard({
     art: artOf(drop.type, drop.owner?.handle),
     label: labelOf(drop.type),

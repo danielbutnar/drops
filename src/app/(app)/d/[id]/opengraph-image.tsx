@@ -15,7 +15,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const drop = data as unknown as { title: string; type: string; status: string; participants_count: number; entries_count: number; owner: { handle: string; display_name: string; demo_note: string | null } | null } | null;
   if (!drop) return fallbackCard();
   const demo = !!drop.owner?.demo_note;
-  const madeReal = !demo && drop.status === "made_real";
+  const madeReal = drop.status === "made_real";
   const state = madeReal ? "Made real" : drop.status === "live" ? "Live now" : drop.status === "finalists" ? "Final vote" : "Closed";
   return renderCard({
     art: artOf(drop.type, drop.owner?.handle),

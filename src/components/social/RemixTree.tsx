@@ -67,15 +67,15 @@ export function RemixTree({ drop, entry, canRemix }: { drop: DropWithOwner; entr
                 <li key={node.id} style={{ paddingLeft: indent * 20 }} className="relative">
                   {depth > 0 ? <span aria-hidden className={clsx("absolute top-0 h-1/2 w-3 rounded-bl-well border-b-[1.5px] border-l-[1.5px]", onPath ? "border-ink" : "border-ink-3")} style={{ left: indent * 20 - 12 }} /> : null}
                   <Link href={`/e/${node.id}`} aria-current={self ? "page" : undefined} data-testid="remix-tree-node"
-                    className={clsx("flex min-h-12 items-center gap-2.5 rounded-field px-2 py-1.5", self ? "bg-ink text-surface" : onPath ? "bg-sunken" : "active:bg-sunken")}>
+                    className={clsx("flex min-h-12 items-center gap-2.5 rounded-field px-2 py-1.5", self ? "bg-raised shadow-ring-volt" : onPath ? "bg-sunken" : "active:bg-sunken")}>
                     <Avatar name={node.author.display_name} avatar={node.author.avatar} size={28} />
                     <span className="min-w-0 flex-1">
-                      <span className={clsx("block truncate text-caption", self ? "text-surface" : "text-ink-2")}>
+                      <span className={clsx("block truncate text-caption", "text-ink-2")}>
                         @{node.author.handle} &middot; {node.generation === 0 ? "original" : `gen ${node.generation}`}{self ? " · this one" : ""}
                       </span>
                       <span className="block truncate font-serif text-[1rem] leading-5">{entryText(drop.type, node.payload)}</span>
                     </span>
-                    {winner && drop.status === "made_real" ? <Stamp size={28} className={self ? "text-surface" : undefined} /> : null}
+                    {winner && drop.status === "made_real" ? <Stamp size={28} /> : null}
                     <span className="nums shrink-0 text-chip">{formatCount(node.votes_count)} <span className="font-medium opacity-80">{node.votes_count === 1 ? "vote" : "votes"}</span></span>
                   </Link>
                 </li>
