@@ -248,9 +248,14 @@ export function GarmentViewer({ entry, side, onSide, className }: {
           if (target !== null) {
             rot += (target - rot) * (1 - Math.pow(1 - 0.14, steps));
             if (Math.abs(target - rot) < 0.003) { rot = target; target = null; }
-          } else if (vel !== 0) {
+          } else if (Math.abs(vel) >= 0.012) {
             rot += vel * steps; vel *= Math.pow(0.93, steps);
-            if (Math.abs(vel) < 0.0006) vel = 0;
+          } else {
+            // When the spin runs out, settle on the nearer face: a garment is shown front or back,
+            // never edge-on.
+            vel = 0;
+            const face = Math.round(rot / Math.PI) * Math.PI;
+            if (Math.abs(face - rot) > 0.003) target = face;
           }
         }
         group.rotation.y = rot;
