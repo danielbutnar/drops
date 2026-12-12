@@ -16,7 +16,7 @@ import { EmptyState, ErrorState, ScreenSkeleton, SkeletonRows } from "@/componen
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
 import { CtaButton, Deal, ENDED_ART, EndedRibbon, OwnerRow, StatusChip, StepsStrip, WinnerRow } from "@/drops/components/Clarity";
-import { dropStatus, leaderRows, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type LeaderRow, type OwnerStep } from "@/drops/clarity";
+import { dropStatus, isEntriesLocked, leaderRows, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type LeaderRow, type OwnerStep } from "@/drops/clarity";
 import { YoureIn } from "@/drops/components/YoureIn";
 import { RunPanel } from "@/drops/components/RunPanel";
 import { TrackPlay } from "@/drops/components/TrackPlay";
@@ -410,7 +410,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const openVoting = status === "live" && drop.phase === "open" && !expired && type !== undefined;
   const inFinal = status === "finalists" && drop.phase === "final";
   const picking = status === "finalists" && drop.phase === "open";
-  const entriesLocked = drop.entries_lock_at !== null;
+  const entriesLocked = isEntriesLocked(drop.entries_lock_at, now);
   const canEnter = openVoting && !entriesLocked && typed !== null;
   const votesOf = (entry: EntryWithAuthor) => (tally?.entry_votes[entry.id] ?? entry.votes_count) + (room.open_by_entry[entry.id] ?? 0);
   const shortlist = drop.final_shortlist.map((id) => byId.get(id)).filter((e): e is EntryWithAuthor => e !== undefined);
