@@ -41,6 +41,8 @@ export type ClaudeCall<T> = {
   /** Validates the parsed JSON; null means invalid. */
   parse: (value: unknown) => T | null;
   timeoutMs?: number;
+  /** One image sent before the prompt (vision: the avatar photo check). */
+  image?: { mediaType: "image/webp" | "image/jpeg" | "image/png"; data: string };
 };
 
 export function aiEnabled(): boolean {
@@ -62,7 +64,9 @@ function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 async function reserve(call: ClaudeCall<unknown>, maxTokens: number): Promise<{ id: string } | { reason: string }> {
-  const amount = reserveUsd(call.model, call.system.length + call.prompt.length + JSON.stringify(call.schema).length, maxTokens);
+  // An image of up to 512 × 512 costs about 350 input tokens; count it as 2,000 characters.
+  const imageChars = call.image ? 2_000 : 0;
+  const amount = reserveUsd(call.model, call.system.length + call.prompt.length + imageChars + JSON.stringify(call.schema).length, maxTokens);
   const { data, error } = await rpc("ai_reserve", {
     p_user_id: call.userId, p_feature: call.feature, p_model: call.model, p_reserve_usd: Number(amount.toFixed(6)),
   });
@@ -110,7 +114,15 @@ export async function callClaude<T>(call: ClaudeCall<T>): Promise<AiResult<T>> {
         thinking,
         output_config: { effort: call.model === "claude-sonnet-5-5" ? "medium" : "low", format: { type: "json_schema", schema: call.schema } },
         system: call.system,
-        messages: [{ role: "user", content: call.prompt }],
+        messages: [{
+          role: "user",
+          content: call.image
+            ? [
+              { type: "image", source: { type: "base64", media_type: call.image.mediaType, data: call.image.data } },
+              { type: "text", text: call.prompt },
+            ]
+            : call.prompt,
+        }],
       },
       { timeout: call.timeoutMs ?? 20_000 },
     );

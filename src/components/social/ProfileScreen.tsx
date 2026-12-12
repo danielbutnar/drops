@@ -4,9 +4,11 @@ import clsx from "clsx";
 import { ArrowLeft, Check, Info, Menu, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AccountFooter, SecureBanner, SecureRow } from "@/components/auth/AccountNotices";
 import { goBack } from "@/components/auth/back";
+import { PhotoPicker } from "@/components/auth/PhotoPicker";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { BlockedNotice, ProfileMenu } from "@/components/social/ContentMenu";
 import { typeLabel } from "@/components/social/FeedCards";
@@ -25,7 +27,8 @@ import { useAuthorEntries, useFollowList, useMoments, useUpdateProfile, type Ent
 import { useIsFollowing, useProfile, useToggleFollow } from "@/lib/api/social";
 import { useMyBlocks } from "@/lib/api/social2";
 import { useSession } from "@/lib/auth/session";
-import type { DropWithOwner, Profile } from "@/lib/types";
+import { qk } from "@/lib/query/keys";
+import type { AvatarParams, DropWithOwner, Profile } from "@/lib/types";
 
 type Tab = "made-real" | "created" | "drops" | "remixed";
 
@@ -164,6 +167,8 @@ const fieldClass = "w-full rounded-field bg-sunken px-4 text-body shadow-[inset_
 function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () => void }) {
   const { toast, toastError } = useToast();
   const update = useUpdateProfile();
+  const queryClient = useQueryClient();
+  const [avatar, setAvatar] = useState<AvatarParams | null>(profile.avatar as AvatarParams | null);
   const [name, setName] = useState(profile.display_name);
   const [bio, setBio] = useState(profile.bio ?? "");
   const [city, setCity] = useState(profile.city ?? "");
@@ -183,6 +188,14 @@ function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () 
     <Sheet title="Edit profile" caption={`@${profile.handle}`} onClose={onClose} testId="edit-profile"
       footer={<Button block loading={update.isPending} onClick={save} data-testid="edit-profile-save">Save</Button>}>
       <div className="flex flex-col gap-4">
+        {/* The photo saves on its own (after the AI check); the fields below save with Save. */}
+        <PhotoPicker name={name || profile.handle} avatar={avatar} kind={profile.kind} size={88}
+          label={profile.kind === "fan" ? "Add a photo" : "Add a photo or logo"}
+          onChange={(next) => {
+            setAvatar(next);
+            void queryClient.invalidateQueries({ queryKey: qk.profile(profile.handle) });
+            void queryClient.invalidateQueries({ queryKey: ["me"] });
+          }} />
         <label className="flex flex-col gap-1.5">
           <span className="text-label">Name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} data-testid="edit-profile-name" className={clsx(fieldClass, "h-12")} />
