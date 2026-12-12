@@ -80,15 +80,17 @@ function NavBar({ pathname }: { pathname: string | null }) {
         {link(items[2])}
         {link(items[3])}
       </div>
-      <div className="hidden lg:mt-6 lg:block">
-        <div className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
-          <p className="text-micro uppercase text-ink-2">For artists &amp; brands</p>
-          <p className="text-body">Ask your fans to make something with you.</p>
-          <Link href="/open" className={buttonClass({ variant: "secondary", size: "sm", block: true, className: "mt-1" })}>Open a Drop</Link>
-          {status === "signed_out" ? (
-            <Link href="/signup?as=brand" className="self-start text-caption text-ink-2 underline underline-offset-2 hover:text-ink">Sign up as an artist or brand</Link>
-          ) : null}
-        </div>
+      {/* PRODUCT_MODEL v2 §5: "Open a Drop" (Volt) for everyone, plus the "For artists & brands"
+          card when signed out, which lands on /signup?as=brand (§7 step 1). */}
+      <div className="hidden lg:mt-6 lg:flex lg:flex-col lg:gap-4 lg:px-1">
+        <Link href="/open" className={buttonClass({ size: "sm", block: true })}>Open a Drop</Link>
+        {status === "signed_out" ? (
+          <div className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
+            <p className="text-micro uppercase text-ink-2">For artists &amp; brands</p>
+            <p className="text-body">Ask your fans to make something with you.</p>
+            <Link href="/signup?as=brand" className={buttonClass({ variant: "secondary", size: "sm", block: true, className: "mt-1" })}>Get started</Link>
+          </div>
+        ) : null}
       </div>
       <div className="hidden lg:mt-auto lg:flex lg:flex-col lg:gap-3 lg:pt-6">
         <Link href="/insights" aria-current={pathname?.startsWith("/insights") ? "page" : undefined}
