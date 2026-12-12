@@ -47,7 +47,7 @@ function DropShelves({ type }: { type: string | null }) {
     <div className="flex flex-col gap-5">
       {shelves.map((shelf) => (
         <section key={shelf.key} aria-label={shelf.title} data-testid={`discover-shelf-${shelf.key}`} className="flex flex-col gap-2">
-          <h3 className="px-gutter text-micro uppercase text-ink-2 lg:font-display lg:text-[length:var(--d-2)] lg:font-black lg:leading-[0.95] lg:tracking-normal lg:text-ink">{shelf.title}</h3>
+          <h3 className="px-gutter text-micro uppercase text-ink-2 lg:font-display lg:text-[length:var(--d-2)] lg:font-normal lg:normal-case lg:leading-[0.95] lg:tracking-normal lg:text-ink">{shelf.title}</h3>
           <DeskDropGrid drops={shelf.items} testId="trending-drop">
           <ul className="flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none]">
             {shelf.items.map((d) => (
