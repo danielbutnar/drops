@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowLeft, ArrowUp, Check, FileText, Gift, PenLine, Share2, Trophy, Users } from "lucide-react";
+import { ArrowLeft, ArrowUp, BarChart3, Check, FileText, Gift, PenLine, Share2, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -265,8 +265,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
     if (!userId) {
       setJoining(true);
       try {
-        const account = await ensureAccount();
-        if (account.created && account.handle) toast(`You're @${account.handle}.`);
+        // Silent (SPEC §4): the guest chip at the top already says "You're @handle".
+        await ensureAccount();
       } catch (error) {
         toastError(error);
         return;
@@ -487,6 +487,10 @@ export function DropScreen({ dropId }: { dropId: string }) {
               {status === "made_real" ? <Chip tone="outline">Made real</Chip> : null}
               {status === "closed" && !drop.winner_entry_id ? <Chip tone="outline">Closed without a winner</Chip> : null}
               {status === "live" || status === "finalists" ? <InviteButton drop={drop} /> : null}
+              <Link href={`/insights?drop=${drop.id}`} data-testid="drop-insights"
+                className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-sunken px-4 text-chip shadow-[inset_0_0_0_1px_var(--line-2)] active:scale-[0.97]">
+                <BarChart3 size={16} strokeWidth={1.75} aria-hidden /> See insights
+              </Link>
             </div>
           </section>
         ) : null}
