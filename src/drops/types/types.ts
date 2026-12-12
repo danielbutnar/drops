@@ -84,6 +84,11 @@ export type EntryViewProps<Config, Payload> = {
   payload: Payload;
   /** Who made it; absent in the create preview before posting. */
   author?: ProfileLite | null;
+  /**
+   * Set where exactly one live view is wanted (the create preview): a type may run a real-time
+   * renderer (merch's 3D). Feeds and grids never set it, so they never open a WebGL context.
+   */
+  live?: boolean;
 };
 
 export type RealViewProps<Config, Payload> = EntryViewProps<Config, Payload> & {
@@ -125,6 +130,8 @@ export interface DropTypeDef<Config, Payload> {
   Create: ComponentType<CreateProps<Config, Payload>>;
   /** Card in feeds, grids and the create preview. Fills its container; renders on `art`. */
   Preview: ComponentType<EntryViewProps<Config, Payload>>;
+  /** Height of the create preview box; default "h-56". Merch's 3D garment needs more room. */
+  createPreviewClass?: string;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */

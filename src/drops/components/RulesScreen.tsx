@@ -37,6 +37,8 @@ export function rememberRules(dropId: string, userId: string | null): void {
 export function startLabel(verb: string | undefined): string {
   const word = (verb ?? "").split(" ")[0].toLowerCase();
   if (word === "") return "Start";
+  // "Wear it" is merch: what you do first is design the garment.
+  if (word === "wear") return "Start designing";
   const stem = word.endsWith("e") && !word.endsWith("ee") ? word.slice(0, -1) : word;
   return `Start ${stem}ing`;
 }

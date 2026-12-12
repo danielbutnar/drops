@@ -51,7 +51,7 @@ let current: { bus: GainNode; frame: number } | null = null;
 let generation = 0;
 const tracks = new Map<string, Promise<AudioBuffer | null>>();
 
-/** An official instrumental (served by /api/media from the private bucket), decoded once. */
+/** An official track excerpt (served by /api/media from the private bucket), decoded once. */
 function loadTrack(c: AudioContext, url: string): Promise<AudioBuffer | null> {
   let pending = tracks.get(url);
   if (!pending) {
@@ -184,7 +184,7 @@ export type KaraokeTrack = { url: string; startS: number; bpm: number };
 /**
  * Plays a one-bar count-in, then one syllable per step over the beat, then a short tail.
  * Slow songs (under 100 bpm) sing on eighth notes so a line never drags. With `track` (an
- * artist's official instrumental) the track plays from `startS` (its first bar is the count-in)
+ * artist's official track excerpt) the track plays from `startS` (its first bar is the count-in)
  * and the highlight follows its bpm; if it cannot load, the procedural beat plays instead.
  * Returns false when this browser has no WebAudio (the view then stays static).
  */
