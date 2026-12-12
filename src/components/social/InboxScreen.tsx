@@ -92,11 +92,11 @@ function Celebration({ n, now, onOpen }: { n: NotificationWithContext; now: numb
   const participants = typeof n.data.participants === "number" ? n.data.participants : null;
   return (
     <Link href={hrefOf(n)} onClick={onOpen} data-testid="notification-item" data-kind={n.kind} data-unread={unread}
-      className="relative flex flex-col gap-2 overflow-hidden rounded-card bg-seal-soft p-4 shadow-[inset_0_0_0_1.5px_var(--volt-30)]">
+      className="relative flex flex-col gap-2 overflow-hidden rounded-card bg-seal-soft p-4 shadow-[inset_0_0_0_1.5px_var(--win-line)]">
       <div className="flex items-start gap-3">
         <Stamp size={48} />
         <span className="min-w-0 flex-1">
-          <span className="block text-micro uppercase text-volt">It&rsquo;s real now</span>
+          <span className="block text-micro uppercase text-win">It&rsquo;s real now</span>
           <span className="block font-serif text-heading">{title}</span>
           {proof ? <span className="mt-1 line-clamp-2 block text-body text-ink-2">{proof}</span> : <span className="mt-1 block text-body text-ink-2">You helped make this.</span>}
         </span>
@@ -127,7 +127,7 @@ function Row({ group, now, onOpen }: { group: Group; now: number | null; onOpen:
   const single = who.actors.length === 1 ? who.actors[0] : null;
   const me = useSession().profile?.handle;
   return (
-    <div className={clsx("flex min-h-16 items-center gap-2 rounded-field pr-3", unread ? "bg-surface shadow-1" : "", celebratory && "shadow-[inset_0_0_0_1.5px_var(--volt-30)]")}>
+    <div className={clsx("flex min-h-16 items-center gap-2 rounded-field pr-3", unread ? "bg-surface shadow-1" : "", celebratory && "shadow-[inset_0_0_0_1.5px_var(--win-line)]")}>
       <Link href={group.members.length > 1 && n.kind === "follow" && me ? `/u/${me}` : hrefOf(n)} onClick={onOpen} data-testid="notification-item" data-kind={n.kind} data-unread={unread}
         data-count={group.members.length} className={clsx("flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-field py-2.5 pl-3", !unread && "active:bg-surface")}>
         <span className="relative shrink-0">
@@ -137,7 +137,7 @@ function Row({ group, now, onOpen }: { group: Group; now: number | null; onOpen:
               <Avatar name={who.actors[0].display_name} avatar={who.actors[0].avatar} size={28} className="absolute bottom-0 left-0 shadow-[0_0_0_2px_var(--paper)]" />
             </span>
           ) : n.actor ? <Avatar name={n.actor.display_name} avatar={n.actor.avatar} size={40} /> : (
-            <span aria-hidden className={clsx("flex h-10 w-10 items-center justify-center rounded-well bg-raised", celebratory ? "text-volt" : "text-ink")}><Icon size={20} strokeWidth={1.75} /></span>
+            <span aria-hidden className={clsx("flex h-10 w-10 items-center justify-center rounded-well bg-raised", celebratory ? "text-win" : "text-ink")}><Icon size={20} strokeWidth={1.75} /></span>
           )}
           {n.actor ? <span aria-hidden className={clsx("absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-pill bg-raised shadow-[0_0_0_2px_var(--paper)]", n.kind === "like" ? "text-heat" : "text-ink")}><Icon size={11} strokeWidth={2.25} fill={n.kind === "like" ? "currentColor" : "none"} /></span> : null}
         </span>

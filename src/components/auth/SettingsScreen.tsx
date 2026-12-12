@@ -126,8 +126,8 @@ export function SettingsScreen() {
               <span className="block text-label">Anonymous insights</span>
               <span className="block text-caption text-ink-2">Artists see totals by city and taste, never you. {consent ? "You're counted." : "You're not counted."}</span>
             </span>
-            <span aria-hidden className={clsx("flex h-8 w-[52px] shrink-0 items-center rounded-pill p-1 transition-colors duration-[180ms]", consent ? "bg-volt" : "bg-raised")}>
-              <span className={clsx("h-6 w-6 rounded-pill transition-transform duration-[180ms] ease-drop", consent ? "translate-x-5 bg-volt-ink" : "bg-ink-2")} />
+            <span aria-hidden className={clsx("flex h-8 w-[52px] shrink-0 items-center rounded-pill p-1 transition-colors duration-[180ms]", consent ? "bg-ink" : "bg-raised")}>
+              <span className={clsx("h-6 w-6 rounded-pill transition-transform duration-[180ms] ease-drop", consent ? "translate-x-5 bg-paper" : "bg-ink-2")} />
             </span>
           </button>
         </Group>

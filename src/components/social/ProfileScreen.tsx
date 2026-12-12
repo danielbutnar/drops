@@ -45,7 +45,7 @@ function roleTag(m: Moment): string {
 }
 
 function Tag({ children, volt = false }: { children: React.ReactNode; volt?: boolean }) {
-  return <span className={clsx("inline-flex h-6 shrink-0 items-center rounded-tag px-2 text-micro uppercase shadow-[inset_0_0_0_1.5px_var(--line-2)]", volt && "text-volt shadow-[inset_0_0_0_1.5px_var(--volt)]")}>{children}</span>;
+  return <span className={clsx("inline-flex h-6 shrink-0 items-center rounded-tag px-2 text-micro uppercase shadow-[inset_0_0_0_1.5px_var(--line-2)]", volt && "text-win shadow-[inset_0_0_0_1.5px_var(--win)]")}>{children}</span>;
 }
 
 /** The first moment, big: the made line in Display with the fan's words in Volt. */
@@ -59,9 +59,9 @@ function FeaturedMoment({ moment, isSelf }: { moment: Moment; isSelf: boolean })
       <span aria-hidden className="absolute inset-0 -z-0 bg-paper opacity-70" />
       <div className="relative flex items-start justify-between gap-3">
         <p className="min-w-0 break-words text-micro uppercase">{typeLabel(drop.type)} &middot; {drop.title}</p>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-volt px-2 py-1 font-display text-[15px] leading-4 text-volt-ink"><Check size={14} strokeWidth={3} aria-hidden />Made real</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-win px-2 py-1 font-display text-[15px] leading-4 text-win-ink"><Check size={14} strokeWidth={3} aria-hidden />Made real</span>
       </div>
-      <p className="relative font-display text-display-m text-volt [text-wrap:balance]">{line}</p>
+      <p className="relative font-display text-display-m text-win [text-wrap:balance]">{line}</p>
       <p className="relative break-words text-body">{drop.made_real?.text ?? "It's real now."}</p>
       <div className="relative flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
@@ -85,7 +85,7 @@ function MomentTile({ moment }: { moment: Moment }) {
         {winner ? <EntryPreview drop={drop} entry={winner} author={winner.author} /> : <div {...artProps(drop)} className="art h-full w-full" />}
       </div>
       <div className="flex items-center justify-between gap-1 px-1">
-        <span className="inline-flex items-center gap-1 rounded-tag bg-volt px-1.5 py-0.5 font-display text-[13px] leading-4 text-volt-ink"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
+        <span className="inline-flex items-center gap-1 rounded-tag bg-win px-1.5 py-0.5 font-display text-[13px] leading-4 text-win-ink"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
         <Stamp size={32} />
       </div>
       <p className="break-words px-1 text-label">{drop.made_real?.text ?? drop.title}</p>
@@ -103,7 +103,7 @@ function EntryTile({ entry, kind }: { entry: EntryWithDrop; kind: string }) {
   const won = drop.winner_entry_id === entry.id && (drop.status === "closed" || drop.status === "made_real");
   return (
     <Link href={`/e/${entry.id}`} data-testid="profile-item" data-kind={kind} data-entry-id={entry.id}
-      className={clsx("flex flex-col gap-2 rounded-card bg-surface p-2 shadow-1", won && "shadow-[inset_0_0_0_1.5px_var(--volt)]")}>
+      className={clsx("flex flex-col gap-2 rounded-card bg-surface p-2 shadow-1", won && "shadow-[inset_0_0_0_1.5px_var(--win)]")}>
       <div className="relative aspect-[4/5] overflow-hidden rounded-field">
         <EntryPreview drop={drop} entry={entry} author={entry.author} />
       </div>
@@ -153,7 +153,7 @@ function FollowSheet({ profileId, handle, which, onClose }: { profileId: string;
   );
 }
 
-const fieldClass = "w-full rounded-field bg-sunken px-4 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-volt focus:outline-none";
+const fieldClass = "w-full rounded-field bg-sunken px-4 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-focus focus:outline-none";
 
 /** Edit name, bio and city. The words pass the AI precheck first; held words are not saved. */
 function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () => void }) {
@@ -317,13 +317,13 @@ export function ProfileScreen({ handle }: { handle: string }) {
       {isSelf ? <SecureBanner profileId={profile.id} className="mx-gutter" /> : null}
       <header className="flex flex-col gap-3 px-gutter">
         <div className="flex items-center gap-4">
-          <span className={clsx("shrink-0 rounded-pill p-[3px]", (madeCount ?? 0) > 0 ? "shadow-[0_0_0_2px_var(--volt)]" : "shadow-[0_0_0_2px_var(--line-2)]")}>
+          <span className={clsx("shrink-0 rounded-pill p-[3px]", (madeCount ?? 0) > 0 ? "shadow-[0_0_0_2px_var(--win)]" : "shadow-[0_0_0_2px_var(--line-2)]")}>
             <Avatar name={profile.display_name} avatar={profile.avatar} size={84} />
           </span>
           <dl className="grid flex-1 grid-cols-3 gap-1">
             <div className="flex flex-col">
               <dt className="order-2 text-caption text-ink-2">made real</dt>
-              <dd data-testid="profile-made-real-count" className="nums font-serif text-numeral text-volt">{formatCount(madeCount)}</dd>
+              <dd data-testid="profile-made-real-count" className="nums font-serif text-numeral text-win">{formatCount(madeCount)}</dd>
             </div>
             <button type="button" onClick={() => setList("followers")} className="flex flex-col text-left">
               <span data-testid="followers-count" className="nums font-serif text-numeral">{formatCount(followers, { compact: true })}</span>

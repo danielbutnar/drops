@@ -19,16 +19,46 @@
   --ink-2: #ABABB8;      /* A text-2: secondary text, inactive tabs */
   --ink-3: #80808E;      /* A text-3: tertiary text >= 11px (not on raised), dashed slots, grabber */
 
-  /* volt: act, vote or real. Solid fill on 5 things only (DESIGN rule 1) */
-  --volt: #C9FF2F;
-  --volt-ink: #0A0B05;   /* text and icons on volt */
-  --volt-12: rgba(201, 255, 47, 0.12);
-  --volt-30: rgba(201, 255, 47, 0.3);
+  /* PURPOSE TOKENS (Daniel 12 Dec 20:20: "everything has a purpose, including colour"). Code
+     names the purpose; the palette (ops/design/palette-final.css) sets only these values. */
+  /* action: the ONE primary action of a screen (Take part, Post, Open a Drop, Sign up) */
+  --action: #C9FF2F;
+  --action-ink: #0A0B05; /* text and icons on the action fill */
+  --action-12: color-mix(in srgb, var(--action) 12%, transparent);
+  --action-30: color-mix(in srgb, var(--action) 30%, transparent);
+  /* live: OPEN / voting now. A dot plus text and the countdown seconds; never a big fill */
+  --live: #C9FF2F;
+  --live-soft: color-mix(in srgb, var(--live) 14%, transparent);
+  --live-line: color-mix(in srgb, var(--live) 40%, transparent);
+  /* final: FINAL VOTE (and the last hour of a countdown) */
+  --final: #FF3B6B;
+  --final-soft: color-mix(in srgb, var(--final) 14%, transparent);
+  --final-line: color-mix(in srgb, var(--final) 40%, transparent);
+  /* win: the winner, MADE REAL, "leading right now" */
+  --win: #F6F6F1;
+  --win-ink: #0A0B05;
+  --win-soft: color-mix(in srgb, var(--win) 12%, transparent);
+  --win-line: color-mix(in srgb, var(--win) 45%, transparent);
+  /* podium places (the leaderboard); 4th and below stay ink-3 */
+  --rank-1: var(--win);
+  --rank-2: #BCC2CC;
+  --rank-3: #C98C5F;
+  /* valid: a check that passes */
+  --valid: #C9FF2F;
+  --valid-soft: color-mix(in srgb, var(--valid) 10%, transparent);
+  /* focus: the keyboard focus ring */
+  --focus: #C9FF2F;
+
+  /* legacy name: anything not yet re-pointed reads as the primary action */
+  --volt: var(--action);
+  --volt-ink: var(--action-ink);
+  --volt-12: var(--action-12);
+  --volt-30: var(--action-30);
 
   /* heat: liked heart, unread badge, last-hour countdown */
   --heat: #FF3B6B;
-  --heat-14: rgba(255, 59, 107, 0.14);  /* FINAL VOTE chip fill */
-  --heat-40: rgba(255, 59, 107, 0.4);   /* FINAL VOTE chip ring */
+  --heat-14: var(--final-soft);  /* legacy: FINAL VOTE chip fill */
+  --heat-40: var(--final-line);  /* legacy: FINAL VOTE chip ring */
   /* amber: soft warning, always with an icon, never red */
   --amber: #FFB224;
 
@@ -38,8 +68,8 @@
   --seal-soft: rgba(246, 246, 241, 0.1);
 
   /* feedback: always with an icon */
-  --ok: var(--volt);
-  --ok-soft: rgba(201, 255, 47, 0.1);
+  --ok: var(--valid);
+  --ok-soft: var(--valid-soft);
   --warn: var(--amber);
   --warn-soft: rgba(255, 178, 36, 0.12);
 
@@ -82,8 +112,11 @@
   --sh-2: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 18px 48px rgba(0, 0, 0, 0.6);
   --sh-art: 0 30px 60px rgba(0, 0, 0, 0.55);
   --sh-sheet: 0 -24px 64px rgba(0, 0, 0, 0.6);
-  --sh-volt: 0 0 0 1px var(--volt-30), 0 10px 34px rgba(201, 255, 47, 0.26);
-  --ring-volt: 0 0 0 1.5px var(--volt), 0 0 0 5px var(--volt-12);
+  /* no coloured glow: the action fill carries itself; focus is a ring */
+  --sh-action: 0 0 0 1px var(--action-30);
+  --ring-focus: 0 0 0 1.5px var(--focus), 0 0 0 4px color-mix(in srgb, var(--focus) 14%, transparent);
+  --sh-volt: var(--sh-action);
+  --ring-volt: var(--ring-focus);
 
   /* fonts: the code still says var(--font-anton) / font-serif; these aliases keep it valid */
   --font-anton: var(--font-big-shoulders);
@@ -120,6 +153,26 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
+  --color-action-12: var(--action-12);
+  --color-action-30: var(--action-30);
+  --color-live: var(--live);
+  --color-live-soft: var(--live-soft);
+  --color-live-line: var(--live-line);
+  --color-final: var(--final);
+  --color-final-soft: var(--final-soft);
+  --color-final-line: var(--final-line);
+  --color-win: var(--win);
+  --color-win-ink: var(--win-ink);
+  --color-win-soft: var(--win-soft);
+  --color-win-line: var(--win-line);
+  --color-rank-1: var(--rank-1);
+  --color-rank-2: var(--rank-2);
+  --color-rank-3: var(--rank-3);
+  --color-valid: var(--valid);
+  --color-valid-soft: var(--valid-soft);
+  --color-focus: var(--focus);
   --color-volt: var(--volt);
   --color-volt-ink: var(--volt-ink);
   --color-volt-12: var(--volt-12);
@@ -235,6 +288,8 @@
   --shadow-2: var(--sh-2);
   --shadow-art: var(--sh-art);
   --shadow-sheet: var(--sh-sheet);
+  --shadow-action: var(--sh-action);
+  --shadow-ring-focus: var(--ring-focus);
   --shadow-volt: var(--sh-volt);
   --shadow-ring-volt: var(--ring-volt);
 
@@ -326,11 +381,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 ::selection {
-  background: var(--volt);
-  color: var(--volt-ink);
+  background: var(--focus);
+  color: var(--paper);
 }
 :focus-visible {
-  outline: 2px solid var(--volt);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 /* Mouse and trackpad: everything you can press shows the hand (Tailwind's reset gives buttons
@@ -421,7 +476,7 @@ body {
   border: 1px solid transparent;
   background:
     linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(90deg, var(--volt), #2EE6D6, #7A1BFF) border-box;
+    linear-gradient(90deg, var(--art-glow), var(--art-a), var(--art-b)) border-box;
 }
 @utility nums {
   font-variant-numeric: tabular-nums lining-nums;

@@ -7,7 +7,7 @@ import { useNow } from "@/lib/useNow";
 function Well({ value, unit, tone, small }: { value: string; unit: string; tone: "plain" | "volt" | "heat"; small: boolean }) {
   return (
     <span className={clsx("flex flex-col items-center justify-center rounded-well bg-surface shadow-[inset_0_0_0_1px_var(--line-2)]", small ? "h-[44px] w-[42px]" : "h-[60px] w-[52px]")}>
-      <span className={clsx("nums font-display", small ? "text-[1.375rem] leading-6" : "text-[1.875rem] leading-8", tone === "volt" ? "text-volt" : tone === "heat" ? "text-heat" : "text-ink")}>{value}</span>
+      <span className={clsx("nums font-display", small ? "text-[1.375rem] leading-6" : "text-[1.875rem] leading-8", tone === "volt" ? "text-live" : tone === "heat" ? "text-final" : "text-ink")}>{value}</span>
       <span className={clsx("font-semibold uppercase leading-3 tracking-[0.08em] text-ink-2", small ? "text-[0.5625rem]" : "text-[0.6875rem]")}>{unit}</span>
     </span>
   );

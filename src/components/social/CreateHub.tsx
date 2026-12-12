@@ -37,8 +37,8 @@ export function CreateHub() {
             <span className="block text-caption text-ink-2">Answer an open Drop: write, pick, vote.</span>
           </span>
         </a>
-        <Link href="/open" data-testid="open-drop-link" className="flex min-h-[132px] flex-col justify-between gap-3 rounded-card bg-surface p-4 shadow-1 ring-1 ring-volt-30">
-          <span className="flex h-14 w-14 items-center justify-center rounded-well bg-raised text-volt"><Plus size={26} strokeWidth={2.25} aria-hidden /></span>
+        <Link href="/open" data-testid="open-drop-link" className="flex min-h-[132px] flex-col justify-between gap-3 rounded-card bg-surface p-4 shadow-1 ring-1 ring-line-2">
+          <span className="flex h-14 w-14 items-center justify-center rounded-well bg-raised text-ink"><Plus size={26} strokeWidth={2.25} aria-hidden /></span>
           <span>
             <span className="block font-display text-[1.375rem] uppercase leading-6">Open a Drop</span>
             <span className="block text-caption text-ink-2">Artists, brands, festivals and fans: ask people to make it with you.</span>

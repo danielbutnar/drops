@@ -162,7 +162,7 @@ function Cards({ onDone }: { onDone: () => void }) {
           </div>
           {last ? (
             <button type="button" onClick={onDone} data-testid="first-run-start"
-              className="flex h-14 items-center rounded-pill bg-volt px-8 font-display text-title uppercase text-volt-ink shadow-ring-volt">Start</button>
+              className="flex h-14 items-center rounded-pill bg-action px-8 font-display text-title uppercase text-action-ink">Start</button>
           ) : (
             <button type="button" onClick={() => go(index + 1)} data-testid="first-run-next"
               className="flex h-14 items-center rounded-pill px-7 font-display text-title uppercase text-ink shadow-[inset_0_0_0_2px_var(--ink)]">Next</button>
@@ -176,7 +176,7 @@ function Cards({ onDone }: { onDone: () => void }) {
 /** Card 1: the owner row and the ask, as on a Drop card. */
 function AskVisual() {
   return (
-    <div className="relative flex h-full flex-col justify-end p-5" style={{ background: "radial-gradient(60% 45% at 50% 38%, #FFD23F 0 55%, transparent 56%), linear-gradient(180deg, #7A1BFF 0%, #FF3D7F 100%)" }}>
+    <div className="relative flex h-full flex-col justify-end p-5" style={{ background: "radial-gradient(60% 45% at 50% 38%, var(--art-glow) 0 55%, transparent 56%), linear-gradient(180deg, var(--art-a) 0%, var(--art-b) 100%)" }}>
       <div className="rounded-[20px] bg-[#3a0d2bcc] p-4 backdrop-blur-sm">
         <div className="flex items-center gap-2.5">
           <Avatar name="Beach, Please!" avatar={BEACH} size={40} />
@@ -200,7 +200,7 @@ const ENTRIES = [
 /** Card 2: entries with an idle vote disc and a cast one. */
 function VoteVisual() {
   return (
-    <div className="flex h-full flex-col justify-center gap-2.5 p-5" style={{ background: "radial-gradient(70% 50% at 70% 0%, #FF7A1F 0%, transparent 70%), linear-gradient(180deg, #4b2bd6 0%, #2E6BFF 100%)" }}>
+    <div className="flex h-full flex-col justify-center gap-2.5 p-5" style={{ background: "radial-gradient(70% 50% at 70% 0%, var(--art-glow) 0%, transparent 70%), linear-gradient(180deg, var(--art-a) 0%, var(--art-b) 100%)" }}>
       {ENTRIES.map((entry) => (
         <div key={entry.who} className="flex items-center gap-3 rounded-[16px] bg-[#0b0b1acc] p-3">
           <Avatar name={entry.who} avatar={{ seed: entry.who }} size={36} />
@@ -209,9 +209,9 @@ function VoteVisual() {
             <p className="mt-0.5 text-[11px] text-cream/75">@{entry.who} · {entry.meta}</p>
           </div>
           {entry.state === "cast" ? (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-volt text-volt-ink" aria-label="Voted"><Check size={20} strokeWidth={3} /></span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-action text-action-ink" aria-label="Voted"><Check size={20} strokeWidth={3} /></span>
           ) : entry.state === "idle" ? (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-volt shadow-[inset_0_0_0_2px_var(--volt)]" aria-label="Vote"><Droplet size={18} strokeWidth={2} /></span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-action shadow-[inset_0_0_0_2px_var(--action)]" aria-label="Vote"><Droplet size={18} strokeWidth={2} /></span>
           ) : null}
         </div>
       ))}

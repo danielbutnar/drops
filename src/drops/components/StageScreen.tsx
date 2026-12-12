@@ -438,7 +438,7 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race, track
         <div className="flex max-w-full shrink-0 flex-col items-center gap-[0.6vh] rounded-field bg-art-chip px-6 py-[1.2vh] text-center">
           {join.code ? (
             <p data-testid="stage-url" data-url={join.url} className="text-[max(28px,3.3vh)] font-semibold leading-tight [overflow-wrap:anywhere]">
-              {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-volt">{join.code}</span>
+              {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-action">{join.code}</span>
             </p>
           ) : (
             <p data-testid="stage-url" data-url={join.url} className="font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{join.url.replace(/^https?:\/\//, "")}</p>

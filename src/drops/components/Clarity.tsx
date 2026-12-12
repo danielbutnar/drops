@@ -88,10 +88,10 @@ export function OwnerRow({ profile, size = 44, verb = "asks:", demo = false, lin
 }
 
 const TONES: Record<StatusTone, string> = {
-  volt: "bg-volt-12 text-volt shadow-[inset_0_0_0_1px_var(--volt-30)]",
-  heat: "bg-heat/15 text-heat shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--heat)_40%,transparent)]",
+  volt: "bg-live-soft text-live shadow-[inset_0_0_0_1px_var(--live-line)]",
+  heat: "bg-final-soft text-final shadow-[inset_0_0_0_1px_var(--final-line)]",
   grey: "bg-sunken text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]",
-  cream: "bg-cream text-paper",
+  cream: "bg-win text-win-ink",
 };
 
 /** Is it open? One visual language everywhere (PRODUCT_MODEL §3, question 5). */
@@ -236,7 +236,7 @@ export function StepsStrip({ drop, state, ownerName, className }: {
           {i > 0 ? <ArrowRight size={14} strokeWidth={2} aria-hidden className="self-center text-ink-3" /> : null}
           <div data-step={i + 1} data-now={s.now || undefined} data-done={s.done || undefined} className="flex min-w-0 flex-col gap-1">
             <span className={clsx("flex h-[22px] w-[22px] items-center justify-center rounded-pill font-mono text-[0.75rem] font-bold",
-              s.now ? "bg-volt text-volt-ink" : "text-ink shadow-[inset_0_0_0_1.5px_var(--ink-3)]")}>
+              s.now ? "bg-ink text-paper" : "text-ink shadow-[inset_0_0_0_1.5px_var(--ink-3)]")}>
               {s.done ? <Check size={13} strokeWidth={2.5} aria-label="Done" /> : i + 1}
             </span>
             <p className="break-words text-[0.75rem] font-semibold leading-[15px]">
@@ -261,7 +261,7 @@ export function EndedRibbon({ className }: { className?: string }) {
 }
 
 const CTA: Record<DropStatusInfo["ctaTone"], string> = {
-  volt: "bg-volt text-volt-ink shadow-volt",
+  volt: "bg-action text-action-ink",
   outline: "bg-transparent text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]",
   cream: "bg-cream text-paper",
 };

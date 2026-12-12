@@ -56,7 +56,7 @@ export function DoneStep({ dropId }: { dropId: string }) {
   return (
     <div data-testid="open-done" className="flex flex-col gap-5 px-gutter pb-10 pt-4 lg:mx-auto lg:max-w-[720px] lg:px-6 lg:pt-8">
       <header>
-        <p className="text-micro uppercase text-volt">Published</p>
+        <p className="text-micro uppercase text-valid">Published</p>
         <h1 tabIndex={-1} className="mt-1 font-display text-[2.5rem] font-black uppercase leading-[0.95]">Your Drop is live</h1>
         <p className="mt-2 text-body text-ink-2">Now get people in: share the link, put the QR on a screen or a poster, or run it live on a stage.</p>
       </header>

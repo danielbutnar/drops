@@ -29,7 +29,7 @@ export type DeskDrop = Pick<
 > & { owner: ProfileLite };
 
 const CTA_TONE: Record<DropStatusInfo["ctaTone"], string> = {
-  volt: "bg-volt text-volt-ink shadow-volt",
+  volt: "bg-action text-action-ink",
   outline: "bg-transparent text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]",
   cream: "bg-cream text-paper",
 };
@@ -93,7 +93,7 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
         <OwnerRow profile={drop.owner} size={40} link={false} verb={past ? "asked:" : "asks:"} demo={status.demo} />
         <PresentedBy drop={drop} className="mt-1 pl-1 text-ink-2" />
         <H className={clsx("mt-2 break-words font-display uppercase [text-wrap:balance]", askSize(drop.title))}>
-          <Link href={`/d/${drop.id}`} className="outline-none after:absolute after:inset-0 after:z-[5] after:rounded-[20px] focus-visible:after:shadow-[inset_0_0_0_2px_var(--volt)]">
+          <Link href={`/d/${drop.id}`} className="outline-none after:absolute after:inset-0 after:z-[5] after:rounded-[20px] focus-visible:after:shadow-[inset_0_0_0_2px_var(--focus)]">
             {drop.title}
           </Link>
         </H>

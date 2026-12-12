@@ -41,7 +41,7 @@ function CommentLike({ comment }: { comment: CommentWithAuthor }) {
 function Badge({ comment, roles }: { comment: CommentWithAuthor; roles: Roles }) {
   if (roles.ownerId && comment.author_id === roles.ownerId) {
     const label = comment.author.kind === "artist" ? "Artist" : "Creator";
-    return <span className="ml-1.5 rounded-tag bg-volt px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-3 text-volt-ink">{label}</span>;
+    return <span className="ml-1.5 rounded-tag bg-raised px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-3 text-ink">{label}</span>;
   }
   if (roles.authorId && comment.author_id === roles.authorId) {
     return <span className="ml-1.5 rounded-tag px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-3 text-ink shadow-[inset_0_0_0_1px_var(--line-2)]">Author</span>;

@@ -89,7 +89,7 @@ function ReportSheet({ kind, id, what, onClose }: { kind: ReportTarget; id: stri
         <legend className="mb-2 text-label">What&rsquo;s wrong with it?</legend>
         {REPORT_REASONS.map((r) => (
           <label key={r} className={clsx("flex min-h-12 items-center gap-3 rounded-field px-4 py-2", reason === r ? "bg-ink text-paper" : "bg-sunken text-ink")}>
-            <input type="radio" name="report-reason" value={r} checked={reason === r} onChange={() => setReason(r)} className="h-5 w-5 accent-[var(--volt)]" data-testid="report-reason" />
+            <input type="radio" name="report-reason" value={r} checked={reason === r} onChange={() => setReason(r)} className="h-5 w-5 accent-[var(--ink)]" data-testid="report-reason" />
             <span className="text-body">{r}</span>
           </label>
         ))}
@@ -97,7 +97,7 @@ function ReportSheet({ kind, id, what, onClose }: { kind: ReportTarget; id: stri
           <label className="mt-2 flex flex-col gap-1.5">
             <span className="text-caption text-ink-2">Anything else we should know? (optional)</span>
             <textarea rows={2} maxLength={300} value={detail} onChange={(e) => setDetail(e.target.value)} data-testid="report-detail"
-              className="resize-none rounded-field bg-sunken px-4 py-3 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-volt focus:outline-none" />
+              className="resize-none rounded-field bg-sunken px-4 py-3 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-focus focus:outline-none" />
           </label>
         ) : null}
       </fieldset>
@@ -170,13 +170,13 @@ function EditEntrySheet({ drop, entry, onClose }: { drop: DropWithOwner; entry: 
             <span className="text-label">{EDITABLE[key]}</span>
             <textarea rows={key === "line" || key === "title" || key === "name" ? 2 : 3} maxLength={key === "line" || key === "title" || key === "name" ? 120 : 400}
               value={values[key]} onChange={(e) => setValues({ ...values, [key]: e.target.value })} data-testid={`edit-entry-${key}`}
-              className="resize-none rounded-field bg-sunken px-4 py-3 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-volt focus:outline-none" />
+              className="resize-none rounded-field bg-sunken px-4 py-3 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-focus focus:outline-none" />
           </label>
         ))}
         <label className="flex flex-col gap-1.5">
           <span className="text-label">Caption (optional)</span>
           <textarea rows={2} maxLength={280} value={caption} onChange={(e) => setCaption(e.target.value)} data-testid="edit-entry-caption"
-            className="resize-none rounded-field bg-sunken px-4 py-3 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-volt focus:outline-none" />
+            className="resize-none rounded-field bg-sunken px-4 py-3 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-focus focus:outline-none" />
         </label>
         {problem ? <p role="status" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{problem}</p> : null}
       </div>

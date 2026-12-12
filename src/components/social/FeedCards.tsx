@@ -71,7 +71,7 @@ function SlotText({ text, lang, caret }: { text: string; lang?: string; caret: b
   const ref = useFit<HTMLParagraphElement>(SLOT_FIT, text);
   return (
     <p ref={ref} lang={lang} className="font-display uppercase [text-wrap:balance]" style={fitStyle(SLOT_FIT)}>
-      {text}{caret ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-volt align-baseline" /> : null}
+      {text}{caret ? <span aria-hidden className="ml-0.5 inline-block h-[0.8em] w-[3px] animate-live bg-live align-baseline" /> : null}
     </p>
   );
 }
@@ -126,7 +126,7 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
         <div className="scrim-b absolute inset-x-0 bottom-0 rounded-b-card px-3 pb-3 pt-12">
           {/* Printed on the sleeve; the card says the same in its owner row and status chip. */}
           <p aria-hidden className="break-words text-micro uppercase opacity-90">{drop.owner.display_name} &middot; {real ? "made real" : ended ? "ended" : drop.status === "live" ? "open now" : statusLabel(drop, now)}</p>
-          <div className={clsx("mt-1.5 px-3 pb-2 pt-1.5", real ? "rounded-well shadow-[inset_0_0_0_1.5px_var(--volt)]" : "slot-on-art")}>
+          <div className={clsx("mt-1.5 px-3 pb-2 pt-1.5", real ? "rounded-well shadow-[inset_0_0_0_1.5px_var(--win)]" : "slot-on-art")}>
             <p className="font-mono text-[10px] uppercase leading-4 tracking-[0.08em] opacity-90">{real ? "the winner" : drop.winner_entry_id ? "picked by the fans" : ended ? (lead ? "top entry" : "no entries") : lead ? "leading right now" : "open slot"}</p>
             {text ? (
               <SlotText text={text} lang={langOf(text, drop.config.language ?? lead?.payload.lang)} caret={!real && !ended && drop.status === "live"} />
@@ -140,7 +140,7 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
       {real ? (
         <span className="absolute -right-8 -top-8 z-20 flex h-[104px] w-[104px] items-center justify-center rounded-pill bg-paper shadow-art">
           <Stamp size={96} animate={animateStamp} />
-          {animateStamp ? <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-2 border-volt" /> : null}
+          {animateStamp ? <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-2 border-win" /> : null}
         </span>
       ) : null}
       <span className="sr-only">{label}</span>
@@ -388,7 +388,7 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
           <Link href={`/e/${lead.id}`} data-testid={winner ? "drop-winner" : "drop-lead"} className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
             <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
             <span className="min-w-0 break-all">@{lead.author.handle}</span>
-            <span data-testid="vote-count" className={clsx("nums shrink-0 font-mono", ended ? "text-cream" : "text-volt")}>{formatCount(lead.votes_count, { compact: true })} votes</span>
+            <span data-testid="vote-count" className={clsx("nums shrink-0 font-mono", ended ? "text-cream" : "text-win")}>{formatCount(lead.votes_count, { compact: true })} votes</span>
             {winner ? <span className="shrink-0 font-mono text-ink-2">&middot; winner</span> : null}
           </Link>
         ) : (
@@ -500,7 +500,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         <p data-testid="entry-byline" className="flex min-w-0 items-center gap-2 pt-1 text-[13px] font-semibold">
           <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={28} />
           <span className="min-w-0 break-words">@{entry.author.handle}&rsquo;s {nounOf(drop.type)}{parentAuthor ? <span className="font-medium text-ink-2"> &middot; remix of @{parentAuthor.handle}</span> : null}</span>
-          <span className="nums shrink-0 font-mono text-volt">{formatCount(entry.votes_count, { compact: true })} votes</span>
+          <span className="nums shrink-0 font-mono text-cream">{formatCount(entry.votes_count, { compact: true })} votes</span>
         </p>
         <FitZoom min={0.45}>
           <Link href={`/e/${entry.id}`} aria-label={text} data-dbltap

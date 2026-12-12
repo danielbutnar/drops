@@ -7,28 +7,16 @@ import { createClient } from "@supabase/supabase-js";
 import { ImageResponse } from "next/og";
 import type { Database } from "@/lib/database.types";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, isSupabaseConfigured } from "@/lib/env";
+import { OWNER_ART, PALETTE, TYPE_ART, type Art } from "@/lib/palette";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
-const PAPER = "#050507";
-const INK = "#F6F6F1";
-const VOLT = "#C9FF2F";
-const VOLT_INK = "#0B0F00";
+const PAPER = PALETTE.paper;
+const INK = PALETTE.ink;
+// The made-real stamp and bar are the win colour; the wordmark is ink (colour is purpose only).
+const WIN = PALETTE.win;
+const WIN_INK = PALETTE.winInk;
 
-type Art = { a: string; b: string; glow: string };
-const TYPE_ART: Record<string, Art> = {
-  line: { a: "#7A1BFF", b: "#2E6BFF", glow: "#FF2E7E" },
-  song_title: { a: "#FF2E7E", b: "#7A1BFF", glow: "#FFE45C" },
-  lineup: { a: "#FF7A1F", b: "#FFE45C", glow: "#FF2E7E" },
-  choice: { a: "#FF7A1F", b: "#FF2E7E", glow: "#FFE45C" },
-  design: { a: "#2EE6D6", b: "#FF2E7E", glow: "#7A1BFF" },
-  merch: { a: "#FFE45C", b: "#FF7A1F", glow: "#FF2E7E" },
-  video_moment: { a: "#2E6BFF", b: "#2EE6D6", glow: "#FF2E7E" },
-};
-const OWNER_ART: Record<string, Art> = {
-  beachplease: { a: "#2A0B5E", b: "#FF2E7E", glow: "#FFB224" },
-  nibiru: { a: "#140B2E", b: "#5A1E8C", glow: "#FF5FB4" },
-};
 const LABELS: Record<string, string> = {
   line: "Write the line", song_title: "Name the song", lineup: "Book the lineup", choice: "Call the shot",
   design: "Design it", merch: "Wear it", video_moment: "Shape the video",
@@ -90,9 +78,9 @@ async function displayFont(text: string): Promise<ArrayBuffer | null> {
 function Stamp({ size }: { size: number }) {
   return (
     <div style={{ display: "flex", width: size, height: size, borderRadius: size, background: PAPER, alignItems: "center", justifyContent: "center", transform: "rotate(-12deg)" }}>
-      <div style={{ display: "flex", flexDirection: "column", width: size - 16, height: size - 16, borderRadius: size, border: `6px solid ${VOLT}`, alignItems: "center", justifyContent: "center", color: VOLT }}>
+      <div style={{ display: "flex", flexDirection: "column", width: size - 16, height: size - 16, borderRadius: size, border: `6px solid ${WIN}`, alignItems: "center", justifyContent: "center", color: WIN }}>
         <div style={{ display: "flex", fontSize: size * 0.17, letterSpacing: 4 }}>MADE</div>
-        <div style={{ display: "flex", width: size * 0.62, height: 4, background: VOLT, margin: "4px 0" }} />
+        <div style={{ display: "flex", width: size * 0.62, height: 4, background: WIN, margin: "4px 0" }} />
         <div style={{ display: "flex", fontSize: size * 0.27 }}>REAL</div>
       </div>
     </div>
@@ -128,20 +116,20 @@ export async function renderCard(card: Card): Promise<ImageResponse> {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             {card.avatar ? (
-              <div style={{ display: "flex", width: 132, height: 132, borderRadius: 132, background: `linear-gradient(160deg, ${card.art.glow}, ${card.art.b})`, border: `5px solid ${card.madeReal ? VOLT : INK}`, alignItems: "center", justifyContent: "center", fontSize: 72 }}>{card.avatar.initial}</div>
+              <div style={{ display: "flex", width: 132, height: 132, borderRadius: 132, background: `linear-gradient(160deg, ${card.art.glow}, ${card.art.b})`, border: `5px solid ${card.madeReal ? WIN : INK}`, alignItems: "center", justifyContent: "center", fontSize: 72 }}>{card.avatar.initial}</div>
             ) : null}
             <div style={{ display: "flex", fontSize: size, lineHeight: 0.92, maxWidth: card.madeReal ? 860 : 1060, textTransform: "uppercase", letterSpacing: -1 }}>{headline}</div>
             <div style={{ display: "flex", fontSize: 34, color: INK, fontFamily: family }}>{card.credit}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               {card.stats.map((s, i) => (
-                <div key={s} style={{ display: "flex", padding: "6px 16px", borderRadius: 999, fontSize: 28, background: i === 0 && card.madeReal ? VOLT : "rgba(14,14,19,0.72)", color: i === 0 && card.madeReal ? VOLT_INK : INK, border: `2px solid ${i === 0 && card.madeReal ? VOLT : "rgba(246,246,241,0.18)"}` }}>{s}</div>
+                <div key={s} style={{ display: "flex", padding: "6px 16px", borderRadius: 999, fontSize: 28, background: i === 0 && card.madeReal ? WIN : "rgba(14,14,19,0.72)", color: i === 0 && card.madeReal ? WIN_INK : INK, border: `2px solid ${i === 0 && card.madeReal ? WIN : "rgba(246,246,241,0.18)"}` }}>{s}</div>
               ))}
-              <div style={{ display: "flex", marginLeft: "auto", fontSize: 40, letterSpacing: 2, color: VOLT }}>DROPS</div>
+              <div style={{ display: "flex", marginLeft: "auto", fontSize: 40, letterSpacing: 2, color: INK }}>DROPS</div>
             </div>
           </div>
         </div>
         {card.madeReal ? <div style={{ display: "flex", position: "absolute", right: 56, top: 120 }}><Stamp size={230} /></div> : null}
-        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: 12, height: "100%", background: card.madeReal ? VOLT : "transparent" }} />
+        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: 12, height: "100%", background: card.madeReal ? WIN : "transparent" }} />
       </div>
     ),
     { ...OG_SIZE, fonts: font ? [{ name: "Big Shoulders", data: font, weight: 900, style: "normal" }] : undefined },

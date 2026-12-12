@@ -308,7 +308,7 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
               </select>
             </label>
             <label className="flex min-h-14 cursor-pointer items-start gap-4 rounded-field bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="consent-insights" className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer accent-[var(--volt)]" />
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="consent-insights" className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer accent-[var(--ink)]" />
               <span className="text-label">
                 Share my country in anonymous Drop stats
                 <span className="mt-1 block text-caption font-normal text-ink-2">Artists see totals by country, city and taste, never you. Off unless you tick it; change it any time in Settings. <Link href="/privacy" target="_blank" className={linkClass}>Privacy</Link></span>
