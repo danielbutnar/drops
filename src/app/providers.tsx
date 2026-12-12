@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { RefCapture } from "@/clip/RefCapture";
 import { AuthSheetProvider } from "@/components/shell/AuthSheet";
 import { ToastProvider } from "@/components/ui/Toast";
 import { SessionProvider } from "@/lib/auth/session";
@@ -13,6 +14,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ToastProvider>
         <SessionProvider>
           <AuthSheetProvider>
+            <RefCapture />
             {children}
           </AuthSheetProvider>
         </SessionProvider>
