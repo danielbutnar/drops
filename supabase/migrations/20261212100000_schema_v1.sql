@@ -11,7 +11,7 @@
 create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   handle text not null unique
-    check (handle = lower(handle) and handle ~ '^[a-z0-9_]{3,24}$'),
+    check (handle = lower(handle) and handle ~ '^[a-z0-9][a-z0-9_-]{2,23}$'),
   display_name text not null check (char_length(display_name) between 1 and 60),
   kind text not null default 'fan'
     check (kind in ('fan','artist','festival','venue','label','brand','film','creator','club','studio','streamer','comedian')),
