@@ -7,14 +7,14 @@ type Variant = "primary" | "secondary" | "tertiary";
 type Size = "lg" | "sm";
 
 const base =
-  "inline-flex select-none items-center justify-center gap-2 rounded-pill font-sans font-semibold transition-transform duration-[120ms] ease-drop active:scale-[0.97] disabled:pointer-events-none";
-const sizes: Record<Size, string> = { lg: "h-14 px-6 text-[1rem] leading-5", sm: "h-11 px-4 text-chip" };
+  "inline-flex select-none items-center justify-center gap-2 rounded-pill font-display leading-none tracking-[0.04em] transition-transform duration-[120ms] ease-drop active:scale-[0.97] disabled:pointer-events-none";
+const sizes: Record<Size, string> = { lg: "h-14 px-6 text-[1.375rem]", sm: "h-11 px-4 text-[1.0625rem]" };
 
 function variantClass(variant: Variant, onArt: boolean): string {
   if (variant === "primary") {
     return onArt
-      ? "bg-surface text-ink disabled:opacity-70"
-      : "bg-ink text-surface disabled:bg-sunken disabled:text-ink-2";
+      ? "bg-volt text-volt-ink shadow-volt disabled:opacity-70"
+      : "bg-volt text-volt-ink shadow-volt disabled:bg-sunken disabled:text-ink-2 disabled:shadow-none";
   }
   if (variant === "secondary") {
     return onArt
@@ -40,7 +40,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: ReactNode;
 };
 
-/** One primary per screen (DESIGN rule 3). Never coloured, never seal. */
+/** One primary per screen, the only Volt button (DESIGN rule 1). */
 export function Button({ variant, size, onArt, block, loading = false, icon, className, children, disabled, type = "button", ...rest }: ButtonProps) {
   return (
     <button type={type} disabled={disabled || loading} aria-busy={loading || undefined}
