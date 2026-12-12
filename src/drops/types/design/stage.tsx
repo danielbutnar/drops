@@ -84,9 +84,11 @@ export function DesignStage({ drop, design, name, mode = "studio", className, ch
   const Flat = model === "globe" ? GlobeAtNight : SignAtDusk;
 
   return (
-    <div ref={box} data-testid="design-3d" data-mode={state} data-calls={calls ?? undefined}
+    <div data-testid="design-3d" data-mode={state} data-calls={calls ?? undefined}
       className={clsx("relative isolate h-full w-full touch-none select-none overflow-hidden bg-paper", live && "cursor-grab active:cursor-grabbing", className)}>
-      {!live ? <Flat design={design} text={text} aspect={config.locked.aspect} className="absolute inset-0 -z-10" /> : null}
+      {!live ? <Flat design={design} text={text} aspect={config.locked.aspect} className="absolute inset-0" /> : null}
+      {/* The canvas layer: mountDesign puts its canvas here, under every overlay. */}
+      <div ref={box} className="absolute inset-0" />
       {mode === "studio" ? (
         <span data-testid="design-lock" className={clsx("absolute left-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-pill px-3 text-[0.8125rem] font-semibold text-cream shadow-[inset_0_0_0_1px_var(--line-2)]", GLASS)}>
           <Lock size={14} aria-hidden />{text} stays<span className="hidden sm:inline"> · {MODELS[model].lock}</span>
