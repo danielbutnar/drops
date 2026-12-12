@@ -16,10 +16,8 @@ export function Avatar({ name, avatar, size = 36, kind, className }: { name: str
   const palette = avatarPalette(avatar);
   const organiser = avatar?.mark === true || (typeof kind === "string" && kind !== "fan");
   if (organiser && palette.length >= 2) {
-    const [base, second, third] = palette;
-    const accent = third ?? second;
+    const [base, second] = palette;
     const ink = isLight(base) ? "#0B0B0F" : "#F7F5F0";
-    const ring = Math.max(1.5, Math.round(size * 0.055 * 2) / 2);
     const initials = initialsOf(name);
     return (
       <span aria-hidden data-avatar="mark" className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-pill font-display font-black uppercase leading-none", className)}
@@ -27,7 +25,7 @@ export function Avatar({ name, avatar, size = 36, kind, className }: { name: str
           width: size, height: size, color: ink,
           fontSize: Math.round(size * (initials.length > 1 ? 0.4 : 0.5)), letterSpacing: initials.length > 1 ? "-0.02em" : undefined,
           background: photo ? `center / cover no-repeat url("${photo}"), ${base}` : `radial-gradient(80% 70% at 80% 10%, ${second}55 0%, transparent 70%), ${base}`,
-          boxShadow: `inset 0 0 0 ${ring}px ${accent}`,
+          boxShadow: "inset 0 0 0 1px var(--line-2)", // a neutral hairline: the mark itself carries the colour
         }}>
         {photo ? null : initials}
       </span>
@@ -68,7 +66,7 @@ export function Chip({ tone = "neutral", icon, children, className, testId }: { 
 export function RealPeopleChip({ className }: { className?: string }) {
   return (
     <span data-testid="real-people" className={clsx("inline-flex h-[30px] shrink-0 items-center gap-[7px] whitespace-nowrap rounded-pill bg-surface px-3 text-[0.8125rem] font-bold leading-4 text-ink shadow-[inset_0_0_0_1.5px_var(--line)]", className)}>
-      <span aria-hidden className="h-2 w-2 rounded-pill bg-seal" />
+      <span aria-hidden className="h-2 w-2 rounded-pill bg-ink-2" />
       Real people
     </span>
   );
@@ -78,7 +76,7 @@ export function RealPeopleChip({ className }: { className?: string }) {
 export function SourceBadge({ live }: { live: boolean }) {
   return live ? (
     <span data-testid="source-badge" data-source="live" className="inline-flex h-[30px] items-center gap-2 rounded-pill bg-surface px-3 text-chip shadow-[inset_0_0_0_1.5px_var(--line)]">
-      <span aria-hidden className="h-2 w-2 rounded-pill bg-seal" />
+      <span aria-hidden className="h-2 w-2 rounded-pill bg-ink-2" />
       Real people
     </span>
   ) : (

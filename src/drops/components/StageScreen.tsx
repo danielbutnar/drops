@@ -205,7 +205,7 @@ function Indicators({ state, mode, fresh, label, demoConcept }: { state: DropSta
     <div className="flex shrink-0 items-center justify-end gap-3">
       {demoConcept ? <StageChip testId="demo-concept" quiet>Demo concept</StageChip> : null}
       {state.is_live_real ? (
-        <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 rounded-pill bg-seal" />Real people</StageChip>
+        <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 rounded-pill bg-ink-2" />Real people</StageChip>
       ) : (
         <StageChip testId="source-badge" source="demo" quiet><FlaskConical size={28} strokeWidth={1.75} aria-hidden />Demo data</StageChip>
       )}
