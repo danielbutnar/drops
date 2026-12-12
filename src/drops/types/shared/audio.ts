@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 /**
- * An artist's official instrumental (SPEC §10): Global Records audio sent by the organisers,
- * kept in the private `event-media` bucket and served by /api/media/<path> (signed, short-lived).
+ * An artist's official track excerpt (SPEC §10): Global Records audio sent by the organisers
+ * (full songs with vocals, cut to 30-second excerpts), kept in the private `event-media` bucket and served by /api/media/<path> (signed, short-lived).
  */
 export const audioSchema = z.object({
   title: z.string().trim().max(120).default(""),

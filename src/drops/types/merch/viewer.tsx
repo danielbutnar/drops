@@ -54,6 +54,35 @@ function distanceField(garment: Garment, side: Side): Float32Array {
   return d;
 }
 
+/** Separable box blur, three passes (close to a Gaussian): rounds the medial-axis ridges of a
+ * distance field, which otherwise show as creases (diagonals at the hem, streaks on the sleeves). */
+function blur(src: Float32Array, r: number): Float32Array {
+  const a = src.slice();
+  const b = new Float32Array(a.length);
+  const n = 2 * r + 1;
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (let y = 0; y < MH; y += 1) {
+      let acc = 0;
+      for (let x = -r; x <= r; x += 1) acc += x >= 0 && x < MW ? a[y * MW + x] : 0;
+      for (let x = 0; x < MW; x += 1) {
+        b[y * MW + x] = acc / n;
+        const add = x + r + 1; const sub = x - r;
+        acc += (add < MW ? a[y * MW + add] : 0) - (sub >= 0 ? a[y * MW + sub] : 0);
+      }
+    }
+    for (let x = 0; x < MW; x += 1) {
+      let acc = 0;
+      for (let y = -r; y <= r; y += 1) acc += y >= 0 && y < MH ? b[y * MW + x] : 0;
+      for (let y = 0; y < MH; y += 1) {
+        a[y * MW + x] = acc / n;
+        const add = y + r + 1; const sub = y - r;
+        acc += (add < MH ? b[add * MW + x] : 0) - (sub >= 0 ? b[sub * MW + x] : 0);
+      }
+    }
+  }
+  return a;
+}
+
 function sample(d: Float32Array, u: number, v: number) {
   const x = Math.min(MW - 1.001, Math.max(0, u * MW - 0.5));
   const y = Math.min(MH - 1.001, Math.max(0, v * MH - 0.5));
@@ -67,14 +96,19 @@ function sample(d: Float32Array, u: number, v: number) {
 /** One inflated panel: deep near the middle, rounding to a seam at the silhouette, soft folds. */
 function panel(T: typeof Three, garment: Garment, side: Side): Three.BufferGeometry {
   const geo = new T.PlaneGeometry(UW * K, UH * K, SX, SY);
-  const field = distanceField(garment, side);
+  const raw = distanceField(garment, side);
+  const soft = blur(raw, 3);
   const pos = geo.attributes.position as Three.BufferAttribute;
   for (let iy = 0; iy <= SY; iy += 1) for (let ix = 0; ix <= SX; ix += 1) {
     const i = iy * (SX + 1) + ix;
     const u = ix / SX;
     const v = iy / SY;
-    const dd = sample(field, u, v);
-    if (dd <= 0) { pos.setZ(i, 0); continue; }
+    const edge = sample(raw, u, v);
+    if (edge <= 0) { pos.setZ(i, 0); continue; }
+    // The smoothed depth, less what the blur spreads onto a straight edge (about 0.4 sigma, 9 units),
+    // then pinned to zero at the silhouette so front and back still meet at the seam.
+    const e = Math.min(edge / 14, 1);
+    const dd = Math.max(0, sample(soft, u, v) - 9) * e * e * (3 - 2 * e);
     const ux = u * UW; const vy = v * UH;
     // A torso-like profile: a finite slope at the seam (small steps where the alpha cuts), full
     // and round through the body; the back sits a little flatter, as on an invisible mannequin.
@@ -133,9 +167,9 @@ export function GarmentViewer({ entry, side, onSide, className }: {
     const canvas = canvasRef.current;
     const box = wrap.current;
     if (!canvas || !box) return;
-    const probe = document.createElement("canvas");
-    if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) { setMode("flat"); return; }
     void (async () => {
+      const probe = document.createElement("canvas");
+      if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) { setMode("flat"); return; }
       const T = await import("three");
       if (disposed) return;
       let renderer: Three.WebGLRenderer;

@@ -17,7 +17,7 @@ import { bestRhyme, clean, realLabel, type LineConfig, type LineEntry } from "./
 
 export const karaokeKey = (drop: Drop<LineConfig>, line: string) => `line:${drop.id}:${line.trim()}`;
 
-/** Start or stop the beat (or the artist's instrumental) for a line; one playback app-wide. */
+/** Start or stop the beat (or the artist's official track excerpt) for a line; one playback app-wide. */
 export function useLinePlayer(drop: Drop<LineConfig>, line: string) {
   const k = useKaraoke();
   const key = karaokeKey(drop, line);
@@ -283,7 +283,7 @@ export function Full(props: EntryViewProps<LineConfig, LineEntry>) {
           <span className="font-mono text-mono text-ink-2">
             ~{n} SYL{rhyme && (rhyme.kind === "perfect" || rhyme.kind === "near") ? ` · RHYMES „${drop.config.rhyme_target.toUpperCase()}”` : ""} · {audio ? Math.round(audio.bpm) : drop.config.bpm} BPM
           </span>
-          {audio ? <span className="w-full text-caption text-ink-2">Instrumental: {audio.title}{audio.artist ? ` by ${audio.artist}` : ""} (official audio)</span> : null}
+          {audio ? <span className="w-full text-caption text-ink-2">Track: „{audio.title}”{audio.artist ? ` by ${audio.artist}` : ""} (official audio)</span> : null}
           {drop.config.concept_note ? <span className="w-full text-caption text-ink-2">{drop.config.concept_note}</span> : null}
         </div>
       )}
