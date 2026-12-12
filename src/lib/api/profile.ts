@@ -1,7 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { precheck } from "@/ai/precheck";
 import { dropOf, entryOf } from "@/lib/api/feed";
+import { ensureAccount } from "@/lib/auth/actions";
 import type { Tables } from "@/lib/database.types";
 import { qk } from "@/lib/query/keys";
 import { getSupabase } from "@/lib/supabase/browser";
@@ -104,6 +106,34 @@ export function useFollowList(profileId: string | undefined, handle: string, whi
       // Voter-only seed fans (avatar.lurker) stay out of follower lists.
       return (data ?? []).map((row) => (row as unknown as { person: ProfileLite }).person)
         .filter((p) => p && !(p.avatar as { lurker?: boolean } | null)?.lurker);
+    },
+  });
+}
+
+/**
+ * Edit the presentational fields of your own profile. The words pass the AI precheck first
+ * ("bio"): held words are not saved and the caller says so calmly. The handle changes only
+ * on the server.
+ */
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; handle: string; display_name: string; bio: string; city: string }) => {
+      await ensureAccount();
+      const display_name = input.display_name.trim().slice(0, 40);
+      const bio = input.bio.trim().slice(0, 160);
+      const city = input.city.trim().slice(0, 40);
+      if (display_name === "") throw new Error("Add a name people will see.");
+      const check = await precheck("bio", [display_name, bio, city]);
+      if (check.verdict === "hold") return { held: true as const };
+      const { error } = await getSupabase().from("profiles")
+        .update({ display_name, bio, city: city === "" ? null : city }).eq("id", input.id);
+      if (error) throw error;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.profile(input.handle) }),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]);
+      return { held: false as const };
     },
   });
 }

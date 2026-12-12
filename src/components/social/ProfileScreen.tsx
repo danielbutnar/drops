@@ -18,11 +18,11 @@ import { EntryPreview } from "@/drops/components/EntryRender";
 import { entryText } from "@/drops/registry";
 import { useDrops } from "@/lib/api/drops";
 import { formatPct } from "@/lib/api/feed";
-import { useAuthorEntries, useFollowList, useMoments, type EntryWithDrop, type Moment } from "@/lib/api/profile";
+import { useAuthorEntries, useFollowList, useMoments, useUpdateProfile, type EntryWithDrop, type Moment } from "@/lib/api/profile";
 import { useIsFollowing, useProfile, useToggleFollow } from "@/lib/api/social";
 import { logOut } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
-import type { DropWithOwner } from "@/lib/types";
+import type { DropWithOwner, Profile } from "@/lib/types";
 
 type Tab = "made-real" | "created" | "drops" | "remixed";
 
@@ -155,6 +155,54 @@ function FollowSheet({ profileId, handle, which, onClose }: { profileId: string;
   );
 }
 
+const fieldClass = "w-full rounded-field bg-sunken px-4 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-volt focus:outline-none";
+
+/** Edit name, bio and city. The words pass the AI precheck first; held words are not saved. */
+function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () => void }) {
+  const { toast, toastError } = useToast();
+  const update = useUpdateProfile();
+  const [name, setName] = useState(profile.display_name);
+  const [bio, setBio] = useState(profile.bio ?? "");
+  const [city, setCity] = useState(profile.city ?? "");
+  const [held, setHeld] = useState(false);
+  const save = () => {
+    setHeld(false);
+    update.mutate({ id: profile.id, handle: profile.handle, display_name: name, bio, city }, {
+      onSuccess: (result) => {
+        if (result.held) { setHeld(true); return; }
+        toast("Profile saved.");
+        onClose();
+      },
+      onError: (e) => toastError(e),
+    });
+  };
+  return (
+    <Sheet title="Edit profile" caption={`@${profile.handle}`} onClose={onClose} testId="edit-profile"
+      footer={<Button block loading={update.isPending} onClick={save} data-testid="edit-profile-save">Save</Button>}>
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5">
+          <span className="text-label">Name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} data-testid="edit-profile-name" className={clsx(fieldClass, "h-12")} />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="flex justify-between text-label"><span>Bio</span><span className="nums font-mono text-[12px] text-ink-2">{bio.length}/160</span></span>
+          <textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={160} rows={3} data-testid="edit-profile-bio" className={clsx(fieldClass, "resize-none py-3")} />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-label">City</span>
+          <input value={city} onChange={(e) => setCity(e.target.value)} maxLength={40} data-testid="edit-profile-city" className={clsx(fieldClass, "h-12")} />
+        </label>
+        {held ? (
+          <p role="status" data-testid="edit-profile-held" className="flex items-start gap-2 rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">
+            <Info size={16} strokeWidth={1.75} aria-hidden className="mt-px shrink-0" />Held for a quick check: those words weren&rsquo;t saved. Try saying it another way.
+          </p>
+        ) : null}
+        <p className="text-caption text-ink-2">Your handle stays @{profile.handle}.</p>
+      </div>
+    </Sheet>
+  );
+}
+
 /** Profile. `/u/me` resolves to the signed-in account, or invites a signed-out visitor to join. */
 export function ProfileScreen({ handle }: { handle: string }) {
   const router = useRouter();
@@ -169,6 +217,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const isHost = !!profile && profile.kind !== "fan";
   const [tab, setTab] = useState<Tab | null>(null);
   const [list, setList] = useState<"followers" | "following" | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const following = useIsFollowing(profile?.id);
   const toggleFollow = useToggleFollow();
@@ -281,6 +330,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         <div className="flex flex-wrap gap-2">
           {isSelf ? (
             <>
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)} data-testid="edit-profile-open">Edit profile</Button>
               <Button variant="secondary" size="sm" onClick={() => void onShare()}>Share my moments</Button>
               {isHost ? <LinkButton href="/insights" variant="secondary" size="sm">Insights</LinkButton> : null}
               <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>
@@ -321,6 +371,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         ) : <Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} />)}</Grid>}
       </div>
 
+      {editing && isSelf ? <EditProfileSheet profile={profile} onClose={() => setEditing(false)} /> : null}
       {list ? <FollowSheet profileId={profile.id} handle={profile.handle} which={list} onClose={() => setList(null)} /> : null}
     </div>
   );

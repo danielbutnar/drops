@@ -52,7 +52,7 @@ export function Comments({ kind, targetId, emptyBody }: { kind: CommentTarget; t
                 <p className="text-caption text-ink-2">
                   <span className="font-semibold text-ink">@{comment.author.handle}</span>
                   {now ? ` · ${timeAgo(comment.created_at, now)}` : ""}
-                  {comment.status === "pending" ? " · held for a check" : ""}
+                  {comment.status === "pending" ? " · held for a quick check, only you see it for now" : ""}
                 </p>
                 <p className="break-words text-body">{comment.body}</p>
               </div>
