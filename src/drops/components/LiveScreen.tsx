@@ -179,9 +179,9 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
 
         {celebrating ? (
           <section data-testid="celebration" className="relative flex flex-col items-center gap-3 overflow-hidden rounded-card bg-paper px-2 py-6 text-center">
-            <div aria-hidden className="pointer-events-none absolute inset-0 animate-flash bg-volt opacity-0 motion-reduce:hidden" />
+            <div aria-hidden className="pointer-events-none absolute inset-0 animate-flash bg-seal opacity-0 motion-reduce:hidden" />
             <div className="relative size-40">
-              <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-4 border-volt opacity-0 motion-reduce:hidden" />
+              <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-4 border-seal opacity-0 motion-reduce:hidden" />
               <Stamp size={160} animate />
             </div>
             <h2 className="font-serif text-display [text-wrap:balance]">{"You helped make this. It's real now."}</h2>

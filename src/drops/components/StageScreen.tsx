@@ -1,12 +1,13 @@
 "use client";
 
 import clsx from "clsx";
-import { Droplet, FlaskConical } from "lucide-react";
+import { Droplet, FlaskConical, Maximize, Minimize } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import qrcode from "qrcode-generator";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { unlockAudio } from "@/clip/audioUnlock";
+import { CLIP_SPACE_EVENT } from "@/clip/ClipPlayer";
 import { artOwnerSlug } from "@/clip/engine/look";
 import { clipAudio, creditLines, isDemoConcept } from "@/clip/engine/plan";
 import { formatCount } from "@/components/ui/Bits";
@@ -17,7 +18,7 @@ import { useToast } from "@/components/ui/Toast";
 import { MadeRealSheet } from "@/drops/components/DropScreen";
 import { entryText } from "@/drops/registry";
 import { useClipSource } from "@/lib/api/clip";
-import { useDrop, useOwnerAction } from "@/lib/api/drops";
+import { useDrop, useDropEntries, useOwnerAction } from "@/lib/api/drops";
 import { useSession } from "@/lib/auth/session";
 import { SITE_URL } from "@/lib/env";
 import { useDropState } from "@/lib/realtime/useDropState";
@@ -88,7 +89,87 @@ const T = {
   winner: "text-[length:calc(clamp(60px,9.6vh,104px)*var(--fit,1))] leading-[1.06]",
   total: "text-[length:calc(clamp(140px,20.4vh,220px)*var(--fit,1))] leading-[0.78]",
   hand: "text-[clamp(80px,11vh,120px)] leading-none",
+  numeral: "nums font-serif text-[length:calc(clamp(64px,8.9vh,96px)*var(--fit,1))] leading-none",
+  stampBox: "size-[calc(min(280px,26vh)*var(--fit,1))]",
+  race: "text-[length:max(28px,calc(clamp(34px,4.4vh,48px)*var(--fit,1)))] leading-[1.06]",
+  handFit: "text-[length:calc(clamp(80px,11vh,120px)*var(--fit,1))] leading-none",
 };
+
+/**
+ * The made-real sentence fits in about three lines on the projector. A longer one shows its first
+ * sentence, and if that is still long, its first clause (up to a colon or dash). Whole words and
+ * clauses only, never an ellipsis; the full text is on the entry page.
+ */
+export function firstSentenceIfLong(text: string, max = 110): string {
+  const t = text.trim().replace(/\s+/g, " ");
+  if (t.length <= max) return t;
+  const first = t.match(/^.+?[.!?]["”»’)]*(?=\s|$)/)?.[0] ?? t;
+  if (first.length <= max) return first;
+  const clause = first.match(/^(.{30,}?)\s*(?::|\s[—–-]\s)/)?.[1];
+  return clause && clause.length <= max ? `${clause.replace(/[,;]$/, "")}.` : first;
+}
+
+/** A count whose changed digits roll in (animate-tick), keyed per position. */
+function RollingNumber({ value, className, testId }: { value: number; className?: string; testId?: string }) {
+  const text = formatCount(value);
+  return (
+    <span data-testid={testId} data-value={value} aria-label={text} className={clsx("inline-flex", className)}>
+      {[...text].map((ch, i) => (
+        <span key={`${text.length - i}:${ch}`} aria-hidden className="inline-block animate-tick">{ch}</span>
+      ))}
+    </span>
+  );
+}
+
+/** Full screen (desktop audit #8): the projector laptop shows no browser chrome. */
+function subscribeFullscreen(onChange: () => void) {
+  document.addEventListener("fullscreenchange", onChange);
+  return () => document.removeEventListener("fullscreenchange", onChange);
+}
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  else void document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+/** True after `ms` without a mouse move, touch or key: the cursor and the owner's buttons fade. */
+function useIdle(ms: number): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let id = window.setTimeout(() => setIdle(true), ms);
+    const wake = () => {
+      setIdle(false);
+      window.clearTimeout(id);
+      id = window.setTimeout(() => setIdle(true), ms);
+    };
+    const events = ["pointermove", "pointerdown", "keydown"] as const;
+    for (const e of events) window.addEventListener(e, wake);
+    return () => {
+      window.clearTimeout(id);
+      for (const e of events) window.removeEventListener(e, wake);
+    };
+  }, [ms]);
+  return idle;
+}
+
+/** "Press F for full screen", once per browser, for a few seconds. */
+function useFullscreenHint(): boolean {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let seen = true;
+    try {
+      seen = localStorage.getItem("drops.stage.fhint") === "1";
+      localStorage.setItem("drops.stage.fhint", "1");
+    } catch {}
+    if (seen || document.fullscreenElement) return;
+    const on = window.setTimeout(() => setShow(true), 600);
+    const off = window.setTimeout(() => setShow(false), 6600);
+    return () => {
+      window.clearTimeout(on);
+      window.clearTimeout(off);
+    };
+  }, []);
+  return show;
+}
 
 /** Owner buttons at stage size (the shared Button tops out at 22 px). */
 const STAGE_BUTTON = "h-16! px-8! text-[28px]!";
@@ -186,6 +267,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
     return () => window.clearTimeout(id);
   }, [revealingNow]);
   useEffect(() => () => void import("@/clip/stageMusic").then(({ stopStageMusic }) => stopStageMusic()), []);
+  const isOwnerNow = !!profile && !!state?.owner && profile.handle === state.owner.handle;
   const toggleMusic = () => {
     unlockAudio();
     if (music !== "off") {
@@ -200,12 +282,42 @@ export function StageScreen({ dropId }: { dropId: string }) {
       .then((ok) => setMusic((now) => (now === "loading" ? (ok ? "on" : "off") : now)), () => setMusic("off"));
   };
 
-  // Remixes and the demo-concept mark come from the Drop row; it changes slowly.
-  const refetchDrop = drop.refetch;
+  // Presenting: F toggles full screen; Space turns the sound on or off (the track in the room,
+  // the winner clip at the reveal). Typing in a field or a sheet keeps its keys.
+  const fullscreen = useSyncExternalStore(subscribeFullscreen, () => !!document.fullscreenElement, () => false);
+  const idle = useIdle(3000);
+  const hint = useFullscreenHint();
   useEffect(() => {
-    const id = window.setInterval(() => void refetchDrop(), 10_000);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+      if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (e.key === " ") {
+        e.preventDefault();
+        if (revealingNow) window.dispatchEvent(new Event(CLIP_SPACE_EVENT));
+        else if (isOwnerNow && track) toggleMusic();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // Remixes and the demo-concept mark come from the Drop row; it changes slowly. The race reads
+  // the entries (text, author) every 10 s; their live counts come from the polled tally. Reads only.
+  const refetchDrop = drop.refetch;
+  const entries = useDropEntries(dropId, "top");
+  const refetchEntries = entries.refetch;
+  const raceOpen = state?.status === "live" || state?.status === "finalists";
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      void refetchDrop();
+      if (raceOpen) void refetchEntries();
+    }, 10_000);
     return () => window.clearInterval(id);
-  }, [refetchDrop]);
+  }, [refetchDrop, refetchEntries, raceOpen]);
 
   if (isLoading) return <ScreenSkeleton />;
   if (failed) return <div className="mx-auto max-w-app px-gutter py-6"><ErrorState message="Couldn't reach the Drop. Check the connection." onRetry={() => void refetch()} /></div>;
@@ -224,6 +336,10 @@ export function StageScreen({ dropId }: { dropId: string }) {
     code: joinCode,
   };
   const revealing = status === "closed" || status === "made_real";
+  const race: RaceRow[] = (entries.data ?? [])
+    .map((e) => ({ id: e.id, text: entryText(state.type, e.payload), handle: e.author.handle, votes: tally?.entry_votes?.[e.id] ?? e.votes_count }))
+    .sort((a, b) => b.votes - a.votes)
+    .slice(0, 3);
   // Every owner tap also unlocks audio, so the winner clip that follows Close plays with sound.
   // No success toast: the screen itself changes, and a small pill would be noise on a projector.
   const act = (action: Parameters<typeof owner.mutate>[0]) => {
@@ -236,8 +352,8 @@ export function StageScreen({ dropId }: { dropId: string }) {
   const canMakeReal = status === "closed" && !!state.winner && !demoConcept;
 
   return (
-    <div data-testid="stage-page" data-status={status} data-phase={live.phase} data-type={state.type} data-owner={artOwnerSlug(state.owner?.handle)}
-      className="relative flex h-dvh min-h-[600px] flex-col gap-[3vh] overflow-hidden bg-paper p-[4vh] text-ink">
+    <div data-testid="stage-page" data-status={status} data-phase={live.phase} data-type={state.type} data-owner={artOwnerSlug(state.owner?.handle)} data-idle={idle}
+      className={clsx("relative flex h-dvh min-h-[600px] flex-col gap-[3vh] overflow-hidden bg-paper p-[4vh] text-ink", idle && "cursor-none")}>
       <header className="flex items-center justify-between gap-6">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <Droplet aria-hidden className="size-12 shrink-0 fill-current" strokeWidth={1.5} />
@@ -246,12 +362,22 @@ export function StageScreen({ dropId }: { dropId: string }) {
           {track ? <span data-testid="stage-track" className={clsx(T.body, "min-w-0 truncate text-ink-2")}>&#9834; {track.title}{track.artist ? ` · ${track.artist}` : ""}</span> : null}
         </div>
         <Indicators state={state} mode={mode} fresh={fresh} label={phaseLabel(status, inFinal, demoConcept)} demoConcept={demoConcept} />
+        <button type="button" data-testid="stage-fullscreen" onClick={toggleFullscreen} aria-pressed={fullscreen}
+          aria-label={fullscreen ? "Exit full screen (F)" : "Full screen (F)"} title={fullscreen ? "Exit full screen (F)" : "Full screen (F)"}
+          className={clsx("flex size-14 shrink-0 items-center justify-center rounded-pill bg-surface text-ink-2 transition-opacity duration-500 hover:text-ink", idle && "opacity-0")}>
+          {fullscreen ? <Minimize size={28} strokeWidth={1.75} aria-hidden /> : <Maximize size={28} strokeWidth={1.75} aria-hidden />}
+        </button>
       </header>
+      {hint && !fullscreen ? (
+        <p data-testid="stage-fullscreen-hint" role="status" className={clsx(T.micro, "absolute right-[4vh] top-[calc(4vh+76px)] z-30 rounded-pill bg-surface px-5 py-3 text-ink shadow-2")}>
+          Press <kbd className="font-mono">F</kbd> for full screen
+        </p>
+      ) : null}
 
       {revealing ? (
         <Reveal state={state} status={status} dropId={dropId} join={join} demoConcept={demoConcept} />
       ) : (
-        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} join={join} />
+        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} join={join} race={race} />
       )}
 
       {isOwner ? (
@@ -269,7 +395,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
             </Button>
           </div>
         ) : (
-        <div data-testid="owner-controls" className="flex flex-wrap justify-end gap-3">
+        <div data-testid="owner-controls" className={clsx("flex flex-wrap justify-end gap-3 transition-opacity duration-500", idle && "opacity-0")}>
           {track && !revealing ? (
             <Button className={STAGE_BUTTON} variant="secondary" loading={music === "loading"} aria-pressed={music === "on"} data-testid="stage-music" onClick={toggleMusic}>
               {music === "on" ? "Stop the track" : "Play the track"}
@@ -294,10 +420,16 @@ export function StageScreen({ dropId }: { dropId: string }) {
 }
 
 /** Open or in the final: the QR to join, the live total, the room, and the shortlist or the wall. */
-function Lobby({ state, live, status, inFinal, total, remixes, join }: {
-  state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; join: Join;
+type RaceRow = { id: string; text: string; handle: string; votes: number };
+
+function Lobby({ state, live, status, inFinal, total, remixes, join, race }: {
+  state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; join: Join; race: RaceRow[];
 }) {
-  const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${state.shortlist_entries.map((e) => e.id).join(",")}|${remixes !== null}|${formatCount(total).length}`);
+  // The finalists show once their rows have arrived (the status can land a moment before them);
+  // until then, and while the room votes, the live race (top 3) holds the space.
+  const finalists = status === "finalists" && state.shortlist_entries.length > 0;
+  const showRace = !finalists && race.length > 0 && race[0].votes > 0;
+  const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${state.shortlist_entries.map((e) => e.id).join(",")}|${remixes !== null}|${formatCount(total).length}|${showRace ? race.map((r) => r.id).join(",") : ""}`);
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-[4vh]">
       {/* The QR takes whatever height is left (about 36vh at 720p, 46vh at 1080p); nothing else shrinks. */}
@@ -319,7 +451,7 @@ function Lobby({ state, live, status, inFinal, total, remixes, join }: {
       </section>
 
       <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2.6vh] overflow-hidden [&>*]:shrink-0">
-        <h1 data-testid="drop-title" className={clsx(T.display, "line-clamp-3 font-serif [text-wrap:balance]")}>{state.title}</h1>
+        <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [text-wrap:balance]")}>{state.title}</h1>
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
           <span key={total} data-testid="stage-total" className={clsx(T.total, "nums animate-tick font-serif")}>{formatCount(total)}</span>
           <span className="flex flex-col gap-2 pb-[0.6vh]">
@@ -333,19 +465,24 @@ function Lobby({ state, live, status, inFinal, total, remixes, join }: {
           {remixes !== null ? <Stat label={remixes === 1 ? "remix" : "remixes"} value={remixes} testId="stage-remixes" /> : null}
         </dl>
 
-        {status === "finalists" ? (
+        {finalists ? (
           <div className="flex min-h-0 flex-col gap-[1.6vh]">
             <h2 className={clsx(T.title, "font-serif")}>{inFinal ? "The final: one vote each" : "Finalists"}</h2>
             <ol data-testid="stage-shortlist" className="flex flex-col gap-[1.4vh]">
               {state.shortlist_entries.map((entry, i) => (
                 <li key={entry.id} className="flex animate-rise items-center gap-6 rounded-field bg-surface px-7 py-[1.6vh] shadow-1" style={{ animationDelay: `${i * 90}ms` }}>
                   <span className="nums font-mono text-[32px] text-ink-3">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="min-w-0 flex-1 truncate font-serif text-[max(36px,4.6vh)] leading-[1.04] [text-wrap-style:balance] [@media(min-height:900px)]:line-clamp-2 [@media(min-height:900px)]:whitespace-normal">{entryText(state.type, entry.payload)}</span>
+                  <span className="min-w-0 flex-1 truncate py-[0.06em] font-serif text-[max(36px,4.6vh)] leading-[1.16] [text-wrap-style:balance] [@media(min-height:900px)]:line-clamp-2 [@media(min-height:900px)]:whitespace-normal">{entryText(state.type, entry.payload)}</span>
                   <span className={clsx(T.body, "shrink-0 text-ink-2")}>@{entry.author_handle}</span>
                 </li>
               ))}
             </ol>
           </div>
+        ) : showRace ? (
+          <>
+            <Race rows={race} />
+            <JoinedWall joined={state.joined} compact />
+          </>
         ) : (
           <JoinedWall joined={state.joined} />
         )}
@@ -363,19 +500,46 @@ function Stat({ value, label, testId }: { value: number; label: string; testId: 
   );
 }
 
-function JoinedWall({ joined }: { joined: string[] }) {
+/** While the room votes: the top 3, live, with bars against the leader (desktop audit #25). */
+function Race({ rows }: { rows: RaceRow[] }) {
+  const lead = Math.max(1, rows[0]?.votes ?? 1);
+  return (
+    <div data-testid="stage-race" className="flex flex-col gap-[1.2vh]">
+      <h2 className={clsx(T.micro, "font-semibold uppercase tracking-[0.08em] text-ink-2")}>Leading now</h2>
+      <ol className="flex flex-col gap-[1.2vh]">
+        {rows.map((row, i) => (
+          <li key={row.id} data-testid="stage-race-row" data-entry={row.id} data-votes={row.votes} className="flex flex-col gap-[1vh] rounded-field bg-surface px-6 py-[1.2vh] shadow-1">
+            <div className="flex items-baseline gap-5">
+              <span className="nums shrink-0 font-mono text-[28px] text-ink-3">{i + 1}</span>
+              <span className={clsx(T.race, "min-w-0 flex-1 font-serif [overflow-wrap:anywhere] [text-wrap:balance]")}>{row.text}</span>
+              <span key={row.votes} className={clsx(T.race, "nums shrink-0 animate-tick font-serif")}>{formatCount(row.votes)}</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="h-2.5 min-w-0 flex-1 rounded-pill bg-sunken">
+                <div className={clsx("h-full rounded-pill transition-[width] duration-700 ease-drop", i === 0 ? "bg-ink" : "bg-ink-3")} style={{ width: `${Math.round((row.votes / lead) * 100)}%` }} />
+              </div>
+              <span className={clsx(T.micro, "shrink-0 text-ink-2")}>@{row.handle}</span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function JoinedWall({ joined, compact = false }: { joined: string[]; compact?: boolean }) {
   return (
     <div data-testid="stage-joined" aria-label="Joined" className="mt-auto flex min-h-0 flex-col gap-[1.6vh]">
       <p className={clsx(T.body, "text-ink-2")}>
         {joined.length === 0 ? "The first phone to scan shows up here." : <>Just joined: <span className="font-semibold text-ink">@{joined[0]}</span></>}
       </p>
-      <ul className="flex max-h-[26vh] flex-wrap gap-3 overflow-hidden">
+      {compact ? null : <ul className="flex max-h-[26vh] flex-wrap gap-3 overflow-hidden">
         {joined.slice(0, 40).map((handle) => (
           <li key={handle} title={`@${handle}`} className={clsx("flex size-14 animate-rise items-center justify-center rounded-pill font-serif text-[28px] text-paper", wallColor(handle))}>
             {handle.slice(0, 1).toLocaleUpperCase("ro-RO")}
           </li>
         ))}
-      </ul>
+      </ul>}
     </div>
   );
 }
@@ -431,8 +595,14 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
   }, [status, madeReal]);
 
   const credits = source ? creditLines(source) : winner ? [`by @${winner.author_handle}`] : [];
-  if (state.participants_count > 0) credits.push(`voted by ${formatCount(state.participants_count)} ${state.participants_count === 1 ? "person" : "people"}`);
-  const column = useFitColumn(`${winner?.id}:${status}:${credits.join("|")}:${state.made_real?.text ?? ""}`, 0.5);
+  const voters = state.participants_count;
+  const votedBy = voters === 1 ? "person" : "people";
+  // At the climax the projector never shows a small or zero phone count: under 3 phones the
+  // big number is the room's vote; from 3 up it is the phones the moment reached.
+  const phones = madeReal && state.got_it >= 3;
+  if (voters > 0 && !(madeReal && !phones)) credits.push(`voted by ${formatCount(voters)} ${votedBy}`);
+  const realText = firstSentenceIfLong(state.made_real?.text ?? "");
+  const column = useFitColumn(`${winner?.id}:${status}:${credits.join("|")}:${realText}:${phones}`, 0.5);
 
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] gap-[4vh]">
@@ -443,7 +613,7 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
       <section ref={column} data-testid="stage-reveal" className="flex min-h-0 flex-col justify-center gap-[2.4vh] [&>*]:shrink-0">
         <p className={clsx(T.title, "font-serif text-ink-2")}>{winner ? (madeReal ? "Made by the fans" : demoConcept ? "The fans picked" : "The winner") : "Closed"}</p>
         {winner ? (
-          <h2 data-testid="stage-winner" className={clsx(T.winner, "line-clamp-4 animate-rise font-serif [text-wrap:balance]")}>{entryText(state.type, winner.payload)}</h2>
+          <h2 data-testid="stage-winner" className={clsx(T.winner, "animate-rise font-serif [text-wrap:balance]")}>{entryText(state.type, winner.payload)}</h2>
         ) : (
           <h2 className={clsx(T.display, "font-serif")}>No winner this time</h2>
         )}
@@ -459,17 +629,28 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
 
         {madeReal ? (
           <div className="flex items-center gap-[4vh]">
-            <div className="relative size-[min(280px,26vh)] shrink-0">
-              <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-[6px] border-volt opacity-0" />
+            <div className={clsx(T.stampBox, "relative shrink-0")}>
+              {/* The ripple is part of the one moment: gone once it has played (it would linger as overflow). */}
+              {clipFor !== status ? <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-[6px] border-seal opacity-0" /> : null}
               <Stamp size={280} animate className="h-full w-full" />
             </div>
             <div className="flex min-w-0 flex-col gap-[1.4vh]">
-              <p className={clsx(T.hand, "animate-write font-hand text-seal")}>we did that</p>
-              {state.made_real?.text ? <p className={clsx(T.body, "line-clamp-2")}>{state.made_real.text}</p> : null}
-              <p className={clsx(T.body, "flex items-baseline gap-3")}>
-                <span data-testid="stage-got-it" className="nums font-serif text-[max(48px,6.5vh)] leading-none text-seal">{formatCount(state.got_it)}</span>
-                {state.got_it === 1 ? "phone got it" : "phones got it"}
-              </p>
+              <p className={clsx(T.handFit, "animate-write font-hand text-seal")}>we did that</p>
+              {realText ? <p data-testid="stage-real-text" className={clsx(T.body, "max-w-[34ch] [text-wrap:balance]")}>{realText}</p> : null}
+              {phones ? (
+                <p data-testid="stage-phones" className={clsx(T.body, "flex items-baseline gap-3 text-ink-2")}>
+                  <RollingNumber testId="stage-got-it" value={state.got_it} className={clsx(T.numeral, "text-ink")} />
+                  phones got it
+                </p>
+              ) : voters > 0 ? (
+                <p data-testid="stage-voters" className={clsx(T.body, "flex flex-wrap items-baseline gap-x-3 text-ink-2")}>
+                  voted by
+                  <RollingNumber testId="stage-voter-count" value={voters} className={clsx(T.numeral, "text-ink")} />
+                  {votedBy}
+                </p>
+              ) : (
+                <p data-testid="stage-sent" className={clsx(T.body, "text-ink-2")}>Sent to the room</p>
+              )}
             </div>
           </div>
         ) : null}
@@ -483,7 +664,7 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
         {join.code ? <p className="font-mono text-[28px] leading-none text-ink-2">/j/<span className="text-ink">{join.code}</span></p> : null}
       </aside>
 
-      {madeReal ? <div aria-hidden className="pointer-events-none absolute inset-0 z-40 animate-flash bg-volt opacity-0" /> : null}
+      {madeReal ? <div aria-hidden className="pointer-events-none absolute inset-0 z-40 animate-flash bg-seal opacity-0" /> : null}
     </main>
   );
 }
