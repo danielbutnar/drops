@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { precheck } from "@/ai/precheck";
+import { assertChecked, precheck } from "@/ai/precheck";
 import { ensureAccount } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import { AppError } from "@/lib/errors";
@@ -98,6 +98,7 @@ export function useEditEntry() {
     mutationFn: async (input: { entryId: string; dropId: string; payload: Record<string, unknown>; caption: string | null; texts: string[] }): Promise<EditResult> => {
       await ensureAccount();
       const check = await precheck("entry", input.texts.filter((t) => t.trim() !== ""));
+      assertChecked(check);
       if (check.verdict === "hold") return { held: true };
       const row = await rpc<{ status: string } | null>("edit_entry", { p_entry_id: input.entryId, p_payload: input.payload, p_caption: input.caption });
       if (!row) throw new AppError("unknown");

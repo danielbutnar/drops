@@ -15,8 +15,10 @@ import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
+import { StageLinks } from "@/drops/components/StageLinks";
 import { CtaButton, Deal, ENDED_ART, EndedRibbon, OwnerRow, StatusChip, StepsStrip, WinnerRow } from "@/drops/components/Clarity";
-import { dropStatus, type DropStatusInfo } from "@/drops/clarity";
+import { dropStatus, promiseLine, proofLine, type DropStatusInfo } from "@/drops/clarity";
+import { TrackPlay } from "@/drops/components/TrackPlay";
 import { Countdown } from "@/drops/components/Countdown";
 import { CreateSheet } from "@/drops/components/CreateSheet";
 import { RulesScreen, hasAcceptedRules, rememberRules } from "@/drops/components/RulesScreen";
@@ -30,7 +32,8 @@ import { fillHandle } from "@/drops/components/credit";
 import {
   useDrop, useDropCredits, useDropEntries, useEntry, useIsParticipant, useMyVotes, useOwnerAction, useVote, type EntrySort,
 } from "@/lib/api/drops";
-import { ensureAccount, rememberArrival } from "@/lib/auth/actions";
+import { rememberArrival } from "@/lib/auth/actions";
+import { isDemoConcept } from "@/drops/types/shared/credits";
 import { useSession } from "@/lib/auth/session";
 import { useDropTally } from "@/lib/realtime/useDropTally";
 import { useRoomCounts } from "@/lib/api/roomVote";
@@ -197,7 +200,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const router = useRouter();
   const search = useSearchParams();
   const remixId = search.get("remix");
-  const { status: authStatus, userId, profile } = useSession();
+  const { userId, profile } = useSession();
   const { toast, toastError } = useToast();
 
   const dropQuery = useDrop(dropId);
@@ -212,11 +215,17 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const vote = useVote(dropId);
   const owner = useOwnerAction(dropId);
 
-  // The full-page rules come before taking part (product owner, 12 Dec): accepted once per Drop
-  // and user, remembered in localStorage; the create RPC still records it with every entry.
+  // Rules first (PRODUCT_MODEL §7.1, §8.1): Take part and Remix open the full Rules page directly,
+  // signed in or not, once per Drop; then the maker. A signed-out person joins at Post (the join
+  // sheet opens over the maker, and the draft stays). Accepted once per Drop, remembered in
+  // localStorage (per account, or for the visitor until they join); the create RPC still records
+  // acceptance with every entry. Voting never shows the Rules page.
   const [acceptedNow, setAcceptedNow] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [joining, setJoining] = useState(false);
+  // Accepted as a visitor, then joined at Post: the acceptance carries over to the new account.
+  useEffect(() => {
+    if (userId && acceptedNow === dropId) rememberRules(dropId, userId);
+  }, [userId, acceptedNow, dropId]);
   // ?remix=<entry id> (the Remix button on an entry) and ?enter=1 (Enter) open the sheet. The URL
   // is the source of truth, so the phone's Back closes the sheet before it leaves the page.
   const enterParam = search.get("enter") === "1";
@@ -273,35 +282,6 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const creditsQuery = useDropCredits(dropId, drop?.status === "made_real");
   const participant = useIsParticipant(dropId, drop?.status === "made_real");
 
-  // One sequence for every way in (the Enter button, a ?enter=1 link, Remix ?remix=): an account
-  // first (the join sheet), then the rules, then the composer. The Enter button asks before it
-  // opens the sheet; a signed-out visitor arriving on ?enter=1 or ?remix= is asked here, before
-  // the rules show, so the join sheet is never behind them. Dismissing it closes the composer.
-  const enterable = drop != null && typed !== null && drop.status === "live" && drop.phase === "open"
-    && drop.entries_lock_at === null && (drop.closes_at === null || Date.parse(drop.closes_at) > now);
-  const needsJoin = creating !== null && enterable && authStatus === "signed_out" && (!creating.parentId || !remixQuery.isLoading);
-  const joinAsked = useRef(false);
-  useEffect(() => {
-    if (!needsJoin || joinAsked.current) return;
-    joinAsked.current = true;
-    let retry: number | undefined;
-    const ask = () => {
-      ensureAccount(remixId ? "remix" : "enter").catch((error: unknown) => {
-        // The join sheet registers itself after the page mounts: ask again a moment later.
-        if (error instanceof Error && error.message === "not_authenticated") { retry = window.setTimeout(ask, 150); return; }
-        joinAsked.current = false;
-        if (!(error instanceof Error && error.message === "join_cancelled")) toastError(error);
-        if (pushedEnter.current && !remixId) { pushedEnter.current = false; router.back(); }
-        else router.replace(`/d/${dropId}`, { scroll: false });
-      });
-    };
-    ask();
-    return () => {
-      // A retry cut short asks again on the next run.
-      if (retry !== undefined) { window.clearTimeout(retry); joinAsked.current = false; }
-    };
-  }, [needsJoin, remixId, router, dropId, toastError]);
-
   if (dropQuery.isLoading) return <ScreenSkeleton />;
   if (dropQuery.isError) return <div className="px-gutter py-6"><ErrorState error={dropQuery.error} onRetry={() => void dropQuery.refetch()} /></div>;
   if (!drop) {
@@ -331,7 +311,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const leaderId = openVoting && allEntries.length > 0 && votesOf(allEntries[0]) > 0 ? allEntries[0].id : null;
   const remixParent = creating?.parentId && remixQuery.data?.drop_id === dropId && remixQuery.data.status === "published" ? remixQuery.data : null;
   const sheetReady = creating !== null && (!creating.parentId || !remixQuery.isLoading);
-  const rulesAccepted = acceptedNow === `${dropId}:${userId}` || (typeof window !== "undefined" && hasAcceptedRules(dropId, userId));
+  const rulesAccepted = acceptedNow === dropId || (typeof window !== "undefined" && hasAcceptedRules(dropId, userId));
   const termsContext = typed ? typed.type.termsContext(typed.drop) : "the result of this Drop";
   const closeCreate = () => {
     if (pushedEnter.current && !remixId) { pushedEnter.current = false; router.back(); }
@@ -343,6 +323,9 @@ export function DropScreen({ dropId }: { dropId: string }) {
     ? { ...baseStatus, state: "draft", label: "Coming in a later version", tone: "grey", cta: "", ctaTone: "outline", canEnter: false, pulse: false }
     : baseStatus;
   const over = clarity.state === "ended" || clarity.state === "made_real";
+  // A demo concept (a real name, with the organisers' permission): its rewards read "(concept)",
+  // never "Promised by" (PRODUCT_MODEL §3.6).
+  const concept = isDemoConcept(drop);
   // Accounts that took part + room phones that voted without an account (one number with the stage).
   const fans = (tally?.participants_count ?? drop.participants_count) + room.devices;
   // The cover slot: the Drop's art today; a Drop posted as a short video (cover.kind "video") gets
@@ -355,30 +338,14 @@ export function DropScreen({ dropId }: { dropId: string }) {
     ? fillHandle(rules.credit, winner.author.handle, { parent: winnerParent, root: winnerRoot })
     : fillHandle(rules.credit, isOwner ? "winner" : profile?.handle);
   const creditSub = winner ? "The winner's credit" : isOwner ? "The winner's credit, with their name" : "Your credit if it wins, always with your name";
-  // Guests: the first tap on Enter creates the guest account, then the rules show.
-  const onEnter = async () => {
-    if (!userId) {
-      setJoining(true);
-      try {
-        // Silent (SPEC §4): the guest chip at the top already says "You're @handle".
-        await ensureAccount();
-      } catch (error) {
-        toastError(error);
-        return;
-      } finally {
-        setJoining(false);
-      }
-    }
+  // Take part: straight to the Rules page (the first time in this Drop), then the maker.
+  const onEnter = () => {
     pushedEnter.current = true;
     router.push(`/d/${dropId}?enter=1`, { scroll: false });
   };
-  const onAcceptRules = async () => {
-    let id = userId;
-    if (!id) {
-      try { id = (await ensureAccount()).userId; } catch (error) { toastError(error); return; }
-    }
-    rememberRules(dropId, id);
-    setAcceptedNow(`${dropId}:${id}`);
+  const onAcceptRules = () => {
+    rememberRules(dropId, userId);
+    setAcceptedNow(dropId);
   };
   const entries = sort === "top" ? allEntries : entriesQuery.data ?? [];
 
@@ -416,7 +383,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   return (
     <article className="pb-28 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:px-6 lg:pb-10 lg:pt-2 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-8" data-type={drop.type} data-testid="drop-page" data-status={status}>
       <header data-testid="drop-header" data-cover-kind={coverKind} data-cover={coverVideo ? "video" : "post"}
-        className={clsx("relative flex flex-col justify-between overflow-hidden text-cream lg:col-start-1 lg:row-start-1 lg:rounded-card", coverVideo ? "min-h-[min(72svh,640px)]" : "min-h-[260px] lg:min-h-[340px]")}>
+        className={clsx("relative flex flex-col justify-between overflow-hidden text-cream lg:col-start-1 lg:row-start-1 lg:rounded-card", coverVideo ? "min-h-[min(72svh,640px)]" : "min-h-[236px] lg:min-h-[340px]")}>
         {/* Cover slot: art, or the owner's short video (slice 11) when cleared. Ended art is desaturated. */}
         <div aria-hidden className={clsx("pointer-events-none absolute inset-0", clarity.state === "ended" && ENDED_ART)}>
           <div className="art h-full w-full">
@@ -451,8 +418,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
           </button>
         </div>
         {/* 1. Who asks?  2. What do they need from you? */}
-        <div className="relative z-[1] scrim-b px-gutter pb-8 pt-14">
-          <OwnerRow profile={drop.owner} verb={over ? "asked:" : "asks:"} demo={clarity.demo || Boolean(drop.owner.demo_note)} />
+        <div className="relative z-[1] scrim-b px-gutter pb-8 pt-8">
+          <OwnerRow profile={drop.owner} verb={over ? "asked:" : "asks:"} demo={concept} />
           <h1 data-testid="drop-title" className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px]">{drop.title}</h1>
           {drop.brief ? <p className="mt-2 line-clamp-2 text-[0.9375rem] leading-[21px] text-ink-2">{drop.brief}</p> : null}
         </div>
@@ -461,7 +428,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
       <div className="relative -mt-6 flex flex-col gap-4 rounded-t-sheet bg-paper px-gutter pt-5 lg:contents lg:[&>*+*]:mt-5">
         {/* 3. What do you make?  4. What does the winner get?  5. Is it open? Then how it works, in three steps. */}
         <section data-testid="drop-status" aria-label="Status" className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:rounded-card lg:p-5 lg:shadow-1">
-          {type ? <Deal drop={drop} state={clarity.state} className="bg-surface!" /> : null}
+          {type ? <Deal drop={drop} state={clarity.state} promise={concept ? null : { handle: drop.owner.handle }} className="bg-surface!" /> : null}
+          <TrackPlay dropId={drop.id} config={drop.config} />
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <StatusChip status={clarity} testId="drop-status-chip" />
             {clarity.state === "open" && drop.closes_at ? <Countdown closesAt={drop.closes_at} size="sm" /> : (
@@ -506,6 +474,41 @@ export function DropScreen({ dropId }: { dropId: string }) {
           </div>
         </section>
 
+        {/* The owner's controls sit right under the ask, never below the entries (DESKTOP_AUDIT row 15). */}
+        {isOwner ? (
+          <section aria-label="Owner controls" data-testid="owner-controls" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-[inset_0_0_0_1.5px_var(--line-2)] lg:sticky lg:top-20 lg:col-start-2">
+            <h2 className="font-serif text-heading">Your Drop</h2>
+            <p className="text-caption text-ink-2">
+              {status === "made_real" ? "Done: it's real, and everyone who shaped it has been told." : status === "closed" ? (drop.winner_entry_id ? "Closed. When it has happened in the world, make it real." : "Closed without a winner.") : rules.decision === "live_final" ? `Start a final on the top ${rules.shortlist_size}: one vote each, split hidden until you close.` : rules.decision === "artist_pick" ? `Close to shortlist the top ${rules.shortlist_size}, then pick the winner.` : `Close to crown the most-voted entry (needs ${plural(rules.vote_threshold, "vote")}).`}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {rules.decision === "live_final" && status === "live" ? (
+                <Button size="sm" variant={nextOwnerStep === "final" ? "primary" : "secondary"} loading={owner.isPending} data-testid="final-start" onClick={() => setConfirm({ title: "Start the final?", body: `Entries and open voting close now. The top ${rules.shortlist_size} go to a final: one vote each, split hidden until you close.`, label: "Start final", danger: false, action: { kind: "start_final" }, done: "The final is on." })}>Start final</Button>
+              ) : null}
+              {status === "live" && !entriesLocked ? (
+                <Button size="sm" variant="tertiary" loading={owner.isPending} data-testid="entries-lock" onClick={() => setConfirm({ title: "Lock entries?", body: "No new entries or remixes from now on. Voting stays open until you close.", label: "Lock entries", danger: true, action: { kind: "lock_entries" }, done: "Entries locked. Voting continues." })}>Lock entries</Button>
+              ) : null}
+              {status === "live" || inFinal ? (
+                <Button size="sm" variant={nextOwnerStep === "close" ? "primary" : "secondary"} loading={owner.isPending} data-testid="drop-close" onClick={() => setConfirm(closeConfirm())}>
+                  {rules.decision === "artist_pick" && status === "live" ? "Close and shortlist" : "Close Drop"}
+                </Button>
+              ) : null}
+              {status === "closed" && drop.winner_entry_id ? (
+                <Button size="sm" variant="primary" data-testid="drop-made-real" onClick={() => setMakingReal(true)}>Make it real</Button>
+              ) : null}
+              {status === "made_real" ? <Chip tone="outline">Made real</Chip> : null}
+              {status === "closed" && !drop.winner_entry_id ? <Chip tone="outline">Closed without a winner</Chip> : null}
+              {status === "live" || status === "finalists" ? <InviteButton drop={drop} /> : null}
+              {status === "live" || status === "finalists" ? <CoverButton drop={drop} /> : null}
+              <Link href={`/insights?drop=${drop.id}`} data-testid="drop-insights"
+                className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-sunken px-4 text-chip shadow-[inset_0_0_0_1px_var(--line-2)] active:scale-[0.97]">
+                <BarChart3 size={16} strokeWidth={1.75} aria-hidden /> See insights
+              </Link>
+            </div>
+            {status === "live" || status === "finalists" ? <StageLinks dropId={drop.id} /> : null}
+          </section>
+        ) : null}
+
         {drop.owner.demo_note ? <p className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{drop.owner.demo_note}</p> : null}
 
         <RewardsCard drop={drop} onReadAll={() => setRulesOpen(true)} credit={credit} creditSub={creditSub} handle={winner ? winner.author.handle : isOwner ? "winner" : profile?.handle} />
@@ -521,14 +524,16 @@ export function DropScreen({ dropId }: { dropId: string }) {
                 <Link href={`/e/${winner.id}`} className="block h-56 overflow-hidden rounded-card shadow-art"><EntryPreview drop={drop} entry={winner} author={winner.author} /></Link>
               )
             ) : null}
+            {winner && !concept ? <p data-testid="result-promised-by" className="text-caption text-ink-2">{promiseLine(drop.owner.handle)}</p> : null}
             {winner ? <div className="flex"><ClipButton entryId={winner.id} label="Winner clip" winner /></div> : null}
             {drop.result_note ? <p data-testid="drop-result-note" className="text-body text-ink-2">{drop.result_note}</p> : null}
             {status === "made_real" ? (
-              <div data-testid={participant.data ? "celebration" : "made-real-note"} className="flex flex-col items-center gap-2 rounded-card bg-seal-soft p-5 text-center">
-                <Stamp size={96} animate />
+              <div data-testid={participant.data ? "celebration" : "made-real-note"} className="flex flex-col items-center gap-2 rounded-card bg-surface p-5 text-center shadow-[inset_0_0_0_1.5px_var(--line-2)]">
+                <Stamp size={96} animate className="text-cream!" />
                 <p className="font-serif text-title">{participant.data ? "You helped make this. It's real now." : "The fans made this. It's real now."}</p>
-                <p className="animate-write font-hand text-hand text-seal">we did that</p>
+                <p className="animate-write font-hand text-hand text-cream">we did that</p>
                 <p className="text-chip">{plural(drop.participants_count + room.devices, "fan")} shaped it</p>
+                <p data-testid="made-real-claim" className="text-caption text-ink-2">{proofLine(drop.owner)}</p>
                 {drop.made_real?.url ? <a href={drop.made_real.url} target="_blank" rel="noreferrer noopener" className="text-chip underline">See the proof</a> : null}
               </div>
             ) : null}
@@ -597,45 +602,13 @@ export function DropScreen({ dropId }: { dropId: string }) {
           )}
         </section>
 
-        {isOwner ? (
-          <section aria-label="Owner controls" data-testid="owner-controls" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
-            <h2 className="font-serif text-heading">Your Drop</h2>
-            <p className="text-caption text-ink-2">
-              {status === "made_real" ? "Done: it's real, and everyone who shaped it has been told." : status === "closed" ? (drop.winner_entry_id ? "Closed. When it has happened in the world, make it real." : "Closed without a winner.") : rules.decision === "live_final" ? `Start a final on the top ${rules.shortlist_size}: one vote each, split hidden until you close.` : rules.decision === "artist_pick" ? `Close to shortlist the top ${rules.shortlist_size}, then pick the winner.` : `Close to crown the most-voted entry (needs ${plural(rules.vote_threshold, "vote")}).`}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {rules.decision === "live_final" && status === "live" ? (
-                <Button size="sm" variant={nextOwnerStep === "final" ? "primary" : "secondary"} loading={owner.isPending} data-testid="final-start" onClick={() => setConfirm({ title: "Start the final?", body: `Entries and open voting close now. The top ${rules.shortlist_size} go to a final: one vote each, split hidden until you close.`, label: "Start final", danger: false, action: { kind: "start_final" }, done: "The final is on." })}>Start final</Button>
-              ) : null}
-              {status === "live" && !entriesLocked ? (
-                <Button size="sm" variant="tertiary" loading={owner.isPending} data-testid="entries-lock" onClick={() => setConfirm({ title: "Lock entries?", body: "No new entries or remixes from now on. Voting stays open until you close.", label: "Lock entries", danger: true, action: { kind: "lock_entries" }, done: "Entries locked. Voting continues." })}>Lock entries</Button>
-              ) : null}
-              {status === "live" || inFinal ? (
-                <Button size="sm" variant={nextOwnerStep === "close" ? "primary" : "secondary"} loading={owner.isPending} data-testid="drop-close" onClick={() => setConfirm(closeConfirm())}>
-                  {rules.decision === "artist_pick" && status === "live" ? "Close and shortlist" : "Close Drop"}
-                </Button>
-              ) : null}
-              {status === "closed" && drop.winner_entry_id ? (
-                <Button size="sm" variant="primary" data-testid="drop-made-real" onClick={() => setMakingReal(true)}>Make it real</Button>
-              ) : null}
-              {status === "made_real" ? <Chip tone="outline">Made real</Chip> : null}
-              {status === "closed" && !drop.winner_entry_id ? <Chip tone="outline">Closed without a winner</Chip> : null}
-              {status === "live" || status === "finalists" ? <InviteButton drop={drop} /> : null}
-              {status === "live" || status === "finalists" ? <CoverButton drop={drop} /> : null}
-              <Link href={`/insights?drop=${drop.id}`} data-testid="drop-insights"
-                className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-sunken px-4 text-chip shadow-[inset_0_0_0_1px_var(--line-2)] active:scale-[0.97]">
-                <BarChart3 size={16} strokeWidth={1.75} aria-hidden /> See insights
-              </Link>
-            </div>
-          </section>
-        ) : null}
       </div>
 
       <StickyBar side>
         {type === undefined ? (
           <p className="flex min-h-11 items-center justify-center text-center text-chip text-ink-2" data-testid="drop-closed-note">This kind of Drop isn&rsquo;t open in this version.</p>
         ) : openVoting && !entriesLocked ? (
-          <Button block disabled={!canEnter} loading={joining} onClick={() => void onEnter()} data-testid="drop-enter" title={`Credit: ${fillHandle(rules.credit, profile?.handle)}`}>
+          <Button block disabled={!canEnter} onClick={onEnter} data-testid="drop-enter" title={`Credit: ${fillHandle(rules.credit, profile?.handle)}`}>
             {clarity.cta || `Take part · ${dropVerb(drop.type)}`}
           </Button>
         ) : openVoting ? (
@@ -655,10 +628,10 @@ export function DropScreen({ dropId }: { dropId: string }) {
         <CreateSheet key={remixParent?.id ?? "new"} drop={{ ...drop, ...typed.drop, owner: drop.owner }} type={typed.type} parent={remixParent} others={allEntries}
           termsAccepted onClose={closeCreate} />
       ) : null}
-      {(sheetReady && typed && canEnter && !rulesAccepted && userId !== null) || rulesOpen ? (
+      {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (
         <RulesScreen drop={drop} typeLabel={type?.label ?? "Drop"} verb={type?.verb} termsContext={termsContext} viewerHandle={isOwner ? "winner" : profile?.handle}
-          demo={Boolean(drop.owner.demo_note) || drop.owner.verified} accepted={rulesAccepted}
-          mode={sheetReady && canEnter && !rulesAccepted && userId !== null ? "accept" : "read"} onAccept={() => void onAcceptRules()}
+          demo={isDemoConcept(drop)} accepted={rulesAccepted}
+          mode={sheetReady && canEnter && !rulesAccepted ? "accept" : "read"} onAccept={onAcceptRules}
           onClose={() => { setRulesOpen(false); if (sheetReady && canEnter && !rulesAccepted) closeCreate(); }} />
       ) : null}
       {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => setMakingReal(false)} /> : null}
