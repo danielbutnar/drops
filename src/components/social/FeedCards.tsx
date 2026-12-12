@@ -270,7 +270,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
 /**
  * One card = one screen, at any height. The art gives way first (FitZoom); when even the info block
  * and the rail at their natural size are taller than the screen under the safe area (landscape
- * phones, 360 px tall), both scale down together (CSS zoom, never below 0.5) instead of growing the
+ * phones, 360 px tall), they scale down together (CSS zoom, never below 0.45) instead of growing the
  * card, so nothing ever scrolls under the account row or the tabs.
  */
 function useFitCard() {
@@ -285,21 +285,21 @@ function useFitCard() {
     const top = card.querySelector<HTMLElement>(":scope > [data-fit=top]");
     const rail = card.querySelector<HTMLElement>(":scope > [data-rail]");
     if (!scroller || !info) return;
+    const parts = [top, info, rail].filter((el): el is HTMLElement => el !== null);
     const fit = () => {
-      info.style.zoom = "";
-      if (rail) rail.style.zoom = "";
+      for (const el of parts) el.style.zoom = "";
       const sc = getComputedStyle(scroller);
       const screen = scroller.clientHeight - parseFloat(sc.paddingTop) - parseFloat(sc.paddingBottom);
       if (card.getBoundingClientRect().height - screen <= 0.5) return;
-      const safe = parseFloat(getComputedStyle(card).gridTemplateRows.split(" ")[0]) || 0;
-      const avail = screen - safe;
+      // Overflowing, the art row is at 0: rows 2-3 hold the top rows (kind, entry context) over the
+      // info block in column 1, and the rail in column 2. One factor for all keeps them in proportion.
+      const avail = screen - (parseFloat(getComputedStyle(card).gridTemplateRows.split(" ")[0]) || 0);
       const railIn = rail !== null && getComputedStyle(rail).position !== "absolute";
-      let z = (avail - (top?.getBoundingClientRect().height ?? 0)) / info.getBoundingClientRect().height;
+      let z = avail / ((top?.getBoundingClientRect().height ?? 0) + info.getBoundingClientRect().height);
       if (railIn) z = Math.min(z, avail / rail.getBoundingClientRect().height);
-      z = Math.max(0.5, Math.min(1, z));
+      z = Math.max(0.45, Math.min(1, z));
       if (z >= 0.995) return;
-      info.style.zoom = String(z);
-      if (railIn) rail.style.zoom = String(z);
+      for (const el of parts) if (el !== rail || railIn) el.style.zoom = String(z);
     };
     fit();
     const ro = new ResizeObserver(fit);
