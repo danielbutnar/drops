@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { qk } from "@/lib/query/keys";
 import { getSupabase } from "@/lib/supabase/browser";
+import type { AvatarParams } from "@/lib/types";
 
 /**
  * Slice 6 (insights) reads. Every number comes from the SQL RPCs in
@@ -31,7 +32,8 @@ export const WINDOWS: { value: TimeWindow; label: string }[] = [
 ];
 const WINDOW_MS: Record<TimeWindow, number | null> = { "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000, all: null };
 
-export type InsightFilters = { owner: string | null; drop: string | null; type: string | null; window: TimeWindow };
+/** `self`: the owner's own view (includes their live Drops; never served from the public cache). */
+export type InsightFilters = { owner: string | null; drop: string | null; type: string | null; window: TimeWindow; self?: boolean };
 
 /** Read inside queryFn only (never in render): the start of the time window. */
 function sinceOf(window: TimeWindow): string | null {
@@ -44,19 +46,20 @@ function sinceOf(window: TimeWindow): string | null {
  * Overview, cards, map and city go through the same-origin route /api/insights (no second TLS
  * handshake or CORS preflight; public scopes are CDN-cached for 30 s). It calls the same RPCs.
  */
-async function read<T>(fn: "overview" | "cards" | "map" | "city", f: InsightFilters, extra: Record<string, string | null> = {}): Promise<T> {
+async function read<T>(fn: "overview" | "cards" | "map" | "city" | "contributors", f: InsightFilters, extra: Record<string, string | null> = {}): Promise<T> {
   const q = new URLSearchParams({ fn });
   const since = sinceOf(f.window);
   for (const [key, value] of Object.entries({ owner: f.owner, drop: f.drop, type: f.type, since, ...extra })) {
     if (value) q.set(key, value);
   }
+  if (f.self) q.set("self", "1");
   const res = await fetch(`/api/insights?${q.toString()}`);
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!res.ok || body === null) throw new Error(body?.error ?? "unknown");
   return body;
 }
 
-const keyOf = (f: InsightFilters) => `${f.owner ?? "*"}|${f.drop ?? "*"}|${f.type ?? "*"}|${f.window}`;
+const keyOf = (f: InsightFilters) => `${f.owner ?? "*"}|${f.drop ?? "*"}|${f.type ?? "*"}|${f.window}${f.self ? "|self" : ""}`;
 
 // --- types ------------------------------------------------------------------------------------
 
@@ -179,5 +182,49 @@ export function useMyImpact(userId: string | null) {
     enabled: userId !== null,
     staleTime: 30_000,
     queryFn: () => rpc<MyImpact>("insights_my_impact", {}),
+  });
+}
+
+// --- label tools (slice 13) -------------------------------------------------------------------
+
+export type Contributor = {
+  handle: string; display_name: string; avatar: AvatarParams | null; kind: string; verified: boolean;
+  entries: number; remixes: number; wins: number; votes_received: number; drops: number;
+};
+export type Contributors = { fans: Contributor[]; total: number; generated_at: string };
+
+/** Top 10 fans of an owner's Drops by public actions (insights_contributors). */
+export function useContributors(f: InsightFilters, enabled = true) {
+  return useQuery({
+    queryKey: qk.insights(`contributors|${keyOf(f)}`),
+    enabled: enabled && f.owner !== null,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    queryFn: () => read<Contributors>("contributors", f),
+  });
+}
+
+export type Verdict = {
+  verdict: "Release it" | "Test it more" | "Not yet";
+  reasons: string[];
+  source: "ai" | "rules";
+  note: string | null;
+  generated_at: string;
+  demo: boolean;
+};
+
+/** "Worth releasing?" for one Drop (/api/insights/verdict; cached per Drop on the server). */
+export function useVerdict(dropId: string | null) {
+  return useQuery({
+    queryKey: qk.insights(`verdict|${dropId ?? ""}`),
+    enabled: dropId !== null,
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: async () => {
+      const res = await fetch(`/api/insights/verdict?drop=${encodeURIComponent(dropId ?? "")}`);
+      const body = (await res.json().catch(() => null)) as (Verdict & { error?: string }) | null;
+      if (!res.ok || body === null) throw new Error(body?.error ?? "unknown");
+      return body;
+    },
   });
 }

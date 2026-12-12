@@ -14,6 +14,7 @@ import {
 } from "@/insights/api";
 import { BarList, TimeCurve } from "@/insights/charts";
 import { ContentEngineCard, InsightCard } from "@/insights/InsightCards";
+import { ReleaseVerdict, TopContributors } from "@/insights/LabelCards";
 import { MyImpact } from "@/insights/MyImpact";
 import { TasteMap } from "@/insights/TasteMap";
 import { Wrapped } from "@/insights/Wrapped";
@@ -44,7 +45,7 @@ export function InsightsScreen() {
   const win = (WINDOWS.some((w) => w.value === params.get("window")) ? params.get("window") : "all") as TimeWindow;
   const countryParam = params.get("country");
   const country = countryParam && /^([A-Z]{2}|diaspora|global)$/.test(countryParam) ? countryParam : null;
-  const filters: InsightFilters = { owner, drop: params.get("drop"), type: params.get("type"), window: win };
+  const filters: InsightFilters = { owner, drop: params.get("drop"), type: params.get("type"), window: win, self: mode === "mine" };
   // Signed in with no explicit view: wait until we know whether this account owns Drops.
   const deciding = !as && !view && (status === "loading" || (status === "signed_in" && owned.isLoading));
   const ready = !deciding && mode !== "me" && (mode !== "mine" || owner !== null);
@@ -71,6 +72,8 @@ export function InsightsScreen() {
   const data = overview.data;
   const scopeName = mode === "me" ? "My impact" : data?.scope?.display_name ?? (mode === "platform" ? "All Drops" : "Insights");
   const live = data?.source === "live";
+  // "Worth releasing?" reads one Drop: the one picked, else the scope's most-voted Drop.
+  const verdictDrop = data ? (data.drops.find((d) => d.id === filters.drop) ?? (filters.drop ? null : data.drops[0] ?? null)) : null;
 
   return (
     <div className="flex flex-col gap-4 pb-8">
@@ -122,6 +125,10 @@ export function InsightsScreen() {
               <div className="flex flex-col gap-4 px-gutter">
                 <Kpis data={data} />
                 <ContentEngineCard data={data} />
+                {owner !== null && verdictDrop ? (
+                  <ReleaseVerdict key={verdictDrop.id} drop={verdictDrop} picked={filters.drop === verdictDrop.id} only={data.drops.length === 1} live={live} />
+                ) : null}
+                {owner !== null ? <TopContributors filters={filters} live={live} /> : null}
                 <section aria-label="Votes over time" className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
                   <p className="text-micro uppercase text-ink-2">Trend</p>
                   <h2 className="font-display text-title">Votes over time</h2>
