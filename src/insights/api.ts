@@ -10,7 +10,7 @@ import { getSupabase } from "@/lib/supabase/browser";
  * geography, k ≥ 10 distinct voters per city or segment. The browser never sees a vote row.
  */
 
-/** RPCs added by this slice's migration; typed here until database.types.ts is regenerated. */
+/** RPC added by this slice's migration; typed here until database.types.ts is regenerated. */
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const client = getSupabase() as unknown as {
     rpc: (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -40,8 +40,20 @@ function sinceOf(window: TimeWindow): string | null {
   return ms === null ? null : new Date(Math.floor((Date.now() - ms) / 60_000) * 60_000).toISOString();
 }
 
-function args(f: InsightFilters) {
-  return { p_owner: f.owner, p_drop: f.drop, p_type: f.type, p_since: sinceOf(f.window) };
+/**
+ * Overview, cards, map and city go through the same-origin route /api/insights (no second TLS
+ * handshake or CORS preflight; public scopes are CDN-cached for 30 s). It calls the same RPCs.
+ */
+async function read<T>(fn: "overview" | "cards" | "map" | "city", f: InsightFilters, extra: Record<string, string | null> = {}): Promise<T> {
+  const q = new URLSearchParams({ fn });
+  const since = sinceOf(f.window);
+  for (const [key, value] of Object.entries({ owner: f.owner, drop: f.drop, type: f.type, since, ...extra })) {
+    if (value) q.set(key, value);
+  }
+  const res = await fetch(`/api/insights?${q.toString()}`);
+  const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!res.ok || body === null) throw new Error(body?.error ?? "unknown");
+  return body;
 }
 
 const keyOf = (f: InsightFilters) => `${f.owner ?? "*"}|${f.drop ?? "*"}|${f.type ?? "*"}|${f.window}`;
@@ -127,7 +139,7 @@ export function useInsightsOverview(f: InsightFilters, enabled = true) {
     enabled,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
-    queryFn: () => rpc<Overview>("insights_overview", args(f)),
+    queryFn: () => read<Overview>("overview", f),
   });
 }
 
@@ -137,7 +149,7 @@ export function useInsightCards(f: InsightFilters, enabled = true) {
     enabled,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
-    queryFn: async () => (await rpc<{ cards: InsightCardData[] }>("insights_cards", args(f))).cards,
+    queryFn: async () => (await read<{ cards: InsightCardData[] }>("cards", f)).cards,
   });
 }
 
@@ -148,7 +160,7 @@ export function useTasteMap(f: InsightFilters, country: string | null, enabled =
     enabled,
     refetchInterval: 60_000,
     placeholderData: keepPreviousData,
-    queryFn: () => rpc<TasteMapData>("insights_taste_map", { ...args(f), p_country: country }),
+    queryFn: () => read<TasteMapData>("map", f, { country }),
   });
 }
 
@@ -157,7 +169,7 @@ export function useCityTop(f: InsightFilters, city: { city: string; country_code
     queryKey: qk.insights(`city|${keyOf(f)}|${city?.country_code ?? ""}|${city?.city ?? ""}`),
     enabled: city !== null,
     staleTime: 60_000,
-    queryFn: () => rpc<CityTop>("insights_city", { p_city: city?.city, p_country: city?.country_code, ...args(f) }),
+    queryFn: () => read<CityTop>("city", f, { city: city?.city ?? null, country: city?.country_code ?? null }),
   });
 }
 
