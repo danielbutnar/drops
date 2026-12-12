@@ -117,9 +117,20 @@ export type Overview = {
   generated_at: string;
 };
 
+/** An act: one entry label within one Drop (an original and its remixes count together). */
+export type MapAct = { label: string; type: string; drop_id?: string; drop_title?: string; votes: number; share?: number };
+export type MapEntry = {
+  id: string; label: string; type: string; drop_id: string; drop_title: string; votes: number; share: number; author_handle: string;
+};
 export type MapCity = CityStat & {
   category: string | null;
   top: { id: string; label: string; type: string; drop_title: string; votes: number } | null;
+  /** Since migration 20261213003500 (absent on an older database): the leading act, the next one, the top 5 entries. */
+  lead?: MapAct | null;
+  runner_up?: MapAct | null;
+  top5?: MapEntry[];
+  /** The city's share of all consenting fans with a city: the platform base rate for over-index. */
+  fans_share?: number | null;
 };
 export type TasteMapData = {
   cities: MapCity[];
