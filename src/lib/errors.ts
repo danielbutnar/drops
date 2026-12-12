@@ -1,0 +1,58 @@
+import { NotConfiguredError } from "@/lib/env";
+
+/** Codes raised by the RPCs (supabase/migrations/*_rpc_v1.sql) and the auth routes. */
+const MESSAGES: Record<string, string> = {
+  not_authenticated: "Join Drops to do that.",
+  profile_missing: "Your profile is still being set up. Try again in a moment.",
+  not_found: "That's no longer available.",
+  invalid_input: "Something in there isn't valid. Check it and try again.",
+  drop_not_live: "This Drop isn't open for that right now.",
+  no_votes_left: "You've used all your votes in this Drop.",
+  own_entry: "You can't vote for your own entry.",
+  entry_limit_reached: "You've reached the entry limit for this Drop.",
+  remix_not_allowed: "Remixes are off for this Drop.",
+  remix_identical: "Change something first: a remix has to differ from the original.",
+  terms_required: "Tick the terms to enter.",
+  not_owner: "Only the Drop's owner can do that.",
+  invalid_state: "The Drop isn't in the right state for that.",
+  not_finalist: "Pick one of the finalists.",
+  not_enough_entries: "A final needs at least two entries.",
+  content_blocked: "That text can't be published. Try different wording.",
+  handle_taken: "That handle is taken. Try another.",
+  email_taken: "There's already an account with that email. Log in instead.",
+  weak_password: "Use at least 8 characters for the password.",
+  invalid_credentials: "Wrong email or password.",
+  rate_limited: "Too many tries. Wait a few seconds and try again.",
+  not_configured: "Drops can't reach its backend right now.",
+  network: "You're offline or the connection dropped. Try again.",
+};
+
+const FALLBACK = "Something went wrong. Try again.";
+
+/** The stable code behind any thrown value (RPC exception, route error, network failure). */
+export function errorCode(error: unknown): string {
+  if (error instanceof NotConfiguredError) return "not_configured";
+  if (error !== null && typeof error === "object") {
+    const e = error as { message?: unknown; code?: unknown; name?: unknown };
+    const message = typeof e.message === "string" ? e.message : "";
+    if (message in MESSAGES) return message;
+    if (e.name === "TypeError" && /fetch|network/i.test(message)) return "network";
+    if (/invalid login credentials/i.test(message)) return "invalid_credentials";
+    if (/rate limit|too many/i.test(message)) return "rate_limited";
+    if (typeof e.code === "string" && e.code in MESSAGES) return e.code;
+  }
+  return "unknown";
+}
+
+/** A sentence a person can read. Never a stack, never a raw database message. */
+export function friendlyError(error: unknown): string {
+  return MESSAGES[errorCode(error)] ?? FALLBACK;
+}
+
+/** An Error whose message is one of the codes above. */
+export class AppError extends Error {
+  constructor(public readonly code: string) {
+    super(code);
+    this.name = "AppError";
+  }
+}
