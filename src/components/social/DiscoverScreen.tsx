@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/shell/AppFrame";
 import { typeLabel } from "@/components/social/FeedCards";
 import { Avatar, VerifiedTick, formatCount, plural } from "@/components/ui/Bits";
 import { DeskDropGrid } from "@/components/ui/DeskDropCard";
+import { ScrollRow } from "@/components/ui/ScrollRow";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { EntryPreview } from "@/drops/components/EntryRender";
@@ -194,7 +195,7 @@ export function DiscoverScreen() {
         <>
           <section aria-label="Drops" className="flex flex-col gap-3">
             <h2 className="px-gutter font-serif text-title">Drops</h2>
-            <div role="tablist" aria-label="Drop type" className="flex gap-2 overflow-x-auto px-gutter [scrollbar-width:none]">
+            <ScrollRow role="tablist" aria-label="Drop type" className="flex gap-2 overflow-x-auto px-gutter [scrollbar-width:none]">
               {[null, ...(types.data ?? []).filter((key) => getDropType(key) !== undefined)].map((key) => {
                 const active = (key ?? null) === (type ?? null);
                 return (
@@ -205,7 +206,7 @@ export function DiscoverScreen() {
                   </button>
                 );
               })}
-            </div>
+            </ScrollRow>
             <DropShelves type={type} />
           </section>
 

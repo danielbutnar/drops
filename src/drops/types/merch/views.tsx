@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { isDemoConcept } from "@/drops/types/shared/credits";
-import { CreditList, STAMP_ZONE } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import { FlatLay } from "./flat";
 import { primarySide, type Side } from "./garment";
@@ -83,8 +83,10 @@ export function Full(props: EntryViewProps<MerchConfig, MerchEntry>) {
   return (
     <div className="flex flex-col gap-3">
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><LiveGarment payload={payload} stamped={stamped} /></div>
-      <p className="font-mono text-mono uppercase text-ink-2">{euro(priceOf(drop, payload))} if it wins and goes on sale</p>
-      <Specs payload={payload} />
+      <FullPanel>
+        <p className="font-mono text-mono uppercase text-ink-2">{euro(priceOf(drop, payload))} if it wins and goes on sale</p>
+        <Specs payload={payload} />
+      </FullPanel>
     </div>
   );
 }

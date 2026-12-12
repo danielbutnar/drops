@@ -1,7 +1,8 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { callClaude } from "@/ai/client";
+import { callClaude, type AiResult } from "@/ai/client";
+import { payloadTexts } from "@/ai/precheck";
 import { MAX_TOKENS, MODELS } from "@/ai/pricing";
 import { normalize, redact } from "@/ai/redact";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -9,18 +10,29 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 /**
  * Moderation before publish (SPEC §8, C3-12, N-08): entries, comments, bios and Drop text, in
  * Romanian and English. Order: the blocklist (instant, same terms the database applies), the
- * per-text cache, then Haiku. If the API cannot answer (kill switch, caps, outage) the
- * blocklist is the verdict, and the publishing RPC applies it again in Postgres.
+ * per-text cache, then Haiku.
+ *
+ * Entries and comments never publish unchecked:
+ * - the author's own AI caps (per minute, per day) answer "busy": nothing is published, the UI
+ *   says "You're posting fast" and keeps the draft;
+ * - a model failure (outage, timeout, refusal, bad output, the event budget) holds the texts as
+ *   "ai_unavailable"; recheckUnavailable() re-checks those entries once the model answers again.
+ * Only the kill switch (AI deliberately off) falls back to the blocklist alone, as do bios and
+ * Drop text, which their callers handle themselves.
  *
  * A held entry or comment is recorded in moderation_flags for its author, so the RPC that
  * publishes it right after stores it as 'pending' (app_private.moderation_status).
  */
 export type ModerationKind = "entry" | "comment" | "bio" | "drop";
 export type ModerationResult = {
-  verdict: "ok" | "hold";
+  verdict: "ok" | "hold" | "busy";
   category: string | null;
-  source: "blocklist" | "cache" | "ai" | "fallback" | "empty";
+  source: "blocklist" | "cache" | "ai" | "fallback" | "empty" | "rate_limited";
 };
+
+/** The author's own caps in ai_reserve: they are posting fast, not the model failing. */
+const isOwnCap = (result: AiResult<unknown>) =>
+  !result.ok && result.reason === "resting" && (result.detail === "user_minute" || result.detail === "user_day");
 
 export const MODERATION_CATEGORIES = [
   "hate", "sexual", "harassment", "real_person_insult", "copied_lyrics", "violence", "self_harm", "spam",
@@ -117,9 +129,9 @@ const hash = (text: string) => createHash("sha256").update(`${PROMPT_VERSION}|${
 /** Lower case, single spaces, JSON-escaped: how the text appears inside payload::text. */
 const jsonForm = (text: string) => normalize(JSON.stringify(text).slice(1, -1));
 
-async function flag(userId: string, kind: ModerationKind, texts: string[], category: string) {
-  const rows = texts
-    .map((text) => ({ user_id: userId, kind, text_norm: normalize(text), text_json: jsonForm(text), category }))
+async function flag(userId: string, kind: ModerationKind, held: { text: string; category: string }[]) {
+  const rows = held
+    .map(({ text, category }) => ({ user_id: userId, kind, text_norm: normalize(text), text_json: jsonForm(text), category }))
     .filter((row) => row.text_norm.length >= 3);
   if (rows.length === 0) return;
   const admin = getSupabaseAdmin() as unknown as {
@@ -182,8 +194,16 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
       maxTokens: MAX_TOKENS.moderation, schema: SCHEMA, parse: parseHeld(pending.map((index) => redacted[index])), timeoutMs: 8_000,
     });
     if (!result.ok) {
-      // Fallback: the blocklist already passed; the RPC re-checks it in Postgres.
-      if (heldTexts.length === 0) return { verdict: "ok", category: null, source: "fallback" };
+      const strict = kind === "entry" || kind === "comment";
+      if (strict && isOwnCap(result)) return { verdict: "busy", category: null, source: "rate_limited" };
+      if (strict && result.reason !== "disabled") {
+        // No verdict from the model: hold, never publish unchecked. Re-checked later.
+        source = "fallback";
+        for (const index of pending) heldTexts.push({ text: texts[index], category: "ai_unavailable" });
+      } else if (heldTexts.length === 0) {
+        // Kill switch (or a bio / Drop text): the blocklist already passed; the RPC re-checks it.
+        return { verdict: "ok", category: null, source: "fallback" };
+      }
     } else {
       source = "ai";
       const rows = pending.map((index, i) => {
@@ -200,11 +220,56 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
   // applies to what fans post (entries, comments), never to the owner's own Drop text.
   const held = kind === "drop" ? heldTexts.filter((h) => h.category !== "copied_lyrics") : heldTexts;
   if (held.length === 0) return { verdict: "ok", category: null, source };
-  const category = held[0].category;
+  const category = held.find((h) => h.category !== "ai_unavailable")?.category ?? held[0].category;
   if (kind === "entry" || kind === "comment") {
-    await flag(userId, kind, held.map((h) => h.text), category);
+    await flag(userId, kind, held);
   }
   return { verdict: "hold", category, source };
+}
+
+type HeldEntry = { id: string; author_id: string; payload: unknown; caption: string | null };
+
+/**
+ * Entries held as "ai_unavailable" (the model could not answer when they were posted) get their
+ * check now: a clean entry is published, a held one goes to human review with its category.
+ * Called after a request in which the model answered (src/app/api/ai/moderate/route.ts), a few
+ * at a time; stops at the first failure (the model is still down, or the author's caps).
+ */
+export async function recheckUnavailable(max = 2): Promise<number> {
+  const admin = getSupabaseAdmin() as unknown as {
+    from: (table: string) => {
+      select: (columns: string) => {
+        eq: (column: string, value: string) => {
+          eq: (column: string, value: string) => {
+            order: (column: string, options: { ascending: boolean }) => { limit: (n: number) => PromiseLike<{ data: HeldEntry[] | null }> };
+          };
+        };
+      };
+    };
+    rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
+  };
+  const { data } = await admin.from("entries").select("id, author_id, payload, caption")
+    .eq("status", "pending").eq("moderation->>held_by", "ai_unavailable")
+    .order("created_at", { ascending: true }).limit(max);
+  let done = 0;
+  for (const entry of data ?? []) {
+    const texts = [...new Set([entry.caption ?? "", ...payloadTexts(entry.payload)].map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
+    const redacted = texts.map((text) => redact(text, 600));
+    const prompt = ["Kind: entry", "Texts:", ...redacted.map((text, i) => `[${i}] ${text}`)].join("\n");
+    const result = texts.length === 0 ? null : await callClaude({
+      feature: "moderation", model: MODELS.haiku, userId: entry.author_id, system: SYSTEM, prompt,
+      maxTokens: MAX_TOKENS.moderation, schema: SCHEMA, parse: parseHeld(redacted), timeoutMs: 8_000,
+    });
+    if (result && !result.ok) break;
+    const category = result?.ok ? ([...result.data.values()][0] ?? null) : null;
+    const { error } = await admin.rpc("resolve_ai_recheck", { p_entry_id: entry.id, p_category: category });
+    if (error) {
+      console.error("resolve_ai_recheck failed", error.message);
+      break;
+    }
+    done += 1;
+  }
+  return done;
 }
 
 const IMAGE_SYSTEM = [

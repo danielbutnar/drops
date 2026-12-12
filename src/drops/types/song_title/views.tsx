@@ -8,7 +8,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { playLoop, stopKaraoke, useKaraoke } from "@/drops/types/shared/beat";
 import { isDemoConcept, mediaUrl, proofText } from "@/drops/types/shared/credits";
 import { hash } from "@/drops/types/shared/text";
-import { CreditList, PlayButton } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel, PlayButton } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import type { Drop } from "@/lib/types";
 import { CoverArt, coverVars } from "./cover";
@@ -92,7 +92,8 @@ export function Full(props: EntryViewProps<SongConfig, SongEntry>) {
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
         <Preview {...props} />
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <FullPanel>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <PlayButton playing={playing} onClick={toggle} label={audio ? "Play the track" : "Play it on a beat"} testId="song-play" />
         {drop.config.official_link ? (
           <a href={drop.config.official_link} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-1.5 text-chip underline">
@@ -102,7 +103,8 @@ export function Full(props: EntryViewProps<SongConfig, SongEntry>) {
         <span className="w-full text-caption text-ink-2">
           {audio ? `Official audio: „${audio.title}”${audio.artist ? ` by ${audio.artist}` : ""}.` : "Our own beat, made in your browser. No track is claimed."}
         </span>
-      </div>
+        </div>
+      </FullPanel>
     </div>
   );
 }
