@@ -12,6 +12,7 @@
  * the art fills what is left (its panel is a size container, so it adds no height of its own).
  * FeedScreen renders this from 1024 px; the phone feed is untouched.
  */
+import clsx from "clsx";
 import { ArrowLeft, ArrowRight, Heart, MessageCircle, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -59,6 +60,39 @@ function useSleeveSize() {
   return [ref, size] as const;
 }
 
+/**
+ * The phone card's sleeve (the leading line on the art) and its lead chip, scaled to the box it
+ * gets: the art shrinks first and never pushes words (§6.1 rule 3). Used by the lead and by the
+ * Drop page's desktop hero.
+ */
+export function ScaledSleeve({ drop, lead, now, className }: { drop: DropWithOwner; lead: EntryWithAuthor | null; now: number | null; className?: string }) {
+  const [box, size] = useSleeveSize();
+  return (
+    <div ref={box} className={clsx("flex flex-col items-center justify-center gap-3", className)}>
+      <Link href={lead ? `/e/${lead.id}` : `/d/${drop.id}`} data-dbltap aria-label={lead ? "Open the leading entry" : `Open ${drop.title}`} className="block shrink-0" style={{ width: size, height: size }}>
+        <span className="block origin-top-left" style={{ width: 232, height: 232, transform: `scale(${size / 232})` }}>
+          <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
+        </span>
+      </Link>
+      {lead ? (
+        <Link href={`/e/${lead.id}`} className="flex max-w-full shrink-0 items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
+          <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={22} />
+          <span className="break-all">@{lead.author.handle}</span>
+          <span className="nums shrink-0 font-mono">{formatCount(lead.votes_count, { compact: true })} {lead.votes_count === 1 ? "vote" : "votes"}</span>
+        </Link>
+      ) : (
+        <span className="shrink-0 rounded-pill bg-art-chip px-3 py-1.5 text-chip">No entries yet · Yours could lead</span>
+      )}
+    </div>
+  );
+}
+
+/** The Drop page's desktop hero: the sleeve under the back / share row, filling the sticky art panel. */
+export function DeskHeroSleeve({ drop, lead }: { drop: DropWithOwner; lead: EntryWithAuthor | null }) {
+  const now = useNow(30_000);
+  return <ScaledSleeve drop={drop} lead={lead} now={now} className="relative z-[1] hidden h-[calc(100%-64px)] px-6 pb-6 lg:flex" />;
+}
+
 const PILL = "glass flex h-10 shrink-0 items-center gap-2 rounded-pill px-4 text-label font-semibold transition-colors duration-150 hover:bg-raised disabled:opacity-60";
 
 const TAB_LABEL: Record<FeedTab, string> = { "for-you": "For you", following: "Following", live: "Open now" };
@@ -73,7 +107,6 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
   const { userId } = useSession();
   const { toast } = useToast();
   const [sharing, setSharing] = useState(false);
-  const [middle, size] = useSleeveSize();
   const onClickCapture = useDoubleTapCard((x, y) => {
     bursts.add(x, y);
     like.like();
@@ -105,22 +138,7 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
         ) : null}
       </div>
 
-      <div ref={middle} className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-        <Link href={`/d/${drop.id}`} data-dbltap aria-label={`Open ${drop.title}`} className="block shrink-0" style={{ width: size, height: size }}>
-          <span className="block origin-top-left" style={{ width: 232, height: 232, transform: `scale(${size / 232})` }}>
-            <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
-          </span>
-        </Link>
-        {lead ? (
-          <Link href={`/e/${lead.id}`} className="flex max-w-full shrink-0 items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
-            <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={22} />
-            <span className="break-all">@{lead.author.handle}</span>
-            <span className="nums shrink-0 font-mono">{formatCount(lead.votes_count, { compact: true })} {lead.votes_count === 1 ? "vote" : "votes"}</span>
-          </Link>
-        ) : (
-          <span className="shrink-0 rounded-pill bg-art-chip px-3 py-1.5 text-chip">No entries yet · Yours could lead</span>
-        )}
-      </div>
+      <ScaledSleeve drop={drop} lead={lead} now={now} className="min-h-0 flex-1" />
 
       <div className="flex items-center gap-2">
         <button type="button" onClick={like.toggle} aria-pressed={like.liked} aria-label={like.liked ? "Unlike" : "Like"} className={PILL}>

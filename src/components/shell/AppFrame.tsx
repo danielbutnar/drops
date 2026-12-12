@@ -40,11 +40,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
  */
 export function StickyBar({ children, side = false }: { children: ReactNode; side?: boolean }) {
   return (
-    <div data-slot="sticky-bar-area" className={side ? "lg:col-start-2 lg:row-start-2 lg:row-end-[span_40]" : "lg:sticky lg:bottom-0 lg:z-30 lg:pb-4"}>
+    <div data-slot="sticky-bar-area" className={side ? "lg:pointer-events-none lg:col-start-2 lg:row-start-5 lg:row-end-[span_40] lg:mt-5" : "lg:sticky lg:bottom-0 lg:z-30 lg:pb-4"}>
       <div data-slot="sticky-bar"
         className={clsx("fixed inset-x-0 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-app border-t border-line bg-surface px-gutter py-3",
           "lg:inset-auto lg:max-w-none lg:rounded-card lg:border-t-0 lg:p-4 lg:shadow-2",
-          side ? "lg:sticky lg:top-6 lg:mt-4" : "lg:static")}>
+          side ? "lg:pointer-events-auto lg:sticky lg:top-[calc(var(--top)+12px)] lg:z-30" : "lg:static")}>
         {children}
       </div>
     </div>

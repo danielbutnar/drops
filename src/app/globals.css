@@ -538,10 +538,87 @@ body {
   [data-slot="app-column"]:has([data-testid="search-input"]) > main {
     max-width: var(--max);
   }
-  [data-slot="app-column"]:has([data-testid="drop-page"]) > main,
+  [data-slot="app-column"]:has([data-testid="drop-page"]) > main {
+    max-width: var(--max);
+  }
   [data-slot="app-column"]:has([data-testid="open-wizard"]) > main {
     max-width: 1120px;
   }
+  /* Drop page (DESKTOP_DIRECTION v2 item 4): the art is a sticky hero on the left (it adds no
+     height of its own: contain: size), the 5 answers run down the right column in the card's
+     order, and the action bar comes right after the deal and the status, so it is in the first
+     screen even at 1280x577. DropScreen only carries the data-slot hooks.
+     Right column rows: 1 who asks + the ask, 2 You make | Winner gets, 3 status, 4 winner,
+     5 the action bar (StickyBar side; it sticks under the top bar from there), 6 how it works,
+     7 the meta line, 8+ result, finalists, entries, owner tools, rewards. */
+  [data-testid="drop-page"] {
+    grid-template-rows: auto auto auto auto minmax(104px, auto);
+  }
+  [data-slot="drop-hero"] {
+    display: block;
+    grid-column: 1;
+    grid-row: 1 / span 99;
+    contain: size;
+  }
+  [data-slot="drop-hero-panel"] {
+    display: block;
+    position: sticky;
+    top: calc(var(--top) + 8px);
+    height: clamp(440px, calc(100dvh - var(--top) - 24px), 960px);
+    overflow: hidden;
+    border-radius: var(--radius-sheet);
+    box-shadow: var(--sh-1), 0 40px 120px rgba(0, 0, 0, 0.55);
+  }
+  [data-slot="drop-ask"] {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  [data-testid="drop-status"] > * {
+    grid-column: 2;
+    min-width: 0;
+    margin-top: 16px;
+  }
+  [data-testid="drop-status"] > [data-testid="drop-deal"] {
+    grid-row: 2;
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 0;
+  }
+  [data-testid="drop-status"] > [data-testid="drop-deal"] > * {
+    padding: 12px 16px;
+  }
+  [data-testid="drop-status"] > [data-testid="drop-deal"] > * + * {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  [data-testid="drop-status"] > :has(> [data-testid="drop-status-chip"]) {
+    grid-row: 3;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  [data-testid="drop-status"] > [data-testid="winner-row"] {
+    grid-row: 4;
+  }
+  [data-testid="drop-status"] > [data-testid="steps-strip"] {
+    grid-row: 6;
+    margin-top: 20px;
+  }
+  [data-testid="drop-status"] > :last-child:not([data-testid="steps-strip"]) {
+    grid-row: 7;
+  }
+  [data-slot="drop-flow"] > :nth-child(n + 2) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  [data-slot="drop-flow"] > :nth-child(2) { grid-row: 8; }
+  [data-slot="drop-flow"] > :nth-child(3) { grid-row: 9; }
+  [data-slot="drop-flow"] > :nth-child(4) { grid-row: 10; }
+  [data-slot="drop-flow"] > :nth-child(5) { grid-row: 11; }
+  [data-slot="drop-flow"] > :nth-child(6) { grid-row: 12; }
+  [data-slot="drop-flow"] > :nth-child(7) { grid-row: 13; }
+  [data-slot="drop-flow"] > :nth-child(8) { grid-row: 14; }
   /* Insights is a dashboard: the full middle (DESKTOP_AUDIT row 6). */
   [data-slot="app-column"]:has([data-slot="insights"]) > main {
     max-width: 1120px;
