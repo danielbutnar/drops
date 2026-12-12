@@ -46,6 +46,9 @@ export function DemoTag({ className }: { className?: string }) {
   );
 }
 
+/** The official account: the only owner with the verified tick (PRODUCT_MODEL §3.5). */
+const OFFICIAL_HANDLE = "drops";
+
 type OwnerProfile = Pick<ProfileLite, "handle" | "display_name" | "kind" | "avatar" | "verified"> & { demo_note?: string | null };
 
 /** Who asks: a face and a name, never only a handle (PRODUCT_MODEL §2). */
@@ -69,7 +72,7 @@ export function OwnerRow({ profile, size = 44, verb = "asks:", demo = false, lin
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate font-display text-[1.1875rem] font-black uppercase leading-5 tracking-[0.01em]">{profile.display_name}</span>
-          {profile.verified ? <VerifiedTick className="text-cream" /> : null}
+          {profile.handle === OFFICIAL_HANDLE ? <VerifiedTick className="text-cream" /> : null}
           <KindBadge kind={profile.kind} />
         </span>
         {verb || demo ? (
