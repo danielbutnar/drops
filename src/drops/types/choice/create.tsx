@@ -17,7 +17,7 @@ import { FitBar, MoodHeader, MoodStrip, fitBand, useReorderMotion, type MoodMode
  * Mood answers for this sheet, one per mood asked (a chip key or the fan's words): switching back
  * is instant. A late answer for a mood the fan already left is kept but not shown.
  */
-function useMoods(dropId: string, config: ChoiceConfig) {
+function useMoods(dropId: string, config: ChoiceConfig, signedIn: boolean) {
   const facts = useMemo(() => optionFacts(config), [config]);
   const moods = useMemo(() => fittedMoods(facts, config.moods), [facts, config.moods]);
   const [active, setActive] = useState<string | null>(null);
@@ -27,7 +27,8 @@ function useMoods(dropId: string, config: ChoiceConfig) {
   // The answer on screen: while the next mood loads, the last one stays (the list does not jump back).
   const [shown, setShown] = useState<string | null>(null);
   const latest = useRef<string | null>(null);
-  const ask = useCallback(async (mood: string, again = false) => {
+  /** `again`: ask even if answered; `joined`: the fan just joined (the session prop has not caught up yet). */
+  const ask = useCallback(async (mood: string, again = false, joined = false) => {
     const key = plain(mood);
     if (!moods.some((m) => m.key === mood)) setTyped(mood);
     setActive(mood);
@@ -38,13 +39,13 @@ function useMoods(dropId: string, config: ChoiceConfig) {
       return;
     }
     setLoading(mood);
-    const answer = await askMood({ dropId, mood, options: facts });
+    const answer = await askMood({ dropId, mood, options: facts, signedIn: signedIn || joined });
     setAnswers((all) => ({ ...all, [key]: answer }));
     if (latest.current === mood) {
       setLoading(null);
       setShown(key);
     }
-  }, [answers, dropId, facts, moods]);
+  }, [answers, dropId, facts, moods, signedIn]);
   const clear = useCallback(() => {
     latest.current = null;
     setActive(null);
@@ -60,8 +61,8 @@ export function Create({ drop, value, onChange, parent, onAiAssist }: CreateProp
   const options = allOptions(config);
   const [custom, setCustom] = useState(() => (value.option_label && !findOption(config, value.option_label) ? value.option_label : ""));
   const len = value.why.trim().length;
-  const mood = useMoods(drop.id, config);
   const session = useSession();
+  const mood = useMoods(drop.id, config, session.status === "signed_in");
   const ownInput = useRef<HTMLInputElement>(null);
   // Ranked: the AI (or the labelled quick match) orders the options; otherwise the owner's order.
   const ranking = mood.answer?.understood ? mood.answer.ranking : [];
@@ -74,7 +75,7 @@ export function Create({ drop, value, onChange, parent, onAiAssist }: CreateProp
   const join = async () => {
     try {
       await ensureAccount("spark");
-      if (mood.active) await mood.ask(mood.active, true);
+      if (mood.active) await mood.ask(mood.active, true, true);
     } catch {
       // Join dismissed: the quick match stays.
     }

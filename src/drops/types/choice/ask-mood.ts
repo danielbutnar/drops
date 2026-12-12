@@ -8,8 +8,10 @@ import { rulesResult, type MoodResult, type OptionFacts } from "./mood";
 
 export type MoodAnswer = MoodResult & { message?: string | null };
 
-export async function askMood(input: { dropId: string; mood: string; options: OptionFacts[] }): Promise<MoodAnswer> {
+export async function askMood(input: { dropId: string; mood: string; options: OptionFacts[]; signedIn: boolean }): Promise<MoodAnswer> {
   const local = (reason: string): MoodAnswer => rulesResult(input.options, input.mood, reason);
+  // The route needs an account: signed out, the quick match answers here, with no request to fail.
+  if (!input.signedIn) return local("signin");
   try {
     const response = await fetch("/api/ai/mood", {
       method: "POST",

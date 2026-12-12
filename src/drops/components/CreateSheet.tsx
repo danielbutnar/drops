@@ -59,6 +59,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   const [saved] = useState(() => readDraft(storeKey));
   const [draft, setDraft] = useState<Record<string, unknown>>(() => saved?.draft ?? start);
   const [aiAssisted, setAiAssisted] = useState(() => saved?.aiAssisted ?? false);
+  const [termsOpen, setTermsOpen] = useState(false);
   // Spark never overwrites the fan's own words for good: their draft stays one tap away.
   const [ownDraft, setOwnDraft] = useState<{ draft: Record<string, unknown>; ai: boolean } | null>(null);
   const tryIdea = (payload: Record<string, unknown>) => {
@@ -126,6 +127,12 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     );
   };
 
+  const preview = (
+    <div data-testid="create-preview" className={clsx(type.createPreviewClass ?? "h-56", "overflow-hidden rounded-card")}>
+      <type.Preview drop={drop} payload={draft} author={profile} live />
+    </div>
+  );
+
   return (
     <Sheet tall testId="create-sheet" onClose={requestClose}
       title={parent ? `Remix @${parent.author.handle}` : type.label}
@@ -142,11 +149,11 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
         </div>
       }>
       <div className="flex flex-col gap-4">
-        <div data-testid="create-preview" className={clsx(type.createPreviewClass ?? "h-56", "overflow-hidden rounded-card")}>
-          <type.Preview drop={drop} payload={draft} author={profile} live />
-        </div>
+        {type.previewAfter ? null : preview}
 
         <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} onAiAssist={() => setAiAssisted(true)} />
+
+        {type.previewAfter ? preview : null}
 
         <Checklist checks={feedback.checks} />
 
@@ -222,9 +229,10 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
         </div>}
 
         {qualityBar(drop.config) !== "open" ? <p data-testid="create-quality-bar" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{QUALITY_COPY[qualityBar(drop.config)].rule}.</p> : null}
-        <details className="rounded-field bg-sunken px-4 py-3">
+        {/* The terms render only while open: a closed <details> still lays its text out (content-visibility), under the line below. */}
+        <details className="rounded-field bg-sunken px-4 py-3" onToggle={(e) => setTermsOpen(e.currentTarget.open)}>
           <summary className="cursor-pointer text-chip">Read the terms</summary>
-          <p data-testid="drop-terms-text" className="mt-2 text-caption text-ink-2">{terms}</p>
+          {termsOpen ? <p data-testid="drop-terms-text" className="mt-2 text-caption text-ink-2">{terms}</p> : null}
         </details>
 
         <p className="text-caption text-ink-2">

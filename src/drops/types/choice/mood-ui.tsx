@@ -159,20 +159,25 @@ export function MoodHeader({ answer, loading, mode, closest, onJoin, onClear, on
   }
   if (!answer) return null;
   const ai = answer.source === "ai";
+  // A chip reads as its name (Ranked for Euphoric); the fan's own words stay in quotes.
+  const named = answer.mood.key !== null && plainLabel(answer.mood.label) === answer.mood.key;
+  const label = named ? answer.mood.label : `“${answer.mood.label}”`;
   return (
     <div data-testid="mood-result" data-source={answer.source} aria-live="polite"
-      className={clsx("flex flex-col gap-1.5 rounded-field px-3 py-2.5", ai ? "shadow-[inset_2px_0_0_var(--ai)]" : "shadow-[inset_2px_0_0_var(--line-2)]")}>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <MoodIcon mood={answer.mood.key} className="shrink-0 text-ink-2" />
-        <span className="text-[0.9375rem] font-semibold leading-5 text-ink">
-          {answer.understood ? `Ranked for ${answer.mood.label}` : `“${answer.mood.label}”`}
+      className={clsx("flex flex-col gap-1.5 rounded-field py-2 pl-3 pr-1", ai ? "shadow-[inset_2px_0_0_var(--ai)]" : "shadow-[inset_2px_0_0_var(--line-2)]")}>
+      <div className="flex items-start gap-2">
+        <MoodIcon mood={answer.mood.key} className="mt-0.5 shrink-0 text-ink-2" />
+        <span className="min-w-0 flex-1 break-words text-[0.9375rem] font-semibold leading-5 text-ink">
+          {answer.understood ? <>Ranked for {label}</> : label}
         </span>
-        {ai ? <AiTag>AI</AiTag> : <QuickTag testId="mood-not-ai">Quick match · not AI</QuickTag>}
-        <button type="button" data-testid="mood-clear" onClick={onClear} className="ml-auto inline-flex min-h-8 items-center gap-1 text-caption text-ink-2 hover:text-ink">
+        <button type="button" data-testid="mood-clear" onClick={onClear} className="-mt-2.5 inline-flex min-h-11 shrink-0 items-center gap-1 px-2 text-caption text-ink-2 hover:text-ink">
           <X size={14} aria-hidden /> Clear
         </button>
       </div>
-      {answer.understood && answer.read ? <p data-testid="mood-read" className="text-caption text-ink-2">{answer.read}</p> : null}
+      <p data-testid="mood-read" className="pr-2 text-caption text-ink-2">
+        {ai ? <AiTag>AI</AiTag> : <QuickTag testId="mood-not-ai">Quick match · not AI</QuickTag>}
+        {answer.understood && answer.read ? <span className="ml-2">{readWithoutLabel(answer.read, answer.mood.label)}</span> : null}
+      </p>
       {answer.understood && answer.none_fits && closest ? (
         <div data-testid="mood-none-fits" className="flex flex-col gap-1.5 rounded-field bg-sunken px-3 py-2.5">
           <p className="text-caption text-ink">
@@ -210,6 +215,14 @@ export function MoodHeader({ answer, loading, mode, closest, onJoin, onClear, on
 }
 
 const labelOf = (mood: string) => mood.charAt(0).toUpperCase() + mood.slice(1);
+const plainLabel = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+/** The read starts with the mood word ("Euphoric: a shared peak…"); under "Ranked for Euphoric" that word is said once. */
+function readWithoutLabel(read: string, label: string): string {
+  const head = read.slice(0, label.length);
+  if (plainLabel(head) !== plainLabel(label)) return read;
+  const rest = read.slice(label.length).replace(/^\s*[:,.\u2014\u2013-]\s*/, "").trim();
+  return rest === "" ? read : rest.charAt(0).toUpperCase() + rest.slice(1);
+}
 
 /** The fit in words, by the same bands the AI is told to use (mood-prompt.ts). */
 export const fitBand = (fit: number) => (fit >= 85 ? "Strong fit" : fit >= 60 ? "Fits, with a twist" : fit >= 35 ? "Partly fits" : "Works against it");

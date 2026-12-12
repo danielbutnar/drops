@@ -152,6 +152,8 @@ export interface DropTypeDef<Config, Payload> {
    * (one AI entry point per tool: choice ranks the options by mood and the fan writes the why).
    */
   spark?: boolean;
+  /** true: the live preview comes after the type's tool (its tool must open the sheet, e.g. choice's mood picker). */
+  previewAfter?: boolean;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */
