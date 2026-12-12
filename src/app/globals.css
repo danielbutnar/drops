@@ -37,11 +37,6 @@
   --seal: var(--cream);
   --seal-soft: rgba(246, 246, 241, 0.1);
 
-  /* rank: the leaderboard's top 3 only (never volt). Placeholders; the palette workflow sets the final values. */
-  --rank-1: #E8C36A;
-  --rank-2: #C9CCD3;
-  --rank-3: #C98A5B;
-
   /* feedback: always with an icon */
   --ok: var(--volt);
   --ok-soft: rgba(201, 255, 47, 0.1);
@@ -135,9 +130,6 @@
   --color-amber: var(--amber);
   --color-seal: var(--seal);
   --color-seal-soft: var(--seal-soft);
-  --color-rank-1: var(--rank-1);
-  --color-rank-2: var(--rank-2);
-  --color-rank-3: var(--rank-3);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);

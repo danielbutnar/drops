@@ -15,7 +15,7 @@ import { EmptyState, ErrorState, ScreenSkeleton, SkeletonRows } from "@/componen
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
 import { CtaButton, Deal, ENDED_ART, EndedRibbon, OwnerRow, StatusChip, StepsStrip, WinnerRow } from "@/drops/components/Clarity";
-import { dropStatus, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type OwnerStep } from "@/drops/clarity";
+import { dropStatus, leaderRows, promiseLine, proofLine, resultsAt, sponsorOf, stakeLine, timeLeft, type DropStatusInfo, type LeaderRow, type OwnerStep } from "@/drops/clarity";
 import { YoureIn } from "@/drops/components/YoureIn";
 import { RunPanel } from "@/drops/components/RunPanel";
 import { TrackPlay } from "@/drops/components/TrackPlay";
@@ -119,7 +119,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, lead, voted, canVo
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex items-baseline gap-2">
               <span className="nums font-display text-[2.25rem] leading-[0.9] text-rank-1">1</span>
-              <span data-testid="entry-lead" className="truncate text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.09em] text-rank-1">{lead}{gap ? ` · ${gap}` : ""}</span>
+              <span data-testid="entry-lead" className="truncate text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.09em] text-win">{lead}{gap ? ` · ${gap}` : ""}</span>
             </span>
             <span className="mt-1 line-clamp-3 break-words font-display text-[1.5rem] uppercase leading-[26px]">{title}</span>
             {meta}
@@ -400,9 +400,10 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const votesOf = (entry: EntryWithAuthor) => (tally?.entry_votes[entry.id] ?? entry.votes_count) + (room.open_by_entry[entry.id] ?? 0);
   const shortlist = drop.final_shortlist.map((id) => byId.get(id)).filter((e): e is EntryWithAuthor => e !== undefined);
   const winner = drop.winner_entry_id ? byId.get(drop.winner_entry_id) ?? null : null;
-  // The fan's stake (§4.1): their best entry on the vote ladder, ties to the earlier entry.
-  const ladderEntries = [...allEntries].sort((a, b) => votesOf(b) - votesOf(a) || Date.parse(a.created_at) - Date.parse(b.created_at));
-  const ladder = ladderEntries.map(votesOf);
+  // The ranked list (live votes, ties to the earlier entry): the leaderboard and the fan's stake.
+  const board = leaderRows(allEntries, votesOf, userId);
+  const ladderEntries = board.map((r) => r.entry);
+  const ladder = board.map((r) => r.votes);
   const stakeOf = (entryId?: string) => {
     const i = ladderEntries.findIndex((e) => (entryId ? e.id === entryId : e.author_id === userId));
     return i < 0 ? null : { entry: ladderEntries[i], line: stakeLine(i + 1, ladder, Math.max(ladder.length, tally?.entries_count ?? drop.entries_count)) };
@@ -457,9 +458,11 @@ export function DropScreen({ dropId }: { dropId: string }) {
     setAcceptedNow(dropId);
   };
   // On Top the order is live (the tally), and the top 3 with votes form the hero and the podium.
-  const entries = sort === "top" ? ladderEntries : entriesQuery.data ?? [];
-  const leaderVotes = sort === "top" && entries.length > 0 ? votesOf(entries[0]) : Math.max(0, ...entries.map(votesOf));
-  const podiumN = sort === "top" ? Math.min(3, entries.filter((e) => votesOf(e) > 0).length) : 0;
+  // New and Remixes keep their own order; their rows still carry vote rank data, but no podium.
+  const rows: LeaderRow<EntryWithAuthor>[] = sort === "top" ? board : leaderRows(entriesQuery.data ?? [], votesOf, userId)
+    .sort((a, b) => (entriesQuery.data ?? []).indexOf(a.entry) - (entriesQuery.data ?? []).indexOf(b.entry));
+  const entries = rows.map((r) => r.entry);
+  const podiumN = sort === "top" ? Math.min(3, rows.filter((r) => r.votes > 0).length) : 0;
 
   const onVote = (entry: EntryWithAuthor, phase: "open" | "final") => {
     const already = phase === "final" ? mine.final === entry.id : mine.open.includes(entry.id);
@@ -524,7 +527,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
             </svg>
           </div>
         </div>
-        {coverVideo ? <DropCoverVideo drop={drop} variant="header" /> : null}
+        {/* Its sound pill sits under the header buttons on desktop too, never on Share. */}
+        {coverVideo ? <DropCoverVideo drop={drop} variant="header" className="lg:[&_[data-testid=cover-sound]]:top-16" /> : null}
         {clarity.state === "ended" ? <EndedRibbon className="top-[78px]" /> : null}
         {clarity.state === "made_real" ? (
           <span className="absolute right-[76px] top-2 z-[2] rounded-pill bg-paper p-1 shadow-art"><Stamp size={60} className="text-cream!" /></span>
@@ -707,21 +711,20 @@ export function DropScreen({ dropId }: { dropId: string }) {
             <EmptyState title={sort === "remixes" ? "No remixes yet" : "No entries yet. Be the first."} body={canEnter ? "The first entry sets the bar for everyone after." : "Entries are closed for this Drop."} />
           ) : (
             <div data-testid="leaderboard" data-sort={sort} className="flex flex-col gap-2">
-              {[entries.slice(0, podiumN), entries.slice(podiumN)].map((part, p) => part.length === 0 ? null : (
+              {[rows.slice(0, podiumN), rows.slice(podiumN)].map((part, p) => part.length === 0 ? null : (
                 <ol key={p} start={p === 0 ? 1 : podiumN + 1}
                   className={p === 0 ? "flex flex-col gap-2" : "divide-y divide-line overflow-hidden rounded-card bg-surface shadow-[inset_0_0_0_1px_var(--line)]"}>
-                  {part.map((entry, i) => {
+                  {part.map((row, i) => {
                     const index = p === 0 ? i : podiumN + i;
-                    const v = votesOf(entry);
                     const tier: Tier = p === 0 ? (index === 0 ? "lead" : "podium") : "rest";
-                    const ahead = index === 0 ? v - (entries[1] ? votesOf(entries[1]) : 0) : 0;
-                    const behind = leaderVotes - v;
-                    const gap = sort !== "top" ? null : index === 0 ? (entries.length < 2 ? null : ahead > 0 ? `+${formatCount(ahead)} ahead` : "level with #2")
-                      : index < 3 ? (behind > 0 ? `${formatCount(behind)} behind #1` : "level with #1") : null;
+                    const gap = sort !== "top" ? null
+                      : row.leadOverNext !== null ? (row.leadOverNext > 0 ? `+${formatCount(row.leadOverNext)} ahead` : "level with #2")
+                      : row.rank > 1 && row.rank <= 3 ? (row.gapToLeader > 0 ? `${formatCount(row.gapToLeader)} behind #1` : "level with #1") : null;
+                    const entry = row.entry;
                     return (
-                      <EntryRow key={entry.id} drop={drop} entry={entry} rank={sort === "top" ? index + 1 : null} tier={tier} votes={v}
-                        bar={leaderVotes > 0 ? v / leaderVotes : 0} gap={gap} lead={openVoting || inFinal ? "Leading" : "Most votes"}
-                        voted={mine.open.includes(entry.id)} canVote={openVoting && votesLeft > 0 && !vote.isPending} isMine={entry.author_id === userId}
+                      <EntryRow key={entry.id} drop={drop} entry={entry} rank={sort === "top" ? row.rank : null} tier={tier} votes={row.votes}
+                        bar={row.shareOfTop} gap={gap} lead={openVoting || inFinal ? "Leading" : "Most votes"}
+                        voted={mine.open.includes(entry.id)} canVote={openVoting && votesLeft > 0 && !vote.isPending} isMine={row.isMine}
                         parentHandle={entry.parent_id ? byId.get(entry.parent_id)?.author.handle ?? null : null} onVote={() => onVote(entry, "open")} />
                     );
                   })}

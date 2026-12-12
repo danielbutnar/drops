@@ -1,13 +1,13 @@
 "use client";
 
 import clsx from "clsx";
-import { AlertCircle, Check, Coffee, MessageSquareQuote, Sparkles } from "lucide-react";
+import { Check, Coffee, CornerLeftUp, MessageSquareQuote, PenLine, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Chip } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { parseEntry } from "@/drops/registry";
+import { ChecksPanel } from "@/drops/components/Checks";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
 import { fillHandle } from "@/drops/components/credit";
 import { buildTerms } from "@/drops/rules";
@@ -60,7 +60,8 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   const [aiAssisted, setAiAssisted] = useState(() => saved?.aiAssisted ?? false);
   const [spark, setSpark] = useState<{ loading: boolean; result: SparkResult | null }>(() => ({ loading: false, result: saved?.spark ?? null }));
   const [askDiscard, setAskDiscard] = useState(false);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start) || spark.result !== null;
+  const started = JSON.stringify(draft) !== JSON.stringify(start);
+  const dirty = started || spark.result !== null;
   useEffect(() => {
     try {
       if (dirty) sessionStorage.setItem(storeKey, JSON.stringify({ draft, aiAssisted, spark: spark.result }));
@@ -128,39 +129,53 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
 
         <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} />
 
-        <div className="flex flex-wrap gap-2" aria-label="Checks">
-          {feedback.checks.map((check) => (
-            <span key={check.label} data-testid="feedback-check" data-ok={check.ok}>
-              <Chip tone={check.ok ? "ok" : "warn"} icon={check.ok ? <Check size={14} aria-hidden /> : <AlertCircle size={14} aria-hidden />} className="h-auto min-h-[30px] py-1.5">
-                {check.hint}
-              </Chip>
-            </span>
-          ))}
-        </div>
+        <ChecksPanel checks={feedback.checks} started={started} />
 
         <div className="flex flex-col gap-3">
-          <Button variant="secondary" size="sm" className="self-start" loading={spark.loading} onClick={onSpark} icon={<Sparkles size={16} aria-hidden />} data-testid="spark-button">
-            Spark an idea
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button variant="secondary" size="sm" loading={spark.loading} onClick={onSpark} icon={<Sparkles size={16} aria-hidden />} data-testid="spark-button">
+              {spark.result?.ok ? "Spark again" : "Spark an idea"}
+            </Button>
+            <span className="text-caption text-ink-2">Stuck? Get starting points, then make them yours.</span>
+          </div>
           {spark.result ? (
             <div data-testid="spark-result" className="flex flex-col gap-3 rounded-card bg-paper p-4 shadow-[inset_0_0_0_1px_var(--line-2)]">
               {spark.result.ok ? (
                 <>
-                  <span className="flex items-center gap-1.5 text-micro uppercase text-ink-2"><Sparkles size={14} aria-hidden /> Spark &middot; AI-assisted ideas</span>
-                  {spark.result.ideas.map((idea) => {
-                    const payload = parseEntry(type, idea.payload);
-                    return (
-                      <div key={idea.text} data-testid="spark-idea" className="flex items-start justify-between gap-3 border-t border-line pt-3 first-of-type:border-t-0 first-of-type:pt-0">
-                        <div className="min-w-0">
-                          <p className="font-serif text-quote">{idea.text}</p>
-                          {idea.note ? <p className="mt-0.5 text-caption text-ink-2">{idea.note}</p> : null}
-                        </div>
-                        {payload ? (
-                          <Button size="sm" variant="tertiary" className="shrink-0 whitespace-nowrap" onClick={() => { setDraft(payload); setAiAssisted(true); }}>Use this</Button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="flex items-center gap-1.5 text-micro uppercase text-ink-2"><Sparkles size={14} aria-hidden /> Starting points</span>
+                    <span className="text-caption text-ink-3">AI-assisted · edit before you post</span>
+                  </div>
+                  <ol className="flex flex-col gap-2">
+                    {spark.result.ideas.map((idea, i) => {
+                      const payload = parseEntry(type, idea.payload);
+                      const inDraft = payload !== null && JSON.stringify(payload) === JSON.stringify(draft);
+                      return (
+                        <li key={idea.text} data-testid="spark-idea" data-in-draft={inDraft || undefined}
+                          className={clsx("flex flex-col gap-2 rounded-field p-3", inDraft ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--line-2)]" : "bg-surface shadow-[inset_0_0_0_1px_var(--line)]")}>
+                          <span className="flex items-start gap-2.5">
+                            <span aria-hidden className="nums mt-0.5 font-mono text-mono text-ink-3">{String(i + 1).padStart(2, "0")}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block break-words font-serif text-quote">{idea.text}</span>
+                              {idea.note ? <span className="mt-0.5 block text-caption text-ink-2">{idea.note}</span> : null}
+                            </span>
+                          </span>
+                          {payload ? (
+                            inDraft ? (
+                              <span className="flex items-center gap-1.5 self-end text-caption text-ink-2"><PenLine size={14} aria-hidden /> In your draft: now make it yours</span>
+                            ) : (
+                              <Button size="sm" variant="secondary" className="self-end" icon={<CornerLeftUp size={16} aria-hidden />}
+                                onClick={() => {
+                                  setDraft(payload); setAiAssisted(true);
+                                  // Back to the maker, where the idea is now the draft to rework.
+                                  document.querySelector('[data-testid="create-sheet"] [data-testid="create-preview"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                }}>Start from this</Button>
+                            )
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ol>
                   {spark.result.critique ? (
                     <div data-testid="spark-critique" className="flex items-start gap-2.5 rounded-field bg-sunken p-3">
                       <MessageSquareQuote size={18} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />

@@ -230,6 +230,46 @@ export function stakeLine(rank: number, ladder: number[], of = ladder.length): s
   return behind > 0 ? `${head}${zone} · ${gap(behind)} behind #${target}` : `${head}${zone} · level with #${target}`;
 }
 
+/** One place on the leaderboard: everything a row can show, whatever it looks like. */
+export type LeaderRow<E> = {
+  entry: E;
+  /** 1-based; ties go to the earlier entry. */
+  rank: number;
+  votes: number;
+  /** Of all the votes on the list, 0..1. */
+  shareOfTotal: number;
+  /** Against the leader's votes, 0..1 (the leader is 1). */
+  shareOfTop: number;
+  /** Votes to the place above (0 when level); null for #1. */
+  gapAbove: number | null;
+  /** #1 only: its lead over #2 (0 when level); null otherwise or with one entry. */
+  leadOverNext: number | null;
+  /** Votes behind #1 (0 for #1). */
+  gapToLeader: number;
+  isMine: boolean;
+};
+
+/** The ranked list (PRODUCT_MODEL §4.1): live votes, highest first, ties to the earlier entry. */
+export function leaderRows<E extends { author_id: string; created_at: string }>(
+  entries: E[], votesOf: (entry: E) => number, userId: string | null,
+): LeaderRow<E>[] {
+  const sorted = [...entries].sort((a, b) => votesOf(b) - votesOf(a) || Date.parse(a.created_at) - Date.parse(b.created_at));
+  const votes = sorted.map(votesOf);
+  const total = votes.reduce((sum, v) => sum + v, 0);
+  const top = votes[0] ?? 0;
+  return sorted.map((entry, i) => ({
+    entry,
+    rank: i + 1,
+    votes: votes[i],
+    shareOfTotal: total > 0 ? votes[i] / total : 0,
+    shareOfTop: top > 0 ? votes[i] / top : 0,
+    gapAbove: i === 0 ? null : votes[i - 1] - votes[i],
+    leadOverNext: i === 0 && sorted.length > 1 ? votes[0] - votes[1] : null,
+    gapToLeader: top - votes[i],
+    isMine: userId !== null && entry.author_id === userId,
+  }));
+}
+
 /** "results Sun 21:00" (Bucharest time), or "" with no close time. */
 export function resultsAt(closesAt: string | null | undefined): string {
   const t = closesAt ? Date.parse(closesAt) : NaN;
