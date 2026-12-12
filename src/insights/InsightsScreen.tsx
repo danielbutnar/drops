@@ -73,8 +73,8 @@ export function InsightsScreen() {
   const live = data?.source === "live";
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
-      <header className="flex flex-col gap-3 px-gutter pt-2">
+    <div data-slot="insights" className="flex flex-col gap-4 pb-8 lg:gap-6">
+      <header className="flex flex-col gap-3 px-gutter pt-2 lg:px-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-micro uppercase text-ink-2">Insights{mode === "brand" ? " · brand view" : mode === "platform" ? " · every Drop" : ""}</p>
@@ -82,7 +82,7 @@ export function InsightsScreen() {
           </div>
           {mode !== "me" && data ? <div className="mt-1 shrink-0"><SourceBadge live={live} /></div> : null}
         </div>
-        <nav aria-label="Insights views" className="flex rounded-pill bg-sunken p-1">
+        <nav aria-label="Insights views" className="flex rounded-pill bg-sunken p-1 lg:max-w-[520px]">
           {tabs.map((t) => (
             <Link key={t.mode} href={t.href} scroll={false} aria-current={mode === t.mode ? "page" : undefined}
               className={clsx("flex h-9 flex-1 items-center justify-center rounded-pill px-1 text-center text-chip", mode === t.mode ? "bg-surface text-ink shadow-1" : "text-ink-2")}>
@@ -119,18 +119,18 @@ export function InsightsScreen() {
           ) : (
             <>
               <Wrapped data={data} scopeName={scopeName} ownerPalette={ownerPalette(data.scope ? { handle: data.scope.handle } : null)} />
-              <div className="flex flex-col gap-4 px-gutter">
+              <div className="flex flex-col gap-4 px-gutter lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-5 lg:px-6 lg:*:min-w-0">
                 <Kpis data={data} />
                 <ContentEngineCard data={data} />
-                <section aria-label="Votes over time" className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
+                <section aria-label="Votes over time" className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1 lg:-order-1 lg:col-span-2 lg:p-6">
                   <p className="text-micro uppercase text-ink-2">Trend</p>
                   <h2 className="font-display text-title">Votes over time</h2>
                   <TimeCurve points={data.curve.points} bucket={data.curve.bucket} />
                 </section>
                 <TasteMap filters={filters} country={country} onCountry={(c) => setParams({ country: c })} />
                 <Audience data={data} />
-                <section aria-label="What it means" className="flex flex-col gap-3">
-                  <div>
+                <section aria-label="What it means" className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
+                  <div className="lg:col-span-2">
                     <p className="text-micro uppercase text-ink-2">What it means</p>
                     <h2 className="font-display text-title">Read it, then act</h2>
                   </div>
@@ -144,7 +144,7 @@ export function InsightsScreen() {
                     ))
                   )}
                 </section>
-                <p className="text-caption text-ink-2">
+                <p className="text-caption text-ink-2 lg:col-span-2">
                   {live
                     ? "Live · real people: every number comes from real accounts."
                     : "Demo data: these numbers were planted for the HACKSTAGE demo and describe no real audience."}
@@ -224,7 +224,7 @@ function Kpis({ data }: { data: Overview }) {
     { label: "Votes via shares", value: formatCount(k.ref_votes), sub: `${pct(k.ref_votes, k.votes)} of votes` },
   ];
   return (
-    <dl data-testid="insights-kpis" className="grid grid-cols-2 gap-3">
+    <dl data-testid="insights-kpis" className="grid grid-cols-2 gap-3 lg:-order-2 lg:col-span-2 lg:grid-cols-4 lg:gap-4">
       {tiles.map((t) => (
         <div key={t.label} data-testid="insights-kpi" className="flex flex-col gap-1 rounded-card bg-surface p-4 shadow-1">
           <dt className="text-caption text-ink-2">{t.label}</dt>

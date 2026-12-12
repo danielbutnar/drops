@@ -101,7 +101,7 @@ export function TasteMap({ filters, country, onCountry }: { filters: InsightFilt
   const updated = map.dataUpdatedAt && now !== null ? Math.max(0, Math.round((now - map.dataUpdatedAt) / 1000)) : null;
 
   return (
-    <section data-testid="taste-map" aria-label="Taste map" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
+    <section data-testid="taste-map" aria-label="Taste map" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1 lg:col-start-2 lg:row-span-2">
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-micro uppercase text-ink-2">Taste map</p>

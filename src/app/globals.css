@@ -508,6 +508,13 @@ body {
   [data-slot="app-frame"]:has([data-testid="drop-page"]) [data-slot="rail-right"] {
     display: none;
   }
+  /* Insights is a dashboard: the full middle, no global rail (DESKTOP_AUDIT row 6). */
+  [data-slot="app-column"]:has([data-slot="insights"]) {
+    max-width: 1120px;
+  }
+  [data-slot="app-frame"]:has([data-slot="insights"]) [data-slot="rail-right"] {
+    display: none;
+  }
   /* PageFrame (account pages, /live): a screen built as a full-height phone page shrinks to
      its content inside the centred card, so "New here? Sign up" sits under the form. */
   [data-slot="page-frame-card"] > .min-h-dvh {
