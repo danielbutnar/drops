@@ -10,11 +10,12 @@
     "typecheck": "next typegen && tsc --noEmit",
     "check:security": "node scripts/check-security.mjs",
     "db:test": "node scripts/test-db.mjs",
+    "test:titles": "node scripts/test-titles.mjs",
     "db:migrate": "node scripts/db.mjs migrate",
     "db:status": "node scripts/db.mjs status",
     "db:seed:minimal": "node scripts/db.mjs seed supabase/seed/minimal.sql",
     "db:types": "node scripts/db-types.mjs",
-    "check": "pnpm typecheck && pnpm lint && pnpm check:security && pnpm db:test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm check:security && pnpm db:test && pnpm test:titles && pnpm build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

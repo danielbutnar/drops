@@ -3,7 +3,7 @@
 /**
  * The real-time 3D garment. three.js is imported only here and only in the browser (a dynamic
  * import inside an effect: the ssr:false split), so tiles and pages that never show 3D never load
- * it. The garment is two inflated panels (front and back) built from the same silhouette the 2D
+ * it (shared/three/engine: the one engine every type uses). The garment is two inflated panels (front and back) built from the same silhouette the 2D
  * render uses, textured with the same drawing, lit by a small studio rig. It renders on demand:
  * frames run only while dragging, easing or coasting, so an idle viewer costs nothing.
  * Without WebGL it falls back to the 2D product shot.
@@ -14,6 +14,7 @@ import type * as Three from "three";
 import { FlatLay } from "./flat";
 import { drawGarment, ensureFonts, knitCanvas, tracePath, UH, UW, type Side } from "./garment";
 import { isDark, type Garment, type MerchEntry } from "./model";
+import { createEngine, createRig, hasWebGL, loadThree, type Engine, type T3 } from "@/drops/types/shared/three/engine";
 
 const TW = 1024;
 const TH = Math.round((TW * UH) / UW);
@@ -94,7 +95,7 @@ function sample(d: Float32Array, u: number, v: number) {
 }
 
 /** One inflated panel: deep near the middle, rounding to a seam at the silhouette, soft folds. */
-function panel(T: typeof Three, garment: Garment, side: Side): Three.BufferGeometry {
+function panel(T: T3, garment: Garment, side: Side): Three.BufferGeometry {
   const geo = new T.PlaneGeometry(UW * K, UH * K, SX, SY);
   const raw = distanceField(garment, side);
   const soft = blur(raw, 3);
@@ -122,7 +123,7 @@ function panel(T: typeof Three, garment: Garment, side: Side): Three.BufferGeome
   return geo;
 }
 
-function texture(T: typeof Three, entry: MerchEntry, side: Side, existing?: Three.CanvasTexture): Three.CanvasTexture {
+function texture(T: T3, entry: MerchEntry, side: Side, existing?: Three.CanvasTexture): Three.CanvasTexture {
   const canvas = (existing?.image as HTMLCanvasElement | undefined) ?? Object.assign(document.createElement("canvas"), { width: TW, height: TH });
   const ctx = canvas.getContext("2d")!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -170,24 +171,20 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
     const box = wrap.current;
     if (!canvas || !box) return;
     void (async () => {
-      const probe = document.createElement("canvas");
-      if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) { setMode("flat"); return; }
-      const T = await import("three");
+      if (!hasWebGL()) { setMode("flat"); return; }
+      const T = await loadThree();
       if (disposed) return;
-      let renderer: Three.WebGLRenderer;
+      let e: Engine;
       try {
-        renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+        e = createEngine(T, canvas, box, { fov: 28, near: 0.1, far: 50, onLost: () => setMode("flat") });
       } catch {
         setMode("flat");
         return;
       }
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.toneMapping = T.NeutralToneMapping;
+      const { scene } = e;
       // Dark cloth needs more light to show its shape, as in a product shoot.
-      const expose = (cloth: string) => { renderer.toneMappingExposure = isDark(cloth) ? 1.75 : 1.02; };
+      const expose = (cloth: string) => { e.renderer.toneMappingExposure = isDark(cloth) ? 1.75 : 1.02; };
       expose(entryRef.current.color.hex);
-      const scene = new T.Scene();
-      const camera = new T.PerspectiveCamera(28, 1, 0.1, 50);
       scene.add(new T.HemisphereLight(0xffffff, 0x3a3a44, 1.5));
       const key = new T.DirectionalLight(0xffffff, 2.6); key.position.set(2.2, 3, 4.5); scene.add(key);
       const fill = new T.DirectionalLight(0xcfdcff, 0.55); fill.position.set(-3.5, 0.5, 2.5); scene.add(fill);
@@ -201,12 +198,10 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
       const group = new T.Group();
       scene.add(group);
       let garment = entryRef.current.garment;
-      let frontGeo = panel(T, garment, "front");
-      let backGeo = panel(T, garment, "back");
       const frontTex = texture(T, entryRef.current, "front");
       const backTex = texture(T, entryRef.current, "back");
-      const front = new T.Mesh(frontGeo, material(frontTex));
-      const back = new T.Mesh(backGeo, material(backTex));
+      const front = new T.Mesh(panel(T, garment, "front"), material(frontTex));
+      const back = new T.Mesh(panel(T, garment, "back"), material(backTex));
       group.add(front, back);
 
       // Soft contact shadow on the floor.
@@ -220,104 +215,43 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
       shadow.position.y = -1.22;
       scene.add(shadow);
 
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      let rot = angleOf(sideRef.current) - (reduce ? 0 : 0.7);
-      let target: number | null = reduce ? null : angleOf(sideRef.current);
-      let vel = 0;
-      let dragging = false;
-      let lastX = 0;
-      let raf = 0;
+      // A turntable under fixed studio light: drag turns it, it coasts, then rests front or back.
       let facing: Side = sideRef.current;
-
-      const fit = () => {
-        const w = box.clientWidth; const h = box.clientHeight;
-        if (w < 2 || h < 2) return;
-        renderer.setSize(w, h, false);
-        camera.aspect = w / h;
-        const t = Math.tan((camera.fov * Math.PI) / 360);
-        const dist = Math.max(2.62 / 2 / t, 2.3 / 2 / (t * camera.aspect)) + 0.25;
-        camera.position.set(0, 0.08, dist);
-        camera.lookAt(0, -0.04, 0);
-        camera.updateProjectionMatrix();
-      };
-      let last = 0;
-      const frame = (time: number) => {
-        raf = 0;
-        // Time-based easing and inertia: the same feel at 30, 60 or 120 frames a second.
-        const steps = last ? Math.min((time - last) / 16.7, 6) : 1;
-        last = dragging || target !== null || vel !== 0 ? time : 0;
-        if (!dragging) {
-          if (target !== null) {
-            rot += (target - rot) * (1 - Math.pow(1 - 0.14, steps));
-            if (Math.abs(target - rot) < 0.003) { rot = target; target = null; }
-          } else if (Math.abs(vel) >= 0.012) {
-            rot += vel * steps; vel *= Math.pow(0.93, steps);
-          } else {
-            // When the spin runs out, settle on the nearer face: a garment is shown front or back,
-            // never edge-on.
-            vel = 0;
-            const face = Math.round(rot / Math.PI) * Math.PI;
-            if (Math.abs(face - rot) > 0.003) target = face;
-          }
-        }
-        group.rotation.y = rot;
-        const now: Side = Math.cos(rot) >= 0 ? "front" : "back";
-        if (now !== facing) { facing = now; onSideRef.current?.(now); }
-        renderer.render(scene, camera);
-        if (dragging || target !== null || vel !== 0) raf = requestAnimationFrame(frame);
-        else last = 0;
-      };
-      const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
-
-      const down = (e: PointerEvent) => { dragging = true; lastX = e.clientX; target = null; vel = 0; canvas.setPointerCapture(e.pointerId); setTouched(true); kick(); };
-      const move = (e: PointerEvent) => { if (!dragging) return; const dx = e.clientX - lastX; lastX = e.clientX; vel = dx * 0.0105; rot += vel; kick(); };
-      const up = () => { dragging = false; kick(); };
-      canvas.addEventListener("pointerdown", down);
-      canvas.addEventListener("pointermove", move);
-      canvas.addEventListener("pointerup", up);
-      canvas.addEventListener("pointercancel", up);
-      const lost = (e: Event) => { e.preventDefault(); setMode("flat"); };
-      canvas.addEventListener("webglcontextlost", lost);
-      const ro = new ResizeObserver(() => { fit(); kick(); });
-      ro.observe(box);
-      fit();
+      const home = angleOf(sideRef.current);
+      const rig = createRig(e, {
+        mode: "turntable", object: group, snap: Math.PI,
+        frame: { w: 2.3, h: 2.62, pad: 0.25 },
+        pose: { yaw: home - (e.reduced ? 0 : 0.7), pitch: 0.024, dist: 1, fov: 28, target: [0, -0.04, 0] },
+        onTouched: () => setTouched(true),
+        onChange: (pose) => {
+          const now: Side = Math.cos(pose.yaw) >= 0 ? "front" : "back";
+          if (now !== facing) { facing = now; onSideRef.current?.(now); }
+        },
+      });
+      if (!e.reduced) rig.go({ yaw: home }, 1000);
 
       stage.current = {
         update: (next) => {
           if (next.garment !== garment) {
             garment = next.garment;
-            frontGeo.dispose(); backGeo.dispose();
-            frontGeo = panel(T, garment, "front"); backGeo = panel(T, garment, "back");
-            front.geometry = frontGeo; back.geometry = backGeo;
+            front.geometry.dispose(); back.geometry.dispose();
+            front.geometry = panel(T, garment, "front"); back.geometry = panel(T, garment, "back");
           }
           expose(next.color.hex);
           texture(T, next, "front", frontTex);
           texture(T, next, "back", backTex);
-          kick();
+          e.kick();
         },
         turnTo: (s) => {
           // The side a drag just brought round is reported back as a prop: don't fight the spin.
-          if (s === facing) return;
+          if (s === facing || rig.dragging()) return;
+          const yaw = rig.pose().yaw;
           const want = angleOf(s);
-          const delta = Math.atan2(Math.sin(want - rot), Math.cos(want - rot));
-          target = rot + delta; vel = 0; kick();
+          rig.go({ yaw: yaw + Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) }, 650);
         },
-        dispose: () => {
-          cancelAnimationFrame(raf);
-          ro.disconnect();
-          canvas.removeEventListener("pointerdown", down);
-          canvas.removeEventListener("pointermove", move);
-          canvas.removeEventListener("pointerup", up);
-          canvas.removeEventListener("pointercancel", up);
-          canvas.removeEventListener("webglcontextlost", lost);
-          frontGeo.dispose(); backGeo.dispose(); frontTex.dispose(); backTex.dispose(); knit.dispose();
-          (front.material as Three.Material).dispose(); (back.material as Three.Material).dispose();
-          renderer.dispose();
-          renderer.forceContextLoss();
-        },
+        dispose: () => { rig.dispose(); e.dispose(); },
       };
       setMode("3d");
-      kick();
       // The prints use webfonts that may still be loading: redraw once they are in.
       void ensureFonts().then(() => { if (!disposed) stage.current?.update(entryRef.current); });
     })();

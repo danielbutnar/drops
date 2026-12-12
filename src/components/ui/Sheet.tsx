@@ -69,8 +69,10 @@ export function useDialogFocus(ref: React.RefObject<HTMLElement | null>, onEscap
  * Bottom sheet (DESIGN §8): radius-28 top, surface, grabber, dim backdrop. From 1024 px it is a
  * centred modal, 560 px wide. Closes on Escape and on a backdrop click; Tab stays inside.
  * Render it conditionally: mounting plays the arrival.
+ * `hero` pins a stage between the header and the scrolling body (a studio's live preview); with
+ * `wide`, from 1024 px the sheet becomes a wide dialog with the hero on the left.
  */
-export function Sheet({ title, caption, onClose, children, footer, testId, tall = false }: {
+export function Sheet({ title, caption, onClose, children, footer, testId, tall = false, hero, wide = false }: {
   title: string;
   caption?: string;
   onClose: () => void;
@@ -79,7 +81,10 @@ export function Sheet({ title, caption, onClose, children, footer, testId, tall 
   footer?: ReactNode;
   testId?: string;
   tall?: boolean;
+  hero?: ReactNode;
+  wide?: boolean;
 }) {
+  const grid = Boolean(hero) && wide;
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, onClose);
 
@@ -96,10 +101,11 @@ export function Sheet({ title, caption, onClose, children, footer, testId, tall 
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-dim" />
       <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} data-testid={testId} tabIndex={-1}
         className={clsx("relative flex w-full max-w-app animate-sheet flex-col rounded-t-sheet bg-surface shadow-2 outline-none",
-          "lg:max-w-[560px] lg:animate-modal lg:rounded-sheet",
-          tall ? "h-[92dvh] lg:h-[min(88dvh,880px)]" : "max-h-[92dvh] lg:max-h-[88dvh]")}>
+          "lg:animate-modal lg:rounded-sheet",
+          grid ? "lg:grid lg:h-[min(92dvh,900px)] lg:max-w-[min(1360px,calc(100vw-48px))] lg:grid-cols-[minmax(0,1fr)_440px] lg:grid-rows-[auto_minmax(0,1fr)_auto]" : "lg:max-w-[560px]",
+          tall ? clsx("h-[92dvh]", !grid && "lg:h-[min(88dvh,880px)]") : clsx("max-h-[92dvh]", !grid && "lg:max-h-[88dvh]"))}>
         <div aria-hidden className="mx-auto mt-2 h-[5px] w-[38px] shrink-0 rounded-pill bg-ink-3 lg:hidden" />
-        <header className="flex shrink-0 items-start gap-3 px-gutter pb-3 pt-3 lg:px-6 lg:pt-5">
+        <header className={clsx("flex shrink-0 items-start gap-3 px-gutter pb-3 pt-3 lg:px-6 lg:pt-5", grid && "lg:col-span-2")}>
           <div className="min-w-0 flex-1">
             <h2 className="font-serif text-title">{title}</h2>
             {caption ? <p className="text-caption text-ink-2">{caption}</p> : null}
@@ -109,8 +115,9 @@ export function Sheet({ title, caption, onClose, children, footer, testId, tall 
             <X size={22} strokeWidth={1.75} aria-hidden />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-gutter pb-5 lg:px-6">{children}</div>
-        {footer ? <div className="shrink-0 border-t border-line bg-surface px-gutter pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:rounded-b-sheet lg:px-6 lg:pb-4">{footer}</div> : null}
+        {hero ? <div className={clsx("shrink-0", grid && "lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:pb-6 lg:pl-6")}>{hero}</div> : null}
+        <div className={clsx("min-h-0 flex-1 overflow-y-auto px-gutter pb-5 lg:px-6", grid && "lg:col-start-2 lg:row-start-2")}>{children}</div>
+        {footer ? <div className={clsx("shrink-0 border-t border-line bg-surface px-gutter pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:rounded-b-sheet lg:px-6 lg:pb-4", grid && "lg:col-start-2 lg:row-start-3 lg:rounded-bl-none")}>{footer}</div> : null}
       </div>
     </div>
   );
