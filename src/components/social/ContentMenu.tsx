@@ -83,7 +83,7 @@ function ReportSheet({ kind, id, what, onClose }: { kind: ReportTarget; id: stri
     });
   };
   return (
-    <Sheet title={`Report ${what}`} caption="Only the Drops team sees who reported it." onClose={onClose} testId="report-sheet"
+    <Sheet title={`Report ${what}`} caption="Only the Drops team sees who reported it. When several people report the same post, it's hidden until someone reviews it." onClose={onClose} testId="report-sheet"
       footer={<Button block disabled={!reason} loading={report.isPending} onClick={send} data-testid="report-submit">Send report</Button>}>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-label">What&rsquo;s wrong with it?</legend>

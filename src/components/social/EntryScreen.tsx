@@ -254,6 +254,11 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           {isDemoConcept(drop.owner) ? <Chip>demo concept</Chip> : null}
           <SourceBadge live={!isDemoData(drop)} />
         </div>
+        {entry.status === "pending" ? (
+          <p role="status" data-testid="entry-held" className="rounded-card bg-sunken p-4 text-body text-ink-2">
+            Held for a quick check. Only you can see it for now; it joins the Drop once someone clears it.
+          </p>
+        ) : null}
         {entry.caption ? <p lang={langOf(entry.caption)} className="text-quote font-serif">&ldquo;{entry.caption}&rdquo;</p> : null}
         {madeReal ? (
           <div className="flex items-center gap-3 rounded-card bg-seal-soft p-4">

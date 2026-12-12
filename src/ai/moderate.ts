@@ -23,7 +23,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
  * A held entry or comment is recorded in moderation_flags for its author, so the RPC that
  * publishes it right after stores it as 'pending' (app_private.moderation_status).
  */
-export type ModerationKind = "entry" | "comment" | "bio" | "drop";
+export type ModerationKind = "entry" | "comment" | "bio" | "drop" | "handle";
 export type ModerationResult = {
   verdict: "ok" | "hold" | "busy";
   category: string | null;

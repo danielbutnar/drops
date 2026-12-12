@@ -27,6 +27,7 @@ const MESSAGES: Record<string, string> = {
   entry_in_result: "This entry is part of the result, so it stays.",
   entry_has_votes: "People have voted for it, so it can't be edited now.",
   handle_taken: "That handle is taken. Try another.",
+  handle_blocked: "That username can't be used on Drops. Try another.",
   email_taken: "There's already an account with that email. Log in instead.",
   weak_password: "Use at least 8 characters for the password.",
   invalid_credentials: "Wrong email or password.",

@@ -33,7 +33,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const normalEmail = (value: string) => value.trim().toLowerCase();
 
-type HandleCheck = { handle: string; state: "available" | "taken" | "error"; suggestions: string[] };
+type HandleCheck = { handle: string; state: "available" | "taken" | "blocked" | "error"; suggestions: string[] };
 
 function candidatesFor(base: string): string[] {
   const root = base.replace(/[-_]+$/, "").slice(0, 19) || "fan";
@@ -244,6 +244,10 @@ export function SignupFlow() {
         setCheck({ handle, state: "taken", suggestions: candidatesFor(handle).slice(0, 3) });
         setError({ step: "username", code });
         window.history.replaceState(null, "", urlFor("username"));
+      } else if (code === "handle_blocked") {
+        setCheck({ handle, state: "blocked", suggestions: [] });
+        setError({ step: "username", code });
+        window.history.replaceState(null, "", urlFor("username"));
       } else if (code === "weak_password") {
         setPassword("");
         setError({ step: "password", code });
@@ -347,6 +351,8 @@ export function SignupFlow() {
                 <span className="flex items-center gap-2 text-chip text-ok"><Check size={16} strokeWidth={2.5} aria-hidden /> @{handle} is available</span>
               ) : handleState === "taken" ? (
                 <InlineError testId="handle-taken">@{handle} is taken. Try one of these:</InlineError>
+              ) : handleState === "blocked" ? (
+                <InlineError testId="handle-blocked">@{handle} can&rsquo;t be used on Drops. Try another.</InlineError>
               ) : handleState === "error" ? (
                 <InlineError>Couldn&rsquo;t check that name. Check your connection and try again.</InlineError>
               ) : handleState === "invalid" ? (
@@ -364,7 +370,7 @@ export function SignupFlow() {
               </div>
             ) : null}
             <p id="handle-rules" className="mt-3 text-caption text-ink-2">3 to 24 characters: letters a&ndash;z, numbers, - and _.</p>
-            {errorFor("username") && errorFor("username") !== "handle_taken" ? <div className="mt-3"><InlineError>{stepError("username")}</InlineError></div> : null}
+            {errorFor("username") && errorFor("username") !== "handle_taken" && errorFor("username") !== "handle_blocked" ? <div className="mt-3"><InlineError>{stepError("username")}</InlineError></div> : null}
             <Button type="submit" block disabled={handleState !== "available"} className="mt-6" data-testid="signup-next">Continue</Button>
           </form>
         ) : (

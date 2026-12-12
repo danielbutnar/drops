@@ -35,10 +35,15 @@ export const REPORT_REASONS = [
 ] as const;
 
 export function useReport() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { kind: ReportTarget; id: string; reason: string }): Promise<void> => {
       await ensureAccount();
       await rpc("report_content", { p_target_kind: input.kind, p_target_id: input.id, p_reason: input.reason });
+    },
+    // Enough reports hide an entry (report_autohide migration): refetch so it goes away here too.
+    onSuccess: (_data, input) => {
+      if (input.kind === "entry") void queryClient.invalidateQueries({ queryKey: qk.entry(input.id) });
     },
   });
 }

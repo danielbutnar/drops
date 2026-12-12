@@ -50,7 +50,8 @@ export async function POST(request: Request) {
       });
       if (profileError) {
         await admin.auth.admin.deleteUser(created.user.id);
-        if (profileError.code === "23505") continue;
+        // Taken, or a generated handle that happens to hit the blocklist: draw another.
+        if (profileError.code === "23505" || profileError.message === "handle_blocked") continue;
         return json({ error: "join_failed" }, 500);
       }
       return json({ ok: true, user_id: created.user.id, handle, email, password });
