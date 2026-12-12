@@ -22,7 +22,8 @@ async function postJson(path: string, body: unknown): Promise<Record<string, unk
     throw new AppError("network");
   }
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) throw new AppError(typeof data.error === "string" ? data.error : "unknown");
+  // An expected refusal can come as a 200 with an error code (no console error in the browser).
+  if (!response.ok || typeof data.error === "string") throw new AppError(typeof data.error === "string" ? data.error : "unknown");
   return data;
 }
 

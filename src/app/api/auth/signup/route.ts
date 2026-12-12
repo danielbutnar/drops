@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { moderate } from "@/ai/moderate";
 import { NotConfiguredError } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { handleSchema, joinedViaSchema, json } from "@/lib/server/accounts";
@@ -58,8 +59,18 @@ export async function POST(request: Request) {
     if (profileError) {
       // Leave no account without a profile behind.
       await admin.auth.admin.deleteUser(created.user.id);
+      const blocked = profileError.message === "handle_blocked" || profileError.message === "content_blocked" ? profileError.message : null;
+      // 200 with an error code: an expected refusal, not a failure (no console error).
+      if (blocked) return json({ error: blocked });
       return json({ error: profileError.code === "23505" ? "handle_taken" : "signup_failed" },
         profileError.code === "23505" ? 409 : 500);
+    }
+    // Handles show in credits and on the stage: the AI check (the blocklist already ran in the
+    // database). It needs the profile for its spend guard, so it runs right after the insert.
+    const check = await moderate(created.user.id, "handle", [handle.replace(/[_.-]+/g, " ")]);
+    if (check.verdict === "hold") {
+      await admin.auth.admin.deleteUser(created.user.id);
+      return json({ error: "handle_blocked" });
     }
     return json({ ok: true, user_id: created.user.id, handle });
   } catch (error) {
