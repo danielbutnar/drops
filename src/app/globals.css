@@ -634,3 +634,16 @@ body {
     min-height: 0;
   }
 }
+/* Short laptop windows (a bookmarks bar and a dock leave ~577-657 px): the ask steps down a size
+   and, below 640 px tall, the brief leaves (the deal below says what to make), so the action bar stays in
+   the first screen. */
+@media (min-width: 1024px) and (max-height: 720px) {
+  [data-slot="drop-ask"] > h1 {
+    font-size: clamp(40px, 3.6vw, 64px);
+  }
+}
+@media (min-width: 1024px) and (max-height: 640px) {
+  [data-slot="drop-ask"] > p {
+    display: none;
+  }
+}

@@ -164,7 +164,7 @@ function LeadAnswers({ slide }: { slide: Slide }) {
   const now = useNow(30_000);
   const status = dropStatus(drop, now);
   return (
-    <div key={drop.id} className="flex min-w-0 animate-rise flex-col justify-center gap-5 px-[clamp(28px,3vw,48px)] py-8">
+    <div key={drop.id} className="flex min-w-0 animate-rise flex-col justify-center gap-5 px-[clamp(28px,3vw,48px)] py-8 [@media(max-height:720px)]:gap-3.5 [@media(max-height:720px)]:py-6">
       <OwnerRow profile={drop.owner} size={56} verb={status.ended ? "asked:" : "asks:"} demo={status.demo} />
       <h2 data-testid="lead-title" className="break-words pb-[0.06em] font-display text-[length:var(--d-hero)] font-black uppercase leading-[0.9] [text-wrap:balance]">
         <Link href={`/d/${drop.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">{drop.title}</Link>
@@ -192,7 +192,7 @@ function LeadAnswers({ slide }: { slide: Slide }) {
   );
 }
 
-const LEAD_BOX = "grid min-h-[clamp(520px,calc(100dvh-var(--top)-72px),820px)] grid-cols-[minmax(0,1fr)_minmax(460px,1.08fr)] overflow-hidden rounded-sheet bg-surface shadow-[0_0_0_1px_var(--line),0_40px_120px_rgba(0,0,0,0.55)]";
+const LEAD_BOX = "grid min-h-[clamp(440px,calc(100dvh-var(--top)-48px),820px)] grid-cols-[minmax(0,1fr)_minmax(460px,1.08fr)] overflow-hidden rounded-sheet bg-surface shadow-[0_0_0_1px_var(--line),0_40px_120px_rgba(0,0,0,0.55)]";
 
 function DeskLead({ tab }: { tab: FeedTab }) {
   const { userId } = useSession();
