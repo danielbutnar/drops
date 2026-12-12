@@ -42,6 +42,38 @@ function Chips<T extends string>({ label, options, labels, value, onChange, test
 
 type Sort = "votes" | "fit" | "pool";
 
+/** Minutes after noon for "HH:MM" (a night runs 12:00 → 12:00 the next day). */
+const sinceNoon = (hhmm: string) => { const [h, m] = hhmm.split(/[:.]/).map(Number); return (((h + 12) % 24) * 60) + (m || 0); };
+
+/** The night as a Clashfinder-style ruler, with the slot as its block: when it plays, at a glance. */
+function NightRuler({ time, stage }: { time: string; stage: string }) {
+  const [a, b] = time.split(/[–-]/);
+  if (!a || !b) return null;
+  const start = sinceNoon(a);
+  const end = Math.max(start + 15, sinceNoon(b) < start ? sinceNoon(b) + 1440 : sinceNoon(b));
+  // From 18:00 to 08:00, widened to hold the slot.
+  const from = Math.min(360, Math.floor(start / 120) * 120);
+  const to = Math.max(1200, Math.ceil(end / 120) * 120);
+  const hours = Array.from({ length: (to - from) / 120 + 1 }, (_, i) => from + i * 120);
+  const x = (min: number) => `${((min - from) / (to - from)) * 100}%`;
+  return (
+    <div data-testid="lineup-ruler" aria-label={`${stage}: the slot runs ${time}`} role="img" className="flex flex-col gap-1 pt-1">
+      <div className="relative h-7 rounded-tag bg-sunken shadow-[inset_0_0_0_1px_var(--line)]">
+        {hours.slice(1, -1).map((m) => <span key={m} aria-hidden className="absolute inset-y-0 w-px bg-line" style={{ left: x(m) }} />)}
+        <span aria-hidden className="absolute inset-y-0.5 rounded-[4px] bg-volt-30 shadow-[inset_0_0_0_1.5px_var(--focus)]"
+          style={{ left: x(start), width: `calc(${x(end)} - ${x(start)})` }} />
+      </div>
+      <div aria-hidden className="relative h-3">
+        {hours.map((m, i) => (
+          <span key={m} className={clsx("nums absolute top-0 font-mono text-[0.625rem] leading-3 text-ink-3", i === 0 ? "" : i === hours.length - 1 ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: x(m) }}>
+            {String(((m / 60) + 12) % 24).padStart(2, "0")}:00
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The slot as a timetable line (Primavera / Clashfinder): day, stage and time in mono caps, the set in display. */
 function SlotBlock({ config }: { config: LineupConfig }) {
   const { day, date, time, label } = slotParts(config.slot);
@@ -55,6 +87,7 @@ function SlotBlock({ config }: { config: LineupConfig }) {
       </p>
       <h3 className="font-display text-[1.75rem] uppercase leading-[1.05]">{label || config.slot || "The slot"}</h3>
       {config.festival ? <p className="text-caption text-ink-2">{[config.festival, config.location].filter(Boolean).join(" · ")}</p> : null}
+      {time ? <NightRuler time={time} stage={config.stage || "The stage"} /> : null}
       {config.wants.length ? (
         <p className="flex flex-wrap items-center gap-1.5">
           <span className="mr-0.5 text-micro uppercase text-ink-2">The slot wants</span>
