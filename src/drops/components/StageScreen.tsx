@@ -365,7 +365,8 @@ export function StageScreen({ dropId }: { dropId: string }) {
         </button>
       </header>
       {hint && !fullscreen ? (
-        <p data-testid="stage-fullscreen-hint" role="status" className={clsx(T.micro, "absolute right-[4vh] top-[calc(4vh+76px)] z-30 rounded-pill bg-surface px-5 py-3 text-ink shadow-2")}>
+        // In the page's bottom padding, small and left: nothing else lives there, so it never covers the title or the controls.
+        <p data-testid="stage-fullscreen-hint" role="status" className="pointer-events-none absolute bottom-[max(2px,calc(2vh-9px))] left-[4vh] text-[16px] leading-[18px] text-ink-2">
           Press <kbd className="font-mono">F</kbd> for full screen
         </p>
       ) : null}

@@ -55,7 +55,32 @@ export async function readBallot(dropId: string, fresh = false): Promise<Ballot 
   return ballot;
 }
 
-export function devicePhase(ballot: Ballot): "open" | "final" | null {
+type Clock = { status: string; phase: string; final_started_at: string | null; closed_at: string | null };
+
+/** The Drop's status, read fresh: the check after a vote's write (one primary-key read per counted vote). */
+export async function readClock(dropId: string): Promise<Clock | null> {
+  const admin = roomAdmin();
+  if (!admin) return null;
+  const { data, error } = await admin.from("drops").select("status, phase, final_started_at, closed_at").eq("id", dropId).maybeSingle<Clock>();
+  return error ? null : data;
+}
+
+/**
+ * A vote that landed after its phase ended (the write was slow: the ballot said open, the Drop
+ * closed while the INSERT waited). The Close never counted it, so it must not count anywhere.
+ * Only a vote whose write began after the phase ended is late; one that began before may have
+ * been counted, and stays (a window of milliseconds either way).
+ */
+export function landedLate(clock: Clock, phase: "open" | "final", votedAt: string | null): boolean {
+  if (devicePhase(clock) === phase) return false;
+  const ends = phase === "open" ? [clock.final_started_at, clock.closed_at] : [clock.closed_at];
+  const end = Math.min(...ends.map((t) => (t ? Date.parse(t) : Infinity)));
+  if (!Number.isFinite(end)) return true; // Out of its phase with no recorded end (e.g. removed): not counted.
+  const at = votedAt ? Date.parse(votedAt) : NaN;
+  return Number.isFinite(at) && at > end;
+}
+
+export function devicePhase(ballot: Pick<Ballot, "status" | "phase">): "open" | "final" | null {
   if (ballot.status === "live" && ballot.phase === "open") return "open";
   if (ballot.status === "finalists" && ballot.phase === "final") return "final";
   return null;

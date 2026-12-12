@@ -1,4 +1,4 @@
-import { DEVICE_COOKIE, UUID_RE, devicePhase, readBallot, roomAdmin } from "@/lib/server/roomVotes";
+import { DEVICE_COOKIE, UUID_RE, devicePhase, landedLate, readBallot, readClock, roomAdmin } from "@/lib/server/roomVotes";
 import { clientIp, takeToken } from "@/lib/server/rate-limit";
 
 /**
@@ -92,9 +92,18 @@ export async function POST(request: Request, context: RouteContext<"/api/live/[i
   const { data, error } = await admin
     .from("room_votes")
     .upsert({ drop_id: id, phase, device_id: device.id, entry_id: entryId }, { onConflict: "drop_id,phase,device_id", ignoreDuplicates: true })
-    .select("entry_id");
+    .select("entry_id, created_at");
   if (error) return withCookie({ error: "unavailable" }, device, { status: 503 });
   const counted = (data ?? []).length === 1;
+  if (counted) {
+    // The ballot was read before the write: re-check the Drop now. A vote that landed after
+    // Close (or after the final started) is taken back, so no number shows a vote the result never saw.
+    const clock = await readClock(id);
+    if (clock && landedLate(clock, phase, (data![0] as { created_at?: string }).created_at ?? null)) {
+      await admin.from("room_votes").delete().eq("drop_id", id).eq("phase", phase).eq("device_id", device.id);
+      return withCookie({ error: "voting_closed" }, device, { status: 409 });
+    }
+  }
   // Already voted in this phase: say which entry holds the vote (one read, only on a repeat).
   const votedFor = counted ? entryId : (await readMine(id, device.id))?.[phase] ?? entryId;
   return withCookie({ ok: true, counted, phase, entry_id: votedFor, device_id: device.id }, device);
