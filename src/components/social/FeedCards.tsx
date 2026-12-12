@@ -346,7 +346,7 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
         <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps} />
         <Deal drop={drop} state={status.state} className={DEAL_SHORT} />
         <div className="flex flex-wrap items-center gap-2.5">
-          <StatusChip status={status} />
+          <StatusChip status={status} className="h-auto! min-h-[30px] max-w-full whitespace-normal! py-1" />
           {aside ?? <FansIn count={drop.participants_count} ended={over} />}
           {drop.is_live_real && !isDemoData(drop) ? <RealPeopleChip className="pointer-events-auto" /> : null}
         </div>
@@ -475,7 +475,7 @@ function EntryContext({ drop, now }: { drop: DropWithOwner; now: number | null }
       <OwnerRow profile={drop.owner} size={40} verb="asks:" demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
       <PresentedBy drop={drop} className="pl-1 text-cream/80" />
       <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps === ASK_FIT_TINY ? ASK_FIT_TINY : ASK_FIT_COMPACT} as="h3" />
-      <div className="flex flex-wrap items-center gap-2"><StatusChip status={status} />{drop.is_live_real && !isDemoData(drop) ? <RealPeopleChip /> : null}</div>
+      <div className="flex flex-wrap items-center gap-2"><StatusChip status={status} className="h-auto! min-h-[30px] max-w-full whitespace-normal! py-1" />{drop.is_live_real && !isDemoData(drop) ? <RealPeopleChip /> : null}</div>
     </div>
   );
 }
