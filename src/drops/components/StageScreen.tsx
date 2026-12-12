@@ -375,7 +375,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
             <p id="stage-confirm-text" className={clsx(T.body, "min-w-0 flex-1")}>
               {confirming === "start_final"
                 ? "Start the final? Entries lock and every phone gets the finalists, one vote each. This can't be undone."
-                : `Close ${inFinal ? "the final" : "the vote"} now? ${formatCount(total)} ${total === 1 ? "vote" : "votes"}, ${formatCount(live.participants_count)} in the room. The winner goes on screen and to every phone. This can't be undone.`}
+                : `Close ${inFinal ? "the final" : "the vote"} now? ${formatCount(total)} ${total === 1 ? "vote" : "votes"}. ${live.voters_count != null ? `${formatCount(live.voters_count)} ${live.voters_count === 1 ? "person" : "people"} voted. ` : ""}The winner goes on screen and to every phone. This can't be undone.`}
             </p>
             <Button className={STAGE_BUTTON} variant="secondary" data-testid="stage-confirm-cancel" onClick={() => setConfirming(null)}>Cancel</Button>
             <Button className={STAGE_BUTTON} autoFocus loading={owner.isPending} data-testid="stage-confirm"
@@ -403,7 +403,10 @@ export function StageScreen({ dropId }: { dropId: string }) {
         </div>
         )
       ) : null}
-      {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => { setMakingReal(false); void refetch(); }} /> : null}
+      {makingReal ? (
+        <MadeRealSheet dropId={dropId} onClose={() => { setMakingReal(false); void refetch(); }}
+          defaultUrl={origin && state.winner ? `${origin}/e/${state.winner.id}` : ""} />
+      ) : null}
     </div>
   );
 }
@@ -412,7 +415,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
 type RaceRow = { id: string; text: string; handle: string; votes: number; payload: Record<string, unknown> };
 
 type LobbyProps = {
-  state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; join: Join; race: RaceRow[]; track: string | null;
+  state: DropState; live: { voters_count?: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; join: Join; race: RaceRow[]; track: string | null;
   /** Set for the visual types: the entries are pictures (VisualLobby). */
   visual: Typed | null;
 };
@@ -443,7 +446,7 @@ function TextLobby({ state, live, status, inFinal, total, remixes, join, race, t
           </span>
         </div>
         <dl data-testid="stage-stats" className={clsx(T.body, "flex flex-wrap gap-x-10 gap-y-2")}>
-          <Stat label="in the room" value={live.participants_count} testId="stage-participants" />
+          {live.voters_count != null ? <Stat label={live.voters_count === 1 ? "voter" : "voters"} value={live.voters_count} testId="stage-voters-now" /> : null}
           <Stat label={live.entries_count === 1 ? "entry" : "entries"} value={live.entries_count} testId="stage-entries" />
           {remixes !== null ? <Stat label={remixes === 1 ? "remix" : "remixes"} value={remixes} testId="stage-remixes" /> : null}
         </dl>
@@ -522,7 +525,7 @@ function VisualLobby({ state, live, status, inFinal, total, remixes, join, race,
             <span className={clsx(T.title, "font-serif")}>{inFinal ? "final votes" : total === 1 ? "vote" : "votes"}</span>
           </span>
           <dl data-testid="stage-stats" className={clsx(T.body, "flex flex-wrap gap-x-10 gap-y-2")}>
-            <Stat label="in the room" value={live.participants_count} testId="stage-participants" />
+            {live.voters_count != null ? <Stat label={live.voters_count === 1 ? "voter" : "voters"} value={live.voters_count} testId="stage-voters-now" /> : null}
             <Stat label={live.entries_count === 1 ? "entry" : "entries"} value={live.entries_count} testId="stage-entries" />
             {remixes ? <Stat label={remixes === 1 ? "remix" : "remixes"} value={remixes} testId="stage-remixes" /> : null}
           </dl>
@@ -610,7 +613,7 @@ function Reveal({ state, status, dropId, join, demoConcept, visual }: {
   }, [status, madeReal]);
 
   const credits = source ? creditLines(source) : winner ? [`by @${winner.author_handle}`] : [];
-  const voters = state.participants_count;
+  const voters = state.voters_count ?? 0;
   const votedBy = voters === 1 ? "person" : "people";
   // At the climax the projector never shows a small or zero phone count: under 3 phones the
   // big number is the room's vote; from 3 up it is the phones the moment reached.

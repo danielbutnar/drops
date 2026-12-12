@@ -111,7 +111,9 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
     : status === "made_real" && !demoConcept ? "Made real"
     : status === "closed" || status === "made_real" ? "Results"
     : "Not open yet";
-  const others = Math.max(state.participants_count - 1, 0);
+  // Honest counts (ops/quality/demo/BAR.md D6): people who voted, not everyone who took part.
+  const voters = state.voters_count ?? null;
+  const others = Math.max((voters ?? 0) - 1, 0);
   const ballot = state.entries ?? [];
 
   // One tap, one vote: no account, no join step. The first vote of the phase stands.
@@ -179,7 +181,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
 
         <p className="flex items-baseline gap-2 px-gutter pt-4 lg:px-0 lg:pt-0">
           <span key={total} data-testid="live-total" className="nums animate-tick font-serif text-kpi">{formatCount(total)}</span>
-          <span className="text-body text-ink-2">{inFinal ? "final votes · split hidden until close" : total === 1 ? "vote" : "votes"} &middot; {formatCount(state.participants_count)} in</span>
+          <span className="text-body text-ink-2">{inFinal ? "final votes · split hidden until close" : total === 1 ? "vote" : "votes"} {voters != null ? <> &middot; {formatCount(voters)} {voters === 1 ? "voter" : "voters"}</> : null}</span>
         </p>
       </div>
 
@@ -196,7 +198,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
             {state.winner ? <p className="font-serif text-display-m leading-[1.08] text-ink-2 [text-wrap:balance]">{entryText(state.type, state.winner.payload)}</p> : null}
             <p className="animate-write font-hand text-hand text-seal">we did that</p>
             <p data-testid="room-count" className="animate-rise text-label" style={{ animationDelay: "1100ms" }}>
-              {others > 0 ? `you + ${formatCount(others)} ${others === 1 ? "person" : "people"} in this room` : "you, in this room"}
+              {others > 0 ? `you + ${formatCount(others)} ${others === 1 ? "other" : "others"} voted` : "you voted"}
             </p>
             {state.made_real?.text ? <p className="text-body text-ink-2">{state.made_real.text}</p> : null}
             <div className="mt-2 flex w-full flex-col gap-2">
@@ -283,7 +285,7 @@ function Credits({ state }: { state: DropState }) {
   return (
     <ul data-testid="live-credits" className="flex flex-col gap-0.5 text-body">
       <li className="font-semibold">by @{state.winner.author_handle}</li>
-      {state.participants_count > 0 ? <li className="text-ink-2">voted by {formatCount(state.participants_count)} {state.participants_count === 1 ? "person" : "people"}</li> : null}
+      {state.voters_count ? <li className="text-ink-2">voted by {formatCount(state.voters_count)} {state.voters_count === 1 ? "person" : "people"}</li> : null}
     </ul>
   );
 }
