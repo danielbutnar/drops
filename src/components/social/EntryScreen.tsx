@@ -168,7 +168,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
   const like = useLikeState("entry", entryId, entry?.likes_count ?? 0);
   const bursts = useHeartBursts();
   const onRenderClick = useDoubleTap((x, y) => {
-    bursts.add(x, y);
+    if (like.signedIn) bursts.add(x, y);
     if (!like.liked) navigator.vibrate?.(10);
     like.like();
   });

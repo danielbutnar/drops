@@ -1,23 +1,21 @@
 "use client";
 
 import clsx from "clsx";
-import { FlaskConical, GitFork, Play } from "lucide-react";
+import { Droplet, FlaskConical, GitFork, PenLine, Play } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CommentDisc, LikeDisc, Rail, RemixDisc, ShareDisc, VoteDisc } from "@/components/social/ActionRail";
-import { Ask, DealPanel, EndedRibbon, FansIn, OwnerAsks, SLOT_FIT, StatusPill, cardState, ctaClass, fitStyle, useFit } from "@/components/social/drop-card";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CommentDisc, LikeDisc, Rail, ShareDisc, VoteCta } from "@/components/social/ActionRail";
+import { ASK_FIT_COMPACT, Ask, SLOT_FIT, fitStyle, useFit } from "@/components/social/drop-card";
+import { CtaButton, Deal, EndedRibbon, FansIn, OwnerRow, StatusChip } from "@/drops/components/Clarity";
+import { dropStatus, type DropStatusInfo } from "@/drops/clarity";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
-import { artProps, burstHours, isDemoConcept, isDemoData, langOf, sourceLabel, statusLabel } from "@/components/social/social-utils";
-import { Avatar, VerifiedTick, formatCount } from "@/components/ui/Bits";
-import { buttonClass } from "@/components/ui/Button";
+import { artProps, burstHours, isDemoConcept, isDemoData, langOf, statusLabel } from "@/components/social/social-utils";
+import { Avatar, formatCount } from "@/components/ui/Bits";
 import { Stamp } from "@/components/ui/Stamp";
-import { useToast } from "@/components/ui/Toast";
 import { EntryPreview } from "@/drops/components/EntryRender";
 import { entryText, getDropType } from "@/drops/registry";
 import { creditSplit, formatPct, type FeedItem } from "@/lib/api/feed";
-import { useIsFollowing, useToggleFollow } from "@/lib/api/social";
-import { useSession } from "@/lib/auth/session";
-import type { DropWithOwner, EntryWithAuthor, ProfileLite } from "@/lib/types";
+import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
 export type OpenComments = (target: { kind: "entry" | "drop"; id: string; title: string; ownerId?: string | null; authorId?: string | null }) => void;
@@ -149,46 +147,54 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
 
 // --- card chrome -----------------------------------------------------------------------------------------
 
-function FollowGhost({ owner }: { owner: ProfileLite }) {
-  const { userId } = useSession();
-  const following = useIsFollowing(owner.id);
-  const toggle = useToggleFollow();
-  const { toastError } = useToast();
-  const [override, setOverride] = useState<boolean | null>(null);
-  if (userId === owner.id) return null;
-  const isFollowing = override ?? following.data ?? false;
+/** The card frame: full-bleed art, a stretched link under everything, the rail on the right. */
+/**
+ * What kind of card this is, said at the top (COMPREHENSION #2): a Drop (a challenge you can take
+ * part in), a fan's entry (an answer you can vote for) or a made-real moment (the result).
+ */
+const KIND_TAG: Record<string, { text: string; className: string }> = {
+  drop: { text: "Drop", className: "glass text-cream" },
+  entry: { text: "Fan entry", className: "bg-art-chip text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]" },
+  chain: { text: "Fan remixes", className: "bg-art-chip text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]" },
+  moment: { text: "Made real", className: "bg-cream text-paper" },
+};
+
+function KindTag({ kind }: { kind: keyof typeof KIND_TAG }) {
+  const tag = KIND_TAG[kind];
   return (
-    <button type="button" data-testid="feed-follow" aria-pressed={isFollowing} disabled={toggle.isPending}
-      onClick={() => {
-        setOverride(!isFollowing);
-        toggle.mutate(owner.id, { onSuccess: (r) => setOverride(r.following), onError: (e) => { setOverride(isFollowing); toastError(e); } });
-      }}
-      className="pointer-events-auto ml-1 h-8 shrink-0 rounded-pill px-3 text-chip text-cream shadow-[inset_0_0_0_1.5px_var(--cream)] transition-transform duration-[120ms] active:scale-[0.97]">
-      {isFollowing ? "Following" : "Follow"}
-    </button>
+    <span data-testid="card-kind" data-kind={kind} className={clsx("inline-flex h-5 shrink-0 items-center self-start rounded-pill px-2 text-[10px] font-bold uppercase leading-none tracking-[0.1em]", tag.className)}>
+      {tag.text}
+    </span>
   );
 }
 
-function PersonRow({ person, caption, follow = false, demo = false }: { person: ProfileLite; caption?: ReactNode; follow?: boolean; demo?: boolean }) {
+/**
+ * The cover (sleeve + lead chip) scales down to the room left above the 5 questions, so the
+ * bottom block never covers it on short screens (390×780, 1366×657 laptops; DESKTOP_AUDIT #1).
+ */
+function FitCover({ children }: { children: ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const o = outer.current;
+    const i = inner.current;
+    if (!o || !i) return;
+    const fit = () => setScale(Math.max(0.5, Math.min(1, o.clientHeight / Math.max(i.offsetHeight, 1))));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(o);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <Link href={`/u/${person.handle}`} className="pointer-events-auto flex min-w-0 items-center gap-2">
-        <Avatar name={person.display_name} avatar={person.avatar} size={36} className="shadow-[0_0_0_2px_var(--cream)]" />
-        <span className="min-w-0">
-          <span className="flex items-center gap-1 font-display text-[19px] leading-5 tracking-[0.02em]">
-            <span className="truncate">{person.display_name}</span>
-            {person.verified ? <VerifiedTick className="text-cream" /> : null}
-          </span>
-          {caption ? <span className="block truncate text-caption opacity-90">{caption}</span> : null}
-        </span>
-      </Link>
-      {demo ? <span className="shrink-0 rounded-pill bg-art-chip px-2 py-1 text-micro uppercase">demo concept</span> : null}
-      {follow ? <FollowGhost owner={person} /> : null}
+    <div ref={outer} className="min-h-0 w-full flex-1 overflow-visible">
+      <div ref={inner} className="flex origin-top-left flex-col items-start gap-3" style={scale < 1 ? { transform: `scale(${scale})` } : undefined}>
+        {children}
+      </div>
     </div>
   );
 }
 
-/** The card frame: full-bleed art, a stretched link under everything, the rail on the right. */
 function CardFrame({ item, href, label, rail, poster, children, variant, like, ended = false }: {
   item: FeedItem; href: string; label: string; rail: ReactNode; poster: string | null; children: ReactNode; variant?: string; like: LikeState; ended?: boolean;
 }) {
@@ -196,7 +202,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
   const bursts = useHeartBursts();
   // Double-tap the art or the poster: like (never un-like) with a heart where the finger is.
   const onClickCapture = useDoubleTapCard((x, y) => {
-    bursts.add(x, y);
+    if (like.signedIn) bursts.add(x, y);
     if (!like.liked) navigator.vibrate?.(10);
     like.like();
   });
@@ -207,7 +213,8 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
       {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 touch-manipulation snap-start snap-always lg:mx-auto lg:aspect-[9/16] lg:w-auto lg:max-w-[560px] lg:overflow-visible lg:rounded-card">
       {/* ENDED: the card's art at 40% saturation (the content above it keeps its colour) and the ribbon. */}
       {ended ? <div aria-hidden className="pointer-events-none absolute inset-0 z-0 [backdrop-filter:saturate(0.4)_brightness(0.78)]" /> : null}
-      {ended ? <div aria-hidden className="pointer-events-none absolute inset-x-0 top-14 z-20 h-44 overflow-hidden"><EndedRibbon className="-right-10 top-6" /></div> : null}
+      {ended ? <div aria-hidden className="pointer-events-none absolute inset-x-0 top-14 z-20 h-44 overflow-hidden"><EndedRibbon className="top-6" /></div> : null}
+
       <Link href={href} aria-label={label} tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col lg:overflow-hidden lg:rounded-card">{children}</div>
@@ -222,31 +229,43 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
   );
 }
 
+/** The bottom block; its scrim's clear top overlaps the cover's room by 64 px (it has no text there). */
 function Bottom({ children }: { children: ReactNode }) {
-  return <div className="scrim-b flex flex-col gap-2.5 pb-4 pl-4 pr-[84px] pt-20 lg:pr-5">{children}</div>;
-}
-
-function Numeral({ value, label }: { value: number; label: string }) {
-  return (
-    <span className="flex flex-col leading-none">
-      <span className="nums font-serif text-numeral">{formatCount(value, { compact: true })}</span>
-      <span className="mt-1 text-micro uppercase opacity-90">{label}</span>
-    </span>
-  );
+  return <div className="scrim-b relative -mt-16 flex flex-col gap-2.5 pb-4 pl-4 pr-[84px] pt-20 lg:pr-5">{children}</div>;
 }
 
 // --- the four card kinds -----------------------------------------------------------------------------------
+
+/** The bottom block of every Drop-shaped card: the 5 questions in order, then the one action. */
+function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
+  drop: DropWithOwner; status: DropStatusInfo; cta?: string; ctaHref: string; ctaIcon?: ReactNode; aside?: ReactNode;
+}) {
+  const over = status.state === "ended" || status.state === "made_real";
+  return (
+    <>
+      <div data-testid="ask-block" data-state={status.state} className="flex flex-col gap-2.5">
+        <OwnerRow profile={drop.owner} verb={over ? "asked:" : "asks:"} demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
+        <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} />
+        <Deal drop={drop} state={status.state} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <StatusChip status={status} />
+          {aside ?? <FansIn count={drop.participants_count} ended={over} />}
+        </div>
+      </div>
+      <CtaButton status={status} label={cta} href={ctaHref} icon={ctaIcon} testId="feed-card-open" className="pointer-events-auto" />
+    </>
+  );
+}
 
 function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "drop" }>; onComments: OpenComments }) {
   const now = useNow(30_000);
   const { drop, lead } = item;
   const like = useLikeState("drop", drop.id, drop.likes_count);
-  const state = cardState(drop, lead, now);
-  const ended = state.kind === "ended";
-  const href = ended && lead && drop.winner_entry_id === lead.id ? `/e/${lead.id}` : `/d/${drop.id}`;
-  const CtaIcon = state.ctaIcon;
+  const winner = lead && drop.winner_entry_id === lead.id ? lead : null;
+  const status = dropStatus(drop, now, { winnerHandle: winner?.author.handle });
+  const ended = status.state === "ended";
   return (
-    <CardFrame item={item} href={`/d/${drop.id}`} label={drop.title} poster={null} like={like} variant={state.kind} ended={ended}
+    <CardFrame item={item} href={`/d/${drop.id}`} label={drop.title} poster={null} like={like} variant={status.state} ended={ended}
       rail={(
         <Rail>
           <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} state={like} />
@@ -255,33 +274,28 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 flex-col items-start justify-start gap-3 pl-5 pr-[64px] pt-5 lg:pr-6">
+      <div className="flex min-h-0 flex-1 flex-col items-start justify-start gap-2 pl-5 pr-[64px] pt-3 lg:pr-6">
+        <KindTag kind="drop" />
+        <FitCover>
         {/* The cover: the record sleeve for a post; a short-video cover mounts here (slice 11). */}
         <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
-          <Sleeve drop={drop} lead={lead} now={now} ended={ended} label={ended ? `Fan ${nounOf(drop.type)}, ${drop.winner_entry_id ? "the winner" : "top entry"}` : `Fan ${nounOf(drop.type)} leading`} size={212} />
+          <Sleeve drop={drop} lead={lead} now={now} ended={ended} label={ended ? `Fan ${nounOf(drop.type)}, ${winner ? "the winner" : "top entry"}` : `Fan ${nounOf(drop.type)} leading`} size={212} />
         </Link>
         {lead ? (
-          <Link href={`/e/${lead.id}`} data-testid={drop.winner_entry_id === lead.id ? "drop-winner" : "drop-lead"} className="pointer-events-auto flex max-w-full items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold">
+          <Link href={`/e/${lead.id}`} data-testid={winner ? "drop-winner" : "drop-lead"} className="pointer-events-auto flex max-w-full items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold">
             <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
             <span className="truncate">@{lead.author.handle}</span>
             <span data-testid="vote-count" className={clsx("nums shrink-0 font-mono", ended ? "text-cream" : "text-volt")}>{formatCount(lead.votes_count, { compact: true })} votes</span>
-            {drop.winner_entry_id === lead.id ? <span className="shrink-0 font-mono text-ink-2">&middot; winner</span> : null}
+            {winner ? <span className="shrink-0 font-mono text-ink-2">&middot; winner</span> : null}
           </Link>
         ) : (
           <span className="rounded-pill bg-art-chip px-3 py-1.5 text-chip">{ended ? "Ended with no entries." : "No entries yet. Be the first."}</span>
         )}
+        </FitCover>
       </div>
       <Bottom>
-        <OwnerAsks owner={drop.owner} demo={isDemoConcept(drop.owner)} past={ended} />
-        <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} />
-        <DealPanel drop={drop} past={ended} />
-        <div className="flex flex-wrap items-center gap-2.5">
-          <StatusPill state={state} />
-          <FansIn count={drop.participants_count} past={ended} />
-        </div>
-        <Link href={href} data-testid="feed-card-open" className={ctaClass(state)}>
-          {state.cta}{CtaIcon ? <CtaIcon size={18} strokeWidth={2} aria-hidden /> : null}
-        </Link>
+        <DropQuestions drop={drop} status={status} ctaHref={winner && ended ? `/e/${winner.id}` : `/d/${drop.id}`}
+          ctaIcon={status.state === "open" && status.canEnter ? <PenLine size={18} strokeWidth={2} aria-hidden /> : status.state === "final" ? <Droplet size={18} strokeWidth={2} aria-hidden /> : undefined} />
       </Bottom>
     </CardFrame>
   );
@@ -292,7 +306,7 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
   const { drop, lead, tookPart } = item;
   const like = useLikeState("drop", drop.id, drop.likes_count);
   const [ref, animate] = useStampMoment<HTMLDivElement>(drop.id);
-  const state = cardState(drop, lead, now);
+  const status = dropStatus(drop, now, { winnerHandle: lead?.author.handle });
   const others = Math.max(drop.participants_count - (tookPart ? 1 : 0), 0);
   const href = lead ? `/e/${lead.id}` : `/d/${drop.id}`;
   return (
@@ -305,8 +319,10 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-start justify-start gap-3 pl-5 pr-[64px] pt-5 lg:pr-6">
-        <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
+      <div ref={ref} className="flex min-h-0 flex-1 flex-col items-start justify-start gap-2 pl-5 pr-[64px] pt-3 lg:pr-6">
+        <KindTag kind="moment" />
+        <FitCover>
+        <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto mr-8 mt-6" aria-label={`Open ${drop.title}`}>
           <Sleeve drop={drop} lead={lead} now={now} label="Fan winner, made real" real animateStamp={animate} size={212} />
         </Link>
         {lead ? (
@@ -317,19 +333,16 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
             <span className="shrink-0 font-mono text-ink-2">&middot; winner</span>
           </Link>
         ) : null}
+        </FitCover>
       </div>
       <Bottom>
-        <OwnerAsks owner={drop.owner} demo={isDemoConcept(drop.owner)} past />
-        <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} />
-        <DealPanel drop={drop} past />
-        <div className="flex flex-wrap items-center gap-2.5">
-          <StatusPill state={state} />
-          <span className={clsx("font-hand text-[26px] leading-[26px] text-cream", animate && "animate-write")}>we did that</span>
-          <span className="nums text-[12px] font-semibold text-ink-2">{tookPart ? `you + ${formatCount(others)} fans` : `${formatCount(drop.participants_count)} fans`}</span>
-        </div>
-        <Link href={href} data-testid="feed-card-open" className={ctaClass(state)}>
-          <Play size={18} strokeWidth={2} fill="currentColor" aria-hidden />{state.cta}
-        </Link>
+        <DropQuestions drop={drop} status={status} ctaHref={href} ctaIcon={<Play size={18} strokeWidth={2} fill="currentColor" aria-hidden />}
+          aside={(
+            <span className="flex items-center gap-2">
+              <span className="font-hand text-[24px] leading-[24px] text-cream">we did that</span>
+              <span className="nums text-[12px] font-semibold text-ink-2">{tookPart ? `you + ${formatCount(others)} fans` : `${formatCount(drop.participants_count)} fans`}</span>
+            </span>
+          )} />
       </Bottom>
     </CardFrame>
   );
@@ -339,52 +352,68 @@ function remixOpen(drop: DropWithOwner): boolean {
   return drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && drop.entries_lock_at === null;
 }
 
+/** "Remix: build on this line" (COMPREHENSION #3): what a remix is, in the button itself. */
+function RemixLink({ drop, entry }: { drop: DropWithOwner; entry: EntryWithAuthor }) {
+  if (!remixOpen(drop)) return null;
+  return (
+    <Link href={`/d/${drop.id}?remix=${entry.id}`} data-testid="card-remix"
+      className="pointer-events-auto inline-flex h-11 items-center gap-1.5 self-start rounded-pill px-1 text-[14px] font-semibold text-cream underline decoration-1 underline-offset-4">
+      <GitFork size={16} strokeWidth={2} aria-hidden />Remix: build on this {nounOf(drop.type)}
+    </Link>
+  );
+}
+
+/** A fan entry answers a Drop: whose Drop and its ask first, then whose entry, then the action. */
+function EntryContext({ drop, now }: { drop: DropWithOwner; now: number | null }) {
+  const status = dropStatus(drop, now);
+  return (
+    <div data-testid="entry-context" className="flex flex-col gap-1.5">
+      <OwnerRow profile={drop.owner} size={40} verb="asks:" demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
+      <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={ASK_FIT_COMPACT} as="h3" />
+      <div className="flex flex-wrap items-center gap-2"><StatusChip status={status} /></div>
+    </div>
+  );
+}
+
 function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "entry" }>; onComments: OpenComments }) {
+  const now = useNow(60_000);
   const { drop, entry, parentAuthor } = item;
   const text = entryText(drop.type, entry.payload);
   const like = useLikeState("entry", entry.id, entry.likes_count);
   return (
-    <CardFrame item={item} href={`/e/${entry.id}`} label={text} poster={entry.author.display_name} like={like}
+    <CardFrame item={item} href={`/e/${entry.id}`} label={text} poster={null} like={like}
       rail={(
         <Rail>
           <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} state={like} />
           <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text, ownerId: drop.owner_id, authorId: entry.author_id })} />
-          <RemixDisc drop={drop} entry={entry} />
-          <VoteDisc drop={drop} entry={entry} />
           <ShareDisc path={`/e/${entry.id}`} title={text} text={`${text} · in "${drop.title}" on Drops`} dropId={drop.id} entryId={entry.id} />
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4 lg:pr-4">
-        <Link href={`/e/${entry.id}`} aria-label={text} data-dbltap
-          className="pointer-events-auto block aspect-[4/5] h-full max-h-[330px] rotate-1 overflow-hidden rounded-card shadow-art ring-[3px] ring-cream">
-          <EntryPreview drop={drop} entry={entry} author={entry.author} />
-        </Link>
+      <div className="flex min-h-0 flex-1 flex-col justify-start gap-2 pl-5 pr-[64px] pt-3 lg:pr-6">
+        <KindTag kind="entry" />
+        <EntryContext drop={drop} now={now} />
       </div>
       <Bottom>
-        <PersonRow person={entry.author} follow caption={parentAuthor ? <>remix of @{parentAuthor.handle}</> : entry.generation === 0 ? "original" : undefined} />
-        <p lang={langOf(text, drop.config.language ?? entry.payload.lang)} className="line-clamp-2 font-serif text-quote font-semibold">{text}</p>
-        {entry.caption ? <p lang={langOf(entry.caption)} className="line-clamp-2 text-body">{entry.caption}</p> : null}
-        <p className="truncate text-caption">
-          in <Link href={`/d/${drop.id}`} className="pointer-events-auto font-semibold underline">{drop.title}</Link>
-          {" · "}{sourceLabel(drop)}
+        <p data-testid="entry-byline" className="flex min-w-0 items-center gap-2 text-[13px] font-semibold">
+          <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={28} />
+          <span className="truncate">@{entry.author.handle}&rsquo;s {nounOf(drop.type)}{parentAuthor ? <span className="font-medium text-ink-2"> &middot; remix of @{parentAuthor.handle}</span> : null}</span>
+          <span className="nums shrink-0 font-mono text-volt">{formatCount(entry.votes_count, { compact: true })} votes</span>
         </p>
-        <div className="mt-1 flex items-center gap-4">
-          {remixOpen(drop) ? (
-            <Link href={`/d/${drop.id}?remix=${entry.id}`} className={buttonClass({ variant: "secondary", onArt: true, className: "pointer-events-auto h-[52px] px-6" })}>
-              <GitFork size={18} aria-hidden /> Remix
-            </Link>
-          ) : (
-            <Link href={`/e/${entry.id}`} className={buttonClass({ variant: "secondary", onArt: true, className: "pointer-events-auto h-[52px] px-6" })}>See it</Link>
-          )}
-          <Numeral value={entry.votes_count} label={entry.votes_count === 1 ? "vote" : "votes"} />
-        </div>
+        <Link href={`/e/${entry.id}`} aria-label={text} data-dbltap
+          className="pointer-events-auto block aspect-[5/4] w-full max-w-[290px] -rotate-1 overflow-hidden rounded-card shadow-art ring-[3px] ring-cream">
+          <EntryPreview drop={drop} entry={entry} author={entry.author} />
+        </Link>
+        {entry.caption ? <p lang={langOf(entry.caption)} className="line-clamp-2 text-body">{entry.caption}</p> : null}
+        <VoteCta drop={drop} entry={entry} />
+        <RemixLink drop={drop} entry={entry} />
       </Bottom>
     </CardFrame>
   );
 }
 
 function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "chain" }>; onComments: OpenComments }) {
+  const now = useNow(60_000);
   const { drop, entry, ancestors } = item;
   const nodes = [...ancestors.map((a) => ({ id: a.id, generation: a.generation, payload: a.payload, author: a.author })),
     { id: entry.id, generation: entry.generation, payload: entry.payload, author: entry.author }];
@@ -399,16 +428,19 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         <Rail>
           <LikeDisc kind="entry" targetId={entry.id} count={entry.likes_count} state={like} />
           <CommentDisc count={entry.comments_count} onOpen={() => onComments({ kind: "entry", id: entry.id, title: text, ownerId: drop.owner_id, authorId: entry.author_id })} />
-          <RemixDisc drop={drop} entry={entry} />
-          <VoteDisc drop={drop} entry={entry} />
           <ShareDisc path={`/e/${entry.id}`} title={text} text={`${text} · a remix chain in "${drop.title}" on Drops`} dropId={drop.id} entryId={entry.id} />
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 items-center justify-center pr-[58px] pl-4 lg:pr-4">
-        <Link href={`/e/${entry.id}`} data-dbltap className="pointer-events-auto w-full max-w-[290px] rounded-card bg-art-chip p-4 shadow-art">
+      <div className="flex min-h-0 flex-1 flex-col justify-start gap-2 pl-5 pr-[64px] pt-3 lg:pr-6">
+        <KindTag kind="chain" />
+        <EntryContext drop={drop} now={now} />
+      </div>
+      <Bottom>
+        <p data-testid="entry-byline" className="text-[13px] font-semibold">{authors} fans built this {nounOf(drop.type)} together, each on the one before</p>
+        <Link href={`/e/${entry.id}`} data-dbltap className="pointer-events-auto block w-full max-w-[300px] rounded-card bg-art-chip p-3 shadow-art ring-[3px] ring-cream">
           <p className="text-micro uppercase">Remix chain &middot; {nodes.length} generations</p>
-          <ol className="relative mt-3 flex flex-col gap-3">
+          <ol className="relative mt-2 flex flex-col gap-2">
             <span aria-hidden className="absolute bottom-4 left-[15px] top-4 w-[1.5px] bg-cream opacity-60" />
             {shown.map((node, i) => {
               const index = nodes.findIndex((n) => n.id === node.id);
@@ -421,26 +453,17 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
                     <span className="block truncate text-caption opacity-90">
                       <span className="text-micro uppercase">{index === 0 ? "Original" : isLeaf ? "Latest remix" : skipped > 1 ? `+ ${skipped - 1} more · remix ${index}` : `Remix ${index}`}</span> &middot; @{node.author.handle}
                     </span>
-                    <span lang={langOf(entryText(drop.type, node.payload), drop.config.language)} className={clsx("block truncate font-serif", isLeaf ? "text-[18px] font-semibold leading-6" : "text-[15px] leading-5")}>{entryText(drop.type, node.payload)}</span>
+                    <span lang={langOf(entryText(drop.type, node.payload), drop.config.language)} className={clsx("line-clamp-2 block font-serif", isLeaf ? "text-[17px] font-semibold leading-5" : "text-[15px] leading-5")}>{entryText(drop.type, node.payload)}</span>
                   </span>
                   <span className="nums shrink-0 font-serif text-[19px] font-semibold">{formatPct(shares[index] ?? 0)}</span>
                 </li>
               );
             })}
           </ol>
-          <p className="mt-3 text-caption opacity-90">Credit split if the latest one wins</p>
+          <p className="mt-2 text-caption opacity-90">If the latest one wins, the credit is split like this</p>
         </Link>
-      </div>
-      <Bottom>
-        <p className="font-poster text-[34px] uppercase leading-[0.95]">{authors} fans, one {nounOf(drop.type)}</p>
-        <p className="truncate text-caption">
-          in <Link href={`/d/${drop.id}`} className="pointer-events-auto font-semibold underline">{drop.title}</Link>
-          {" · "}{sourceLabel(drop)}
-        </p>
-        <div className="mt-1 flex items-center gap-4">
-          <Link href={`/e/${entry.id}`} className={buttonClass({ variant: "secondary", onArt: true, className: "pointer-events-auto h-[52px] px-6" })}>See the chain</Link>
-          <Numeral value={entry.votes_count} label={entry.votes_count === 1 ? "vote" : "votes"} />
-        </div>
+        <VoteCta drop={drop} entry={entry} />
+        <RemixLink drop={drop} entry={entry} />
       </Bottom>
     </CardFrame>
   );

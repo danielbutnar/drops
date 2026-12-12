@@ -137,7 +137,10 @@ export function CommentComposer({ kind, targetId }: { kind: CommentTarget; targe
           <span className="sr-only">Add a comment</span>
           <textarea rows={1} maxLength={500} value={body} onChange={(e) => setBody(e.target.value)} data-testid="comment-input" aria-label="Add a comment"
             placeholder="Add a comment…"
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onSubmit(e); } }}
+            onKeyDown={(e) => {
+              // Enter posts, Shift+Enter is a new line; never mid-composition (IME).
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
+            }}
             className="block min-h-12 w-full resize-none rounded-field bg-sunken px-4 py-3 text-body shadow-[inset_0_0_0_1px_var(--line)] [field-sizing:content] placeholder:text-ink-2 focus:shadow-[inset_0_0_0_2px_var(--ink)] focus:outline-none" />
         </label>
         <Button type="submit" variant="secondary" size="sm" className="h-12" loading={addComment.isPending} disabled={body.trim() === ""} data-testid="comment-submit">Post</Button>
