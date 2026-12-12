@@ -149,7 +149,7 @@ function Indicators({ state, mode, fresh, label, demoConcept }: { state: DropSta
 export function StageScreen({ dropId }: { dropId: string }) {
   const { profile } = useSession();
   const origin = useOrigin();
-  const { toast, toastError } = useToast();
+  const { toastError } = useToast();
   const { state, notFound, isLoading, failed, fresh, refetch } = useDropState(dropId);
   const { tally, mode } = useDropTally(dropId, { enabled: state !== null });
   const owner = useOwnerAction(dropId);
@@ -200,9 +200,10 @@ export function StageScreen({ dropId }: { dropId: string }) {
   };
   const revealing = status === "closed" || status === "made_real";
   // Every owner tap also unlocks audio, so the winner clip that follows Close plays with sound.
-  const act = (action: Parameters<typeof owner.mutate>[0], done: string) => {
+  // No success toast: the screen itself changes, and a small pill would be noise on a projector.
+  const act = (action: Parameters<typeof owner.mutate>[0]) => {
     unlockAudio();
-    owner.mutate(action, { onSuccess: () => { toast(done); void refetch(); }, onError: toastError });
+    owner.mutate(action, { onSuccess: () => void refetch(), onError: toastError });
   };
 
   const canStartFinal = status === "live" && state.decision === "live_final";
@@ -237,7 +238,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
             </p>
             <Button className={STAGE_BUTTON} variant="secondary" data-testid="stage-confirm-cancel" onClick={() => setConfirming(null)}>Cancel</Button>
             <Button className={STAGE_BUTTON} autoFocus loading={owner.isPending} data-testid="stage-confirm"
-              onClick={() => { const kind = confirming; setConfirming(null); act({ kind }, kind === "close" ? "Closed." : "The final is on."); }}>
+              onClick={() => { const kind = confirming; setConfirming(null); act({ kind }); }}>
               {confirming === "close" ? "Yes, close" : "Yes, start"}
             </Button>
           </div>
