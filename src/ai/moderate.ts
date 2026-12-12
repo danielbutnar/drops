@@ -26,7 +26,7 @@ export const MODERATION_CATEGORIES = [
   "hate", "sexual", "harassment", "real_person_insult", "copied_lyrics", "violence", "self_harm", "spam",
 ] as const;
 
-const PROMPT_VERSION = "mod-v4"; // v4: copied_lyrics needs a named song (title, artist, quote); old cached holds dropped
+const PROMPT_VERSION = "mod-v5"; // v5: v4 (copied_lyrics needs a named song) + @mentions neutralised before the check (UX audit #14); old cached holds dropped
 
 const SYSTEM = [
   "You moderate short texts that people are about to publish on Drops, a social app where fans co-create songs, titles and ideas with artists, festivals and brands. Texts are Romanian, English or both, often with slang.",
@@ -61,6 +61,9 @@ const SCHEMA: Record<string, unknown> = {
 };
 
 type Held = Map<number, string>;
+
+/** An @handle as typed in a comment (not an email: the @ follows a space or the start). */
+const MENTION = /(^|[^\p{L}\p{N}_.])@[\p{L}\p{N}_.-]{2,40}/gu;
 
 const words = (text: string) => normalize(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length > 1);
 
@@ -151,7 +154,9 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
   }
 
   // 2. Cache by text: identical text, identical verdict, no second call.
-  const redacted = texts.map((text) => redact(text, 600));
+  // @mentions of people on Drops are how comments talk to each other, never spam: the model
+  // reads "a fan" instead (UX audit #14), so a mention alone never holds a comment.
+  const redacted = texts.map((text) => redact(text.replace(MENTION, "$1a fan"), 600));
   const hashes = redacted.map((text) => hash(normalize(text)));
   const cached = new Map<string, CacheRow>();
   try {

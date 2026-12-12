@@ -11,6 +11,7 @@ import { goBack } from "@/components/auth/back";
 import { PhotoPicker } from "@/components/auth/PhotoPicker";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { BlockedNotice, ProfileMenu } from "@/components/social/ContentMenu";
+import { DropTile } from "@/components/social/drop-card";
 import { typeLabel } from "@/components/social/FeedCards";
 import { artProps, isDemoConcept, shareLink } from "@/components/social/social-utils";
 import { Avatar, UnderlineTabs, VerifiedTick, formatCount } from "@/components/ui/Bits";
@@ -21,6 +22,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { EntryPreview } from "@/drops/components/EntryRender";
+import { dropStatus, statusRank } from "@/drops/clarity";
 import { entryText } from "@/drops/registry";
 import { useDrops } from "@/lib/api/drops";
 import { formatPct } from "@/lib/api/feed";
@@ -29,7 +31,8 @@ import { useIsFollowing, useProfile, useToggleFollow } from "@/lib/api/social";
 import { useMyBlocks } from "@/lib/api/social2";
 import { useSession } from "@/lib/auth/session";
 import { qk } from "@/lib/query/keys";
-import type { AvatarParams, DropWithOwner, Profile } from "@/lib/types";
+import type { AvatarParams, Profile } from "@/lib/types";
+import { useNow } from "@/lib/useNow";
 
 type Tab = "made-real" | "created" | "drops" | "remixed";
 
@@ -55,19 +58,21 @@ function FeaturedMoment({ moment, isSelf }: { moment: Moment; isSelf: boolean })
       className="art relative flex flex-col gap-3 overflow-hidden rounded-card p-4 shadow-1">
       <span aria-hidden className="absolute inset-0 -z-0 bg-paper opacity-70" />
       <div className="relative flex items-start justify-between gap-3">
-        <p className="min-w-0 truncate text-micro uppercase">{typeLabel(drop.type)} &middot; {drop.title}</p>
+        <p className="min-w-0 break-words text-micro uppercase">{typeLabel(drop.type)} &middot; {drop.title}</p>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-volt px-2 py-1 font-display text-[15px] leading-4 text-volt-ink"><Check size={14} strokeWidth={3} aria-hidden />Made real</span>
       </div>
       <p className="relative font-display text-display-m text-volt [text-wrap:balance]">{line}</p>
-      <p className="relative line-clamp-3 pr-16 text-body">{drop.made_real?.text ?? "It's real now."}</p>
+      <p className="relative break-words text-body">{drop.made_real?.text ?? "It's real now."}</p>
       <div className="relative flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <span className="font-hand text-hand text-seal">we did that</span>
           <span className="nums text-chip">{isSelf ? `you + ${formatCount(others)} fans` : `${formatCount(drop.participants_count)} fans`}</span>
         </span>
-        <Tag volt={moment.role === "winner"}>{roleTag(moment)}</Tag>
+        <span className="flex items-center gap-2">
+          <Tag volt={moment.role === "winner"}>{roleTag(moment)}</Tag>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-paper"><Stamp size={48} /></span>
+        </span>
       </div>
-      <span className="absolute -bottom-3 -right-3 flex h-[88px] w-[88px] items-center justify-center rounded-pill bg-paper opacity-90"><Stamp size={80} /></span>
     </Link>
   );
 }
@@ -78,10 +83,12 @@ function MomentTile({ moment }: { moment: Moment }) {
     <Link href={winner ? `/e/${winner.id}` : `/d/${drop.id}`} data-testid="moment-card" className="flex flex-col gap-2 rounded-card bg-surface p-2 shadow-1">
       <div className="relative aspect-[4/5] overflow-hidden rounded-field">
         {winner ? <EntryPreview drop={drop} entry={winner} author={winner.author} /> : <div {...artProps(drop)} className="art h-full w-full" />}
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-tag bg-volt px-1.5 py-0.5 font-display text-[13px] leading-4 text-volt-ink"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
-        <span className="absolute -bottom-1 -right-1 flex h-12 w-12 items-center justify-center rounded-pill bg-paper"><Stamp size={40} /></span>
       </div>
-      <p className="line-clamp-2 px-1 text-label">{drop.made_real?.text ?? drop.title}</p>
+      <div className="flex items-center justify-between gap-1 px-1">
+        <span className="inline-flex items-center gap-1 rounded-tag bg-volt px-1.5 py-0.5 font-display text-[13px] leading-4 text-volt-ink"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
+        <Stamp size={32} />
+      </div>
+      <p className="break-words px-1 text-label">{drop.made_real?.text ?? drop.title}</p>
       <div className="flex items-center justify-between gap-1 px-1 pb-1">
         <Tag volt={moment.role === "winner"}>{roleTag(moment)}</Tag>
         <span className="nums truncate font-mono text-[11px] text-ink-2">{formatCount(drop.participants_count, { compact: true })} fans</span>
@@ -99,28 +106,12 @@ function EntryTile({ entry, kind }: { entry: EntryWithDrop; kind: string }) {
       className={clsx("flex flex-col gap-2 rounded-card bg-surface p-2 shadow-1", won && "shadow-[inset_0_0_0_1.5px_var(--volt)]")}>
       <div className="relative aspect-[4/5] overflow-hidden rounded-field">
         <EntryPreview drop={drop} entry={entry} author={entry.author} />
-        {won && drop.status === "made_real" ? <span className="absolute -bottom-1 -right-1 flex h-12 w-12 items-center justify-center rounded-pill bg-paper"><Stamp size={40} /></span> : null}
       </div>
       <p className="line-clamp-2 px-1 text-label">{entryText(drop.type, entry.payload)}</p>
       <div className="flex items-center justify-between gap-1 px-1 pb-1">
-        {won ? <Tag volt>Winner</Tag> : entry.parentHandle ? <span className="truncate text-caption text-ink-2">remix of @{entry.parentHandle}</span> : <span className="truncate text-caption text-ink-2">{drop.title}</span>}
+        {won ? <span className="flex items-center gap-1.5"><Tag volt>Winner</Tag>{drop.status === "made_real" ? <Stamp size={28} /> : null}</span> : entry.parentHandle ? <span className="truncate text-caption text-ink-2">remix of @{entry.parentHandle}</span> : <span className="truncate text-caption text-ink-2">{drop.title}</span>}
         <span className="nums shrink-0 font-mono text-[11px] text-ink-2">{formatCount(entry.votes_count, { compact: true })} votes</span>
       </div>
-    </Link>
-  );
-}
-
-function DropTile({ drop }: { drop: DropWithOwner }) {
-  return (
-    <Link href={`/d/${drop.id}`} data-testid="profile-item" data-kind="drop" className="flex flex-col gap-2">
-      <div {...artProps(drop)} className="art relative flex aspect-[4/5] flex-col justify-between rounded-card p-3 shadow-1">
-        <span className="self-start rounded-tag bg-ink px-1.5 py-0.5 font-display text-[13px] leading-4 text-paper">{typeLabel(drop.type)}</span>
-        {drop.status === "made_real" ? <span className="absolute right-2 top-2 flex h-12 w-12 items-center justify-center rounded-pill bg-paper"><Stamp size={40} /></span> : null}
-        <span className="scrim-b -mx-3 -mb-3 rounded-b-card px-3 pb-3 pt-8 font-display text-[22px] leading-[22px]">{drop.title}</span>
-      </div>
-      <p className="truncate px-1 text-caption text-ink-2">
-        {drop.status === "made_real" ? "Made real" : drop.status === "live" ? "Live" : drop.status === "finalists" ? "Finalists" : "Closed"} &middot; {formatCount(drop.participants_count, { compact: true })} fans
-      </p>
     </Link>
   );
 }
@@ -240,6 +231,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const following = useIsFollowing(profile?.id);
   const blocks = useMyBlocks();
   const blocked = !!profile && (blocks.data ?? []).includes(profile.id);
+  const now = useNow(60_000);
   const toggleFollow = useToggleFollow();
   const [followOverride, setFollowOverride] = useState<{ following: boolean; followers: number } | null>(null);
   const moments = useMoments(profile?.id, resolved);
@@ -267,7 +259,10 @@ export function ProfileScreen({ handle }: { handle: string }) {
   }
 
   const madeCount = moments.data?.length ?? null;
-  const ownedDrops = (owned.data ?? []).filter((d) => d.owner_id === profile.id);
+  // Open first, then the final vote, made real and ended (PRODUCT_MODEL "Open first").
+  const ownedDrops = (owned.data ?? []).filter((d) => d.owner_id === profile.id)
+    .map((d, i) => ({ d, i, rank: statusRank(dropStatus(d, now).state) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i).map((x) => x.d);
   const defaultTab: Tab = (madeCount ?? 0) > 0 ? "made-real" : isHost && ownedDrops.length > 0 ? "drops" : "created";
   const active: Tab = tab ?? defaultTab;
   const isFollowing = followOverride?.following ?? following.data ?? false;
@@ -396,7 +391,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           ) : <Grid>{(remixed.data ?? []).map((e) => <EntryTile key={e.id} entry={e} kind="remixed" />)}</Grid>
         ) : owned.isLoading ? <GridSkeleton /> : ownedDrops.length === 0 ? (
           <EmptyState title="No Drops yet" body={isSelf ? "Open one and let people create with you." : "When they open a Drop, it shows up here."} action={isSelf ? <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton> : undefined} />
-        ) : <DeskDropGrid drops={ownedDrops} testId="profile-item"><Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} />)}</Grid></DeskDropGrid>}
+        ) : <DeskDropGrid drops={ownedDrops} testId="profile-item"><Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} now={now} testId="profile-item" />)}</Grid></DeskDropGrid>}
       </div>
 
       {editing && isSelf ? <EditProfileSheet profile={profile} onClose={() => setEditing(false)} /> : null}
