@@ -38,6 +38,8 @@ const SEGMENTS = [
   { value: "global", label: "Global" },
 ] as const;
 const EMPTY: never[] = [];
+type Framing = ViewKey | "cities" | null;
+const frame = (f: ViewKey | "cities", pins: Pin[], size: Size) => (f === "cities" ? fitPoints(pins, size, 0.86) : fit(VIEWS[f].box, size));
 const inFilter = (p: Pin, f: string) => p.cc === f || p.seg === f;
 
 export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, onCountry, drops, scopeKind, source, onShowAllTime }: {
@@ -76,23 +78,25 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
   const [size, setSize] = useState<Size>(NOMINAL);
   const [stacked, setStacked] = useState(true);
   const [ready, setReady] = useState(false);
-  const [moved, setMoved] = useState(false);
-  const [view, setView] = useState<ViewKey | null>(() => bestView(pins));
-  const [cam, setCam] = useState<Cam>(() => fit(VIEWS[bestView(pins)].box, NOMINAL));
+  // what the camera is framing, so a resize can re-fit it: a view, the filtered cities, or (null) where the user left it
+  const [framing, setFraming] = useState<Framing>(() => bestView(pins));
+  const view = framing === "cities" ? null : framing;
+  const [cam, setCam] = useState<Cam>(() => frame(bestView(pins), pins, NOMINAL));
   const [sel, setSel] = useState<Sel>(null);
   const [act, setAct] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
   // A lens or chip change (or the first data) fits the map to the cities, clearing selection and focus.
+  // "All" goes back to the best view of the whole set; a chip frames its own cities.
   const filterKey = `${lensDropId ?? "*"}|${country ?? "*"}`;
   const [fitted, setFitted] = useState<string | null>(pins.length ? filterKey : null);
   if (pins.length && !map.isPlaceholderData && fitted !== filterKey) {
     setFitted(filterKey);
-    if (fitted === null) {
-      if (!moved) { const v = bestView(pins); setView(v); setCam(fit(VIEWS[v].box, size)); }
-    } else {
-      setSel(null); setAct(null); setView(null);
-      setCam(fitPoints(pins, size, 0.86));
+    if (fitted !== null) { setSel(null); setAct(null); }
+    if (fitted !== null || framing !== null) {
+      const next: Framing = country ? "cities" : bestView(pins);
+      setFraming(next);
+      setCam(frame(next, pins, size));
     }
   }
 
@@ -119,7 +123,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
       size: () => sizeRef.current,
       onCommit: (c) => setCam(c),
       onTap: (sx, sy, cx, cy) => tapRef.current(sx, sy, cx, cy),
-      onMove: () => { setMoved(true); setView(null); },
+      onMove: () => setFraming(null),
       onHint: setHint,
     });
     engineRef.current = engine;
@@ -137,12 +141,12 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
     return () => { ro.disconnect(); engine.destroy(); engineRef.current = null; };
   }, []);
 
-  // the real size arrived: re-fit unless the user has moved the map
+  // the real size arrived: re-fit what is framed, unless the user has moved the map
   useLayoutEffect(() => {
     refitRef.current = (s: Size) => {
       if (s.w === sizeRef.current.w && s.h === sizeRef.current.h && ready) return;
       setSize(s);
-      if (!moved) setCam(fit(VIEWS[view ?? bestView(pins)].box, s));
+      if (framing !== null) setCam(frame(framing, pins, s));
       setReady(true);
     };
   });
@@ -171,6 +175,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
     setSel(null);
     setAct(name);
     if (name) {
+      setFraming(null);
       const list = pins.filter((p) => p.lead?.name === name && !p.tie);
       void engineRef.current?.fly(fitPoints(list, sizeRef.current));
     }
@@ -185,7 +190,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
         if (d <= Math.max(22, pinPx(p.fans, maxFans, cam.k) + 4)) cand.push({ p, d });
       }
       cand.sort((a, b) => a.d - b.d);
-      if (cand.length >= 2 && cand[1].d - cand[0].d < 9 && cam.k < K_MAX * 0.6) { setView(null); engineRef.current?.zoomAt(2.6, sx, sy); return; }
+      if (cand.length >= 2 && cand[1].d - cand[0].d < 9 && cam.k < K_MAX * 0.6) { setFraming(null); engineRef.current?.zoomAt(2.6, sx, sy); return; }
       if (cand.length) return selectCity(cand[0].p);
       const el = document.elementFromPoint(cx, cy);
       const region = el instanceof Element ? el.closest("[data-id],[data-c]") : null;
@@ -205,9 +210,9 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
 
   const pickCountry = useCallback((value: string | null) => { setCountry(value); onCountry(value); }, [onCountry]);
   const pickLens = useCallback((next: "drop" | "all") => setLens(next), []);
-  const goView = useCallback((key: ViewKey) => { setView(key); void engineRef.current?.fly(fit(VIEWS[key].box, sizeRef.current)); }, []);
-  const zoom = useCallback((f: number) => { setView(null); engineRef.current?.zoomAt(f); }, []);
-  const fitAll = useCallback(() => { setView(null); void engineRef.current?.fly(fitPoints(pins, sizeRef.current, 0.86)); }, [pins]);
+  const goView = useCallback((key: ViewKey) => { setFraming(key); void engineRef.current?.fly(fit(VIEWS[key].box, sizeRef.current)); }, []);
+  const zoom = useCallback((f: number) => { setFraming(null); engineRef.current?.zoomAt(f); }, []);
+  const fitAll = useCallback(() => { setFraming("cities"); void engineRef.current?.fly(frame("cities", pins, sizeRef.current)); }, [pins]);
 
   // ---------- derived text ----------
   const title = headline(pins);
