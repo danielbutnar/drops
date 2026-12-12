@@ -6,6 +6,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { HeaderAvatar } from "@/components/auth/HeaderAvatar";
+import { JoinOneTap } from "@/components/auth/JoinOneTap";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { SourceBadge, formatCount } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
@@ -29,9 +31,10 @@ const HelpedCardButton = dynamic(() => import("@/clip/HelpedCardButton"), {
 
 /**
  * /live/[id]: the light vote page a room opens from the QR. No feed, no nav, no realtime
- * connection, no images or grain: it polls the cached state every 1.5 s and says so. The first
- * vote creates the guest account silently. After close it shows the result; when the owner
- * makes it real, the celebration (the one big moment) with the "I helped make this" card.
+ * connection, no images or grain: it polls the cached state every 1.5 s and says so. Signed out,
+ * "Join and vote" (JoinOneTap) makes the guest in one explicit tap; a vote tap opens the join
+ * sheet. After close it shows the result; when the owner makes it real, the celebration (the one
+ * big moment) with the "I helped make this" card.
  */
 export function LiveScreen({ dropId, initialState = null }: { dropId: string; initialState?: DropState | null }) {
   // The server read the state for the first HTML: seed the poll with it (once, before it runs).
@@ -142,6 +145,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
                 <RefreshCw size={14} strokeWidth={1.75} aria-hidden />
                 {fresh ? "Polling" : "Reconnecting"}
               </span>
+              <HeaderAvatar size={30} className="-my-2 -mr-2" />
             </span>
           </div>
           <div className="flex flex-col gap-0.5">
@@ -152,12 +156,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
       </header>
 
       <div className="flex flex-1 flex-col gap-4 px-gutter pb-8 pt-4">
-        {profile && isGuest ? (
-          <div data-testid="guest-chip" className="flex h-9 w-fit max-w-full items-center gap-1.5 rounded-pill bg-sunken pl-3 pr-1 text-chip">
-            <span className="truncate">You&rsquo;re @{profile.handle}</span>
-            <button type="button" data-testid="secure-open" onClick={() => sheet.open("secure")} className="h-7 shrink-0 rounded-pill bg-surface px-3 text-chip shadow-1">Secure account</button>
-          </div>
-        ) : null}
+        <JoinOneTap />
 
         <p className="flex items-baseline gap-2">
           <span key={total} data-testid="live-total" className="nums animate-tick font-serif text-kpi">{formatCount(total)}</span>

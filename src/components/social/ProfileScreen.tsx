@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Info, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AccountFooter, SecureBanner, SecureRow } from "@/components/auth/AccountNotices";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { typeLabel } from "@/components/social/FeedCards";
 import { artProps, isDemoConcept, shareLink } from "@/components/social/social-utils";
@@ -198,6 +199,7 @@ function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () 
           </p>
         ) : null}
         <p className="text-caption text-ink-2">Your handle stays @{profile.handle}.</p>
+        <SecureRow profileId={profile.id} />
       </div>
     </Sheet>
   );
@@ -296,6 +298,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         </button>
       </div>
 
+      {isSelf ? <SecureBanner profileId={profile.id} className="mx-gutter" /> : null}
       <header className="flex flex-col gap-3 px-gutter">
         <div className="flex items-center gap-4">
           <span className={clsx("shrink-0 rounded-pill p-[3px]", (madeCount ?? 0) > 0 ? "shadow-[0_0_0_2px_var(--volt)]" : "shadow-[0_0_0_2px_var(--line-2)]")}>
@@ -335,6 +338,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
               {isHost ? <LinkButton href="/insights" variant="secondary" size="sm">Insights</LinkButton> : null}
               <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>
               <Button variant="tertiary" size="sm" onClick={() => void onLogout()} data-testid="logout">Log out</Button>
+              <AccountFooter profileId={profile.id} className="w-full pt-1" />
             </>
           ) : (
             <Button size="sm" variant={isFollowing ? "secondary" : "primary"} aria-pressed={isFollowing} onClick={onFollow} data-testid="follow-button"

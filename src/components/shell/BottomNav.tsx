@@ -5,6 +5,7 @@ import { Compass, Home, Inbox, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { Avatar } from "@/components/ui/Bits";
 import { useUnreadCount } from "@/lib/api/social";
 import { useSession } from "@/lib/auth/session";
 
@@ -36,7 +37,11 @@ function NavBar({ pathname }: { pathname: string | null }) {
       <Link key={item.key} href={item.href} data-testid={`nav-${item.key}`} aria-current={active ? "page" : undefined}
         className={clsx("relative flex h-full flex-1 flex-col items-center justify-center gap-1", active ? "text-ink" : "text-ink-2")}>
         <span className="relative">
-          <Icon size={22} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+          {item.key === "profile" && profile ? (
+            <span className={clsx("flex h-[26px] w-[26px] items-center justify-center rounded-pill", active ? "shadow-[0_0_0_2px_var(--ink)]" : "")}>
+              <Avatar name={profile.display_name || profile.handle} avatar={profile.avatar} size={22} />
+            </span>
+          ) : <Icon size={22} strokeWidth={active ? 2.25 : 1.75} aria-hidden />}
           {item.key === "inbox" && count > 0 ? (
             <span data-testid="inbox-badge" aria-label={`${count} unread`} className="nums absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-heat px-1 text-[11px] font-bold leading-none text-paper">
               {count > 99 ? "99" : count}
