@@ -122,7 +122,9 @@ export function sparkSchema(type: string): Record<string, unknown> {
 }
 
 const clean = (value: unknown, max: number) =>
-  typeof value === "string" ? value.replace(/\s+/g, " ").trim().replace(/^["“„«]+|["”»]+$/g, "").slice(0, max) : "";
+  typeof value === "string"
+    ? value.replace(/\s+/g, " ").trim().replace(/[{}[\]]+$/g, "").replace(/^["“„«]+|["”»]+$/g, "").trim().slice(0, max)
+    : "";
 
 export function parseSpark(value: unknown): SparkOut | null {
   if (!value || typeof value !== "object") return null;

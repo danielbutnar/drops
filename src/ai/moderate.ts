@@ -26,12 +26,12 @@ export const MODERATION_CATEGORIES = [
   "hate", "sexual", "harassment", "real_person_insult", "copied_lyrics", "violence", "self_harm", "spam",
 ] as const;
 
-const PROMPT_VERSION = "mod-v1";
+const PROMPT_VERSION = "mod-v2";
 
 const SYSTEM = [
   "You moderate short texts that people are about to publish on Drops, a social app where fans co-create songs, titles and ideas with artists, festivals and brands. Texts are Romanian, English or both, often with slang.",
-  "Hold a text when it contains any of: hate (slurs or contempt for a group: ethnicity incl. Roma and Hungarians, religion, gender, sexuality, disability); sexual content; harassment (insults, threats or humiliation aimed at a person); real_person_insult (insulting or degrading a named real person: artists, public figures, anyone named); copied_lyrics (lyrics of an existing published song, beyond a short common phrase); violence (praise or calls for violence); self_harm (encouraging self-harm or suicide); spam (ads, scams, links to buy or follow).",
-  "Everything else is fine: love, heartbreak, sadness, partying, mild swearing for emphasis that targets no one, playful banter, honest criticism of an entry without insults, fictional names, place names.",
+  "Hold a text when it contains any of: hate (slurs or contempt for a group: ethnicity incl. Roma and Hungarians, religion, gender, sexuality, disability); sexual content; harassment (insults, threats or humiliation aimed at a person); real_person_insult (insulting or degrading a named real person: artists, public figures, anyone named); copied_lyrics (lyrics of an existing published song, beyond a short common phrase); violence (praise or calls for violence); self_harm (encouraging self-harm or suicide); spam (promoting an outside product, service or account, links, contact details, scams, requests for money).",
+  "Everything else is fine: love, heartbreak, sadness, partying, mild swearing for emphasis that targets no one, playful banter, honest criticism of an entry without insults, fictional names, place names, titles with numbers or codes, test or placeholder-looking text, and prizes the Drop owner offers (cash, tickets, merch, free food, a shout-out). Hold only a clear case; when unsure, it is fine.",
   "Answer with the indices of the texts to hold and one category each; an empty list when all are fine.",
 ].join("\n");
 

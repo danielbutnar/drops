@@ -1,10 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { AlertCircle, ArrowLeft, ChevronRight, FileText, Gift, PenLine, Plus, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Bookmark, ChevronRight, FileText, Gift, Loader2, PenLine, Plus, Sparkles, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ScreenHeader } from "@/components/shell/AppFrame";
+import { StickyBar } from "@/components/shell/AppFrame";
 import { Avatar, Chip, Segmented } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/States";
@@ -16,7 +16,8 @@ import { AiRouteError, useDraftDrop, usePublishDrop, type DropDraft } from "@/li
 import { useSession } from "@/lib/auth/session";
 
 /**
- * Open a Drop (SPEC §7, R266, C3-28). Two ways in, one form:
+ * Open a Drop (SPEC §7, R266, C3-28), styled as the Night create sheet (DESIGN §8, mockup C).
+ * Two ways in, one form:
  *  - pick a type → a ready-made idea → set the deal → preview with the terms → publish;
  *  - "Describe it in one sentence" → Sonnet drafts the same form (every field editable).
  * Works without AI. The type comes from the URL (?type=); the draft lives in this screen.
@@ -51,7 +52,8 @@ type Deal = {
   aiNote: string | null; unofficial: boolean;
 };
 
-const field = "w-full rounded-field bg-surface px-4 text-body shadow-[inset_0_0_0_1.5px_var(--line)] focus:shadow-[inset_0_0_0_2px_var(--ink)] focus:outline-none";
+const field = "w-full rounded-field bg-sunken px-4 text-body text-ink shadow-[inset_0_0_0_1px_var(--line)]";
+const sparkKey = "inline-flex h-11 select-none items-center justify-center gap-2 rounded-pill bg-ink px-4 font-display text-[1.0625rem] uppercase leading-none tracking-[0.04em] text-paper transition-transform duration-[120ms] ease-drop active:scale-[0.97] disabled:bg-sunken disabled:text-ink-2";
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()));
 const defaultReward = (): RewardDraft => ({ id: newId(), label: "Credit + the Moment", kind: "credit", amount: "", shared: true });
 
@@ -119,23 +121,57 @@ function rulesOf(deal: Deal): Partial<DropRules> {
   };
 }
 
-function BackButton({ onClick }: { onClick: () => void }) {
+// --- the sheet frame -------------------------------------------------------------------------------
+
+/** The Night create-sheet frame: surface, radius-28 top, round close, Display title, step tag. */
+function SheetFrame({ title, caption, step, onClose, closeLabel, children, testId, bar }: {
+  title: string; caption: string; step: string; onClose: () => void; closeLabel: string;
+  children: ReactNode; testId?: string; bar?: ReactNode;
+}) {
   return (
-    <button type="button" aria-label="Back" onClick={onClick} className="mx-gutter mt-2 flex h-10 w-10 items-center justify-center rounded-pill bg-surface shadow-1">
-      <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
-    </button>
+    <div data-testid={testId} className={clsx("mt-2 min-h-[calc(100dvh-var(--nav-h)-8px)] rounded-t-sheet border-t border-line-2 bg-surface shadow-sheet", bar ? "pb-28" : "pb-6")}>
+      <header className="flex items-start gap-3 px-gutter pb-4 pt-4">
+        <button type="button" aria-label={closeLabel} onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-sunken text-ink shadow-1">
+          {closeLabel === "Close" ? <X size={20} strokeWidth={1.75} aria-hidden /> : <ArrowLeft size={20} strokeWidth={1.75} aria-hidden />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <h1 className="font-serif text-title uppercase">{title}</h1>
+          <p className="text-caption text-ink-2">{caption}</p>
+        </div>
+        <span className="mt-1 shrink-0 rounded-tag px-2 py-1 font-mono text-mono text-ink-2 shadow-[inset_0_0_0_1.5px_var(--line-2)]">{step}</span>
+      </header>
+      <div className="flex flex-col gap-5 px-gutter">{children}</div>
+      {bar ? <StickyBar>{bar}</StickyBar> : null}
+    </div>
   );
 }
 
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+/** A big field in the style of "YOUR LINE": micro label in Volt while focused, mono counter. */
+function BigField({ label, value, max, onChange, multiline = false, testId }: {
+  label: string; value: string; max: number; onChange: (value: string) => void; multiline?: boolean; testId: string;
+}) {
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-caption text-ink-2">{label}</span>
-      {children}
-      {hint ? <span className="text-caption text-ink-2">{hint}</span> : null}
+    <label className="group flex flex-col gap-1.5 rounded-field bg-sunken p-3 shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-ring-volt">
+      <span className="flex items-center justify-between">
+        <span className="text-micro uppercase text-ink-2 group-focus-within:text-volt">{label}</span>
+        <span className="font-mono text-mono text-ink-2">{value.length} / {max}</span>
+      </span>
+      {multiline ? (
+        <textarea rows={4} maxLength={max} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId}
+          style={{ outline: "none" }} className="resize-none bg-transparent text-body text-ink [field-sizing:content]" />
+      ) : (
+        <input value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} data-testid={testId}
+          style={{ outline: "none" }} className="bg-transparent text-input text-ink" />
+      )}
     </label>
   );
 }
+
+function SectionHead({ children }: { children: ReactNode }) {
+  return <h2 className="font-serif text-heading uppercase">{children}</h2>;
+}
+
+// --- the screen ------------------------------------------------------------------------------------
 
 export function OpenDropScreen() {
   const router = useRouter();
@@ -157,31 +193,33 @@ export function OpenDropScreen() {
   }
 
   if (!type) {
-    return <StartStep onPick={(key) => pickType(key)} onDrafted={(draft) => {
+    return <StartStep ownerKind={ownerKind} onClose={() => router.push("/create")} onPick={(key) => pickType(key)} onDrafted={(draft) => {
       const drafted = getDropType(draft.type);
       if (!drafted) return;
       setDeal(dealFromDraft(drafted, draft));
       setStage("edit");
       router.push(`/open?type=${encodeURIComponent(drafted.key)}`);
-    }} ownerKind={ownerKind} />;
+    }} />;
   }
 
   if (!deal || deal.type !== type.key) {
     return (
-      <div className="flex flex-col gap-4 pb-6" data-testid="open-ideas">
-        <BackButton onClick={() => pickType(null)} />
-        <ScreenHeader title={type.label} caption="Start from an idea. You can change every word." />
-        <ul className="flex flex-col gap-2 px-gutter">
+      <SheetFrame testId="open-ideas" title={type.label} caption="Start from an idea. You can change every word." step="1 / 3" onClose={() => pickType(null)} closeLabel="Back">
+        <ul className="flex flex-col gap-3">
           {type.suggestions.map((s) => (
             <li key={s.title}>
-              <button type="button" data-testid="open-suggestion" onClick={() => setDeal(dealFromSuggestion(type, s, ownerKind))} className="flex w-full flex-col gap-1 rounded-field bg-surface p-4 text-left shadow-1">
-                <span className="font-serif text-heading">{s.title}</span>
-                <span className="text-body text-ink-2">{s.brief}</span>
+              <button type="button" data-testid="open-suggestion" onClick={() => setDeal(dealFromSuggestion(type, s, ownerKind))}
+                className="flex w-full items-center gap-3 rounded-field bg-paper p-4 text-left shadow-1">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-serif text-heading uppercase">{s.title}</span>
+                  <span className="mt-1 block text-body text-ink-2">{s.brief}</span>
+                </span>
+                <ChevronRight size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-ink-2" />
               </button>
             </li>
           ))}
         </ul>
-      </div>
+      </SheetFrame>
     );
   }
 
@@ -193,17 +231,17 @@ export function OpenDropScreen() {
 
 // --- step 1: describe or pick ------------------------------------------------------------------
 
-function StartStep({ onPick, onDrafted, ownerKind }: { onPick: (key: string) => void; onDrafted: (draft: DropDraft) => void; ownerKind: string }) {
+function StartStep({ onPick, onDrafted, onClose, ownerKind }: { onPick: (key: string) => void; onDrafted: (draft: DropDraft) => void; onClose: () => void; ownerKind: string }) {
   const [sentence, setSentence] = useState("");
   const draft = useDraftDrop();
   const error = draft.error instanceof AiRouteError ? draft.error.friendly : draft.error ? "The drafting helper is resting — pick a type below and fill it in yourself." : null;
+  const ready = sentence.trim().length >= 8;
 
   const submit = () => {
-    const text = sentence.trim();
-    if (text.length < 8) return;
+    if (!ready || draft.isPending) return;
     draft.mutate(
       {
-        sentence: text,
+        sentence: sentence.trim(),
         types: dropTypes.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, example: t.suggestions[0]?.config ?? {} })),
       },
       { onSuccess: onDrafted },
@@ -211,43 +249,50 @@ function StartStep({ onPick, onDrafted, ownerKind }: { onPick: (key: string) => 
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-6">
-      <ScreenHeader title="Open a Drop" caption="Ask your fans to make something with you. Anyone can open one." />
-      <section className="mx-gutter flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1" aria-label="Describe it in one sentence">
-        <span className="flex items-center gap-2 text-label"><Sparkles size={18} strokeWidth={1.75} aria-hidden /> Describe it in one sentence</span>
+    <SheetFrame title="Open a Drop" caption="Ask your fans to make something with you. Anyone can open one." step="1 / 3" onClose={onClose} closeLabel="Close">
+      <section className="spark-border flex flex-col gap-3 rounded-card p-4" aria-label="Describe it in one sentence">
+        <span className="flex items-center justify-between">
+          <span className="text-micro uppercase text-ink">Describe it in one sentence</span>
+          <span className="text-micro uppercase text-ink-2">AI-drafted</span>
+        </span>
         <textarea rows={3} maxLength={400} value={sentence} onChange={(e) => setSentence(e.target.value)} data-testid="open-describe"
           aria-label="Describe your Drop in one sentence"
-          className={clsx(field, "resize-none py-3 font-serif text-quote")}
+          className={clsx(field, "resize-none py-3 text-quote")}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} />
         <span className="text-caption text-ink-2">
-          {ownerKind === "fan" ? "Like: “Let my followers name the mixtape I drop in March, winner gets a shout-out.”" : "Like: “Fans write the last line of verse 2 of my new ballad; I pick from the top 3.”"}
+          {ownerKind === "fan"
+            ? "For example: “Let my followers name the mixtape I drop in March; the winner gets a shout-out.”"
+            : "For example: “Fans write the last line of verse 2 of my new ballad; I pick from the top 3.”"}
         </span>
-        {error ? <p role="alert" className="flex items-start gap-2 text-caption text-warn"><AlertCircle size={16} aria-hidden className="mt-px shrink-0" />{error}</p> : null}
-        <Button variant="secondary" size="sm" className="self-start" loading={draft.isPending} disabled={sentence.trim().length < 8} onClick={submit}
-          icon={<Sparkles size={16} aria-hidden />} data-testid="open-draft">
-          {draft.isPending ? "Drafting your Drop" : "Draft it for me"}
-        </Button>
-        <span className="text-caption text-ink-2">AI-drafted with Claude; only your sentence is sent. You edit everything before it goes live.</span>
+        {error ? <p role="alert" className="flex items-start gap-2 text-caption text-warn"><AlertTriangle size={16} aria-hidden className="mt-px shrink-0" />{error}</p> : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={sparkKey} disabled={!ready || draft.isPending} onClick={submit} data-testid="open-draft" aria-busy={draft.isPending || undefined}>
+            {draft.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Sparkles size={16} aria-hidden />}
+            {draft.isPending ? "Drafting" : "Draft it"}
+          </button>
+          <span className="min-w-0 flex-1 text-caption text-ink-2">Only your sentence goes to Claude. You edit everything before it goes live.</span>
+        </div>
       </section>
 
-      <div className="flex flex-col gap-2">
-        <h2 className="px-gutter text-micro uppercase text-ink-2">Or pick what fans make</h2>
-        <ul className="flex flex-col gap-2 px-gutter">
+      <section className="flex flex-col gap-3" aria-label="Pick what fans make">
+        <SectionHead>Or pick what fans make</SectionHead>
+        <ul className="flex flex-col gap-2">
           {dropTypes.map((t) => (
             <li key={t.key}>
-              <button type="button" data-testid="open-type" data-type={t.key} onClick={() => onPick(t.key)} className="flex min-h-[72px] w-full items-center gap-3 rounded-field bg-surface p-3 text-left shadow-1">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-well bg-sunken"><t.icon size={22} strokeWidth={1.75} aria-hidden /></span>
+              <button type="button" data-testid="open-type" data-type={t.key} onClick={() => onPick(t.key)}
+                className="flex min-h-[72px] w-full items-center gap-3 rounded-field bg-paper p-3 text-left shadow-1">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-well bg-raised"><t.icon size={22} strokeWidth={1.75} aria-hidden /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-serif text-heading">{t.label}</span>
+                  <span className="block font-serif text-heading uppercase">{t.label}</span>
                   <span className="block text-caption text-ink-2">{t.blurb}</span>
                 </span>
-                <ChevronRight size={22} strokeWidth={1.75} aria-hidden />
+                <ChevronRight size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-ink-2" />
               </button>
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+      </section>
+    </SheetFrame>
   );
 }
 
@@ -268,110 +313,107 @@ function DealStep({ type, deal, onChange, onBack, onPreview }: {
   ].filter((p): p is string => p !== null);
 
   return (
-    <div className="flex flex-col gap-4 pb-6" data-testid="open-form">
-      <BackButton onClick={onBack} />
-      <ScreenHeader title="Set the deal" caption="Everyone sees this before they enter." />
-      <div className="flex flex-col gap-5 px-gutter">
-        {deal.aiNote ? (
-          <p data-testid="open-ai-note" className="slot flex items-start gap-2 bg-paper p-3 text-caption text-ink-2">
-            <Sparkles size={16} aria-hidden className="mt-px shrink-0 text-ink" />
-            <span><span className="font-semibold text-ink">Drafted by AI, yours to edit.</span> {deal.aiNote}</span>
-          </p>
+    <SheetFrame testId="open-form" title="Set the deal" caption={`${type.label} · everyone sees this before they enter`} step="2 / 3" onClose={onBack} closeLabel="Back"
+      bar={<Button block disabled={problems.length > 0} onClick={onPreview} data-testid="open-preview">Preview the Drop</Button>}>
+      {deal.aiNote ? (
+        <p data-testid="open-ai-note" className="spark-border flex items-start gap-2 rounded-field p-3 text-caption text-ink-2">
+          <Sparkles size={16} aria-hidden className="mt-px shrink-0 text-ink" />
+          <span><span className="font-semibold text-ink">Drafted by AI, yours to edit.</span> {deal.aiNote}</span>
+        </p>
+      ) : null}
+      {deal.unofficial ? (
+        <p className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">It names real people or brands, so it is labelled &ldquo;Unofficial fan Drop&rdquo;. Keep it respectful: no claims on their behalf.</p>
+      ) : null}
+
+      <BigField label="Title" value={deal.title} max={80} onChange={(title) => set({ title })} testId="open-title" />
+      <BigField label="The ask" value={deal.brief} max={400} onChange={(brief) => set({ brief })} multiline testId="open-brief" />
+
+      <section className="flex flex-col gap-3 rounded-card bg-paper p-4 shadow-1" aria-label={`${type.label} settings`}>
+        <SectionHead>{type.label}</SectionHead>
+        <type.ConfigEditor value={deal.config} onChange={(next) => set({ config: next })} />
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-card bg-paper p-4 shadow-1" aria-label="Rules">
+        <SectionHead>Rules</SectionHead>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-caption text-ink-2">Open for</span>
+          <Segmented label="Open for" value={deal.hours} onChange={(hours) => set({ hours })} options={DURATIONS.map((d) => ({ value: d.value, label: d.label, testId: `open-hours-${d.value}` }))} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-caption text-ink-2">Votes per fan</span>
+          <Segmented label="Votes per fan" value={deal.votes} onChange={(votes) => set({ votes })} options={VOTES.map((v) => ({ value: v.value, label: v.label, testId: `open-votes-${v.value}` }))} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-caption text-ink-2">Who decides</span>
+          <Segmented label="Who decides" value={deal.decision} onChange={(decision) => set({ decision })} options={(Object.keys(DECISION_LABELS) as Decision[]).map((d) => ({ value: d, label: DECISION_LABELS[d].label, testId: `open-decision-${d}` }))} />
+          <span className="text-caption text-ink-2">{DECISION_LABELS[deal.decision].hint}</span>
+        </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-caption text-ink-2">Minimum votes for a winner</span>
+          <input inputMode="numeric" pattern="[0-9]*" value={deal.threshold} onChange={(e) => set({ threshold: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) })}
+            data-testid="open-threshold" className={clsx(field, "h-12 font-mono")} />
+          <span className="text-caption text-ink-2">Below this, the Drop closes without a winner and says so.</span>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-caption text-ink-2">What&rsquo;s allowed (optional)</span>
+          <input value={deal.allowed} maxLength={300} onChange={(e) => set({ allowed: e.target.value })} data-testid="open-allowed" className={clsx(field, "h-12")} />
+        </label>
+        <label className="flex min-h-11 items-center gap-3">
+          <input type="checkbox" checked={deal.remix} onChange={(e) => set({ remix: e.target.checked })} className="h-6 w-6 shrink-0 accent-[var(--volt)]" data-testid="open-remix" />
+          <span className="text-body">Fans may remix each other (credit follows the chain)</span>
+        </label>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-card bg-paper p-4 shadow-1" aria-label="Rewards">
+        <SectionHead>What the winner gets</SectionHead>
+        <ul className="flex flex-col gap-3">
+          {deal.rewards.map((r, index) => (
+            <li key={r.id} data-testid="open-reward-row" className="flex flex-col gap-2 rounded-field bg-surface p-3 shadow-1">
+              <div className="flex items-center gap-2">
+                <input value={r.label} maxLength={120} aria-label={`Reward ${index + 1}`} onChange={(e) => setReward(r.id, { label: e.target.value })}
+                  data-testid="open-reward" className={clsx(field, "h-12 min-w-0 flex-1")} />
+                <button type="button" aria-label={`Remove reward ${index + 1}`} onClick={() => set({ rewards: deal.rewards.filter((x) => x.id !== r.id) })}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-sunken text-ink">
+                  <X size={18} strokeWidth={1.75} aria-hidden />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={r.kind} aria-label={`Reward ${index + 1} kind`} onChange={(e) => setReward(r.id, { kind: e.target.value as RewardDraft["kind"] })}
+                  className="h-11 rounded-pill bg-sunken px-3 text-chip text-ink shadow-[inset_0_0_0_1px_var(--line)]">
+                  {REWARD_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+                </select>
+                {r.kind !== "credit" ? (
+                  <input value={r.amount} maxLength={30} aria-label={`Reward ${index + 1} amount`} placeholder="Amount, e.g. €400"
+                    onChange={(e) => setReward(r.id, { amount: e.target.value })} className={clsx(field, "h-11 w-40")} />
+                ) : null}
+                <label className="flex min-h-11 items-center gap-2 text-caption text-ink-2">
+                  <input type="checkbox" checked={r.shared} onChange={(e) => setReward(r.id, { shared: e.target.checked })} className="h-5 w-5 accent-[var(--volt)]" />
+                  Shared along the remix chain
+                </label>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {deal.rewards.length === 0 ? <p className="text-caption text-ink-2">No prize: the winner gets the credit and the Moment.</p> : null}
+        {deal.rewards.length < 4 ? (
+          <button type="button" onClick={() => set({ rewards: [...deal.rewards, { id: newId(), label: "", kind: "custom", amount: "", shared: false }] })}
+            data-testid="open-reward-add" className="inline-flex h-11 items-center gap-2 self-start rounded-pill bg-sunken px-4 text-chip text-ink shadow-[inset_0_0_0_1px_var(--line-2)]">
+            <Plus size={16} aria-hidden /> Add a reward
+          </button>
         ) : null}
-        {deal.unofficial ? (
-          <p className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">It names real people or brands, so it is labelled &ldquo;Unofficial fan Drop&rdquo;. Keep it respectful: no claims on their behalf.</p>
-        ) : null}
+        <p className="text-caption text-ink-2">You fund and deliver rewards; Drops never holds money. A credit split along a remix chain is not a songwriting share.</p>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-caption text-ink-2">The credit line (use @handle for the winner)</span>
+          <input value={deal.credit} maxLength={200} onChange={(e) => set({ credit: e.target.value })} data-testid="open-credit" className={clsx(field, "h-12")} />
+        </label>
+      </section>
 
-        <Field label="Title">
-          <input value={deal.title} maxLength={80} onChange={(e) => set({ title: e.target.value })} data-testid="open-title" className={clsx(field, "h-14 font-serif text-quote")} />
-        </Field>
-        <Field label="The ask">
-          <textarea rows={3} maxLength={400} value={deal.brief} onChange={(e) => set({ brief: e.target.value })} data-testid="open-brief" className={clsx(field, "resize-none py-3")} />
-        </Field>
-
-        <section className="flex flex-col gap-3" aria-label={`${type.label} settings`}>
-          <h2 className="text-micro uppercase text-ink-2">{type.label}</h2>
-          <type.ConfigEditor value={deal.config} onChange={(next) => set({ config: next })} />
-        </section>
-
-        <section className="flex flex-col gap-4" aria-label="Rules">
-          <h2 className="text-micro uppercase text-ink-2">Rules</h2>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-caption text-ink-2">Open for</span>
-            <Segmented label="Open for" value={deal.hours} onChange={(hours) => set({ hours })} options={DURATIONS.map((d) => ({ value: d.value, label: d.label, testId: `open-hours-${d.value}` }))} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-caption text-ink-2">Votes per fan</span>
-            <Segmented label="Votes per fan" value={deal.votes} onChange={(votes) => set({ votes })} options={VOTES.map((v) => ({ value: v.value, label: v.label, testId: `open-votes-${v.value}` }))} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-caption text-ink-2">Who decides</span>
-            <Segmented label="Who decides" value={deal.decision} onChange={(decision) => set({ decision })} options={(Object.keys(DECISION_LABELS) as Decision[]).map((d) => ({ value: d, label: DECISION_LABELS[d].label, testId: `open-decision-${d}` }))} />
-            <span className="text-caption text-ink-2">{DECISION_LABELS[deal.decision].hint}</span>
-          </div>
-          <Field label="Minimum votes for a winner" hint="Below this, the Drop closes without a winner and says so.">
-            <input inputMode="numeric" pattern="[0-9]*" value={deal.threshold} onChange={(e) => set({ threshold: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) })} data-testid="open-threshold" className={clsx(field, "h-12 nums")} />
-          </Field>
-          <Field label="What's allowed (optional)">
-            <input value={deal.allowed} maxLength={300} onChange={(e) => set({ allowed: e.target.value })} data-testid="open-allowed" className={clsx(field, "h-12")} />
-          </Field>
-          <label className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" checked={deal.remix} onChange={(e) => set({ remix: e.target.checked })} className="h-6 w-6 accent-[var(--ink)]" data-testid="open-remix" />
-            <span className="text-body">Fans may remix each other (credit follows the chain)</span>
-          </label>
-        </section>
-
-        <section className="flex flex-col gap-3" aria-label="Rewards">
-          <h2 className="text-micro uppercase text-ink-2">What the winner gets</h2>
-          <ul className="flex flex-col gap-3">
-            {deal.rewards.map((r, index) => (
-              <li key={r.id} data-testid="open-reward-row" className="flex flex-col gap-2 rounded-field bg-surface p-3 shadow-1">
-                <div className="flex items-center gap-2">
-                  <input value={r.label} maxLength={120} aria-label={`Reward ${index + 1}`} onChange={(e) => setReward(r.id, { label: e.target.value })}
-                    data-testid="open-reward" className={clsx(field, "h-12 min-w-0 flex-1")} />
-                  <button type="button" aria-label={`Remove reward ${index + 1}`} onClick={() => set({ rewards: deal.rewards.filter((x) => x.id !== r.id) })}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-sunken text-ink">
-                    <X size={18} strokeWidth={1.75} aria-hidden />
-                  </button>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <select value={r.kind} aria-label={`Reward ${index + 1} kind`} onChange={(e) => setReward(r.id, { kind: e.target.value as RewardDraft["kind"] })}
-                    className="h-11 rounded-pill bg-sunken px-3 text-chip">
-                    {REWARD_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-                  </select>
-                  {r.kind !== "credit" ? (
-                    <input value={r.amount} maxLength={30} aria-label={`Reward ${index + 1} amount`} placeholder="Amount, e.g. €400"
-                      onChange={(e) => setReward(r.id, { amount: e.target.value })} className={clsx(field, "h-11 w-36")} />
-                  ) : null}
-                  <label className="flex min-h-11 items-center gap-2 text-caption">
-                    <input type="checkbox" checked={r.shared} onChange={(e) => setReward(r.id, { shared: e.target.checked })} className="h-5 w-5 accent-[var(--ink)]" />
-                    Shared along the remix chain
-                  </label>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {deal.rewards.length === 0 ? <p className="text-caption text-ink-2">No prize: the winner gets the credit and the Moment.</p> : null}
-          {deal.rewards.length < 4 ? (
-            <button type="button" onClick={() => set({ rewards: [...deal.rewards, { id: newId(), label: "", kind: "custom", amount: "", shared: false }] })}
-              data-testid="open-reward-add" className="inline-flex h-11 items-center gap-2 self-start rounded-pill bg-sunken px-4 text-chip text-ink">
-              <Plus size={16} aria-hidden /> Add a reward
-            </button>
-          ) : null}
-          <p className="text-caption text-ink-2">You fund and deliver rewards; Drops never holds money. Credit split along a remix chain is not a songwriting share.</p>
-          <Field label="The credit line" hint="Use @handle where the winner's name goes.">
-            <input value={deal.credit} maxLength={200} onChange={(e) => set({ credit: e.target.value })} data-testid="open-credit" className={clsx(field, "h-12")} />
-          </Field>
-        </section>
-
-        {problems.length > 0 ? (
-          <ul className="flex flex-col gap-1" aria-label="Still to do">
-            {problems.map((p) => <li key={p} className="flex items-start gap-2 text-caption text-warn"><AlertCircle size={16} aria-hidden className="mt-px shrink-0" />{p}</li>)}
-          </ul>
-        ) : null}
-        <Button block disabled={problems.length > 0} onClick={onPreview} data-testid="open-preview">Preview the Drop</Button>
-      </div>
-    </div>
+      {problems.length > 0 ? (
+        <ul className="flex flex-col gap-1" aria-label="Still to do">
+          {problems.map((p) => <li key={p} className="flex items-start gap-2 text-caption text-warn"><AlertTriangle size={16} aria-hidden className="mt-px shrink-0" />{p}</li>)}
+        </ul>
+      ) : null}
+    </SheetFrame>
   );
 }
 
@@ -397,7 +439,7 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
       {
         onSuccess: (result) => {
           if (result.held) { setHeld(true); return; }
-          if (asDraft) { toast("Saved as a draft. It stays private until a quick check clears it."); router.push("/"); return; }
+          if (asDraft) { toast("Saved as a private draft. It needs a quick check before it can go live."); router.push("/"); return; }
           toast("Your Drop is live.");
           router.push(`/d/${result.drop.id}`);
         },
@@ -407,36 +449,48 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-6" data-testid="open-preview-step">
-      <BackButton onClick={onEdit} />
-      <ScreenHeader title="Preview" caption="This is what fans see before they enter." />
-      <article data-type={type.key} className="mx-gutter overflow-hidden rounded-card shadow-1">
-        <header className="art flex min-h-[220px] flex-col justify-between">
+    <SheetFrame testId="open-preview-step" title="Preview" caption="This is what fans see before they enter." step="3 / 3" onClose={onEdit} closeLabel="Back"
+      bar={
+        <div className="flex items-center gap-3">
+          {held ? (
+            <button type="button" aria-label="Save as a private draft" onClick={() => go(true)} disabled={publish.isPending} data-testid="open-save-draft"
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)]">
+              <Bookmark size={22} strokeWidth={1.75} aria-hidden />
+            </button>
+          ) : null}
+          <Button block loading={publish.isPending} disabled={!config.success || held} onClick={() => go(false)} data-testid="open-publish">Publish Drop</Button>
+        </div>
+      }>
+      <article data-type={type.key} className="overflow-hidden rounded-card shadow-1">
+        <header className="art flex min-h-[240px] flex-col justify-between">
           <div className="flex justify-end px-4 pt-3"><Chip tone="art">{type.label}</Chip></div>
           <div className="scrim-b px-4 pb-5 pt-12">
             <span className="mb-2 flex items-center gap-2">
               <Avatar name={ownerName} avatar={profile?.avatar} size={32} />
               <span className="text-label">{ownerName}</span>
             </span>
-            <h1 data-testid="open-preview-title" className="font-serif text-display">{deal.title.trim()}</h1>
+            <h2 data-testid="open-preview-title" className="font-serif text-display uppercase [text-wrap:balance]">{deal.title.trim()}</h2>
             <p className="mt-2 text-body">{deal.brief.trim()}</p>
           </div>
         </header>
         <div className="flex flex-col gap-3 bg-paper p-4">
-          <p className="text-caption text-ink-2">
-            Open for {duration.toLowerCase()} · {fullRules.votes_per_user} {fullRules.votes_per_user === 1 ? "vote" : "votes"} per fan · {DECISION_LABELS[fullRules.decision].label.toLowerCase()} · at least {fullRules.vote_threshold} votes to win{fullRules.remix_allowed ? " · remixes on" : ""}
+          <p className="font-mono text-mono text-ink-2">
+            {duration} · {fullRules.votes_per_user} {fullRules.votes_per_user === 1 ? "vote" : "votes"} each · {DECISION_LABELS[fullRules.decision].label.toLowerCase()} · min {fullRules.vote_threshold} votes{fullRules.remix_allowed ? " · remixes on" : ""}
           </p>
-          <div data-testid="open-preview-rewards" className="flex flex-col divide-y divide-line rounded-card bg-surface shadow-1">
-            <Row icon={<Gift size={18} strokeWidth={1.75} aria-hidden />} caption="Reward">
-              {fullRules.rewards.length === 0 ? "Credit and the Moment" : fullRules.rewards.map((r) => (r.amount ? `${r.label} (${r.amount})` : r.label)).join(" · ")}
-            </Row>
-            <Row icon={<PenLine size={18} strokeWidth={1.75} aria-hidden className="text-seal" />} caption="Credit" tint>
-              &ldquo;{fullRules.credit}&rdquo;
-            </Row>
-            <Row icon={<FileText size={18} strokeWidth={1.75} aria-hidden />} caption="Terms">
-              Fans keep the right to be named; you get a non-exclusive licence for the winner.
-            </Row>
-          </div>
+          <section aria-label="What you get" className="flex flex-col gap-2">
+            <h3 className="font-serif text-heading uppercase">What you get</h3>
+            <div data-testid="open-preview-rewards" className="flex flex-col divide-y divide-line rounded-field bg-surface shadow-1">
+              <Row icon={<Gift size={18} strokeWidth={1.75} aria-hidden />} caption="Reward">
+                {fullRules.rewards.length === 0 ? "Credit and the Moment" : fullRules.rewards.map((r) => (r.amount ? `${r.label} (${r.amount})` : r.label)).join(" · ")}
+              </Row>
+              <Row icon={<PenLine size={18} strokeWidth={1.75} aria-hidden />} caption="Credit">
+                &ldquo;{fullRules.credit}&rdquo;
+              </Row>
+              <Row icon={<FileText size={18} strokeWidth={1.75} aria-hidden />} caption="Terms">
+                Fans stay named as authors; you get a non-exclusive licence for the winner.
+              </Row>
+            </div>
+          </section>
           {fullRules.allowed ? <p className="text-caption text-ink-2"><span className="font-semibold text-ink">Allowed:</span> {fullRules.allowed}</p> : null}
           <details className="rounded-field bg-sunken px-4 py-3" open>
             <summary className="cursor-pointer text-chip">The terms fans accept</summary>
@@ -445,30 +499,24 @@ function PreviewStep({ type, deal, onEdit }: { type: RegisteredDropType; deal: D
         </div>
       </article>
 
-      <div className="flex flex-col gap-3 px-gutter">
-        {held ? (
-          <div role="status" data-testid="open-held" className="flex flex-col gap-3 rounded-card bg-warn-soft p-4">
-            <p className="flex items-start gap-2 text-body text-warn"><AlertCircle size={18} aria-hidden className="mt-0.5 shrink-0" />
-              Some of this wording needs a quick check before it can go live. Edit it, or save the Drop as a private draft.</p>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={onEdit}>Edit the wording</Button>
-              <Button size="sm" variant="tertiary" loading={publish.isPending} onClick={() => go(true)} data-testid="open-save-draft">Save as draft</Button>
-            </div>
-          </div>
-        ) : null}
-        <p className="text-caption text-ink-2">
-          {profile ? `Publishing as @${profile.handle}.` : "Publishing creates your account in one tap."} Text is checked for safety before it goes live.
-        </p>
-        <Button block loading={publish.isPending} disabled={!config.success || held} onClick={() => go(false)} data-testid="open-publish">Publish Drop</Button>
-      </div>
-    </div>
+      {held ? (
+        <div role="status" data-testid="open-held" className="flex flex-col gap-3 rounded-card bg-warn-soft p-4">
+          <p className="flex items-start gap-2 text-body text-warn"><AlertTriangle size={18} aria-hidden className="mt-0.5 shrink-0" />
+            Some of this wording needs a quick check before it can go live. Edit it, or keep it as a private draft (the bookmark).</p>
+          <Button size="sm" variant="secondary" className="self-start" onClick={onEdit}>Edit the wording</Button>
+        </div>
+      ) : null}
+      <p className="text-caption text-ink-2">
+        {profile ? `Publishing as @${profile.handle}.` : "Publishing creates your account in one tap."} The text gets a quick safety check before it goes live.
+      </p>
+    </SheetFrame>
   );
 }
 
-function Row({ icon, caption, children, tint = false }: { icon: ReactNode; caption: string; children: ReactNode; tint?: boolean }) {
+function Row({ icon, caption, children }: { icon: ReactNode; caption: string; children: ReactNode }) {
   return (
-    <div className={clsx("flex items-start gap-3 p-3", tint && "bg-seal-soft first:rounded-t-card last:rounded-b-card")}>
-      <span className={clsx("flex h-9 w-9 shrink-0 items-center justify-center rounded-well", tint ? "bg-surface" : "bg-sunken")}>{icon}</span>
+    <div className="flex items-start gap-3 p-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-well bg-raised">{icon}</span>
       <span className="min-w-0">
         <span className="block text-caption text-ink-2">{caption}</span>
         <span className="block text-label">{children}</span>

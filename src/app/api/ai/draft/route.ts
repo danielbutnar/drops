@@ -7,7 +7,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
  * POST /api/ai/draft — "Describe it in one sentence" on /open.
  * Request:  { sentence, types: [{ key, label, blurb, example }] }  (the registered types)
  * Response: { draft: DropDraft }  (src/ai/draft.ts); every field is editable afterwards.
- * Failures: 401, 422 { error: "not_allowed", message }, 429/503 { error, message }.
+ * Failures: 401, 400 invalid input, 429/503 { error, message }.
  */
 const bodySchema = z.object({
   sentence: z.string().trim().min(8).max(400),
@@ -20,11 +20,6 @@ export async function POST(request: Request) {
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || JSON.stringify(parsed.data.types).length > 20_000) return json({ error: "invalid_input" }, 400);
-
-  // Demo rule (SPEC §10): no Drop for The Motans.
-  if (/the\s*motans/i.test(parsed.data.sentence)) {
-    return json({ error: "not_allowed", message: "This demo doesn't open Drops for The Motans. Try another idea." }, 422);
-  }
 
   const { data: profile } = await getSupabaseAdmin().from("profiles").select("kind").eq("id", caller.userId).maybeSingle();
   const result = await draftDrop({
