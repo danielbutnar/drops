@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { Droplet, FlaskConical, RefreshCw } from "lucide-react";
 import dynamic from "next/dynamic";
 import qrcode from "qrcode-generator";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { unlockAudio } from "@/clip/audioUnlock";
 import { artOwnerSlug } from "@/clip/engine/look";
 import { creditLines, isDemoConcept } from "@/clip/engine/plan";
@@ -259,6 +259,46 @@ function JoinedWall({ joined }: { joined: string[] }) {
   );
 }
 
+/**
+ * Fits a column to the projector: while the column overflows, the headline steps down (to 36 px
+ * at the least). Runs again when the screen resizes, the text changes, or the fonts arrive.
+ */
+function useFitHeadline(key: string) {
+  const box = useRef<HTMLElement | null>(null);
+  const headline = useRef<HTMLHeadingElement | null>(null);
+  useLayoutEffect(() => {
+    const column = box.current;
+    if (!column) return;
+    const fit = () => {
+      const el = headline.current;
+      if (!el) return;
+      // Layout heights (offset*), so the stamp's ripple and the rise animations don't count.
+      const used = () => {
+        const kids = [...column.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetParent !== null);
+        if (kids.length === 0) return 0;
+        const last = kids[kids.length - 1];
+        return last.offsetTop + last.offsetHeight - kids[0].offsetTop;
+      };
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (used() > column.clientHeight && size > 36) {
+        size = Math.max(36, size - 4);
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    let alive = true;
+    void document.fonts?.ready.then(() => alive && fit());
+    const observer = new ResizeObserver(() => fit());
+    observer.observe(column);
+    return () => {
+      alive = false;
+      observer.disconnect();
+    };
+  }, [key]);
+  return { column: box, headline };
+}
+
 /** Closed or made real: the winner clip, the words, the credits, and the stamp when it is real. */
 function Reveal({ state, status, dropId, liveUrl, demoConcept }: { state: DropState; status: "closed" | "made_real"; dropId: string; liveUrl: string; demoConcept: boolean }) {
   const winner = state.winner;
@@ -273,6 +313,7 @@ function Reveal({ state, status, dropId, liveUrl, demoConcept }: { state: DropSt
 
   const credits = source ? creditLines(source) : winner ? [`by @${winner.author_handle}`] : [];
   if (state.participants_count > 0) credits.push(`voted by ${formatCount(state.participants_count)} ${state.participants_count === 1 ? "person" : "people"}`);
+  const { column, headline } = useFitHeadline( `${winner?.id}:${status}:${credits.join("|")}:${state.made_real?.text ?? ""}`);
 
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] gap-[4vh]">
@@ -280,10 +321,10 @@ function Reveal({ state, status, dropId, liveUrl, demoConcept }: { state: DropSt
         {winner && clipFor === status ? <StageClip winnerId={winner.id} dropId={dropId} status={status} /> : winner ? clipSkeleton() : null}
       </section>
 
-      <section data-testid="stage-reveal" className="flex min-h-0 flex-col justify-center gap-[2.4vh]">
+      <section ref={column} data-testid="stage-reveal" className="flex min-h-0 flex-col justify-center gap-[2.4vh] [&>*]:shrink-0">
         <p className={clsx(T.title, "font-serif text-ink-2")}>{winner ? (madeReal ? "Made by the fans" : demoConcept ? "The fans picked" : "The winner") : "Closed"}</p>
         {winner ? (
-          <h2 data-testid="stage-winner" className={clsx(T.winner, "line-clamp-4 animate-rise font-serif [text-wrap:balance]")}>{entryText(state.type, winner.payload)}</h2>
+          <h2 ref={headline} data-testid="stage-winner" className={clsx(T.winner, "line-clamp-4 animate-rise font-serif [text-wrap:balance]")}>{entryText(state.type, winner.payload)}</h2>
         ) : (
           <h2 className={clsx(T.display, "font-serif")}>No winner this time</h2>
         )}
@@ -294,7 +335,7 @@ function Reveal({ state, status, dropId, liveUrl, demoConcept }: { state: DropSt
             ))}
           </ul>
         ) : null}
-        {state.result_note ? <p className={clsx(T.body, "text-ink-2")}>{state.result_note}</p> : null}
+        {state.result_note && !madeReal ? <p className={clsx(T.body, "text-ink-2")}>{state.result_note}</p> : null}
         {demoConcept ? <p className={clsx(T.body, "text-ink-2")}>A demo concept: the fans&rsquo; pick, not a release.</p> : null}
 
         {madeReal ? (
