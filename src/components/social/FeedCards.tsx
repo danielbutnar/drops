@@ -117,7 +117,7 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
   };
   return (
     <div className="relative" style={{ width: size, height: size }}>
-      <div {...artProps(drop)} className="art -rotate-2 overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
+      <div {...artProps(drop)} data-art-photo={undefined} className="art -rotate-2 overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
         <span className="absolute left-3 top-3 rounded-tag bg-ink px-2 py-1 font-display text-[15px] leading-4 tracking-[0.04em] text-paper">{typeLabel(drop.type)}</span>
         {ended ? <EndedRibbon className="right-[-52px] top-[14px] scale-75" /> : null}
         {lead && !real && !ended && hours === null ? (
