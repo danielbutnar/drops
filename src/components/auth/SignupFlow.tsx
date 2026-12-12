@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { completeProfile, isEmailTaken, logOut, signInWithGoogle, signUp } from "@/lib/auth/actions";
+import { cleanHandle, HANDLE_RE } from "@/lib/auth/handles";
 import { safeNext } from "@/lib/auth/next";
 import { useSession } from "@/lib/auth/session";
 import { errorCode, friendlyError } from "@/lib/errors";
@@ -20,11 +21,8 @@ const GOOGLE_STEPS = ["username", "age"] as const;
 type Step = (typeof EMAIL_STEPS)[number];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-/** Same rule as the server (src/lib/server/accounts.ts HANDLE_RE). */
-const HANDLE_RE = /^[a-z0-9][a-z0-9_-]{2,23}$/;
 
 const normalEmail = (value: string) => value.trim().toLowerCase();
-const cleanHandle = (value: string) => value.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
 
 type HandleCheck = { handle: string; state: "available" | "taken" | "error"; suggestions: string[] };
 
@@ -55,7 +53,10 @@ export function SignupFlow() {
   const [email, setEmail] = useState(() => params.get("email") ?? "");
   const [emailOk, setEmailOk] = useState<string | null>(null);
   const [password, setPassword] = useState("");
-  const [handle, setHandle] = useState("");
+  // Google sign-ups start from the handle /auth/callback derived from their email.
+  const [handleInput, setHandle] = useState<string | null>(null);
+  const ownHandle = viaGoogle ? session.profile?.handle ?? null : null;
+  const handle = handleInput ?? ownHandle ?? "";
   const [check, setCheck] = useState<HandleCheck | null>(null);
   const [age, setAge] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -73,7 +74,7 @@ export function SignupFlow() {
       try {
         const { data, error: queryError } = await getSupabase().from("profiles").select("handle").in("handle", [handle, ...candidates]);
         if (queryError) throw queryError;
-        const taken = new Set((data ?? []).map((row) => row.handle));
+        const taken = new Set((data ?? []).map((row) => row.handle).filter((h) => h !== ownHandle));
         if (alive) setCheck({ handle, state: taken.has(handle) ? "taken" : "available", suggestions: candidates.filter((c) => !taken.has(c)).slice(0, 3) });
       } catch {
         if (alive) setCheck({ handle, state: "error", suggestions: [] });
@@ -83,7 +84,7 @@ export function SignupFlow() {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [handle]);
+  }, [handle, ownHandle]);
 
   useEffect(() => {
     const onPop = () => {
@@ -131,12 +132,12 @@ export function SignupFlow() {
   };
 
   // Already signed in with a full account (not mid-sign-up): nothing to do here.
-  const signedInFull = session.status === "signed_in" && session.profile !== null && !session.isGuest;
+  const signedInFull = !viaGoogle && session.status === "signed_in" && session.profile !== null && !session.isGuest;
   useEffect(() => {
     if (signedInFull && !finished) router.replace(next);
   }, [signedInFull, finished, next, router]);
 
-  if (session.status === "loading") return <ScreenSkeleton />;
+  if (session.status === "loading" || (viaGoogle && session.status === "signed_in" && !session.profile)) return <ScreenSkeleton />;
   if (signedInFull && !finished) return <ScreenSkeleton />;
 
   if (session.status === "signed_in" && session.isGuest && session.profile && !finished) {
@@ -291,7 +292,7 @@ export function SignupFlow() {
           </form>
         ) : step === "username" ? (
           <form onSubmit={onUsername} noValidate className="flex flex-col">
-            <AuthHeading title="Choose a username" caption="It's your name on Drops and in the credits when your idea is made real." />
+            <AuthHeading title="Choose a username" caption={viaGoogle ? "We suggested one from your email. Keep it or make it yours: it's your name in the credits." : "It's your name on Drops and in the credits when your idea is made real."} />
             <TextField label="Username" prefix="@" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               autoFocus required maxLength={24} value={handle} onChange={(e) => { setHandle(cleanHandle(e.target.value)); if (error?.step === "username") setError(null); }}
               data-testid="signup-handle" aria-describedby="handle-status handle-rules" />

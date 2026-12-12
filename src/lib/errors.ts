@@ -30,6 +30,8 @@ const MESSAGES: Record<string, string> = {
   reset_expired: "This reset link has expired. Ask for a new one.",
   email_not_confirmed: "This email isn't confirmed yet.",
   signup_failed: "We couldn't create the account. Try again.",
+  delete_failed: "We couldn't delete the account. Try again.",
+  confirm_mismatch: "Type your username exactly to confirm.",
   rate_limited: "Too many tries. Wait a few seconds and try again.",
   not_configured: "Drops can't reach its backend right now.",
   network: "You're offline or the connection dropped. Try again.",

@@ -197,6 +197,16 @@ export async function ensureAccount(intent?: JoinIntent): Promise<AccountResult>
   return gate(intent ?? recent);
 }
 
+/**
+ * Settings → Delete account: the server ends the sessions, clears the auth cookies and deletes the
+ * user (everything cascades). The caller then reloads the app (window.location) so no in-memory
+ * session of the deleted user survives.
+ */
+export async function deleteAccount(confirmHandle: string): Promise<void> {
+  await postJson("/api/auth/delete", { confirm: confirmHandle });
+  forgetGuest();
+}
+
 /** "Secure account": the guest keeps everything and gets a real email and password. */
 export async function secureAccount(input: { email: string; password: string }): Promise<void> {
   await postJson("/api/auth/secure", input);

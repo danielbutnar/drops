@@ -8,8 +8,10 @@ import { clientIp, takeToken } from "@/lib/server/rate-limit";
 const bodySchema = z.object({ handle: handleSchema, joined_via: joinedViaSchema });
 
 /**
- * Google sign-up: the account exists (OAuth) but has no profile yet. The person picked a handle
- * and confirmed their age in /signup; this creates the profile for the signed-in user.
+ * Google sign-up, username step: keep or change the handle /auth/callback derived from the
+ * email. Only once, right after that sign-up (app_metadata.handle_pending, set by the callback;
+ * handles appear in credits, so they don't change later). Creates the profile if the callback
+ * could not.
  */
 export async function POST(request: Request) {
   if (!takeToken(`profile:${clientIp(request)}`, 60, 1)) return json({ error: "rate_limited" }, 429);
@@ -20,22 +22,32 @@ export async function POST(request: Request) {
     const claims = await getServerClaims();
     if (!claims) return json({ error: "not_authenticated" }, 401);
     const admin = getSupabaseAdmin();
-    const { data: existing } = await admin.from("profiles").select("id").eq("id", claims.userId).maybeSingle();
-    if (existing) return json({ error: "invalid_state" }, 409);
+    const { data: auth } = await admin.auth.admin.getUserById(claims.userId);
+    if (!auth.user) return json({ error: "not_authenticated" }, 401);
+    const pending = auth.user.app_metadata?.handle_pending === true;
 
     const { handle, joined_via } = parsed.data;
-    const { error } = await admin.from("profiles").insert({
-      id: claims.userId,
-      handle,
-      display_name: displayNameFromHandle(handle),
-      avatar: { seed: handle },
-      joined_via: joined_via ?? null,
-    });
-    if (error) {
-      const taken = error.code === "23505";
-      return json({ error: taken ? "handle_taken" : "signup_failed" }, taken ? 409 : 500);
+    const { data: existing } = await admin.from("profiles").select("id, handle").eq("id", claims.userId).maybeSingle();
+    if (existing) {
+      if (existing.handle === handle && !pending) return json({ ok: true, handle });
+      if (!pending) return json({ error: "invalid_state" }, 409);
+      if (existing.handle !== handle) {
+        const { error } = await admin.from("profiles").update({ handle }).eq("id", claims.userId);
+        if (error) {
+          const taken = error.code === "23505";
+          return json({ error: taken ? "handle_taken" : "signup_failed" }, taken ? 409 : 500);
+        }
+      }
+    } else {
+      const { error } = await admin.from("profiles").insert({
+        id: claims.userId, handle, display_name: displayNameFromHandle(handle), avatar: { seed: handle }, joined_via: joined_via ?? null,
+      });
+      if (error) {
+        const taken = error.code === "23505";
+        return json({ error: taken ? "handle_taken" : "signup_failed" }, taken ? 409 : 500);
+      }
     }
-    await admin.auth.admin.updateUserById(claims.userId, { user_metadata: { handle } });
+    await admin.auth.admin.updateUserById(claims.userId, { user_metadata: { handle }, app_metadata: { handle_pending: false } });
     return json({ ok: true, handle });
   } catch (error) {
     if (error instanceof NotConfiguredError) return json({ error: "not_configured" }, 503);
