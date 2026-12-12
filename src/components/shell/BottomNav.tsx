@@ -98,7 +98,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
             the card is an offer, not a state. Its sentence leaves on a short window. */}
         {status === "signed_out" ? (
           <Link href="/signup?as=brand" data-testid="nav-brand-card"
-            className="flex flex-col gap-1 rounded-[18px] bg-surface p-3.5 shadow-1 transition-colors duration-150 hover:bg-raised">
+            className="flex flex-col gap-1 rounded-[18px] bg-sunken p-3.5 shadow-[inset_0_0_0_1px_var(--line)] transition-colors duration-150 hover:bg-raised">
             <span className="font-display text-[1.1875rem] uppercase leading-5">For artists &amp; brands</span>
             <span className="text-caption text-ink-2 [@media(max-height:699px)]:hidden">Ask your fans to make something with you.</span>
             <span className="mt-1 text-caption font-semibold">Get started &rarr;</span>
