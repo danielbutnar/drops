@@ -9,6 +9,7 @@ import line from "@/drops/types/line";
 import song_title from "@/drops/types/song_title";
 import lineup from "@/drops/types/lineup";
 import design from "@/drops/types/design";
+import merch from "@/drops/types/merch";
 
 const TYPES: RegisteredDropType[] = [
   choice,
@@ -16,6 +17,7 @@ const TYPES: RegisteredDropType[] = [
   song_title,
   lineup,
   design,
+  merch,
 ];
 
 /** Every registered type, lowest tier first. Safe when empty. */

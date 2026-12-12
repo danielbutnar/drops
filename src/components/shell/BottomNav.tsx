@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ChartNoAxesColumn, Compass, Home, Inbox, Plus, User } from "lucide-react";
+import { ArrowRight, ChartNoAxesColumn, Compass, Home, Inbox, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
@@ -24,7 +24,7 @@ function isActive(key: Item["key"], pathname: string | null): boolean {
 const ROW = "lg:h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-4 lg:rounded-field lg:px-3 lg:transition-colors lg:duration-150 lg:hover:bg-surface";
 
 function NavBar({ pathname }: { pathname: string | null }) {
-  const { profile, userId } = useSession();
+  const { profile, userId, status } = useSession();
   const unread = useUnreadCount();
   const count = userId ? (unread.data ?? 0) : 0;
   const items: Item[] = [
@@ -80,6 +80,15 @@ function NavBar({ pathname }: { pathname: string | null }) {
       </div>
       <div className="hidden px-1 lg:mt-6 lg:block">
         <Link href="/open" className={buttonClass({ size: "sm", block: true })}>Open a Drop</Link>
+        {status === "signed_out" ? (
+          <Link href="/signup?as=brand" className="mt-3 flex items-center justify-between gap-2 rounded-field px-3 py-2.5 text-ink-2 transition-colors hover:bg-surface hover:text-ink">
+            <span className="flex flex-col">
+              <span className="text-label text-ink">For artists &amp; brands</span>
+              <span className="text-caption">Ask your fans. Make the winner real.</span>
+            </span>
+            <ArrowRight size={18} strokeWidth={1.75} aria-hidden />
+          </Link>
+        ) : null}
       </div>
       <div className="hidden lg:mt-auto lg:flex lg:flex-col lg:gap-3 lg:pt-6">
         <Link href="/insights" aria-current={pathname?.startsWith("/insights") ? "page" : undefined}
@@ -87,7 +96,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
           <span className="flex w-[26px] justify-center"><ChartNoAxesColumn size={22} strokeWidth={1.75} aria-hidden /></span>
           <span className="flex flex-col">
             <span className="text-label">Insights</span>
-            <span className="text-caption text-ink-2">For artists and brands</span>
+            <span className="text-caption text-ink-2">What fans make, in numbers</span>
           </span>
         </Link>
         <p className="flex gap-3 px-3 text-caption text-ink-2">
