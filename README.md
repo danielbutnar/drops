@@ -8,7 +8,7 @@ The winning idea is made real and every contributor is credited, so fans get a r
 | | |
 |---|---|
 | ▶ **Live app** | **https://drops-black.vercel.app** · open it on your phone, nothing to install, one tap to join as a guest |
-| 🎬 **Demo video** | [docs/drops-demo.mp4](docs/drops-demo.mp4) (86 s, captions, no sound needed) |
+| 🎬 **Demo video** | [docs/drops-demo.mp4](docs/drops-demo.mp4) (93 s, captions, no sound needed) |
 | 📑 **Presentation** | [docs/Drops-pitch.pdf](docs/Drops-pitch.pdf) |
 | 💻 **Code** | this repository (Next.js + Supabase), built during the event |
 
