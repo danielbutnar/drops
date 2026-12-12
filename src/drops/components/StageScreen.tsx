@@ -65,9 +65,9 @@ const T = {
   micro: "text-[28px] leading-none",
   body: "text-[max(28px,3.3vh)] leading-[1.2]",
   title: "text-[max(36px,5.9vh)] leading-[0.95]",
-  display: "text-[clamp(56px,8.9vh,96px)] leading-[1.02]",
-  winner: "text-[clamp(60px,9.6vh,104px)] leading-[1.06]",
-  total: "text-[clamp(140px,20.4vh,220px)] leading-[0.78]",
+  display: "text-[length:calc(clamp(56px,8.9vh,96px)*var(--fit,1))] leading-[1.02]",
+  winner: "text-[length:calc(clamp(60px,9.6vh,104px)*var(--fit,1))] leading-[1.06]",
+  total: "text-[length:calc(clamp(140px,20.4vh,220px)*var(--fit,1))] leading-[0.78]",
   hand: "text-[clamp(80px,11vh,120px)] leading-none",
 };
 
@@ -172,49 +172,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
       {revealing ? (
         <Reveal state={state} status={status} dropId={dropId} liveUrl={liveUrl} demoConcept={demoConcept} />
       ) : (
-        <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,40fr)_minmax(0,60fr)] gap-[4vh]">
-          <section aria-label="Join" className="art flex min-h-0 flex-col items-center justify-center gap-[2.5vh] rounded-card p-[4vh]">
-            <p className={clsx(T.title, "shrink-0 rounded-pill bg-art-chip px-7 py-3 font-serif")}>Scan to vote</p>
-            <div className="aspect-square max-h-[46vh] min-h-[220px] max-w-full flex-1">
-              {liveUrl ? <QrCode value={liveUrl} label={`QR code to vote: ${liveUrl}`} /> : <div className="h-full w-full animate-skeleton rounded-card bg-sunken" />}
-            </div>
-            <p data-testid="stage-url" className="max-w-full shrink-0 rounded-field bg-art-chip px-5 py-2 text-center font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{liveUrl.replace(/^https?:\/\//, "")}</p>
-            <p className={clsx(T.body, "shrink-0 rounded-pill bg-art-chip px-6 py-2 text-center")}>No app. No sign-up.</p>
-          </section>
-
-          <section aria-label="Now" className="flex min-h-0 flex-col gap-[2.6vh]">
-            <h1 data-testid="drop-title" className={clsx(T.display, "line-clamp-3 font-serif [text-wrap:balance]")}>{state.title}</h1>
-            <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-              <span key={total} data-testid="stage-total" className={clsx(T.total, "nums animate-tick font-serif")}>{formatCount(total)}</span>
-              <span className="flex flex-col gap-2 pb-[0.6vh]">
-                <span className={clsx(T.title, "font-serif")}>{inFinal ? "final votes" : total === 1 ? "vote" : "votes"}</span>
-                {inFinal ? <span className={clsx(T.body, "text-ink-2")}>The split stays hidden until close</span> : null}
-              </span>
-            </div>
-            <dl data-testid="stage-stats" className={clsx(T.body, "flex flex-wrap gap-x-10 gap-y-2")}>
-              <Stat label="in the room" value={live.participants_count} testId="stage-participants" />
-              <Stat label={live.entries_count === 1 ? "entry" : "entries"} value={live.entries_count} testId="stage-entries" />
-              {remixes !== null ? <Stat label={remixes === 1 ? "remix" : "remixes"} value={remixes} testId="stage-remixes" /> : null}
-            </dl>
-
-            {status === "finalists" ? (
-              <div className="flex min-h-0 flex-col gap-[1.6vh]">
-                <h2 className={clsx(T.title, "font-serif")}>{inFinal ? "The final: one vote each" : "Finalists"}</h2>
-                <ol data-testid="stage-shortlist" className="flex min-h-0 flex-col gap-[1.4vh] overflow-hidden">
-                  {state.shortlist_entries.map((entry, i) => (
-                    <li key={entry.id} className="flex animate-rise items-center gap-6 rounded-field bg-surface px-7 py-[1.6vh] shadow-1" style={{ animationDelay: `${i * 90}ms` }}>
-                      <span className="nums font-mono text-[32px] text-ink-3">{String(i + 1).padStart(2, "0")}</span>
-                      <span className="min-w-0 flex-1 truncate font-serif text-[max(40px,5.2vh)] leading-none">{entryText(state.type, entry.payload)}</span>
-                      <span className={clsx(T.body, "shrink-0 text-ink-2")}>@{entry.author_handle}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ) : (
-              <JoinedWall joined={state.joined} />
-            )}
-          </section>
-        </main>
+        <Lobby state={state} live={live} status={status} inFinal={inFinal} total={total} remixes={remixes} liveUrl={liveUrl} />
       )}
 
       {isOwner ? (
@@ -233,6 +191,58 @@ export function StageScreen({ dropId }: { dropId: string }) {
       ) : null}
       {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => { setMakingReal(false); void refetch(); }} /> : null}
     </div>
+  );
+}
+
+/** Open or in the final: the QR to join, the live total, the room, and the shortlist or the wall. */
+function Lobby({ state, live, status, inFinal, total, remixes, liveUrl }: {
+  state: DropState; live: { participants_count: number; entries_count: number; phase: string }; status: string; inFinal: boolean; total: number; remixes: number | null; liveUrl: string;
+}) {
+  const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${state.shortlist_entries.map((e) => e.id).join(",")}|${remixes !== null}|${formatCount(total).length}`);
+  return (
+    <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,40fr)_minmax(0,60fr)] gap-[4vh]">
+      <section aria-label="Join" className="art flex min-h-0 flex-col items-center justify-center gap-[2.5vh] rounded-card p-[4vh]">
+        <p className={clsx(T.title, "shrink-0 rounded-pill bg-art-chip px-7 py-3 font-serif")}>Scan to vote</p>
+        <div className="aspect-square max-h-[46vh] min-h-[220px] max-w-full flex-1">
+          {liveUrl ? <QrCode value={liveUrl} label={`QR code to vote: ${liveUrl}`} /> : <div className="h-full w-full animate-skeleton rounded-card bg-sunken" />}
+        </div>
+        <p data-testid="stage-url" className="max-w-full shrink-0 rounded-field bg-art-chip px-5 py-2 text-center font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{liveUrl.replace(/^https?:\/\//, "")}</p>
+        <p className={clsx(T.body, "shrink-0 rounded-pill bg-art-chip px-6 py-2 text-center")}>No app. No sign-up.</p>
+      </section>
+
+      <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2.6vh] overflow-hidden [&>*]:shrink-0">
+        <h1 data-testid="drop-title" className={clsx(T.display, "line-clamp-3 font-serif [text-wrap:balance]")}>{state.title}</h1>
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
+          <span key={total} data-testid="stage-total" className={clsx(T.total, "nums animate-tick font-serif")}>{formatCount(total)}</span>
+          <span className="flex flex-col gap-2 pb-[0.6vh]">
+            <span className={clsx(T.title, "font-serif")}>{inFinal ? "final votes" : total === 1 ? "vote" : "votes"}</span>
+            {inFinal ? <span className={clsx(T.body, "text-ink-2")}>The split stays hidden until close</span> : null}
+          </span>
+        </div>
+        <dl data-testid="stage-stats" className={clsx(T.body, "flex flex-wrap gap-x-10 gap-y-2")}>
+          <Stat label="in the room" value={live.participants_count} testId="stage-participants" />
+          <Stat label={live.entries_count === 1 ? "entry" : "entries"} value={live.entries_count} testId="stage-entries" />
+          {remixes !== null ? <Stat label={remixes === 1 ? "remix" : "remixes"} value={remixes} testId="stage-remixes" /> : null}
+        </dl>
+
+        {status === "finalists" ? (
+          <div className="flex min-h-0 flex-col gap-[1.6vh]">
+            <h2 className={clsx(T.title, "font-serif")}>{inFinal ? "The final: one vote each" : "Finalists"}</h2>
+            <ol data-testid="stage-shortlist" className="flex flex-col gap-[1.4vh]">
+              {state.shortlist_entries.map((entry, i) => (
+                <li key={entry.id} className="flex animate-rise items-center gap-6 rounded-field bg-surface px-7 py-[1.6vh] shadow-1" style={{ animationDelay: `${i * 90}ms` }}>
+                  <span className="nums font-mono text-[32px] text-ink-3">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="min-w-0 flex-1 truncate font-serif text-[max(36px,4.6vh)] leading-[1.04] [text-wrap-style:balance] [@media(min-height:900px)]:line-clamp-2 [@media(min-height:900px)]:whitespace-normal">{entryText(state.type, entry.payload)}</span>
+                  <span className={clsx(T.body, "shrink-0 text-ink-2")}>@{entry.author_handle}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : (
+          <JoinedWall joined={state.joined} />
+        )}
+      </section>
+    </main>
   );
 }
 
@@ -263,30 +273,28 @@ function JoinedWall({ joined }: { joined: string[] }) {
 }
 
 /**
- * Fits a column to the projector: while the column overflows, the headline steps down (to 36 px
- * at the least). Runs again when the screen resizes, the text changes, or the fonts arrive.
+ * Fits a column to the projector: while its content is taller than the column, the big type
+ * (title, total, winner: the sizes that use --fit) steps down, to `min` of its size at the least.
+ * Runs again when the screen resizes, the content changes (key), or the fonts arrive.
  */
-function useFitHeadline(key: string) {
-  const box = useRef<HTMLElement | null>(null);
-  const headline = useRef<HTMLHeadingElement | null>(null);
+function useFitColumn(key: string, min = 0.55) {
+  const ref = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    const column = box.current;
+    const column = ref.current;
     if (!column) return;
+    // Layout heights (offset*), so ripples and rise animations don't count.
+    const used = () => {
+      const kids = [...column.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetParent !== null);
+      if (kids.length === 0) return 0;
+      const last = kids[kids.length - 1];
+      return last.offsetTop + last.offsetHeight - kids[0].offsetTop;
+    };
     const fit = () => {
-      const el = headline.current;
-      if (!el) return;
-      // Layout heights (offset*), so the stamp's ripple and the rise animations don't count.
-      const used = () => {
-        const kids = [...column.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetParent !== null);
-        if (kids.length === 0) return 0;
-        const last = kids[kids.length - 1];
-        return last.offsetTop + last.offsetHeight - kids[0].offsetTop;
-      };
-      el.style.fontSize = "";
-      let size = parseFloat(getComputedStyle(el).fontSize);
-      while (used() > column.clientHeight && size > 36) {
-        size = Math.max(36, size - 4);
-        el.style.fontSize = `${size}px`;
+      let scale = 1;
+      column.style.setProperty("--fit", "1");
+      while (used() > column.clientHeight + 1 && scale > min) {
+        scale = Math.max(min, Math.round((scale - 0.05) * 100) / 100);
+        column.style.setProperty("--fit", String(scale));
       }
     };
     fit();
@@ -298,8 +306,8 @@ function useFitHeadline(key: string) {
       alive = false;
       observer.disconnect();
     };
-  }, [key]);
-  return { column: box, headline };
+  }, [key, min]);
+  return ref;
 }
 
 /** Closed or made real: the winner clip, the words, the credits, and the stamp when it is real. */
@@ -316,7 +324,7 @@ function Reveal({ state, status, dropId, liveUrl, demoConcept }: { state: DropSt
 
   const credits = source ? creditLines(source) : winner ? [`by @${winner.author_handle}`] : [];
   if (state.participants_count > 0) credits.push(`voted by ${formatCount(state.participants_count)} ${state.participants_count === 1 ? "person" : "people"}`);
-  const { column, headline } = useFitHeadline( `${winner?.id}:${status}:${credits.join("|")}:${state.made_real?.text ?? ""}`);
+  const column = useFitColumn(`${winner?.id}:${status}:${credits.join("|")}:${state.made_real?.text ?? ""}`, 0.5);
 
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] gap-[4vh]">
@@ -327,7 +335,7 @@ function Reveal({ state, status, dropId, liveUrl, demoConcept }: { state: DropSt
       <section ref={column} data-testid="stage-reveal" className="flex min-h-0 flex-col justify-center gap-[2.4vh] [&>*]:shrink-0">
         <p className={clsx(T.title, "font-serif text-ink-2")}>{winner ? (madeReal ? "Made by the fans" : demoConcept ? "The fans picked" : "The winner") : "Closed"}</p>
         {winner ? (
-          <h2 ref={headline} data-testid="stage-winner" className={clsx(T.winner, "line-clamp-4 animate-rise font-serif [text-wrap:balance]")}>{entryText(state.type, winner.payload)}</h2>
+          <h2 data-testid="stage-winner" className={clsx(T.winner, "line-clamp-4 animate-rise font-serif [text-wrap:balance]")}>{entryText(state.type, winner.payload)}</h2>
         ) : (
           <h2 className={clsx(T.display, "font-serif")}>No winner this time</h2>
         )}
