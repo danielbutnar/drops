@@ -74,7 +74,7 @@ export function Ask({ title, href, lang, steps = ASK_FIT, as: Tag = "h2", classN
   const ref = useFit<HTMLHeadingElement>(steps, title);
   return (
     <Tag ref={ref} lang={lang} data-testid="card-ask" className={clsx("font-display uppercase [text-wrap:balance]", className)} style={fitStyle(steps)}>
-      <Link href={href} className="pointer-events-auto">{title}</Link>
+      <Link href={href} data-dbltap className="pointer-events-auto">{title}</Link>
     </Tag>
   );
 }
@@ -84,6 +84,29 @@ export function Ask({ title, href, lang, steps = ASK_FIT, as: Tag = "h2", classN
  * the art with the type label (desaturated with the ENDED ribbon once it ended, the stamp once
  * made real), then who asks (face and name), the ask in whole words, and the status chip.
  */
+/**
+ * "Presented by VÂRTEJ" on a sponsored Drop (PRODUCT_MODEL §4.4: `config.sponsor`, else
+ * `cover.presented_by`), or null. Same reading as the types slice's sponsorOf().
+ */
+export function presentedBy(drop: { config?: unknown; cover?: unknown }): string | null {
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const raw = (drop.config as { sponsor?: unknown } | null | undefined)?.sponsor;
+  if (raw && typeof raw === "object") {
+    const s = raw as Record<string, unknown>;
+    const name = str(s.display_name) || str(s.handle);
+    if (name) return str(s.label) || `Presented by ${name}`;
+  }
+  const by = str((drop.cover as { presented_by?: unknown } | null | undefined)?.presented_by);
+  return by ? `Presented by ${by}` : null;
+}
+
+/** The quiet sponsor line under an owner row; renders nothing (and takes no space) without a sponsor. */
+export function PresentedBy({ drop, className }: { drop: { config?: unknown; cover?: unknown }; className?: string }) {
+  const label = presentedBy(drop);
+  if (!label) return null;
+  return <span data-testid="presented-by" className={clsx("block text-[11px] font-semibold uppercase leading-4 tracking-[0.08em]", className)}>{label}</span>;
+}
+
 export function DropTile({ drop, now, testId = "drop-tile", className }: {
   drop: DropWithOwner; now: number | null; testId?: string; className?: string;
 }) {
@@ -104,6 +127,7 @@ export function DropTile({ drop, now, testId = "drop-tile", className }: {
           <span className="truncate text-[12px] font-semibold">{drop.owner.display_name}</span>
           <KindBadge kind={drop.owner.kind} />
         </span>
+        <PresentedBy drop={drop} className="-mt-1 text-ink-2" />
         <span ref={ref} data-testid="card-ask" className="font-display uppercase [text-wrap:balance]" style={fitStyle(TILE_FIT)}>{drop.title}</span>
         <span className="mt-auto flex"><StatusChip status={status} className="h-[26px] px-2.5 text-[11px]" /></span>
       </span>

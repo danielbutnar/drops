@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, type MouseEvent } from "react";
 import { HeaderAvatar } from "@/components/auth/HeaderAvatar";
-import { TopFeedTabs, TopSearch } from "@/components/shell/TopBar";
+import { DemoPill, TopFeedTabs, TopSearch } from "@/components/shell/TopBar";
 import { nextFrom } from "@/lib/auth/next";
 import { useSession } from "@/lib/auth/session";
 
@@ -38,6 +38,7 @@ export function AccountStrip() {
       </Link>
       <Suspense fallback={null}><TopFeedTabs /></Suspense>
       <TopSearch />
+      <Suspense fallback={null}><DemoPill /></Suspense>
       {status === "loading" ? (
         <span aria-hidden className="h-11 w-11 lg:ml-auto" />
       ) : status === "signed_in" ? (
@@ -45,11 +46,11 @@ export function AccountStrip() {
       ) : (
         <span className="flex items-center gap-1 lg:ml-auto lg:gap-2">
           {/* The organiser path, from anywhere (PRODUCT_MODEL §5); short on a phone. */}
-          <Link href="/signup?as=brand" data-testid="for-artists" className="flex h-11 items-center rounded-pill px-2.5 text-chip text-ink-2 transition-colors hover:text-ink hover:underline md:px-3">
+          <Link href="/signup?as=brand" data-testid="for-artists" className="flex h-11 items-center whitespace-nowrap rounded-pill px-2 text-chip text-ink-2 transition-colors hover:text-ink hover:underline md:px-3">
             <span className="md:hidden">For artists</span><span className="hidden md:inline">For artists &amp; brands</span>
           </Link>
           <Link href="/login" onClick={toLogin} data-testid="login-open" className="-mr-1 flex h-11 items-center active:scale-[0.97]">
-            <span data-slot="login-pill" className="flex h-11 items-center rounded-pill px-4 text-label text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)] lg:transition-colors lg:hover:bg-surface">
+            <span data-slot="login-pill" className="flex h-11 items-center whitespace-nowrap rounded-pill px-4 text-label text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)] lg:transition-colors lg:hover:bg-surface">
               Log in
             </span>
           </Link>

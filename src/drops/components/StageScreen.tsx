@@ -24,6 +24,7 @@ import { SITE_URL } from "@/lib/env";
 import { useDropState } from "@/lib/realtime/useDropState";
 import { useDropTally, type TallyMode } from "@/lib/realtime/useDropTally";
 import type { DropState } from "@/lib/types";
+import { resultNote } from "@/lib/resultNote";
 
 const clipSkeleton = () => <div aria-hidden className="aspect-[9/16] h-full animate-skeleton rounded-card bg-sunken" />;
 const StageClip = dynamic(() => import("@/clip/StageClip"), { ssr: false, loading: clipSkeleton });
@@ -599,7 +600,8 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
   const phones = madeReal && state.got_it >= 3;
   if (voters > 0 && !(madeReal && !phones)) credits.push(`voted by ${formatCount(voters)} ${votedBy}`);
   const realText = firstSentenceIfLong(state.made_real?.text ?? "");
-  const column = useFitColumn(`${winner?.id}:${status}:${credits.join("|")}:${realText}:${phones}`, 0.5);
+  const note = resultNote(state.result, state.result_note);
+  const column = useFitColumn(`${winner?.id}:${status}:${credits.join("|")}:${realText}:${phones}:${note}`, 0.5);
 
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] gap-[4vh]">
@@ -621,7 +623,7 @@ function Reveal({ state, status, dropId, join, demoConcept }: { state: DropState
             ))}
           </ul>
         ) : null}
-        {state.result_note && !madeReal ? <p className={clsx(T.body, "text-ink-2")}>{state.result_note}</p> : null}
+        {note && !madeReal ? <p data-testid="stage-result-note" className={clsx(T.body, "text-ink-2")}>{note}</p> : null}
         {demoConcept ? <p className={clsx(T.body, "text-ink-2")}>A demo concept: the fans&rsquo; pick, not a release.</p> : null}
 
         {madeReal ? (

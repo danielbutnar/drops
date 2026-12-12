@@ -41,7 +41,7 @@ export function useLikeState(kind: LikeTarget, targetId: string, count: number):
   return { liked, count: shown, pending: mutation.isPending, signedIn: userId !== null, toggle, like };
 }
 
-const DOUBLE_MS = 300;
+const DOUBLE_MS = 320;
 
 function reducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -89,34 +89,51 @@ export function useHeartBursts() {
   return { add, layer };
 }
 
+/** Real controls inside a card keep their own tap: buttons, fields, the rail, and links of their own. */
+const CONTROL = "button, input, textarea, select, label, [role=button], [data-rail], a[href]:not([data-dbltap])";
+
 /**
- * Double-tap (or double-click) to like on a feed card. Taps on elements marked `data-dbltap`
- * inside the card wait a moment: a second tap likes and never navigates; a single tap then
- * follows the link as before. Keyboard activation and modified clicks pass straight through.
+ * Double-tap (or double-click) to like on a feed card. The whole card is the surface (the art, the
+ * ask, the deal, the sleeve, the chips, a video cover), except real controls (CONTROL).
+ * - A tap on the surface waits DOUBLE_MS, then opens the tapped card link (the sleeve, the ask) or
+ *   `href`, the card's own link.
+ * - While that wait runs, ANY second tap on the surface likes (never un-likes) and cancels the open,
+ *   wherever it lands; there is no timestamp test, so a busy main thread cannot turn a double-tap
+ *   into a navigation.
+ * - Taps that keep coming right after a like (a streak) add hearts and never open.
+ * - A tap on a control cancels a pending open and acts normally. Keyboard activation and modified
+ *   clicks pass straight through.
  */
-export function useDoubleTapCard(onDouble: (x: number, y: number) => void) {
+export function useDoubleTapCard(onDouble: (x: number, y: number) => void, href: string) {
   const router = useRouter();
-  const last = useRef<{ at: number; timer: number | null }>({ at: 0, timer: null });
+  const last = useRef<{ timer: number | null; likedAt: number }>({ timer: null, likedAt: -Infinity });
+  useEffect(() => {
+    const state = last.current;
+    return () => { if (state.timer !== null) window.clearTimeout(state.timer); };
+  }, []);
   return (e: MouseEvent<HTMLElement>) => {
-    const zone = (e.target as HTMLElement).closest<HTMLElement>("[data-dbltap]");
-    if (!zone || !e.currentTarget.contains(zone)) return;
     if (e.detail === 0 || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const state = last.current;
+    const target = e.target as HTMLElement;
+    if (!e.currentTarget.contains(target)) return;
+    if (target.closest(CONTROL)) {
+      if (state.timer !== null) { window.clearTimeout(state.timer); state.timer = null; }
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    const rect = e.currentTarget.getBoundingClientRect();
-    const state = last.current;
-    if (state.timer !== null && e.timeStamp - state.at < DOUBLE_MS) {
-      window.clearTimeout(state.timer);
+    if (state.timer !== null || e.timeStamp - state.likedAt < DOUBLE_MS) {
+      if (state.timer !== null) window.clearTimeout(state.timer);
       state.timer = null;
+      state.likedAt = e.timeStamp;
+      const rect = e.currentTarget.getBoundingClientRect();
       onDouble(e.clientX - rect.left, e.clientY - rect.top);
       return;
     }
-    const href = zone.closest("a")?.getAttribute("href") ?? null;
-    state.at = e.timeStamp;
-    if (state.timer !== null) window.clearTimeout(state.timer);
+    const open = target.closest("a[data-dbltap]")?.getAttribute("href") ?? href;
     state.timer = window.setTimeout(() => {
       state.timer = null;
-      if (href) router.push(href);
+      router.push(open);
     }, DOUBLE_MS);
   };
 }

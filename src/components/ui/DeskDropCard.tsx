@@ -18,6 +18,7 @@ import { artProps } from "@/components/social/social-utils";
 import { Stamp } from "@/components/ui/Stamp";
 import { dropStatus, statusRank, type DropStatusInfo } from "@/drops/clarity";
 import { Deal, ENDED_ART, EndedRibbon, OwnerRow, StatusChip, WinnerRow } from "@/drops/components/Clarity";
+import { PresentedBy } from "@/components/social/drop-card";
 import { getDropType } from "@/drops/registry";
 import type { Drop, ProfileLite } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
@@ -90,6 +91,7 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
 
       <div className="flex min-w-0 flex-col px-[18px] py-4">
         <OwnerRow profile={drop.owner} size={40} link={false} verb={past ? "asked:" : "asks:"} demo={status.demo} />
+        <PresentedBy drop={drop} className="mt-1 pl-1 text-ink-2" />
         <H className={clsx("mt-2 break-words font-display uppercase [text-wrap:balance]", askSize(drop.title))}>
           <Link href={`/d/${drop.id}`} className="outline-none after:absolute after:inset-0 after:z-[5] after:rounded-[20px] focus-visible:after:shadow-[inset_0_0_0_2px_var(--volt)]">
             {drop.title}

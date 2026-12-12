@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { StickyBar } from "@/components/shell/AppFrame";
+import { DeskHeroSleeve } from "@/components/social/DeskLead";
 import { Avatar, Segmented, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -38,6 +39,7 @@ import { useSession } from "@/lib/auth/session";
 import { useDropTally } from "@/lib/realtime/useDropTally";
 import { useRoomCounts } from "@/lib/api/roomVote";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
+import { resultNote } from "@/lib/resultNote";
 import { goBack } from "@/components/auth/back";
 
 const PROOF_LABELS: Record<ProofKind, string> = {
@@ -509,9 +511,11 @@ export function DropScreen({ dropId }: { dropId: string }) {
   };
 
   return (
-    <article className="pb-28 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:px-6 lg:pb-10 lg:pt-2 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-8" data-type={drop.type} data-testid="drop-page" data-status={status}>
+    <article className="pb-28 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)] lg:gap-x-[clamp(32px,3vw,56px)] lg:px-(--gutter) lg:pb-10 lg:pt-2" data-type={drop.type} data-testid="drop-page" data-status={status}>
       <header data-testid="drop-header" data-cover-kind={coverKind} data-cover={coverVideo ? "video" : "post"}
-        className={clsx("relative flex flex-col justify-between overflow-hidden text-cream lg:col-start-1 lg:row-start-1 lg:rounded-card", coverVideo ? "min-h-[min(72svh,640px)]" : "min-h-[236px] lg:min-h-[340px]")}>
+        className={clsx("relative flex flex-col justify-between overflow-hidden text-cream lg:contents", coverVideo ? "min-h-[min(72svh,640px)]" : "min-h-[236px]")}>
+        {/* Desktop (globals.css §7 "Drop page"): the art is a sticky hero on the left, the words go right. Phones: no boxes. */}
+        <div data-slot="drop-hero" className="contents"><div data-slot="drop-hero-panel" className="contents">
         {/* Cover slot: art, or the owner's short video (slice 11) when cleared. Ended art is desaturated. */}
         <div aria-hidden className={clsx("pointer-events-none absolute inset-0", clarity.state === "ended" && ENDED_ART)}>
           <div className="art h-full w-full">
@@ -542,8 +546,10 @@ export function DropScreen({ dropId }: { dropId: string }) {
             <Share2 size={20} strokeWidth={1.75} aria-hidden />
           </button>
         </div>
+        {coverVideo ? null : <DeskHeroSleeve drop={drop} lead={allEntries[0] ?? null} />}
+        </div></div>
         {/* 1. Who asks?  2. What do they need from you? */}
-        <div className="relative z-[1] scrim-b px-gutter pb-8 pt-8">
+        <div data-slot="drop-ask" className="relative z-[1] scrim-b px-gutter pb-8 pt-8 lg:bg-none lg:px-0 lg:pb-0 lg:pt-2">
           <OwnerRow profile={drop.owner} verb={over ? "asked:" : "asks:"} demo={concept} />
           {sponsor ? (
             // Quiet, never Volt: a sponsor presents the Drop; the owner asks.
@@ -552,14 +558,14 @@ export function DropScreen({ dropId }: { dropId: string }) {
               {sponsor.label}
             </Link>
           ) : null}
-          <h1 data-testid="drop-title" className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px]">{drop.title}</h1>
-          {drop.brief ? <p className="mt-2 line-clamp-2 text-[0.9375rem] leading-[21px] text-ink-2">{drop.brief}</p> : null}
+          <h1 data-testid="drop-title" className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px] lg:mt-4 lg:pb-[0.06em] lg:text-[length:var(--d-hero)] lg:leading-[0.9]">{drop.title}</h1>
+          {drop.brief ? <p className="mt-2 line-clamp-2 text-[0.9375rem] leading-[21px] text-ink-2 lg:mt-4 lg:line-clamp-3 lg:text-[1.0625rem] lg:leading-[26px]">{drop.brief}</p> : null}
         </div>
       </header>
 
-      <div className="relative -mt-6 flex flex-col gap-4 rounded-t-sheet bg-paper px-gutter pt-5 lg:contents lg:[&>*+*]:mt-5">
+      <div data-slot="drop-flow" className="relative -mt-6 flex flex-col gap-4 rounded-t-sheet bg-paper px-gutter pt-5 lg:contents lg:[&>*+*]:mt-5">
         {/* 3. What do you make?  4. What does the winner get?  5. Is it open? Then how it works, in three steps. */}
-        <section data-testid="drop-status" aria-label="Status" className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:rounded-card lg:p-5 lg:shadow-1">
+        <section data-testid="drop-status" aria-label="Status" className="flex flex-col gap-3 lg:contents">
           {type ? <Deal drop={drop} state={clarity.state} promise={concept ? null : { handle: drop.owner.handle }} funding className="bg-surface!" /> : null}
           <TrackPlay dropId={drop.id} config={drop.config} />
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -644,7 +650,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
             ) : null}
             {winner && !concept ? <p data-testid="result-promised-by" className="text-caption text-ink-2">{promiseLine(drop.owner.handle)}</p> : null}
             {winner ? <div className="flex"><ClipButton entryId={winner.id} label="Winner clip" winner /></div> : null}
-            {drop.result_note ? <p data-testid="drop-result-note" className="text-body text-ink-2">{drop.result_note}</p> : null}
+            {resultNote(drop.result, drop.result_note) ? <p data-testid="drop-result-note" className="text-body text-ink-2">{resultNote(drop.result, drop.result_note)}</p> : null}
             {status === "made_real" ? (
               <div data-testid={participant.data ? "celebration" : "made-real-note"} className="flex flex-col items-center gap-2 rounded-card bg-surface p-5 text-center shadow-[inset_0_0_0_1.5px_var(--line-2)]">
                 <Stamp size={96} animate className="text-cream!" />
