@@ -524,11 +524,9 @@ function VisualLobby({ state, live, status, inFinal, total, remixes, join, race,
           <dl data-testid="stage-stats" className={clsx(T.body, "flex flex-wrap gap-x-10 gap-y-2")}>
             <Stat label="in the room" value={live.participants_count} testId="stage-participants" />
             <Stat label={live.entries_count === 1 ? "entry" : "entries"} value={live.entries_count} testId="stage-entries" />
-            {remixes !== null ? <Stat label={remixes === 1 ? "remix" : "remixes"} value={remixes} testId="stage-remixes" /> : null}
+            {remixes ? <Stat label={remixes === 1 ? "remix" : "remixes"} value={remixes} testId="stage-remixes" /> : null}
           </dl>
         </div>
-        {inFinal ? <p className={clsx(T.body, "-mt-[0.6vh] text-ink-2")}>The split stays hidden until close</p> : null}
-
         {board === "final" ? (
           <StageBoard typed={typed} rows={rows} heading={inFinal ? "The final: one vote each" : "Finalists"} showVotes={false} testId="stage-shortlist" rowTestId="stage-shortlist-row" />
         ) : board === "race" ? (
