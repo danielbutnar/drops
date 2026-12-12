@@ -166,7 +166,8 @@ export function StageScreen({ dropId }: { dropId: string }) {
 
   // Warm the winner clip while the room votes: its code and the Drop's track (the largest
   // download) load in the background, so the reveal after Close starts at once.
-  const trackPath = clipAudio(drop.data?.config as Record<string, unknown> | undefined)?.path ?? null;
+  const track = clipAudio(drop.data?.config as Record<string, unknown> | undefined);
+  const trackPath = track?.path ?? null;
   useEffect(() => {
     const id = window.setTimeout(() => {
       void import("@/clip/StageClip");
@@ -174,6 +175,30 @@ export function StageScreen({ dropId }: { dropId: string }) {
     }, 2500);
     return () => window.clearTimeout(id);
   }, [trackPath]);
+
+  // The owner can put the track under the room while it votes; the reveal clip takes over at Close.
+  const [music, setMusic] = useState<"off" | "loading" | "on">("off");
+  const revealingNow = state?.status === "closed" || state?.status === "made_real";
+  useEffect(() => {
+    if (!revealingNow) return;
+    void import("@/clip/stageMusic").then(({ stopStageMusic }) => stopStageMusic());
+    const id = window.setTimeout(() => setMusic("off"), 0);
+    return () => window.clearTimeout(id);
+  }, [revealingNow]);
+  useEffect(() => () => void import("@/clip/stageMusic").then(({ stopStageMusic }) => stopStageMusic()), []);
+  const toggleMusic = () => {
+    unlockAudio();
+    if (music !== "off") {
+      setMusic("off");
+      void import("@/clip/stageMusic").then(({ stopStageMusic }) => stopStageMusic());
+      return;
+    }
+    if (!track) return;
+    setMusic("loading");
+    void import("@/clip/stageMusic")
+      .then(({ playStageMusic }) => playStageMusic({ path: track.path, startS: track.startS, bpm: track.bpm }))
+      .then((ok) => setMusic((now) => (now === "loading" ? (ok ? "on" : "off") : now)), () => setMusic("off"));
+  };
 
   // Remixes and the demo-concept mark come from the Drop row; it changes slowly.
   const refetchDrop = drop.refetch;
@@ -217,7 +242,8 @@ export function StageScreen({ dropId }: { dropId: string }) {
         <div className="flex min-w-0 items-center gap-4">
           <Droplet aria-hidden className="size-12 shrink-0 fill-current" strokeWidth={1.5} />
           <span className="font-serif text-[56px] leading-none">Drops</span>
-          {state.owner ? <span className={clsx(T.body, "truncate text-ink-2")}>{state.owner.display_name} asks</span> : null}
+          {state.owner ? <span className={clsx(T.body, "shrink-0 text-ink-2")}>{state.owner.display_name} asks</span> : null}
+          {track ? <span data-testid="stage-track" className={clsx(T.body, "min-w-0 truncate text-ink-2")}>&#9834; {track.title}{track.artist ? ` · ${track.artist}` : ""}</span> : null}
         </div>
         <Indicators state={state} mode={mode} fresh={fresh} label={phaseLabel(status, inFinal, demoConcept)} demoConcept={demoConcept} />
       </header>
@@ -244,6 +270,11 @@ export function StageScreen({ dropId }: { dropId: string }) {
           </div>
         ) : (
         <div data-testid="owner-controls" className="flex flex-wrap justify-end gap-3">
+          {track && !revealing ? (
+            <Button className={STAGE_BUTTON} variant="secondary" loading={music === "loading"} aria-pressed={music === "on"} data-testid="stage-music" onClick={toggleMusic}>
+              {music === "on" ? "Stop the track" : "Play the track"}
+            </Button>
+          ) : null}
           {canStartFinal ? (
             <Button className={STAGE_BUTTON} loading={owner.isPending} data-testid="final-start" onClick={() => { unlockAudio(); setConfirming("start_final"); }}>Start final</Button>
           ) : null}

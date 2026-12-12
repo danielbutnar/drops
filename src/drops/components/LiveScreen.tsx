@@ -61,6 +61,11 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   }, [dropId]);
 
   // Real artists' Drops are a demo concept: never shown as made real (DESIGN rule 8).
+  // The Drop's official track, credited here; phones stay silent (the stage speakers carry it).
+  const audioRaw = (drop.data?.config as { audio?: { title?: unknown; artist?: unknown; path?: unknown } } | undefined)?.audio;
+  const trackCredit = audioRaw && typeof audioRaw.path === "string" && audioRaw.path !== ""
+    ? [typeof audioRaw.title === "string" && audioRaw.title.trim() !== "" ? audioRaw.title.trim() : "Official audio", typeof audioRaw.artist === "string" ? audioRaw.artist.trim() : ""].filter(Boolean).join(" · ")
+    : null;
   const demoNote = drop.data?.owner?.demo_note;
   const demoConcept = typeof demoNote === "string" && demoNote.trim() !== "";
   const rules = (drop.data?.rules ?? {}) as Record<string, unknown>;
@@ -159,6 +164,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
           <div className="flex flex-col gap-0.5">
             {state.owner ? <p className="text-caption">{state.owner.display_name} asks</p> : null}
             <h1 data-testid="drop-title" className="font-serif text-display-m [text-wrap:balance]">{state.title}</h1>
+            {trackCredit ? <p data-testid="live-track" className="truncate text-caption">&#9834; {trackCredit}</p> : null}
           </div>
         </div>
       </header>
