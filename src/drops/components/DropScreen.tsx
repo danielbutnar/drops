@@ -43,6 +43,7 @@ import { useRoomCounts } from "@/lib/api/roomVote";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
 import { resultNote } from "@/lib/resultNote";
 import { goBack } from "@/components/auth/back";
+import { qualityBar } from "@/drops/quality";
 
 const PROOF_LABELS: Record<ProofKind, string> = {
   release: "Released", booking: "Booked", filming: "Filmed", install: "Installed", on_sale: "On sale", announcement: "Announced",
@@ -798,7 +799,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           termsAccepted onClose={closeCreate} onPosted={setPosted} />
       ) : null}
       {posted ? (
-        <YoureIn entryId={posted.id} held={posted.status !== "published"} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
+        <YoureIn entryId={posted.id} held={posted.status !== "published"} reviewBy={qualityBar(drop.config) === "curated" ? drop.owner.handle : null} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
           onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} />
       ) : null}
       {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (

@@ -51,6 +51,11 @@ await db.exec(`
   create function auth.uid() returns uuid language sql stable as $$
     select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
   $$;
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
   grant usage on schema public, auth to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
@@ -73,6 +78,10 @@ for (const file of migrations) {
 await db.exec(fs.readFileSync(path.join(root, "supabase", "seed", "minimal.sql"), "utf8"));
 await db.exec(fs.readFileSync(path.join(root, "supabase", "seed", "minimal.sql"), "utf8"));
 console.log("loaded supabase/seed/minimal.sql twice (idempotent)\n");
+// The posting rate (4 entries a minute per person) is real-time; this suite posts faster than a
+// person, so it runs without it.
+await db.exec(`alter table public.entries disable trigger entries_rate_limit;
+  alter table public.comments disable trigger comments_rate_limit;`);
 
 // --- helpers -----------------------------------------------------------------------------------
 async function q(sql, params = []) {
@@ -446,6 +455,130 @@ console.log("\nclient contract");
     try { await as(f5, () => q(sql, [f5])); } catch (e) { error = String(e?.message ?? e); }
     ok(error === null, error === null ? `a signed-in user can read their own ${label}` : `own read of ${label} failed: ${error}`);
   }
+}
+
+// --- 9. quality bar (slice 12): the 'checked' rules in SQL, the owner's switch ---------------------
+console.log("\nquality bar");
+{
+  // Parity: the SQL port counts syllables and judges rhymes as the app does (text.ts).
+  const text = await import(new URL("../src/drops/types/shared/text.ts", import.meta.url));
+  const nbsp = String.fromCharCode(160);
+  const lines = [
+    "Și ne-am pierdut prin anii ce-au crescut", "Pe strada noastră plouă iar", "Mi-e dor de vara de pe mare",
+    "Poezie fără nume", "Familia mea e departe", "Copiii aleargă prin parc", "Deși e frig, rămân cu tine",
+    "Ochii tăi sunt două stele", "Cântăm până dimineața", "Ne vedem la ora cinci", "Pomii înfloresc în mai",
+    "Iubirea noastră nu se termină", "Dacă-i noapte, nu-i nimic", "Și-un vis ce nu mai vine", "Trenul pleacă din gară",
+    "Ea ia o cheie veche", "Să știi că eu te-aștept", "Luminile orașului se sting", "ŞI ŢARA E A NOASTRĂ",
+    "We danced until the morning light", "The piano played a radio tune", "Tonight we're gonna lose control",
+    "She changes her mind like the weather", "Little candles on the table", "Yes, you were there beyond the sea",
+    "The nation's station in motion", "I hoped and wished and waited", "Midnight in the city lights",
+    "Every heartbeat sounds like home", "Fly away to the golden coast", "Played it twice, the beat goes on",
+    "Baby, vino-n club tonight", "la la la", "5:04 in the morning", "Ήλιος and sun", "Привет, my friend",
+    `la${nbsp}noapte pe mare`, "  spaced   out  ", "!!!", "Café crème brûlée", "naïve résumé",
+  ];
+  const langs = ["ro", "en", "mixed", ""];
+  const sylCases = lines.flatMap((l) => langs.map((g) => [l, g]));
+  const sqlSyl = await q(
+    `select app_private.qb_syllables(x ->> 0, x ->> 1) as n from jsonb_array_elements($1::jsonb) with ordinality as t(x, i) order by i`,
+    [JSON.stringify(sylCases)],
+  );
+  const sylDiff = sylCases.filter(([l, g], i) => text.countSyllables(l, g) !== sqlSyl[i].n)
+    .map(([l, g]) => `${g}:"${l}" ts=${text.countSyllables(l, g)} sql=${sqlSyl[sylCases.findIndex((c) => c[0] === l && c[1] === g)].n}`);
+  eq(sylDiff, [], `SQL syllable count = the app's on ${sylCases.length} line/language pairs`);
+
+  const targets = [["crescut", null], ["crescut", "-ut"], ["tine", null], ["light", "-ight|-ite"], ["home", null], ["mare", null], ["noapte", null], ["sea", null], ["", null]];
+  const rhymeCases = lines.flatMap((l) => targets.flatMap(([t, s]) => ["ro", "en", "mixed"].map((g) => [l, t, g, s])));
+  const sqlRhyme = await q(
+    `select app_private.qb_rhyme(x ->> 0, x ->> 1, x ->> 2, x ->> 3) as k from jsonb_array_elements($1::jsonb) with ordinality as t(x, i) order by i`,
+    [JSON.stringify(rhymeCases)],
+  );
+  const rhymeDiff = rhymeCases.flatMap(([l, t, g, s], i) => {
+    const sounds = (s ?? "").split(/[|,/]/).map((x) => x.trim()).filter((x) => x !== "");
+    const ts = text.rhymeCheck(l, t, g, sounds[0] ?? null).kind;
+    return ts === sqlRhyme[i].k ? [] : [`${g}:"${l}"/${t}/${s} ts=${ts} sql=${sqlRhyme[i].k}`];
+  });
+  eq(rhymeDiff, [], `SQL rhyme verdict = the app's on ${rhymeCases.length} line/target pairs`);
+  const squashCases = ["Șî ţară!", "Café", "  A  b-c ", "ÎNCĂ O DATĂ", "naïve", "5:04"];
+  const sqlSquash = await q(`select app_private.qb_squash(x #>> '{}') as s from jsonb_array_elements($1::jsonb) with ordinality as t(x, i) order by i`, [JSON.stringify(squashCases)]);
+  eq(sqlSquash.map((r) => r.s), squashCases.map((s) => text.squash(s)), "SQL squash = the app's");
+
+  // The rules, through the RPCs a hand-made request would call.
+  /** A 'checked' refusal: quality_rules, with the rule it broke as the detail. */
+  async function refused(promise, rule, label) {
+    try {
+      await promise;
+      ok(false, `${label} (expected quality_rules/${rule}, but it succeeded)`);
+    } catch (e) {
+      const got = `${String(e?.message ?? e)}/${e?.detail ?? ""}`;
+      ok(got === `quality_rules/${rule}`, got === `quality_rules/${rule}` ? label : `${label} (expected quality_rules/${rule}, got "${got}")`);
+    }
+  }
+  const qo = await mkUser("quality_owner", "artist");
+  const [qa, qb, qc] = [await mkUser("quality_a"), await mkUser("quality_b"), await mkUser("quality_c")];
+  async function qualityDrop(type, config) {
+    await rpc(qo, "open_drop", {
+      p_type: type, p_title: `Quality ${type} ${Math.random().toString(36).slice(2, 6)}`, p_brief: "Checked.",
+      p_config: { ...config, quality_bar: "checked" }, p_rules: { owner_terms_accepted: true, max_entries_per_user: 10 },
+    });
+    return one(`select * from public.drops where owner_id = $1 order by created_at desc limit 1`, [qo]);
+  }
+  const lineDrop = await qualityDrop("line", { mode: "lyric", language: "ro", target_syllables: 9, syllable_tolerance: 1, rhyme_target: "crescut" });
+  await refused(entry(qa, lineDrop.id, { line: "la la la" }), "syllables", "checked line: 3 of 9 syllables is refused");
+  await refused(entry(qa, lineDrop.id, { line: "Și ne-am pierdut prin anii ce-au cântat" }), "rhyme", "checked line: no rhyme with the target is refused");
+  await refused(entry(qa, lineDrop.id, { line: "Și ne-am pierdut prin anii ce-au crescut" }), "rhyme", "checked line: ending on the rhyme word itself is refused");
+  await refused(entry(qa, lineDrop.id, { note: "no line at all" }), "format", "checked line: a payload without a line is refused");
+  const good = await newEntry(qa, lineDrop.id, { line: "Și ne-am iubit prin anii ce-au trecut" });
+  eq(good?.status, "published", "checked line: 9 syllables ending on a rhyme is published");
+  await refused(entry(qb, lineDrop.id, { line: "Și ne-am iubit, prin anii ce-au trecut!" }, good.id), "remix", "checked remix: the same words with new punctuation are refused");
+  await refused(entry(qb, lineDrop.id, { line: "la la la la" }, good.id), "syllables", "checked remix: a remix that breaks the rules is refused");
+  const remix = await newEntry(qb, lineDrop.id, { line: "Și ne-am găsit prin anii ce-au trecut" }, good.id);
+  eq([remix?.status, remix?.parent_id], ["published", good.id], "checked remix: a remix with new words that keeps the rules is published");
+  await refused(rpc(qa, "edit_entry", { p_entry_id: good.id, p_payload: { line: "la" } }), "syllables", "checked edit: editing into a rule break is refused");
+
+  const songDrop = await qualityDrop("song_title", { title_max_words: 3, working_title: "Demo 4" });
+  await refused(entry(qa, songDrop.id, { title: "one two three four" }), "length", "checked song_title: 4 words over a 3-word limit is refused");
+  await refused(entry(qa, songDrop.id, { title: "demo-4" }), "working_title", "checked song_title: the working title is refused");
+  eq((await newEntry(qa, songDrop.id, { title: "Vara pe peron" }))?.status, "published", "checked song_title: a 3-word title is published");
+
+  const choiceDrop = await qualityDrop("choice", { options: ["Encore", "Ballad"], fans_may_add: 0 });
+  await refused(entry(qa, choiceDrop.id, { option_label: "Something else", why: "Because it is the best one" }), "pick", "checked choice: an option not on the list is refused");
+  await refused(entry(qa, choiceDrop.id, { option_label: "Encore", why: "yes" }), "why", "checked choice: a 3-character why is refused");
+  const call = await newEntry(qa, choiceDrop.id, { option_label: "Encore", why: "The crowd needs one more jump" });
+  eq(call?.status, "published", "checked choice: a listed option with a real why is published");
+  await refused(entry(qb, choiceDrop.id, { option_label: "Encore", why: "The crowd needs one more jumps" }, call.id), "yours", "checked choice remix: the original's why with one letter changed is refused");
+
+  const lineupDrop = await qualityDrop("lineup", { candidates: [{ name: "Act One" }, { name: "Act Two" }] });
+  await refused(entry(qa, lineupDrop.id, { artist: "Nobody Listed", reason: "They would close the night perfectly" }), "pick", "checked lineup: an act outside the pool is refused");
+  eq((await newEntry(qa, lineupDrop.id, { artist: "Act Two", reason: "They would close the night perfectly" }))?.status, "published", "checked lineup: a pool act with a reason is published");
+
+  const designDrop = await qualityDrop("design", {});
+  await refused(entry(qa, designDrop.id, { name: "Grey", colors: { background: "#777777", primary: "#787878" } }), "readable", "checked design: unreadable letters are refused");
+  eq((await newEntry(qa, designDrop.id, { name: "Night sign", colors: { background: "#0B0B2B", primary: "#FFD166" } }))?.status, "published", "checked design: a readable sign is published");
+
+  const merchDrop = await qualityDrop("merch", { garments: ["tee"], colors_allowed: [{ name: "Black", hex: "#111111" }] });
+  await refused(entry(qa, merchDrop.id, { garment: "hoodie", color: { name: "Black", hex: "#111111" }, print: { kind: "text", lines: ["HI"], colors: ["#FFFFFF"] } }), "allowed", "checked merch: a garment outside the range is refused");
+  await refused(entry(qa, merchDrop.id, { garment: "tee", color: { name: "Black", hex: "#111111" }, print: { kind: "text", lines: ["HI"], colors: ["#151515"] } }), "readable", "checked merch: ink that disappears is refused");
+  eq((await newEntry(qa, merchDrop.id, { garment: "tee", color: { name: "Black", hex: "#111111" }, print: { kind: "text", lines: ["HI"], colors: ["#FFFFFF"] } }))?.status, "published", "checked merch: an allowed, readable tee is published");
+
+  // The owner's switch.
+  const openLine = await qualityDrop("line", { mode: "lyric", language: "ro", target_syllables: 9 });
+  await fails(rpc(qa, "set_drop_quality_bar", { p_drop_id: openLine.id, p_bar: "open" }), "not_owner", "set_drop_quality_bar: only the owner");
+  await fails(rpc(null, "set_drop_quality_bar", { p_drop_id: openLine.id, p_bar: "open" }), "permission denied", "set_drop_quality_bar: not for anon");
+  await fails(rpc(qo, "set_drop_quality_bar", { p_drop_id: openLine.id, p_bar: "strict" }), "invalid_input", "set_drop_quality_bar: only open | checked | curated");
+  await rpc(qo, "set_drop_quality_bar", { p_drop_id: openLine.id, p_bar: "open" });
+  eq((await dropRow(openLine.id)).config.quality_bar, "open", "set_drop_quality_bar: the owner switches to open");
+  eq((await dropRow(openLine.id)).config.target_syllables, 9, "set_drop_quality_bar: the rest of the config stays");
+  eq((await newEntry(qa, openLine.id, { line: "la la la" }))?.status, "published", "open again: the same short line is published");
+  await rpc(qo, "set_drop_quality_bar", { p_drop_id: openLine.id, p_bar: "curated" });
+  const held = await newEntry(qc, openLine.id, { line: "la la la la" });
+  eq([held?.status, held?.moderation?.held_by], ["pending", "owner_review"], "curated: a new entry waits for the owner");
+  const approved = await newEntry(qb, openLine.id, { line: "ne vedem la mare" });
+  await rpc(qo, "hide_entry", { p_entry_id: approved.id, p_hidden: false });
+  eq((await one(`select status from public.entries where id = $1`, [approved.id])).status, "published", "curated: the owner approves it");
+  await rpc(qb, "edit_entry", { p_entry_id: approved.id, p_payload: { line: "ne vedem la munte" } });
+  const reedited = await one(`select status, moderation from public.entries where id = $1`, [approved.id]);
+  eq([reedited.status, reedited.moderation?.held_by], ["pending", "owner_review"], "curated: an approved entry that is edited goes back to the owner's review");
+  await fails(as(qo, () => q(`update public.drops set config = config || '{"quality_bar":"open"}' where id = $1`, [openLine.id])), "permission denied", "the bar can't be changed with a direct table write");
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
