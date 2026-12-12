@@ -10,6 +10,8 @@
 //    labelled demo concept, never made real. The surrounding lines are our own concept text
 //    (not the artists' lyrics); the entries are fictional fans' lines.
 
+import { addMusicDrops } from "./music.mjs";
+
 export function applyPatches(content) {
   const c = structuredClone(content);
 
@@ -61,6 +63,7 @@ export function applyPatches(content) {
     );
   }
   addGlobalRecordsLineDrops(c);
+  addMusicDrops(c); // slice 10: Global Records tracks on line Drops (scripts/seed/music.mjs)
   return c;
 }
 
@@ -95,8 +98,8 @@ function addGlobalRecordsLineDrops(c) {
       status: "live",
       demo_data: true,
       demo_concept: true,
-      title: "Write the line: verse 2",
-      brief: "Demo concept for HACKSTAGE, not a real release: verse 2 of a new song has one empty line. Write line 3, about 12 syllables, rhyming with „goale”. The band picks from the fans' top 3.",
+      title: "Write the missing line in verse 2",
+      brief: "Verse 2 of a new song has one empty line. Write line 3, about 12 syllables, rhyming with „goale”. The band picks from the fans' top 3.",
       timing: { opened_hours_ago: 40, closes_in_hours: 60 },
       cover: { style: "night-drive", palette: ["#0F1A2B", "#E9C46A", "#F1FAEE"], motif: "car-window-city-lights" },
       config: {
@@ -130,8 +133,8 @@ function addGlobalRecordsLineDrops(c) {
       status: "finalists",
       demo_data: true,
       demo_concept: true,
-      title: "Finish the first verse",
-      brief: "Demo concept for HACKSTAGE, not a real release: a new song is missing line 3 of the first verse. About 12 syllables, rhyming with „uitat”. The fans' top 3 are in; the artist's pick is pending.",
+      title: "Write the missing line in verse 1",
+      brief: "A new song is missing line 3 of the first verse. About 12 syllables, rhyming with „uitat”. The fans' top 3 are in; the artist's pick is pending.",
       timing: { opened_at: "2026-12-03T18:00:00Z", closes_at: "2026-12-11T20:00:00Z", pick_due_at: "2026-12-17T12:00:00Z" },
       cover: { style: "smoke-portrait", palette: ["#1A1A1A", "#C1121F", "#FDF0D5"], motif: "scarf-on-a-chair" },
       config: {
