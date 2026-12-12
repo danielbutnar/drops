@@ -34,7 +34,7 @@ function SyllableGrid({ line, config, step }: { line: string; config: LineConfig
       <div className="flex flex-wrap gap-1" aria-hidden>
         {Array.from({ length: slots }, (_, i) => {
           const s = syllables[i];
-          const over = i >= target;
+          const over = i >= target + config.syllable_tolerance;
           return (
             <span key={i} className={clsx(
               "flex h-9 min-w-9 items-center justify-center rounded-tag px-1.5 text-[0.875rem] font-bold transition-colors duration-[80ms]",

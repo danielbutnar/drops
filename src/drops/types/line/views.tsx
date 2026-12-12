@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { useEffect, useId, useMemo } from "react";
 import { Stamp } from "@/components/ui/Stamp";
 import { playKaraoke, stopKaraoke, useKaraoke } from "@/drops/types/shared/beat";
-import { isDemoConcept, mediaUrl } from "@/drops/types/shared/credits";
+import { isDemoConcept, mediaUrl, proofText } from "@/drops/types/shared/credits";
 import { countSyllables, hash, syllabify } from "@/drops/types/shared/text";
 import { CreditList, PlayButton } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
@@ -156,7 +156,7 @@ function LyricPreview({ drop, payload, author }: EntryViewProps<LineConfig, Line
   return (
     <div data-type="line" className="art @container h-full min-h-40 w-full rounded-[inherit]">
       <StageLayer seed={hash(drop.id)} />
-      <PosterWord word={poster} className="absolute left-3 top-9 right-3 line-clamp-2 break-words text-[3.5rem] @max-[220px]:top-3 @max-[220px]:text-[2rem] @min-[340px]:text-[5.25rem]" />
+      <PosterWord word={poster} className="absolute left-3 top-10 right-3 line-clamp-1 break-words text-[3rem] @max-[220px]:top-3 @max-[220px]:text-[2rem] @min-[340px]:text-[4.25rem]" />
       <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 @max-[220px]:hidden">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate rounded-tag bg-ink px-2 py-1 font-display text-[0.8125rem] leading-4 tracking-[0.04em] text-paper">Fan line{config.section ? ` · ${config.section}` : ""}</span>
@@ -166,7 +166,7 @@ function LyricPreview({ drop, payload, author }: EntryViewProps<LineConfig, Line
           {active && k.phase === "count" ? `${k.count}…` : config.audio ? `♪ ${Math.round(config.audio.bpm)} BPM` : `${config.bpm} BPM`}
         </span>
       </div>
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 scrim-b px-3 pb-3 pt-12 @min-[300px]:gap-1.5 @min-[300px]:px-4 @min-[300px]:pb-4">
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 scrim-b px-3 pb-3 pt-12 [text-shadow:0_1px_10px_var(--paper)] @min-[300px]:gap-1.5 @min-[300px]:px-4 @min-[300px]:pb-4">
         {before.length > 0 ? <p className="line-clamp-1 text-[0.8125rem] leading-5 text-cream/80 @max-[220px]:hidden @min-[300px]:text-body">{before[before.length - 1]}</p> : null}
         {line === "" ? (
           <p className="slot-on-art px-3 py-2 font-display text-[1.625rem] leading-7 text-cream/60">Your line here</p>
@@ -292,7 +292,7 @@ export function RealView({ drop, payload, chain }: RealViewProps<LineConfig, Lin
         )}
       </div>
       <div className="flex flex-col gap-3 p-4">
-        <p className="text-body">{demo ? "Demo concept: the fans picked this line; no release is claimed." : drop.made_real?.text ?? label}</p>
+        <p className="text-body">{demo ? "Demo concept: the fans picked this line; no release is claimed." : proofText(drop) ?? label}</p>
         <CreditList chain={chain} by={script ? "dialogue by" : "line by"} />
       </div>
     </div>

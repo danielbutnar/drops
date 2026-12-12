@@ -4,21 +4,14 @@
  */
 import { z } from "zod";
 import type { ChainLink, ClipKind, ClipScene, FeedbackCheck, FeedbackContext, FeedbackResult } from "@/drops/types/types";
+import { audioSchema } from "@/drops/types/shared/audio";
 import { creditRoll, isDemoConcept } from "@/drops/types/shared/credits";
 import { countSyllables, hash, rhymeCheck, sameText, syllabify, words } from "@/drops/types/shared/text";
 import type { Drop, Entry } from "@/lib/types";
 
 const text = (max: number) => z.string().trim().max(max);
 
-export const audioSchema = z.object({
-  title: text(120).default(""),
-  artist: text(80).default(""),
-  /** Path inside the private `event-media` bucket, served by /api/media/<path>. */
-  path: z.string().trim().min(1).max(300),
-  start_s: z.number().min(0).max(1200).catch(0).default(0),
-  bpm: z.number().min(50).max(200),
-});
-export type LineAudio = z.infer<typeof audioSchema>;
+export { audioSchema, type LineAudio } from "@/drops/types/shared/audio";
 
 export const configSchema = z.object({
   /** lyric: a line of a song or chant; script: a line of dialogue (film, series, stand-up). */

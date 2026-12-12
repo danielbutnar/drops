@@ -35,3 +35,10 @@ export function isDemoConcept(drop: unknown): boolean {
 export function mediaUrl(path: string): string {
   return `/api/media/${path.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")}`;
 }
+
+/** The owner's proof text, with the seed's {votes}/{participants} placeholders filled in. */
+export function proofText(drop: { made_real: { text?: string } | null; votes_count: number; participants_count: number }): string | null {
+  const text = drop.made_real?.text;
+  if (!text) return null;
+  return text.replace(/\{votes\}/g, drop.votes_count.toLocaleString("en")).replace(/\{participants\}/g, drop.participants_count.toLocaleString("en"));
+}
