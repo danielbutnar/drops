@@ -59,10 +59,15 @@ type RawPage = {
 };
 
 const PAGE_SIZE = 4;
-/** Mix per page: a Drop first, a made-real moment second (seen in the first three cards). */
-const PATTERN: FeedItem["kind"][] = ["drop", "moment", "entry", "drop", "chain", "entry", "drop", "entry", "drop"];
+/**
+ * Mix per page (PRODUCT_MODEL v2 change 11, Home row): two MADE REAL proofs in a page of ten, so
+ * about 1 card in 4 is a proof. The first page of For you runs the cold start: card 1 the top open
+ * Drop (the Room Drop while it runs), card 2 the next open Drop (a Global Records artist's, by rank),
+ * card 3 a MADE REAL proof, card 4 card 2's top entry with its context row and Vote.
+ */
+const PATTERN: FeedItem["kind"][] = ["drop", "drop", "moment", "entry", "drop", "chain", "moment", "entry", "drop", "entry"];
 
-function interleave(page: RawPage): FeedItem[] {
+function interleave(page: RawPage, coldStart = false): FeedItem[] {
   const queues: Record<FeedItem["kind"], FeedItem[]> = {
     drop: page.drops.map((r) => ({ kind: "drop", key: `drop:${r.drop.id}`, drop: dropOf(r.drop), lead: r.lead ? entryOf(r.lead) : null })),
     moment: page.moments.map((r) => ({
@@ -72,6 +77,16 @@ function interleave(page: RawPage): FeedItem[] {
     entry: page.entries.map((r) => ({ kind: "entry", key: `entry:${r.entry.id}`, drop: dropOf(r.drop), entry: entryOf(r.entry), parentAuthor: r.parent_author })),
     chain: page.chains.map((r) => ({ kind: "chain", key: `chain:${r.entry.id}`, drop: dropOf(r.drop), entry: entryOf(r.entry), ancestors: r.ancestors ?? [] })),
   };
+  // Cold start, card 4: the top entry of card 2's Drop (only while that Drop is open).
+  const second = queues.drop[1];
+  if (coldStart && second?.kind === "drop" && second.lead && second.drop.status === "live" && second.lead.status === "published") {
+    const lead = second.lead;
+    queues.entry = [
+      { kind: "entry", key: `entry:${lead.id}`, drop: second.drop, entry: lead, parentAuthor: null },
+      ...queues.entry.filter((item) => item.key !== `entry:${lead.id}`),
+    ];
+    queues.chain = queues.chain.filter((item) => item.kind !== "chain" || item.entry.id !== lead.id);
+  }
   const out: FeedItem[] = [];
   for (const kind of PATTERN) {
     const next = queues[kind].shift();
@@ -82,7 +97,7 @@ function interleave(page: RawPage): FeedItem[] {
 }
 
 function hasMore(page: RawPage): boolean {
-  return page.drops.length === PAGE_SIZE || page.entries.length === PAGE_SIZE - 1 || page.moments.length === 1 || page.chains.length === 1;
+  return page.drops.length === PAGE_SIZE || page.entries.length === PAGE_SIZE - 1 || page.moments.length === 2 || page.chains.length === 1;
 }
 
 /** The home feed for a tab, page by page (infinite scroll). Items are unique across pages. */
@@ -99,7 +114,7 @@ export function useFeed(tab: FeedTab) {
   const seen = new Set<string>();
   const items: FeedItem[] = [];
   for (const page of query.data?.pages ?? []) {
-    for (const item of interleave(page)) {
+    for (const item of interleave(page, tab === "for-you" && page.page === 0)) {
       if (seen.has(item.key)) continue;
       seen.add(item.key);
       items.push(item);
