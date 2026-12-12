@@ -54,12 +54,25 @@ export async function insightsSeed(sp: Params): Promise<QuerySeed[]> {
   ];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), BUDGET_MS); });
-  const results = await Promise.all(jobs.map((j) => Promise.race([publicRead(j.fn, j.args).catch(() => null), late])));
+  const reads = jobs.map((j) => Promise.race([publicRead(j.fn, j.args).catch(() => null), late]));
+  // The map's default lens on an owner scope is its most-voted Drop (BUILD_SPEC §3.3): seed that map
+  // too, chained on the (cached) overview, inside the same budget, so the lens paints with the HTML.
+  const top = owner && !drop
+    ? reads[0].then(async (o) => {
+      const id = (o as { drops?: { id: string }[] } | null)?.drops?.[0]?.id;
+      if (!id) return null;
+      const data = await Promise.race([publicRead("insights_taste_map", { ...args, p_drop: id, p_country: null }).catch(() => null), late]);
+      return data === null ? null : { key: insightsKey.map({ ...f, drop: id }), data };
+    })
+    : Promise.resolve(null);
+  const [results, lens] = await Promise.all([Promise.all(reads), top]);
   clearTimeout(timer);
   await io();
   const at = Date.now();
-  return jobs.flatMap((j, i) => {
+  const seeds: QuerySeed[] = jobs.flatMap((j, i) => {
     const data = results[i] === null ? undefined : j.pick ? j.pick(results[i]) : results[i];
     return data === undefined ? [] : [{ key: j.key, data, at }];
   });
+  if (lens) seeds.push({ ...lens, at });
+  return seeds;
 }

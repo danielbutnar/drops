@@ -70,6 +70,11 @@ export function InsightsScreen() {
     void queryClient.prefetchQuery(insightCardsOptions(filters));
     if (filters.owner !== null) void queryClient.prefetchQuery(contributorsOptions(filters));
   }, [ready, filters, queryClient]);
+  // The map's default lens on an owner scope is its most-voted Drop (BUILD_SPEC §3.4): start that read too.
+  const lensDrop = !filters.drop && (filters.owner !== null || filters.self) ? overview.data?.drops[0]?.id ?? null : null;
+  useEffect(() => {
+    if (ready && lensDrop) void queryClient.prefetchQuery(tasteMapOptions({ ...filters, drop: lensDrop }));
+  }, [ready, filters, lensDrop, queryClient]);
 
   // Native replaceState: Next syncs useSearchParams in a transition, with no navigation or RSC read.
   const setParams = useCallback((patch: Record<string, string | null>) => {
@@ -152,6 +157,7 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
   // "Worth releasing?" reads one Drop: the one picked, else the scope's most-voted Drop.
   const verdictDrop = data.drops.find((d) => d.id === filters.drop) ?? (filters.drop ? null : data.drops[0] ?? null);
   const palette = useMemo(() => ownerPalette(data.scope ? { handle: data.scope.handle } : null), [data.scope]);
+  const showAllTime = useCallback(() => setParams({ window: null }), [setParams]);
   if (data.kpis.votes === 0 && data.kpis.entries === 0) {
     return (
       <div className="px-gutter">
@@ -176,7 +182,8 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
           <h2 className="font-display text-title">Votes over time</h2>
           <TimeCurve points={data.curve.points} bucket={data.curve.bucket} />
         </section>
-        <TasteMap filters={filters} initialCountry={initialCountry} live={live} onCountry={onCountry} />
+        <TasteMap filters={filters} initialCountry={initialCountry} live={live} onCountry={onCountry} drops={data.drops}
+          scopeKind={data.scope?.kind === "owner" || filters.self ? "owner" : "platform"} source={data.source} onShowAllTime={showAllTime} />
         <Audience data={data} />
         <section aria-label="What it means" className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
           <div className="lg:col-span-2">
