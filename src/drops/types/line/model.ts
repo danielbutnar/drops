@@ -72,6 +72,15 @@ export function bestRhyme(line: string, config: LineConfig) {
 
 const q = (s: string) => `„${s}”`;
 
+const foldWord = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+/** The ending two words share ("bright", "tonight" → "ight"), as the rhyme's matched sound. */
+export function sharedEnding(a: string, b: string): string {
+  const x = foldWord(a), y = foldWord(b);
+  let n = 0;
+  while (n < x.length && n < y.length && x[x.length - 1 - n] === y[y.length - 1 - n]) n += 1;
+  return x.slice(x.length - n);
+}
+
 export function feedback(payload: LineEntry, drop: Drop<LineConfig>, { others, parent }: FeedbackContext<LineEntry>): FeedbackResult {
   const config = drop.config;
   const line = payload.line.trim();
@@ -105,6 +114,7 @@ export function feedback(payload: LineEntry, drop: Drop<LineConfig>, { others, p
     const diff = n - target;
     checks.push({
       label: "Syllables",
+      meter: { value: n, target, tolerance: tol },
       ok: line !== "" && Math.abs(diff) <= tol,
       hint: line === ""
         ? `Aim for about ${target} syllables`
@@ -117,6 +127,7 @@ export function feedback(payload: LineEntry, drop: Drop<LineConfig>, { others, p
       const target = q(config.rhyme_target);
       checks.push({
         label: "Rhyme",
+        pair: r.word ? { yours: r.word, target: config.rhyme_target, sound: sharedEnding(r.word, config.rhyme_target) } : undefined,
         ok: r.kind === "perfect" || r.kind === "near",
         hint:
           r.kind === "perfect" ? `${q(r.word)} rhymes with ${target}`
@@ -134,7 +145,7 @@ export function feedback(payload: LineEntry, drop: Drop<LineConfig>, { others, p
   }
 
   const taken = line !== "" && others.some((o) => sameText(o.line, line));
-  checks.push({ label: "Fresh", ok: line !== "" && !taken, hint: taken ? "Someone already wrote this line" : "Nobody has written this yet" });
+  checks.push({ label: "Fresh", ok: line !== "" && !taken, fresh: !taken, hint: taken ? "Someone already wrote this line" : "Nobody has written this yet" });
   if (parent) {
     const ok = differs(parent, payload);
     checks.push({ label: "Remix", ok, hint: ok ? "Different from the original" : "Change the words to make it your remix" });
