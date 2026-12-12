@@ -25,7 +25,15 @@ export type DropSuggestion<Config> = {
 };
 
 /** One deterministic live check while creating. `hint` says what to fix, or confirms it. */
-export type FeedbackCheck = { label: string; ok: boolean; hint: string };
+export type FeedbackCheck = {
+  label: string; ok: boolean; hint: string;
+  /** A measurable check drawn as a meter: the value against a target band (target ± tolerance). */
+  meter?: { value: number; target: number; tolerance?: number };
+  /** A rhyme drawn as two words with their shared ending marked. */
+  pair?: { yours: string; target: string; sound?: string };
+  /** Originality against the other entries: false when someone already made the same. */
+  fresh?: boolean;
+};
 export type FeedbackResult = { score?: number; checks: FeedbackCheck[] };
 
 /** What a check may look at besides the draft itself. */
