@@ -49,7 +49,9 @@ export function LineupPoster({ config, acts, headliner, state, totalVotes, demo 
         <span aria-hidden className="my-[1cqw] h-px w-full bg-cream/30" />
         <p className="flex flex-wrap items-center justify-center gap-x-[1.6cqw] gap-y-1 font-mono uppercase tracking-[0.1em]" style={cq(2.8, 15)}>
           {day ? <span className="rounded-tag bg-cream px-[0.5em] font-bold text-paper">{day}</span> : null}
-          {[date, config.stage, time].filter(Boolean).map((part) => <span key={part} className="nums">{part}</span>)}
+          {[date, config.stage, time].filter(Boolean).map((part, i) => (
+            <span key={part} className="inline-flex items-center gap-x-[1.6cqw]">{i > 0 ? <span aria-hidden className="opacity-50">|</span> : null}<span className="nums">{part}</span></span>
+          ))}
         </p>
         {label ? <p className="font-mono uppercase tracking-[0.18em] text-cream/80" style={cq(2.6, 14)}>{label}</p> : null}
         {headliner ? (
@@ -63,12 +65,12 @@ export function LineupPoster({ config, acts, headliner, state, totalVotes, demo 
         <Tier acts={rest.slice(0, 2)} size={8} maxPx={52} />
         <Tier acts={rest.slice(2, 5)} size={5.6} maxPx={36} className="text-cream/90" />
         <Tier acts={rest.slice(5, 9)} size={4.2} maxPx={26} className="text-cream/80" />
-        {unpicked > 0 ? <p className="font-mono uppercase tracking-[0.1em] text-cream/70" style={cq(2.4, 12)}>+ {unpicked} more in the pool, not picked yet</p> : null}
+        {unpicked > 0 && state === "live" ? <p className="font-mono uppercase tracking-[0.1em] text-cream/70" style={cq(2.4, 12)}>+ {unpicked} more in the pool, not picked yet</p> : null}
         <span aria-hidden className="mt-[1cqw] h-px w-full bg-cream/30" />
         <div className="flex w-full flex-wrap items-end justify-between gap-x-3 gap-y-1">
           <span className="border border-cream px-[0.6em] py-[0.25em] font-display uppercase leading-none" style={cq(3, 16)}>Picked by the fans</span>
           <span className="nums font-mono uppercase tracking-[0.06em] text-cream/80" style={cq(2.3, 12)}>
-            {fmt(totalVotes)} votes · {state === "live" ? "live standings" : state === "booked" ? "booked" : "final"}{demo || state === "concept" ? " · demo data" : ""}
+            {fmt(totalVotes)} vote{totalVotes === 1 ? "" : "s"} · {state === "live" ? "live standings" : state === "booked" ? "booked" : "final"}{demo || state === "concept" ? " · demo data" : ""}
           </span>
         </div>
       </div>

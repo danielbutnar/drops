@@ -75,7 +75,7 @@ export function ActCard({ act, config, picked, comparing, loading, onPick, onCom
               <RankMark rank={loading ? null : act.rank} />
             </span>
             {facts ? <span className="font-mono text-mono uppercase text-ink-2">{facts}</span> : null}
-            {c?.pitch ? <span className="line-clamp-2 text-[0.8125rem] leading-[1.125rem] text-ink-2" title={c.pitch}>{c.pitch}</span> : null}
+            {c?.pitch ? <span className="break-words text-[0.8125rem] leading-[1.125rem] text-ink-2">{c.pitch}</span> : null}
           </span>
         </button>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -185,7 +185,7 @@ export function ComparePanel({ acts, config, festival, picked, onPick, onClose }
     { label: "Fan votes", a: `${fmt(a.votes)} · ${pct(a.share)}`, b: `${fmt(b.votes)} · ${pct(b.share)}`, better: better(a.votes, b.votes) },
     { label: "Picks", a: fmt(a.picks), b: fmt(b.picks), better: better(a.picks, b.picks) },
     { label: "Top fan city", a: top(a), b: top(b) },
-    { label: `${festival} fans`, a: share(a) === null ? "No data yet" : pct(share(a) ?? 0), b: share(b) === null ? "No data yet" : pct(share(b) ?? 0), better: better(share(a), share(b)) },
+    { label: "Overlap", a: share(a) === null ? "No data yet" : pct(share(a) ?? 0), b: share(b) === null ? "No data yet" : pct(share(b) ?? 0), better: better(share(a), share(b)) },
     { label: "New to festival", a: a.fans === null || a.overlap === null ? "—" : fmt(a.fans - a.overlap), b: b.fans === null || b.overlap === null ? "—" : fmt(b.fans - b.overlap), better: better(a.fans !== null && a.overlap !== null ? a.fans - a.overlap : null, b.fans !== null && b.overlap !== null ? b.fans - b.overlap : null) },
   ];
   return (
