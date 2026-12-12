@@ -20,10 +20,17 @@ const TYPES: RegisteredDropType[] = [
   merch,
 ];
 
-/** Every registered type, lowest tier first. Safe when empty. */
-export const dropTypes: readonly RegisteredDropType[] = [...TYPES].sort((a, b) => a.tier - b.tier);
+/**
+ * Types kept in the code (their Drops and entries still render) but taken off the product
+ * surface: nobody can open one, and their Drops are hidden (drops.hidden_at,
+ * scripts/seed/no-lines.mjs). 13 Dec: lyric Drops are cut from the demo.
+ */
+export const RETIRED_TYPES: ReadonlySet<string> = new Set(["line"]);
 
-const byKey = new Map(dropTypes.map((type) => [type.key, type]));
+/** Every type that can be opened, lowest tier first. Safe when empty. */
+export const dropTypes: readonly RegisteredDropType[] = [...TYPES].filter((type) => !RETIRED_TYPES.has(type.key)).sort((a, b) => a.tier - b.tier);
+
+const byKey = new Map(TYPES.map((type) => [type.key, type]));
 
 /** The type for a Drop, or undefined when this build does not know it (render the fallback). */
 export function getDropType(key: string | null | undefined): RegisteredDropType | undefined {

@@ -169,6 +169,11 @@ export interface DropTypeDef<Config, Payload> {
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */
   RealView: ComponentType<RealViewProps<Config, Payload>>;
+  /**
+   * Optional: one view of the whole Drop's standings for the Drop page (lineup: the fans' lineup
+   * as a typeset poster of the leading picks). Rendered above the entries once there are entries.
+   */
+  Board?: ComponentType<{ drop: Drop<Config> }>;
 
   /** Draft for a remix of an entry. Default behaviour is a copy; reset what should change. */
   remix: (payload: Payload) => Payload;

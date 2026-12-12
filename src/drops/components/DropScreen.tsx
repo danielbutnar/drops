@@ -25,7 +25,7 @@ import { TrackPlay } from "@/drops/components/TrackPlay";
 import { Countdown } from "@/drops/components/Countdown";
 import { CreateSheet } from "@/drops/components/CreateSheet";
 import { RulesScreen, hasAcceptedRules, rememberRules } from "@/drops/components/RulesScreen";
-import { EntryPreview, EntryReal } from "@/drops/components/EntryRender";
+import { DropBoard, EntryPreview, EntryReal } from "@/drops/components/EntryRender";
 import { DropShowcase } from "@/drops/components/DropShowcase";
 import { DropCoverVideo } from "@/drops/video/CoverVideo";
 import { CoverButton } from "@/drops/video/CoverSheet";
@@ -726,6 +726,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
             </ul>
           </section>
         ) : null}
+
+        {type !== undefined && entriesN > 0 ? <DropBoard drop={drop} /> : null}
 
         <section id="entries" aria-label="Entries" className="flex scroll-mt-20 flex-col gap-3">
           <div className="flex items-end justify-between">
