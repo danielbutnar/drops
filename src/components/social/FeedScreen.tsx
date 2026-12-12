@@ -11,8 +11,8 @@ import { useFeed, type FeedTab } from "@/lib/api/feed";
 import { useSession } from "@/lib/auth/session";
 
 const TABS: { value: FeedTab; label: string }[] = [
-  { value: "for-you", label: "For you" },
   { value: "following", label: "Following" },
+  { value: "for-you", label: "For you" },
   { value: "live", label: "Live" },
 ];
 
@@ -29,10 +29,10 @@ function FeedTabs({ tab, onArt, onChange }: { tab: FeedTab; onArt: boolean; onCh
           const active = t.value === tab;
           return (
             <button key={t.value} type="button" role="tab" aria-selected={active} data-testid={`feed-tab-${t.value}`} onClick={() => onChange(t.value)}
-              className={clsx("relative flex h-11 items-center gap-1.5 border-b-2 text-label",
+              className={clsx("relative flex h-11 items-center gap-1.5 border-b-2 text-label font-bold",
                 onArt ? "text-cream [text-shadow:0_1px_3px_rgba(20,16,12,.5)]" : "text-ink",
                 active ? (onArt ? "border-cream" : "border-ink") : clsx("border-transparent font-medium", onArt ? "opacity-80" : "text-ink-2"))}>
-              {t.value === "live" ? <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-seal" /> : null}
+              {t.value === "live" ? <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-heat" /> : null}
               {t.label}
             </button>
           );

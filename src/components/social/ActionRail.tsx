@@ -21,10 +21,10 @@ export function Rail({ children }: { children: ReactNode }) {
   return <div className="pointer-events-auto flex flex-col items-center gap-3">{children}</div>;
 }
 
-const disc = "relative flex h-[46px] w-[46px] items-center justify-center rounded-pill bg-surface text-ink shadow-1 transition-transform duration-[120ms] ease-drop active:scale-[0.92]";
+const disc = "glass relative flex h-[46px] w-[46px] items-center justify-center rounded-pill text-ink transition-transform duration-[120ms] ease-drop active:scale-[0.92]";
 
 function Count({ children, testId }: { children: ReactNode; testId?: string }) {
-  return <span data-testid={testId} className="nums mt-1 rounded-pill bg-art-chip px-2 py-0.5 text-[12px] font-semibold leading-4 text-cream">{children}</span>;
+  return <span data-testid={testId} className="nums mt-1 rounded-pill bg-art-chip px-2 py-0.5 font-mono text-[12px] font-semibold leading-4 text-cream">{children}</span>;
 }
 
 /** One ripple ring out of a disc (like burst, vote pulse). Keyed so each tap replays it. */
@@ -58,10 +58,10 @@ export function LikeDisc({ kind, targetId, count }: { kind: LikeTarget; targetId
   return (
     <div className="flex flex-col items-center">
       <button type="button" data-testid="like-button" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"} disabled={toggle.isPending} onClick={onClick} className={disc}>
-        <span key={liked ? `on-${burst}` : "off"} className={clsx("flex", liked && burst > 0 && "animate-vote")}>
+        <span key={liked ? `on-${burst}` : "off"} className={clsx("flex", liked && "text-heat", liked && burst > 0 && "animate-vote")}>
           <Heart size={22} strokeWidth={1.75} fill={liked ? "currentColor" : "none"} aria-hidden />
         </span>
-        <Burst id={liked ? burst : 0} className="border-surface" />
+        <Burst id={liked ? burst : 0} className="border-heat" />
       </button>
       <Count testId="like-count">{formatCount(shown, { compact: true })}</Count>
     </div>
@@ -108,7 +108,7 @@ export function VoteDisc({ drop, entry, onVoted }: { drop: DropWithOwner; entry:
   if (drop.status === "finalists" && drop.phase === "final") {
     return (
       <div className="flex flex-col items-center">
-        <Link href={`/d/${drop.id}`} aria-label="Vote in the final" className="flex h-14 w-14 items-center justify-center rounded-pill bg-ink text-surface shadow-[0_0_0_2px_var(--surface)]">
+        <Link href={`/d/${drop.id}`} aria-label="Vote in the final" className="flex h-14 w-14 items-center justify-center rounded-pill bg-volt text-volt-ink shadow-volt">
           <Droplet size={24} strokeWidth={2} aria-hidden />
         </Link>
         <Count>Final on</Count>
@@ -120,7 +120,7 @@ export function VoteDisc({ drop, entry, onVoted }: { drop: DropWithOwner; entry:
   if (userId && entry.author_id === userId) {
     return (
       <div className="flex flex-col items-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-pill bg-surface text-ink-2 shadow-1">
+        <span className="glass flex h-14 w-14 items-center justify-center rounded-pill text-ink-2">
           <Droplet size={24} strokeWidth={1.75} aria-hidden />
         </span>
         <Count>Yours</Count>
@@ -156,18 +156,18 @@ export function VoteDisc({ drop, entry, onVoted }: { drop: DropWithOwner; entry:
     <div className="flex flex-col items-center">
       <button type="button" data-testid="vote-button" aria-pressed={voted} aria-label={voted ? "Take back your vote" : "Vote for this"} disabled={vote.isPending} onClick={onClick}
         className={clsx("relative flex h-14 w-14 items-center justify-center rounded-pill transition-transform duration-[120ms] ease-drop active:scale-[0.92]",
-          empty ? "bg-sunken text-ink-2" : "bg-ink text-surface shadow-[0_0_0_2px_var(--surface)]")}>
+          empty ? "bg-sunken text-ink-2" : "bg-volt text-volt-ink shadow-volt")}>
         <span key={pulse} className={clsx("flex", pulse > 0 && "animate-vote")}>
           <Droplet size={24} strokeWidth={voted ? 2 : 1.75} fill={voted ? "currentColor" : "none"} aria-hidden />
         </span>
-        <Burst id={voted ? pulse : 0} className="border-surface" />
+        <Burst id={voted ? pulse : 0} className="border-volt" />
       </button>
       <span data-testid="votes-left" className="nums mt-1 rounded-pill bg-art-chip px-2 py-0.5 text-[12px] font-semibold leading-4 text-cream">
         {voted ? "Voted" : "Vote"} &middot; {left} left
       </span>
       <span aria-hidden className="mt-1 flex gap-1">
         {Array.from({ length: Math.min(per, 6) }, (_, i) => (
-          <span key={i} className={clsx("h-1.5 w-1.5 rounded-pill", i < left ? "bg-cream" : "bg-art-chip shadow-[inset_0_0_0_1px_var(--cream)]")} />
+          <span key={i} className={clsx("h-1.5 w-1.5 rounded-pill", i < left ? "bg-volt" : "bg-art-chip shadow-[inset_0_0_0_1px_var(--cream)]")} />
         ))}
       </span>
     </div>
