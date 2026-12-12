@@ -140,7 +140,7 @@ async function newEntry(uid, dropId, payload, parent = null) {
 async function openDrop(uid, rules, type = "choice") {
   await rpc(uid, "open_drop", {
     p_type: type, p_title: `Drop ${Math.random().toString(36).slice(2, 8)}`, p_brief: "Pick one.",
-    p_config: { options: ["A", "B"] }, p_rules: rules,
+    p_config: { options: ["A", "B"] }, p_rules: { owner_terms_accepted: true, ...rules },
   });
   return one(`select * from public.drops where owner_id = $1 order by created_at desc limit 1`, [uid]);
 }

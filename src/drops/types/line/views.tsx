@@ -131,7 +131,7 @@ export function StageLayer({ seed }: { seed: number }) {
 }
 
 /** Big Shoulders poster word, solid with an outlined echo behind it. Decoration only. */
-function PosterWord({ word, className }: { word: string; className?: string }) {
+export function PosterWord({ word, className }: { word: string; className?: string }) {
   return (
     <div aria-hidden className={clsx("pointer-events-none select-none font-poster uppercase leading-[0.82]", className)}>
       <span className="absolute left-[0.06em] top-[0.06em] text-transparent [-webkit-text-stroke:1.5px_var(--cream)] opacity-60">{word}</span>
@@ -146,7 +146,7 @@ function PosterWord({ word, className }: { word: string; className?: string }) {
  * slot itself has no horizontal padding: the child carries it). The word
  * never overlaps the lines and is never cut in half, whatever the box height or line length.
  */
-function FitOrHide({ children, className }: { children: ReactNode; className?: string }) {
+export function FitOrHide({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={clsx("flex min-h-0 flex-1 flex-col flex-wrap content-start overflow-hidden", className)}>
       <span aria-hidden className="h-0 w-full" />
@@ -155,7 +155,7 @@ function FitOrHide({ children, className }: { children: ReactNode; className?: s
   );
 }
 
-function DemoTag() {
+export function DemoTag() {
   return <span className="shrink-0 rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span>;
 }
 

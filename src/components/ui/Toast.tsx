@@ -36,7 +36,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     seq.current += 1;
     setCurrent({ ...(typeof input === "string" ? { message: input } : input), id: seq.current });
   }, []);
-  const toastError = useCallback((error: unknown) => toast(friendlyError(error)), [toast]);
+  // An empty sentence means "nothing to say" (e.g. the join sheet was closed): no toast.
+  const toastError = useCallback((error: unknown) => {
+    const message = friendlyError(error);
+    if (message !== "") toast(message);
+  }, [toast]);
 
   useEffect(() => {
     if (!current) return;

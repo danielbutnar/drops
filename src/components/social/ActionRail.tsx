@@ -174,6 +174,25 @@ export function VoteDisc({ drop, entry, onVoted }: { drop: DropWithOwner; entry:
   );
 }
 
+/**
+ * The vote on a Drop card acts on the Drop (UX audit #4): it opens the Drop's leaderboard, where
+ * people see every entry before they spend a vote. Hidden once voting is over.
+ */
+export function LeaderboardDisc({ drop }: { drop: DropWithOwner }) {
+  const final = drop.status === "finalists" && drop.phase === "final";
+  const open = drop.status === "live" && drop.phase === "open";
+  if (!final && !open) return null;
+  return (
+    <div className="flex flex-col items-center">
+      <Link href={`/d/${drop.id}#entries`} aria-label={final ? "Vote in the final" : "See the entries and vote"} data-testid="rail-leaderboard"
+        className="flex h-14 w-14 items-center justify-center rounded-pill bg-volt text-volt-ink shadow-volt transition-transform duration-[120ms] ease-drop active:scale-[0.92]">
+        <Droplet size={24} strokeWidth={1.75} aria-hidden />
+      </Link>
+      <Count>{final ? "Final on" : "Vote"}</Count>
+    </div>
+  );
+}
+
 export function ShareDisc({ path, title, text, dropId, entryId, kind }: { path: string; title: string; text: string; dropId: string; entryId?: string | null; kind?: "entry_clip" | "winner_clip" }) {
   const { userId } = useSession();
   const { toast } = useToast();
