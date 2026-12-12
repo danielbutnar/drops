@@ -12,6 +12,7 @@ import { EmptyState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { winnerGets } from "@/drops/clarity";
 import { dropTypes, getDropType } from "@/drops/registry";
+import { QUALITY_BARS, QUALITY_COPY } from "@/drops/quality";
 import { DEFAULT_RULES, buildTerms, parseRules, type Decision } from "@/drops/rules";
 import type { RegisteredDropType } from "@/drops/types/types";
 import { AiRouteError, useDraftDrop } from "@/lib/api/ai";
@@ -568,6 +569,25 @@ function RulesStep({ deal, setDeal, profile, onBack, onNext }: BodyProps) {
   const terms = buildTerms({ ownerName, context: "the result of this Drop", rules });
   return (
     <div data-testid="open-rules" className="flex flex-col gap-5">
+      <Section title="Quality bar" hint="What it takes for an entry to go live. You can't change it for entries already in." testId="open-quality-section">
+        <div role="radiogroup" aria-label="Quality bar" className="flex flex-col gap-2">
+          {QUALITY_BARS.map((q) => {
+            const on = (deal.quality ?? "open") === q;
+            return (
+              <button key={q} type="button" role="radio" aria-checked={on} data-testid={`open-quality-${q}`} onClick={() => set({ quality: q })}
+                className={clsx("flex min-h-12 items-center gap-3 rounded-field px-3 py-2 text-left hover:bg-raised", on ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--ink-2)]" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")}>
+                <span aria-hidden className={clsx("flex h-5 w-5 shrink-0 items-center justify-center rounded-pill shadow-[inset_0_0_0_1.5px_var(--ink-2)]")}>
+                  {on ? <span className="h-2.5 w-2.5 rounded-pill bg-ink" /> : null}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-label">{QUALITY_COPY[q].label}</span>
+                  <span className="block text-caption text-ink-2">{QUALITY_COPY[q].explainer}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
       <Section title="How the winner is chosen" testId="open-decision-section">
         <Segmented label="Who decides" value={deal.decision} onChange={(decision) => set({ decision })}
           options={(Object.keys(DECISION_LABELS) as Decision[]).map((d) => ({ value: d, label: DECISION_LABELS[d].label, testId: `open-decision-${d}` }))} />
@@ -636,7 +656,8 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
     const artCover = { kind: "post" };
     publish.mutate(
       {
-        type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), config: config.data as Record<string, unknown>, rules,
+        type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), rules,
+        config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "open" },
         cover: deal.cover.kind === "video" ? { ...artCover, ...deal.cover } : artCover,
         closesAt: deal.closesAt, ownerTerms: deal.ownerTerms, asDraft,
       },
@@ -657,6 +678,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
     { k: "Winner gets", v: full.rewards.length === 0 ? "Credit in the clip" : full.rewards.map((r) => r.label).join(" · "), step: "prize", testId: "open-preview-rewards" },
     { k: "Credit", v: full.credit, step: "prize" },
     { k: "Ends", v: `${endLabel(deal.closesAt)} · Bucharest time`, step: "prize" },
+    { k: "Quality bar", v: `${QUALITY_COPY[deal.quality ?? "open"].label} · ${QUALITY_COPY[deal.quality ?? "open"].explainer}`, step: "rules", testId: "open-preview-quality" },
     { k: "Winner chosen by", v: `${DECISION_LABELS[full.decision].label} · ${full.votes_per_user} ${full.votes_per_user === 1 ? "vote" : "votes"} each`, step: "rules" },
   ];
 

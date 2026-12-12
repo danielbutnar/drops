@@ -1,5 +1,6 @@
 "use client";
 
+import { QUALITY_COPY, qualityBar } from "@/drops/quality";
 import clsx from "clsx";
 import { Check, Coffee, CornerLeftUp, MessageSquareQuote, PenLine, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -101,7 +102,9 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
       {
         onSuccess: (entry) => {
           if (onPosted) onPosted({ id: entry.id, status: entry.status });
-          else toast(entry.status === "published" ? "Posted. It's open to votes and remixes." : "Held for a quick check before it goes live.");
+          else toast(entry.status === "published" ? "Posted. It's open to votes and remixes."
+            : (entry.moderation as { held_by?: string } | null)?.held_by === "owner_review" ? `Waiting for @${drop.owner.handle}'s review. Only you can see it until then.`
+            : "Held for a quick check before it goes live.");
           discard();
         },
         onError: toastError,
@@ -213,6 +216,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
           ) : null}
         </div>
 
+        {qualityBar(drop.config) !== "open" ? <p data-testid="create-quality-bar" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{QUALITY_COPY[qualityBar(drop.config)].rule}.</p> : null}
         <details className="rounded-field bg-sunken px-4 py-3">
           <summary className="cursor-pointer text-chip">Read the terms</summary>
           <p data-testid="drop-terms-text" className="mt-2 text-caption text-ink-2">{terms}</p>

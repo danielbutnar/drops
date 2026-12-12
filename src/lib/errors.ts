@@ -73,6 +73,9 @@ export function errorCode(error: unknown): string {
 
 /** A sentence a person can read. Never a stack, never a raw database message. */
 export function friendlyError(error: unknown): string {
+  // An error that carries its own sentence (e.g. the quality bar's failing rule).
+  const own = error instanceof Error ? (error as unknown as { friendly?: unknown }).friendly : undefined;
+  if (typeof own === "string") return own;
   return MESSAGES[errorCode(error)] ?? FALLBACK;
 }
 
