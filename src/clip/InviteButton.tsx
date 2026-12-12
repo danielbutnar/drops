@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
+import { StageLinks } from "@/drops/components/StageLinks";
 import type { DropWithOwner } from "@/lib/types";
 
 // The poster renderer loads only when the kit is opened.
@@ -24,6 +25,8 @@ export function InviteButton({ drop }: { drop: DropWithOwner }) {
       {open ? (
         <Sheet title="Invite your fans" caption="A link, a QR and a story poster for this Drop" onClose={() => setOpen(false)} testId="invite-sheet" tall>
           <InviteKit drop={drop} />
+          {/* Present it in the room too (DESKTOP_AUDIT row 9). */}
+          <div className="mt-5"><StageLinks dropId={drop.id} /></div>
         </Sheet>
       ) : null}
     </>

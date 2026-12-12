@@ -19,8 +19,9 @@ import { ArrowRight, Check, Flag, Gift, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar, VerifiedTick } from "@/components/ui/Bits";
 import {
-  dropStatus, howItWorks, kindLabel, winnerGets, youMake, type DropState, type DropStatusInfo, type StatusTone,
+  dropStatus, howItWorks, kindLabel, promiseLine, winnerGets, youMake, type DropState, type DropStatusInfo, type StatusTone,
 } from "@/drops/clarity";
+import { isDemoConcept } from "@/drops/types/shared/credits";
 import type { Drop, ProfileLite } from "@/lib/types";
 
 /** Ended art: about 60% desaturated and a little darker. Put it on the art layer only. */
@@ -45,7 +46,7 @@ export function DemoTag({ className }: { className?: string }) {
   );
 }
 
-type OwnerProfile = Pick<ProfileLite, "handle" | "display_name" | "kind" | "avatar" | "verified">;
+type OwnerProfile = Pick<ProfileLite, "handle" | "display_name" | "kind" | "avatar" | "verified"> & { demo_note?: string | null };
 
 /** Who asks: a face and a name, never only a handle (PRODUCT_MODEL §2). */
 export function OwnerRow({ profile, size = 44, verb = "asks:", demo = false, link = true, className }: {
@@ -111,7 +112,13 @@ export function StatusChip({ status, className, testId = "status-chip" }: { stat
 const past = (state: DropState) => state === "ended" || state === "made_real";
 
 /** What exactly do you make, and what does the winner get? (questions 3 and 4) */
-export function Deal({ drop, state, className }: { drop: Pick<Drop, "type" | "config" | "rules">; state: DropState; className?: string }) {
+export function Deal({ drop, state, promise, className }: {
+  drop: Pick<Drop, "type" | "config" | "rules">;
+  state: DropState;
+  /** Adds "Promised by @owner · Drops doesn't hold or guarantee rewards" under the reward. Real Drops only. */
+  promise?: { handle: string } | null;
+  className?: string;
+}) {
   const { icon: Icon, text } = youMake(drop);
   const rows: { testId: string; k: string; v: string; icon: ReactNode }[] = [
     { testId: "you-make", k: past(state) ? "You made" : "You make", v: text, icon: <Icon size={18} strokeWidth={1.75} aria-hidden /> },
@@ -125,6 +132,9 @@ export function Deal({ drop, state, className }: { drop: Pick<Drop, "type" | "co
           <span className="min-w-0">
             <span className="block text-[0.625rem] font-bold uppercase leading-[13px] tracking-[0.09em] text-ink-2">{r.k}</span>
             <span className="block break-words text-[0.875rem] font-semibold leading-[18px]">{r.v}</span>
+            {r.testId === "winner-gets" && promise ? (
+              <span data-testid="promised-by" className="mt-0.5 block text-[0.75rem] font-medium leading-4 text-ink-2">{promiseLine(promise.handle)}</span>
+            ) : null}
           </span>
         </div>
       ))}
@@ -164,7 +174,7 @@ type AskDrop = Pick<Drop, "id" | "type" | "title" | "config" | "rules" | "status
  * winner gets, whether it is open. `now` may be null on first paint (no time left shown).
  * `aside` sits next to the status chip (fans in, a countdown).
  */
-export function AskBlock({ drop, now, winnerHandle, heading = "h2", titleTestId, link = true, aside, className }: {
+export function AskBlock({ drop, now, winnerHandle, heading = "h2", titleTestId, link = true, aside, promise = false, className }: {
   drop: AskDrop;
   now: number | null;
   winnerHandle?: string | null;
@@ -174,6 +184,8 @@ export function AskBlock({ drop, now, winnerHandle, heading = "h2", titleTestId,
   /** Link the owner row to their profile (off inside a card that is itself a link). */
   link?: boolean;
   aside?: ReactNode;
+  /** Show "Promised by @owner · Drops doesn't hold rewards" under the reward (Drop pages, big cards). */
+  promise?: boolean;
   className?: string;
 }) {
   const status = dropStatus(drop, now, { winnerHandle });
@@ -182,7 +194,7 @@ export function AskBlock({ drop, now, winnerHandle, heading = "h2", titleTestId,
     <div data-testid="ask-block" data-state={status.state} className={clsx("flex flex-col", className)}>
       <OwnerRow profile={drop.owner} link={link} verb={past(status.state) ? "asked:" : "asks:"} demo={status.demo} />
       <H data-testid={titleTestId} className="mt-2.5 text-balance break-words font-display text-[2.375rem] font-black uppercase leading-[36px]">{drop.title}</H>
-      <Deal drop={drop} state={status.state} className="mt-3" />
+      <Deal drop={drop} state={status.state} promise={promise && !isDemoConcept(drop) ? { handle: drop.owner.handle } : null} className="mt-3" />
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <StatusChip status={status} />
         {aside}

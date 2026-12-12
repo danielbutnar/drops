@@ -27,8 +27,10 @@ export function creditRoll<P>(chain: ChainLink<P>[], by: string): string[] {
  * (SPEC §10). The engine hands types a DropWithOwner at runtime; the owner's demo_note marks it.
  */
 export function isDemoConcept(drop: unknown): boolean {
-  const owner = (drop as { owner?: { demo_note?: string | null; verified?: boolean } | null } | null)?.owner;
-  return Boolean(owner && ((owner.demo_note ?? "").trim() !== "" || owner.verified));
+  // A real name shown with the organisers' permission carries a demo note (PRODUCT_MODEL §3.6).
+  // A verified tick is not a demo marker: @drops is verified and real (§3.5).
+  const owner = (drop as { owner?: { demo_note?: string | null } | null } | null)?.owner;
+  return Boolean(owner && (owner.demo_note ?? "").trim() !== "");
 }
 
 /** The URL the app serves an official media file at (signed redirect from the private bucket). */
