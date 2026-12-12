@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, GitFork, Share2 } from "lucide-react";
+import { ClipButton } from "@/clip/ClipButton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -132,6 +133,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           <Button variant="secondary" size="sm" disabled icon={<GitFork size={16} aria-hidden />} data-testid="remix-button">Remix closed</Button>
         )}
         <Button variant="secondary" size="sm" onClick={() => void onShare()} icon={<Share2 size={16} aria-hidden />} data-testid="share-button">Share</Button>
+        <ClipButton entryId={entry.id} winner={drop.winner_entry_id === entry.id && (drop.status === "closed" || drop.status === "made_real")} />
       </div>
 
       <section aria-label="Remix chain" className="flex flex-col gap-2">

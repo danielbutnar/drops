@@ -89,6 +89,18 @@ function StudioReady({ source }: { source: ClipSource }) {
   const [file, setFile] = useState<File | null>(null);
   const [method, setMethod] = useState<ClipFile["method"] | null>(null);
   const shared = useRef(false);
+  const [still, setStill] = useState<File | null>(null);
+  useEffect(() => {
+    if (!plan || !look) return;
+    let alive = true;
+    void stillPng(plan, look).then(
+      (blob) => alive && setStill(new File([blob], `drops-${slug(source.drop.title)}-card.png`, { type: "image/png" })),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [plan, look, source.drop.title]);
   const target: ShareTarget = { kind, dropId: source.drop.id, entryId: source.entry.id, userId };
   const text = clipEntryText(source.drop.type, source.entry.payload);
 
@@ -129,13 +141,9 @@ function StudioReady({ source }: { source: ClipSource }) {
     }
   };
 
-  const saveStill = async () => {
-    try {
-      const blob = await stillPng(plan, look);
-      await share(new File([blob], `drops-${slug(source.drop.title)}-card.png`, { type: "image/png" }));
-    } catch (error) {
-      toastError(error);
-    }
+  // The still is drawn ahead (below), so the tap reaches the share sheet inside the gesture.
+  const saveStill = () => {
+    if (still) void share(still);
   };
 
   const copyLink = async () => {
@@ -185,12 +193,12 @@ function StudioReady({ source }: { source: ClipSource }) {
             toast("Saved to your device.");
           }}>Save video</Button>
         ) : (
-          <Button variant="secondary" size="sm" icon={<ImageDown size={18} strokeWidth={1.75} aria-hidden />} data-testid="clip-card" onClick={() => void saveStill()}>PNG card</Button>
+          <Button variant="secondary" size="sm" icon={<ImageDown size={18} strokeWidth={1.75} aria-hidden />} data-testid="clip-card" loading={!still} onClick={saveStill}>PNG card</Button>
         )}
         <Button variant="secondary" size="sm" icon={<Link2 size={18} strokeWidth={1.75} aria-hidden />} data-testid="clip-link" onClick={() => void copyLink()}>Copy link</Button>
       </div>
       {file ? (
-        <button type="button" onClick={() => void saveStill()} className="mx-auto flex h-11 items-center gap-2 text-chip text-ink-2 underline">
+        <button type="button" disabled={!still} onClick={saveStill} className="mx-auto flex h-11 items-center gap-2 text-chip text-ink-2 underline">
           <ImageDown size={16} strokeWidth={1.75} aria-hidden /> Share the PNG card instead
         </button>
       ) : null}
