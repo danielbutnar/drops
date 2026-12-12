@@ -942,3 +942,99 @@ export function drawCardFrame(ctx: Ctx, plan: ClipPlan, look: ClipLook, extras: 
   chrome(ctx, { ...plan, scenes: [] }, look, 0);
   ctx.restore();
 }
+
+/** What the owner's "Invite your fans" poster says. */
+export type InvitePoster = { title: string; brief: string; ownerName: string; dropType: string; link: string; isLiveReal: boolean; demoConcept: boolean };
+
+/**
+ * The owner's 1080×1920 invite poster (N-20): the Drop as a festival poster, the type's verb as
+ * the call, and a big scannable QR to the Drop.
+ */
+export function drawInvitePoster(ctx: Ctx, look: ClipLook, poster: InvitePoster) {
+  const { cream, artChip, volt, voltInk } = look.palette;
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  const text: Font = { family: look.fonts.sans, weight: 600 };
+  ctx.save();
+  art(ctx, look, 1400, 0.4);
+  // Header: the wordmark and the honesty badge.
+  droplet(ctx, 58, 70, 46, cream);
+  ctx.font = `900 58px ${look.fonts.display}`;
+  ctx.fillStyle = cream;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("DROPS", 112, 116);
+  const badge = poster.demoConcept ? "Demo concept" : poster.isLiveReal ? "Live · real people" : "Demo data";
+  ctx.font = `600 30px ${look.fonts.sans}`;
+  const bw = ctx.measureText(badge).width + 48;
+  chip(ctx, CLIP_W - 60 - bw, 66, bw, 58, artChip);
+  ctx.fillStyle = cream;
+  ctx.fillText(badge, CLIP_W - 60 - bw + 24, 106);
+
+  // The giant verb, as decoration (it repeats as real text on the button).
+  const verb = upper(VERBS[poster.dropType] ?? "Make it");
+  ctx.save();
+  ctx.translate(30, 470);
+  ctx.rotate((-6 * Math.PI) / 180);
+  ctx.globalAlpha = 0.16;
+  ctx.font = `900 300px ${look.fonts.display}`;
+  ctx.fillStyle = cream;
+  ctx.fillText(verb, 0, 0);
+  ctx.restore();
+
+  micro(ctx, look, `${poster.ownerName} asks the fans`, 84, 300, cream, 34, "left", 900);
+  const title = fit(ctx, upper(poster.title), display, [170, 150, 132, 116, 100, 88], 900, 4);
+  ctx.save();
+  const mid = 350 + (title.lines.length * title.size) / 2;
+  ctx.translate(CLIP_W / 2, mid);
+  ctx.rotate((-3 * Math.PI) / 180);
+  ctx.translate(-CLIP_W / 2, -mid);
+  const titleH = slamLines(ctx, title, display, { x: 84, y: 350, maxWidth: 900, lineHeight: 1.04, t: 10_000, startMs: 0, stepMs: 0, style: () => ({ color: cream, alpha: 1 }), band: artChip, bandPad: 20 });
+  ctx.restore();
+
+  let y = 350 + titleH + 70;
+  if (poster.brief.trim() !== "") {
+    const brief = fit(ctx, poster.brief, text, [40, 36, 32], 860, 3);
+    const h = brief.lines.length * brief.size * 1.3 + 64;
+    panel(ctx, look, 60, y, CLIP_W - 120, h);
+    para(ctx, brief, text, 110, y + 30, 860, cream, "left", 1.3);
+    y += h + 50;
+  }
+
+  // The call: the verb on a Volt pill, as the app's primary button.
+  const cta = `${verb} +`;
+  ctx.font = `900 64px ${look.fonts.display}`;
+  const cw = ctx.measureText(cta).width + 120;
+  ctx.fillStyle = volt;
+  roundRect(ctx, 60, y, cw, 112, 56);
+  ctx.fill();
+  ctx.fillStyle = voltInk;
+  ctx.fillText(cta, 120, y + 80);
+
+  // The QR, black on white, big enough to scan across a room.
+  const qrSize = 420;
+  const qrY = Math.max(y + 160, 1300);
+  const qrX = 60;
+  qr(ctx, look, qrX, Math.min(qrY, CLIP_H - qrSize - 80), qrSize);
+  const qy = Math.min(qrY, CLIP_H - qrSize - 80);
+  ctx.font = `900 72px ${look.fonts.display}`;
+  ctx.fillStyle = cream;
+  ctx.fillText("SCAN TO", qrX + qrSize + 50, qy + 130);
+  ctx.fillText("JOIN IN", qrX + qrSize + 50, qy + 205);
+  let size = 30;
+  ctx.font = `700 ${size}px ${look.fonts.sans}`;
+  const maxW = CLIP_W - (qrX + qrSize + 50) - 60;
+  while (ctx.measureText(poster.link).width > maxW && size > 20) {
+    size -= 2;
+    ctx.font = `700 ${size}px ${look.fonts.sans}`;
+  }
+  const lw = Math.min(ctx.measureText(poster.link).width, maxW) + 40;
+  ctx.fillStyle = artChip;
+  roundRect(ctx, qrX + qrSize + 50 - 20, qy + 250, lw, size + 34, (size + 34) / 2);
+  ctx.fill();
+  ctx.fillStyle = cream;
+  ctx.fillText(poster.link, qrX + qrSize + 50, qy + 250 + size + 8, maxW);
+  ctx.font = `500 30px ${look.fonts.sans}`;
+  ctx.fillStyle = withAlpha(cream, 0.85);
+  ctx.fillText("No app. One tap to vote.", qrX + qrSize + 50, qy + 360);
+  ctx.restore();
+}

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
+import { InviteButton } from "@/clip/InviteButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { Avatar, Chip, Segmented, SourceBadge, VerifiedTick, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
@@ -387,6 +388,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
               ) : null}
               {status === "made_real" ? <Chip tone="outline">Made real</Chip> : null}
               {status === "closed" && !drop.winner_entry_id ? <Chip tone="outline">Closed without a winner</Chip> : null}
+              {status === "live" || status === "finalists" ? <InviteButton drop={drop} /> : null}
             </div>
           </section>
         ) : null}
