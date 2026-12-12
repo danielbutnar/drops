@@ -256,7 +256,8 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         </Rail>
       )}>
       <div className="h-14 shrink-0" />
-      <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 pl-6 pr-[64px] lg:pr-6">
+      {/* A video Drop keeps its middle clear: the lead chip sits low, just above the owner row. */}
+      <div className={clsx("flex min-h-0 flex-1 flex-col items-start gap-3 pl-6 pr-[64px] lg:pr-6", video ? "justify-end" : "justify-center")}>
         {video ? null : (
           <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
             <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />

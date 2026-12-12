@@ -108,6 +108,10 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
+  -- Service role only (no user identity); a signed-in caller is refused.
+  if auth.uid() is not null then
+    raise exception 'not_allowed';
+  end if;
   if p_bucket = 'drop-video' then
     update drops set cover = cover where cover ->> 'video_path' = p_path;
   end if;

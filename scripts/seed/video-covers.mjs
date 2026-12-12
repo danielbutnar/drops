@@ -24,7 +24,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const args = process.argv.slice(2);
 const envFile = args.includes("--env") ? args[args.indexOf("--env") + 1] : path.join(root, ".env.local");
 const dry = args.includes("--dry");
-const VERSION = "v1";
+const VERSION = "v2";
 
 function readEnv(file) {
   const out = {};
@@ -49,6 +49,9 @@ const FONT_DIR = env.FONT_DIR ?? "C:/Windows/Fonts";
 const W = 720, H = 1280, FPS = 30, SECONDS = 20;
 
 /**
+ * Layout keeps everything between y 100 and 690 of 1280: in the feed the tabs cover the top and
+ * the Drop's overlay (owner, ask, chips, CTA) covers the bottom 45 %.
+ *
  * The three promos. `find` picks the seeded Drop; `phases` are the kinetic lines (≤ 11 chars a
  * line in Impact at 104 px fits 600 px). Text is our own concept copy, never lyrics.
  */
@@ -118,19 +121,19 @@ function render(promo, drop, dir) {
     const start = p === 0 ? 0.6 : ends[p - 1];
     const end = ends[p];
     const labelAnim = anim(start, end);
-    draw.push(`drawtext=fontfile=small.ttf:textfile=${text(phase.label)}:fontsize=34:fontcolor=${promo.colors.ink}:x=(w-text_w)/2:y='404+${labelAnim.rise}':alpha='${labelAnim.alpha}'`);
+    draw.push(`drawtext=fontfile=small.ttf:textfile=${text(phase.label)}:fontsize=34:fontcolor=${promo.colors.ink}:x=(w-text_w)/2:y='372+${labelAnim.rise}':alpha='${labelAnim.alpha}'`);
     phase.lines.forEach((line, i) => {
       const s = start + beat * (i + 1);
       const a = anim(s, end);
       const color = i === phase.accent ? promo.colors.accent : promo.colors.ink;
-      draw.push(`drawtext=fontfile=big.ttf:textfile=${text(line)}:fontsize=100:fontcolor=${color}:x=(w-text_w)/2:y='${454 + i * 104}+${a.rise}':alpha='${a.alpha}':shadowcolor=black@0.35:shadowx=0:shadowy=4`);
+      draw.push(`drawtext=fontfile=big.ttf:textfile=${text(line)}:fontsize=88:fontcolor=${color}:x=(w-text_w)/2:y='${416 + i * 90}+${a.rise}':alpha='${a.alpha}':shadowcolor=black@0.35:shadowx=0:shadowy=4`);
     });
   });
-  draw.push(`drawtext=fontfile=small.ttf:textfile=${text("DEMO CONCEPT · ON DROPS")}:fontsize=24:fontcolor=${promo.colors.ink}@0.85:x=(w-text_w)/2:y=96`);
+  draw.push(`drawtext=fontfile=small.ttf:textfile=${text("DEMO CONCEPT · ON DROPS")}:fontsize=24:fontcolor=${promo.colors.ink}@0.85:x=(w-text_w)/2:y=112`);
 
   // The owner's image (or their designed mark): pulses on the beat, masked to a circle or a
   // rounded square, with a soft ring.
-  const size = 260;
+  const size = 200;
   const mask = promo.shape === "circle"
     ? `if(lt(hypot(X-W/2,Y-H/2),W/2-1),255,0)`
     : `if(lt(hypot(max(abs(X-W/2)-(W/2-44),0),max(abs(Y-H/2)-(H/2-44),0)),44),255,0)`;
@@ -148,7 +151,7 @@ function render(promo, drop, dir) {
     `[0:v]format=yuv420p,vignette=angle=0.6[bg]`,
     face,
     `[face]scale=w='${pulse}':h='${pulse}':eval=frame,fade=t=in:st=0.1:d=0.6:alpha=1[facep]`,
-    `[bg][facep]overlay=x=(W-w)/2:y=128-(h-${size})/2:eval=frame:format=auto,${draw.join(",")},format=yuv420p[v]`,
+    `[bg][facep]overlay=x=(W-w)/2:y=150-(h-${size})/2:eval=frame:format=auto,${draw.join(",")},format=yuv420p[v]`,
   ].join(";");
 
   const inputs = ["-f", "lavfi", "-i", `gradients=s=${W}x${H}:r=${FPS}:d=${SECONDS}:c0=${promo.colors.a}:c1=${promo.colors.b}:c2=${promo.colors.c}:nb_colors=3:speed=0.012:type=linear:seed=7`];

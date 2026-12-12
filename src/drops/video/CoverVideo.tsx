@@ -170,13 +170,13 @@ export function DropCoverVideo({ drop, variant, className }: { drop: CoverDrop; 
           <span className="max-w-[9rem] truncate">{sound ? (track ? track.title : "Sound on") : "Tap for sound"}</span>
         </button>
       ) : null}
-      {visible.mine && !cover.cleared ? <OwnerNote cover={cover} variant={variant} /> : null}
+      {visible.mine && !cover.cleared ? <OwnerNote cover={cover} /> : null}
     </div>
   );
 }
 
 /** For the owner only, while the video is not cleared yet. */
-function OwnerNote({ cover, variant }: { cover: VideoCover; variant: "feed" | "header" }) {
+function OwnerNote({ cover }: { cover: VideoCover }) {
   const check = useVideoCheck("drop-video", cover.video_path);
   const [busy, setBusy] = useState(false);
   const status = check.data?.status ?? "unchecked";
