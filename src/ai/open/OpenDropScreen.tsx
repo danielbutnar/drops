@@ -233,7 +233,7 @@ function useFocusClear() {
   useEffect(() => {
     const onFocus = (e: FocusEvent) => {
       const el = e.target instanceof HTMLElement ? e.target : null;
-      if (!el || !el.closest("[data-testid='open-wizard']") || !el.matches("input, textarea, select, [contenteditable], button")) return;
+      if (!el || !el.closest("[data-testid='open-wizard']") || !el.matches("input, textarea, select, [contenteditable], button") || el.closest("[data-slot='sticky-bar']")) return;
       const bar = document.querySelector<HTMLElement>("[data-slot='sticky-bar']");
       // Fixed on phones, sticky at the bottom on desktop: either way nothing below its top shows.
       const barTop = bar ? Math.min(bar.getBoundingClientRect().top, window.innerHeight) : window.innerHeight;
