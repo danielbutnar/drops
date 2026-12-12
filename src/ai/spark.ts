@@ -1,14 +1,14 @@
 import "server-only";
 
 import { callClaude, type AiFailure } from "@/ai/client";
-import { MERCH_SPARK_SYSTEM, merchSparkPrompt, merchSparkSchema, parseMerchSpark, type MerchFacts } from "@/ai/merch-prompt";
+import { MERCH_SPARK_SYSTEM, merchSparkPrompt, merchSparkSchema, parseMerchSpark } from "@/ai/merch-prompt";
 import { MAX_TOKENS, MODELS, type AiModel } from "@/ai/pricing";
 import { SPARK_SYSTEM, mainField, parseSpark, sparkPrompt, sparkSchema, type SparkDrop } from "@/ai/spark-prompt";
-import { INKS, INK_NAMES, inkByName, inkName } from "@/drops/types/merch/inks";
-import { AREA_LABEL, configSchema, entrySchema, feedback, type MerchConfig, type MerchEntry } from "@/drops/types/merch/model";
-import { applyChoice, describeDesign, readableInks } from "@/drops/types/merch/recommend";
+import { inkByName } from "@/drops/types/merch/inks";
+import { AREA_LABEL, configSchema, entrySchema, type MerchConfig, type MerchEntry } from "@/drops/types/merch/model";
+import { KEEP, applyChoice, readability } from "@/drops/types/merch/recommend";
+import { merchFacts } from "@/drops/types/merch/spark-facts";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import type { Drop } from "@/lib/types";
 
 /**
  * Spark (SPEC §8): 3 suggestions that fit the brief plus one critique of the fan's draft.
@@ -90,21 +90,7 @@ async function runMerchSpark(input: Parameters<typeof runSpark>[0]): ReturnType<
   const parent = input.parent ? entrySchema.safeParse(input.parent) : null;
   const palette = input.drop.palette ?? [];
   const room = await roomOf(input.drop.id).catch(() => ({ others: [] as MerchEntry[], shares: [] as string[] }));
-  const checks = feedback(design, { config } as Drop<MerchConfig>, { others: room.others, parent: parent?.success ? parent.data : null }).checks;
-  const named = (hex: string) => config.colors_allowed.find((c) => c.hex.toLowerCase() === hex.toLowerCase())?.name ?? inkName(hex);
-  const facts: MerchFacts = {
-    garments: [...config.garments],
-    colours: config.colors_allowed.map((c) => c.name),
-    areas: config.print_areas.map((a) => [a, AREA_LABEL[a] ?? a]),
-    inks: INKS.map((i) => INK_NAMES[i]),
-    readable: config.colors_allowed.map((c) => `${c.name}: ${readableInks(c.hex, palette).map((i) => `${inkName(i.hex)} ${i.ratio.toFixed(1)}`).join(", ")}`),
-    palette: palette.map(named).join(", "),
-    design: describeDesign(design),
-    checks: checks.map((c) => `${c.label}: ${c.ok ? "passes" : "fails"} (${c.hint})`),
-    crowd: room.shares,
-    signPrint: design.print.kind === "design_entry",
-    notes: config.garments.includes("tank top") ? ["A tank top has no sleeves: never put a sleeve placement on it."] : [],
-  };
+  const facts = merchFacts({ config, design, palette, others: room.others, parent: parent?.success ? parent.data : null, shares: room.shares });
   const result = await callClaude({
     feature: "spark",
     model: MODELS.haiku,
@@ -119,7 +105,7 @@ async function runMerchSpark(input: Parameters<typeof runSpark>[0]): ReturnType<
   if (!result.ok) return { ok: false, reason: result.reason };
   const ideas: SparkIdeaResponse[] = result.data.variants.flatMap((v) => {
     const entry = applyChoice(design, config, v, inkByName(v.ink), palette);
-    return entry ? [{ text: v.title, note: v.why, payload: entry as unknown as Record<string, unknown> }] : [];
+    return entry && readability(entry.print, entry.color.hex) >= KEEP ? [{ text: v.title, note: v.why, payload: entry as unknown as Record<string, unknown> }] : [];
   });
   if (ideas.length === 0) return { ok: false, reason: "invalid_output" };
   if (result.data.critique) ideas.push({ text: result.data.critique, note: "critique" });

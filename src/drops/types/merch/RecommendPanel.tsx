@@ -25,7 +25,7 @@ import type { Drop } from "@/lib/types";
 import { FlatLay } from "./flat";
 import { primarySide } from "./garment";
 import { entrySchema, type MerchConfig, type MerchEntry } from "./model";
-import { recommend, rulesFallback, sameDesign, scoreOf, type Crowd, type Suggestion } from "./recommend";
+import { readability, recommend, rulesFallback, sameDesign, scoreOf, type Crowd, type Suggestion } from "./recommend";
 
 export type RecoSection = "colourways" | "placement" | "ink" | "crowd" | "spark";
 type Tab = Exclude<RecoSection, "spark">;
@@ -111,7 +111,7 @@ function Checks({ passing, total, extra }: { passing: number; total: number; ext
   );
 }
 
-function Row({ s, ai, onTry, testId }: { s: Suggestion; ai?: boolean; onTry: () => void; testId: string }) {
+function Row({ s, ai, onTry, onUndo, testId }: { s: Suggestion; ai?: boolean; onTry: () => void; onUndo?: () => void; testId: string }) {
   const extra = s.meta.ratio !== undefined && s.kind !== "placement" ? `READS ${s.meta.ratio.toFixed(1)}:1` : s.meta.votes !== undefined ? `${s.meta.votes} VOTES` : undefined;
   return (
     <li data-testid={testId} data-kind={s.kind} data-current={s.current || undefined}
@@ -122,7 +122,10 @@ function Row({ s, ai, onTry, testId }: { s: Suggestion; ai?: boolean; onTry: () 
         {s.why ? <p className="mt-0.5 break-words text-caption text-ink-2">{s.why}</p> : null}
         <Checks passing={s.checks.passing} total={s.checks.total} extra={extra} />
       </div>
-      {s.current
+      {s.current && onUndo
+        // The row you just tried carries its own undo, so Back is never off screen.
+        ? <Button size="sm" variant="secondary" className="shrink-0" data-testid="merch-reco-undo" onClick={onUndo} aria-label={`Undo: ${s.title}`}>Undo</Button>
+        : s.current
         ? <span className="w-12 shrink-0 text-center font-mono text-mono leading-4 text-ink-3">ON IT</span>
         : <Button size="sm" variant="secondary" className="shrink-0" data-testid="merch-reco-try" onClick={onTry} aria-label={`Try: ${s.title}`}>Try</Button>}
     </li>
@@ -163,6 +166,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
   const roomCrowd = useMemo(() => crowdFrom(picks?.data ?? null, "room"), [picks?.data]);
   const input = useMemo(() => ({ config: drop.config, design, palette, brand, others, parent, crowd: cityCrowd ?? roomCrowd }), [drop.config, design, palette, brand, others, parent, cityCrowd, roomCrowd]);
   const recs = useMemo(() => recommend(input), [input]);
+  const live = (drop as { is_live_real?: boolean }).is_live_real === true;
   const roomRecs = useMemo(() => (cityCrowd && roomCrowd ? recommend({ ...input, crowd: roomCrowd }).crowd : null), [input, cityCrowd, roomCrowd]);
 
   // Undo: the design as it was before the first Try, and the AI flag with it.
@@ -179,7 +183,8 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
   const seeIt = () => document.querySelector('[data-testid="create-preview"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
   const backToMine = () => {
     if (!saved) return;
-    onApply(saved.design);
+    // Back undoes what the suggestions changed; words the fan typed since stay theirs.
+    onApply({ garment: saved.design.garment, color: saved.design.color, placement: saved.design.placement, scale: saved.design.scale, print: { ...design.print, colors: saved.design.print.colors } });
     ai?.set(saved.ai);
     setSaved(null);
     setTried(null);
@@ -209,7 +214,8 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
       if (!p.success) return [];
       // Scored live against the design as it is now (Fresh and Remix can change as the fan edits).
       const entry: MerchEntry = { ...design, garment: p.data.garment, color: p.data.color, placement: p.data.placement, scale: p.data.scale, print: { ...design.print, colors: p.data.print.colors } };
-      return [{ id: `spark:${i}`, kind: "colourway", title: idea.text, why: idea.note ?? "", patch: {}, entry, checks: scoreOf(entry, input), current: sameDesign(entry, design), meta: {}, rank: 3 - i }];
+      const read = readability(entry.print, entry.color.hex);
+      return [{ id: `spark:${i}`, kind: "colourway", title: idea.text, why: idea.note ?? "", patch: {}, entry, checks: scoreOf(entry, input), current: sameDesign(entry, design), meta: Number.isFinite(read) ? { ratio: read } : {}, rank: 3 - i }];
     });
   }, [spark.result, design, input]);
   const fallback = useMemo(() => (spark.result && !spark.result.ok ? rulesFallback(input) : null), [spark.result, input]);
@@ -263,7 +269,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
                 <>
                   <div className="flex flex-col gap-2 border-t border-line px-3.5 py-2.5">
                     {recs.crowd?.headline ? <p data-testid="merch-reco-crowd" className="text-body text-ink">{recs.crowd.headline}</p> : null}
-                    <p className="text-caption text-ink-2">{crowdNote(data, recs.crowd?.scope ?? null)}</p>
+                    <p className="text-caption text-ink-2">{crowdNote(data, recs.crowd?.scope ?? null, live)}</p>
                     {data && data.cities.length > 1 ? (
                       <div role="radiogroup" aria-label="City" className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-0.5">
                         {data.cities.slice(0, 6).map((c) => {
@@ -279,19 +285,19 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
                       </div>
                     ) : null}
                   </div>
-                  {list.length ? <ul className="flex flex-col">{list.map((s) => <Row key={s.id} s={s} testId="merch-reco-item" onTry={() => tryIt(s, false)} />)}</ul> : null}
+                  {list.length ? <ul className="flex flex-col">{list.map((s) => <Row key={s.id} s={s} testId="merch-reco-item" onTry={() => tryIt(s, false)} onUndo={saved && tried?.title === s.title ? backToMine : undefined} />)}</ul> : null}
                   {roomRecs?.headline ? <p className="border-t border-line px-3.5 py-2.5 text-caption text-ink-2">Across the whole Drop: {roomRecs.headline.replace(/^Fans in this Drop: /, "")}</p> : null}
                 </>
               )
             ) : list.length ? (
-              <ul className="flex flex-col">{list.map((s) => <Row key={s.id} s={s} testId="merch-reco-item" onTry={() => tryIt(s, false)} />)}</ul>
+              <ul className="flex flex-col">{list.map((s) => <Row key={s.id} s={s} testId="merch-reco-item" onTry={() => tryIt(s, false)} onUndo={saved && tried?.title === s.title ? backToMine : undefined} />)}</ul>
             ) : (
               <p className="border-t border-line px-3.5 py-3 text-body text-ink-2">
                 {tab === "ink" && design.print.kind === "design_entry" ? "The fans’ sign prints in its own three inks." : "Nothing better to suggest here: your design already fits."}
               </p>
             )}
           </div>
-          <p className="border-t border-line px-3.5 py-2 text-caption text-ink-3">From the owner&rsquo;s range, the Drop&rsquo;s checks and real votes. No AI.</p>
+          <p className="border-t border-line px-3.5 py-2 text-caption text-ink-3">From the owner&rsquo;s range, the Drop&rsquo;s checks and {live ? "real votes" : "seeded demo votes"}. No AI.</p>
         </section>
       ) : null}
 
@@ -327,7 +333,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
                   <p className="mt-1 text-body text-ink">{spark.result.critique}</p>
                 </div>
               ) : null}
-              <ul className="flex flex-col">{variants.map((s) => <Row key={s.id} s={s} ai testId="merch-spark-variant" onTry={() => tryIt(s, true)} />)}</ul>
+              <ul className="flex flex-col">{variants.map((s) => <Row key={s.id} s={s} ai testId="merch-spark-variant" onTry={() => tryIt(s, true)} onUndo={saved && tried?.title === s.title ? backToMine : undefined} />)}</ul>
               <SparkFoot saved={saved !== null} onBack={backToMine} onAgain={onSpark} note="Try puts it on your tee. Posting it tags your entry AI-assisted." />
             </div>
           ) : fallback ? (
@@ -344,7 +350,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
                 <p className="text-micro uppercase text-ink-2">On your design</p>
                 <p className="mt-1 text-body text-ink">{fallback.critique}</p>
               </div>
-              <ul className="flex flex-col">{fallback.variants.map((s) => <Row key={s.id} s={s} testId="merch-spark-variant" onTry={() => tryIt(s, false)} />)}</ul>
+              <ul className="flex flex-col">{fallback.variants.map((s) => <Row key={s.id} s={s} testId="merch-spark-variant" onTry={() => tryIt(s, false)} onUndo={saved && tried?.title === s.title ? backToMine : undefined} />)}</ul>
               <SparkFoot saved={saved !== null} onBack={backToMine} onAgain={onSpark} again="Try Spark again" note="Rules only: no AI was used, so nothing gets tagged." />
             </div>
           ) : null}
@@ -380,8 +386,14 @@ function restingLine(result: SparkResult | null): string {
   return "Spark is resting.";
 }
 
-function crowdNote(data: PicksData | null, scope: "city" | "room" | null): string {
+function crowdNote(data: PicksData | null, scope: "city" | "room" | null, live: boolean): string {
   if (!data) return "";
+  // A Drop without the Live badge runs on seeded demo votes: say so wherever votes are counted.
+  const seeded = live ? "" : " Seeded demo votes.";
+  return note(data, scope) + seeded;
+}
+
+function note(data: PicksData, scope: "city" | "room" | null): string {
   if (data.note === "no_votes" || data.room.votes === 0) return "No votes in this Drop yet: fans’ picks show up here once the room votes.";
   const k = `at least ${data.k} fans who share their city`;
   if (scope === "city" && data.city) {

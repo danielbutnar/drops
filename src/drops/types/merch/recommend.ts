@@ -121,7 +121,8 @@ const inkRank = (i: { hex: string; ratio: number }, palette: readonly string[]) 
   (inPalette(i.hex, palette) ? 1 : 0) + (i.ratio >= 4.5 ? 1.5 : i.ratio >= 3 ? 0.8 : 0) + Math.min(i.ratio, 12) / 12;
 
 /** Contrast at which the fan's own ink is kept on a new cloth (a clear margin over the 2.2 rule). */
-const KEEP = 3;
+/** What a suggestion must clear: a margin over the 2.2:1 rule, the tools' "≥ 3:1" bar. */
+export const KEEP = 3;
 
 /**
  * The print's inks on a new cloth: keeps every ink that reads with a margin, swaps the ones that
@@ -141,7 +142,7 @@ export function inksOn(print: MerchPrint, cloth: string, palette: readonly strin
 function withInk(print: MerchPrint, ink: string, cloth: string, palette: readonly string[]): MerchPrint {
   const second0 = print.colors[1] ?? ink;
   const keep = print.kind === "text" ? ink : second0;
-  const second = !same(keep, cloth) && contrast(keep, cloth) >= READABLE && !(print.kind === "pattern" && same(keep, ink))
+  const second = !same(keep, cloth) && contrast(keep, cloth) >= KEEP && !(print.kind === "pattern" && same(keep, ink))
     ? keep
     : print.kind === "text" ? ink : readableInks(cloth, palette).find((o) => !same(o.hex, ink))?.hex ?? ink;
   return { ...print, colors: [ink, second] };
@@ -253,7 +254,12 @@ export function colourways(input: RecoInput, limit = 3): Suggestion[] {
       const inkChanged = !same(ink, design.print.colors[0] ?? "");
       const reasons: string[] = [];
       if (design.print.kind === "design_entry") reasons.push(isDark(color.hex) ? "The sign’s inks glow on a dark cloth" : "The sign’s inks pop on a light cloth");
-      else reasons.push(`${inkChanged ? `${inkName(ink)} ink` : "Your ink"} reads ${ratio1(read)} on ${color.name}`);
+      else {
+        const used = [...new Set(print.colors.slice(0, print.kind === "text" ? Math.max(1, printLines(print).length) : 2).map((c) => c.toLowerCase()))];
+        const names = used.map((c) => inkName(c)).join(" and ");
+        reasons.push(used.length > 1 ? `${names} inks read ${ratio1(read)} or more on ${color.name}`
+          : `${inkChanged ? `${inkName(ink)} ink` : "Your ink"} reads ${ratio1(read)} on ${color.name}`);
+      }
       if (inPalette(color.hex, palette) && input.brand) reasons.push(`${color.name} is in ${possessive(input.brand)} palette`);
       if (crowd && colourShare >= 0.15) reasons.push(`${color.name} got ${pct(colourShare)} of ${votesOf(crowd)}`);
       const rank = (Number.isFinite(read) ? Math.min(read, 10) / 10 : 0.6) * 0.8
@@ -395,13 +401,18 @@ export function crowdPicks(input: RecoInput, limit = 3): Recommendations["crowd"
 export function crowdHeadline(crowd: Crowd): string | null {
   if (crowd.votes <= 0 || crowd.picks.length === 0) return null;
   const who = crowd.scope === "city" && crowd.city ? `Fans in ${crowd.city}` : "Fans in this Drop";
+  // Shares are taken over the votes we can see. A city's list is its top looks only (Insights
+  // returns 5), so then the headline says so instead of dividing a part by the whole.
+  const counted = crowd.picks.reduce((n, p) => n + p.votes, 0);
+  if (counted <= 0) return null;
+  const whole = counted >= crowd.votes * 0.98;
   const dark = crowd.picks.filter((p) => isDark(p.payload.color.hex)).reduce((n, p) => n + p.votes, 0);
-  const light = crowd.picks.filter((p) => !isDark(p.payload.color.hex)).reduce((n, p) => n + p.votes, 0);
-  const cloth = dark >= light ? { word: "dark", votes: dark } : { word: "light", votes: light };
-  const area = [...shares(crowd.picks, (p) => p.placement[0], crowd.votes).values()].sort((a, b) => b.votes - a.votes)[0];
+  const cloth = dark * 2 >= counted ? { word: "dark", votes: dark } : { word: "light", votes: counted - dark };
+  const area = [...shares(crowd.picks, (p) => p.placement[0], counted).values()].sort((a, b) => b.votes - a.votes)[0];
   const where = area ? (area.key === "left_chest" ? "chest" : AREA_LABEL[area.key]?.toLowerCase() ?? area.key) : null;
-  const votes = `${crowd.votes} vote${crowd.votes === 1 ? "" : "s"}`;
-  return `${who}: ${pct(cloth.votes / crowd.votes)} of their ${votes} went to ${cloth.word} cloth${where && area.share >= 0.25 ? `, ${pct(area.share)} to ${where} prints` : ""}.`;
+  const tail = `${pct(cloth.votes / counted)} on ${cloth.word} cloth${where && area.share >= 0.25 ? `, ${pct(area.share)} ${where} prints` : ""}`;
+  if (whole) return `${who}: of their ${counted} vote${counted === 1 ? "" : "s"}, ${tail}.`;
+  return `${who}: their ${crowd.picks.length} most-voted looks hold ${counted} of ${crowd.votes} votes, ${tail}.`;
 }
 
 export function recommend(input: RecoInput): Recommendations {

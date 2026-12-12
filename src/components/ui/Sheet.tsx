@@ -15,6 +15,19 @@ if (typeof document !== "undefined") {
   }, true);
 }
 
+// Open dialogs, newest last. Every dialog listens on document, so a sheet stacked over another
+// (the join sheet over the create sheet, a confirm over a sheet) must check it is the top one:
+// Escape closes only the top dialog, and only the top dialog traps Tab.
+const openDialogs: HTMLElement[] = [];
+export function trackDialog(el: HTMLElement): () => void {
+  openDialogs.push(el);
+  return () => {
+    const i = openDialogs.lastIndexOf(el);
+    if (i >= 0) openDialogs.splice(i, 1);
+  };
+}
+export const isTopDialog = (el: HTMLElement) => openDialogs[openDialogs.length - 1] === el;
+
 /**
  * Keeps Tab inside `ref` while it is mounted, moves focus into it (unless a child already took it
  * with autoFocus) and gives focus back to where it was on close. Escape calls `onEscape`.
@@ -32,7 +45,9 @@ export function useDialogFocus(ref: React.RefObject<HTMLElement | null>, onEscap
     // focused outside any dialog.
     const previous = active instanceof HTMLElement && active !== document.body && !root?.contains(active) ? active : lastFocused;
     if (root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    const untrack = root ? trackDialog(root) : () => {};
     const onKey = (e: KeyboardEvent) => {
+      if (root && !isTopDialog(root)) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         escape.current();
@@ -59,6 +74,7 @@ export function useDialogFocus(ref: React.RefObject<HTMLElement | null>, onEscap
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      untrack();
       // After the close re-renders (an opener may still be disabled for a frame).
       if (previous?.isConnected) requestAnimationFrame(() => { if (previous.isConnected) previous.focus({ preventScroll: true }); });
     };

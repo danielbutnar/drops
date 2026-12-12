@@ -150,7 +150,14 @@ describe("crowd: fans in your city picked…", () => {
     assert.equal(crowdHeadline({ ...crowd, votes: 0, picks: [] }), null);
     const room = crowdPicks(base(entry({}), { crowd: { ...crowd, scope: "room", city: null, mine: false } }))!;
     assert.ok(room.picks.every((s) => !/Bucharest/.test(s.why)));
-    assert.match(room.headline ?? "", /^Fans in this Drop: \d+% of their 151 votes went to dark cloth/);
+    assert.match(room.headline ?? "", /^Fans in this Drop: (of their \d+ votes|their \d+ most-voted looks hold \d+ of 151 votes), \d+% on (dark|light) cloth/);
+  });
+  it("a partial list never divides a part by the whole", () => {
+    // Insights returns a city's top 5 looks only: 100 of its 400 votes are visible here.
+    const part: Crowd = { scope: "city", city: "Bucharest", mine: false, votes: 400, voters: 120,
+      picks: [{ payload: entry({ color: { name: "Black", hex: "#111111" } }), votes: 60 }, { payload: entry({ color: { name: "Sand", hex: "#E8D8B8" } }), votes: 40 }] };
+    const h = crowdHeadline(part) ?? "";
+    assert.match(h, /their 2 most-voted looks hold 100 of 400 votes, 60% on dark cloth/);
   });
   it("skips looks outside the owner's range", () => {
     const off: Crowd = { ...crowd, picks: [{ payload: entry({ garment: "hoodie" }), votes: 99 }, ...crowd.picks] };
