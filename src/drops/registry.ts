@@ -1,0 +1,67 @@
+/**
+ * The Drop type registry. Adding a type = one import and one entry in TYPES below.
+ * Order here does not matter; lists are sorted by tier, then by this order.
+ */
+import type { Drop } from "@/lib/types";
+import type { RegisteredDropType } from "@/drops/types/types";
+import choice from "@/drops/types/choice";
+
+const TYPES: RegisteredDropType[] = [
+  choice,
+];
+
+/** Every registered type, lowest tier first. Safe when empty. */
+export const dropTypes: readonly RegisteredDropType[] = [...TYPES].sort((a, b) => a.tier - b.tier);
+
+const byKey = new Map(dropTypes.map((type) => [type.key, type]));
+
+/** The type for a Drop, or undefined when this build does not know it (render the fallback). */
+export function getDropType(key: string | null | undefined): RegisteredDropType | undefined {
+  return key ? byKey.get(key) : undefined;
+}
+
+/** drops.config through the type's schema. Null when the type is unknown or the config invalid. */
+export function parseConfig(type: RegisteredDropType | undefined, config: unknown): Record<string, unknown> | null {
+  if (!type) return null;
+  const parsed = type.configSchema.safeParse(config ?? {});
+  return parsed.success ? parsed.data : null;
+}
+
+/** entries.payload through the type's schema. Null when it does not fit (render the fallback). */
+export function parseEntry(type: RegisteredDropType | undefined, payload: unknown): Record<string, unknown> | null {
+  if (!type) return null;
+  const parsed = type.entrySchema.safeParse(payload ?? {});
+  return parsed.success ? parsed.data : null;
+}
+
+const TEXT_KEYS = ["title", "line", "text", "option", "pick", "name", "artist"] as const;
+
+/**
+ * One line of text for any entry, even of a type this build does not know: the type's own
+ * entryText when the payload validates, else the first familiar string field.
+ */
+export function entryText(typeKey: string, payload: unknown): string {
+  const type = getDropType(typeKey);
+  const parsed = parseEntry(type, payload);
+  if (type && parsed) return type.entryText(parsed);
+  if (payload !== null && typeof payload === "object") {
+    const record = payload as Record<string, unknown>;
+    for (const key of TEXT_KEYS) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim() !== "") return value;
+    }
+  }
+  return "Untitled entry";
+}
+
+/** The Drop with its config validated for its type, or null when it cannot be rendered by type. */
+export function typedDrop(drop: Drop): { type: RegisteredDropType; drop: Drop } | null {
+  const type = getDropType(drop.type);
+  const config = parseConfig(type, drop.config);
+  return type && config ? { type, drop: { ...drop, config } } : null;
+}
+
+/** Verb for the primary button of a Drop ("Call it"); "Enter" for unknown types. */
+export function dropVerb(typeKey: string): string {
+  return getDropType(typeKey)?.verb ?? "Enter";
+}

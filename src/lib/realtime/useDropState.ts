@@ -1,0 +1,38 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { qk } from "@/lib/query/keys";
+import type { DropState } from "@/lib/types";
+
+const POLL_MS = 1500;
+
+/**
+ * Polls the public, edge-cached state of a Drop (GET /api/drops/[id]/state, s-maxage=1). This
+ * is what /live phones and the stage read: no session, no realtime connection, the same bytes
+ * for everyone. `fresh` is false after a failed poll (show "Reconnecting", keep the last state).
+ */
+export function useDropState(dropId: string, options: { intervalMs?: number } = {}) {
+  const query = useQuery({
+    queryKey: qk.dropState(dropId),
+    refetchInterval: options.intervalMs ?? POLL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: 0,
+    retry: 0,
+    queryFn: async (): Promise<DropState | null> => {
+      const response = await fetch(`/api/drops/${dropId}/state`, { headers: { Accept: "application/json" } });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error("state_unavailable");
+      return (await response.json()) as DropState;
+    },
+  });
+  return {
+    state: query.data ?? null,
+    notFound: query.isSuccess && query.data === null,
+    isLoading: query.isLoading,
+    /** True while the last poll succeeded. */
+    fresh: !query.isError,
+    /** True when nothing has ever loaded and the last attempt failed. */
+    failed: query.isError && query.data === undefined,
+    refetch: query.refetch,
+  };
+}

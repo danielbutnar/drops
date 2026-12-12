@@ -1,0 +1,159 @@
+/**
+ * The Drop type contract (SPEC §6). A new type is one folder, `src/drops/types/<key>/`, that
+ * default-exports `defineDropType({...})`, plus one line in `src/drops/registry.ts`.
+ *
+ * Everything type-specific goes through this interface: the engine (Drop page, create sheet,
+ * feed cards, entry page, clips) never looks inside a payload.
+ */
+import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
+import type { z } from "zod";
+import type { DropRules } from "@/drops/rules";
+import type { Drop, Entry, ProfileLite } from "@/lib/types";
+
+export type DropCategory = "music" | "festival" | "film" | "brand" | "design" | "merch" | "sport" | "game";
+
+/** Build tier: 0 = P0 (hero types), 1 = P1, 2 = P2. Sorts the Open-a-Drop list; merch is last. */
+export type DropTier = 0 | 1 | 2;
+
+/** A ready-made Drop idea shown when opening one. */
+export type DropSuggestion<Config> = {
+  title: string;
+  brief: string;
+  config: Config;
+  rules: Partial<DropRules>;
+};
+
+/** One deterministic live check while creating. `hint` says what to fix, or confirms it. */
+export type FeedbackCheck = { label: string; ok: boolean; hint: string };
+export type FeedbackResult = { score?: number; checks: FeedbackCheck[] };
+
+/** What a check may look at besides the draft itself. */
+export type FeedbackContext<Payload> = {
+  /** Other published entries in the Drop (uniqueness checks). May be empty while loading. */
+  others: Payload[];
+  /** The entry being remixed, if any. */
+  parent: Payload | null;
+};
+
+/** A link of the credit chain: root first, winner last. */
+export type ChainLink<Payload> = {
+  entry: Entry<Payload>;
+  author: ProfileLite;
+  role: "winner" | "chain";
+  /** Credit share in percent; null before the Drop is made real. */
+  sharePct: number | null;
+};
+
+export type ClipKind = "entry_clip" | "winner_clip" | "helped_card";
+
+/**
+ * One scene of the 9:16 clip. The clip engine (src/clip) draws these; types only describe
+ * what to show. `art` picks the palette; text is drawn in cream on a scrim or chip.
+ */
+export type ClipScene = {
+  kind: "title" | "entry" | "credits" | "stat" | "cta";
+  durationMs: number;
+  /** Small caps label above the main text. */
+  label?: string;
+  /** The main words (what the fan made, the Drop title, the number). */
+  text?: string;
+  /** Extra lines: the credit roll, a brief, a call to action. */
+  lines?: string[];
+  /** Type-specific data for a custom renderer registered by the clip engine. */
+  data?: Record<string, unknown>;
+};
+
+export type ConfigEditorProps<Config> = {
+  value: Config;
+  onChange: (next: Config) => void;
+};
+
+export type CreateProps<Config, Payload> = {
+  drop: Drop<Config>;
+  /** The current draft. Controlled: call onChange on every keystroke (the preview is live). */
+  value: Payload;
+  onChange: (next: Payload) => void;
+  /** Set when remixing: the parent's payload. */
+  parent: Payload | null;
+};
+
+export type EntryViewProps<Config, Payload> = {
+  drop: Drop<Config>;
+  /** A validated payload (the engine runs entrySchema before rendering). */
+  payload: Payload;
+  /** Who made it; absent in the create preview before posting. */
+  author?: ProfileLite | null;
+};
+
+export type RealViewProps<Config, Payload> = EntryViewProps<Config, Payload> & {
+  chain: ChainLink<Payload>[];
+};
+
+export interface DropTypeDef<Config, Payload> {
+  /** Stored in drops.type. Lowercase snake case; never rename once Drops exist. */
+  key: string;
+  /** "Name the song", "Write the line". */
+  label: string;
+  /** The primary button: "Name it", "Write it", "Book it". */
+  verb: string;
+  /** What one entry is called: "title", "line", "pick". Used in "Post line", "FAN LINE". */
+  noun: string;
+  /** One sentence for the Open-a-Drop list. */
+  blurb: string;
+  icon: LucideIcon;
+  category: DropCategory;
+  tier: DropTier;
+
+  /** 3 to 6 ready-made Drop ideas. */
+  suggestions: DropSuggestion<Config>[];
+
+  /** The owner's type-specific settings (drops.config). */
+  configSchema: z.ZodType<Config>;
+  ConfigEditor: ComponentType<ConfigEditorProps<Config>>;
+
+  /** What a fan's entry is (entries.payload). Parametric JSON, never a file. */
+  entrySchema: z.ZodType<Payload>;
+  /** The blank draft the create sheet starts from. */
+  emptyEntry: (drop: Drop<Config>) => Payload;
+  /** The entry as one line of text (lists, notifications, share text, the sleeve slot). */
+  entryText: (payload: Payload) => string;
+  /** The words that complete "licence to use it in …" in the terms. */
+  termsContext: (drop: Drop<Config>) => string;
+
+  /** The creator: playful, full-height, calls onChange on every change. */
+  Create: ComponentType<CreateProps<Config, Payload>>;
+  /** Card in feeds, grids and the create preview. Fills its container; renders on `art`. */
+  Preview: ComponentType<EntryViewProps<Config, Payload>>;
+  /** The entry page render. */
+  Full: ComponentType<EntryViewProps<Config, Payload>>;
+  /** How the winner looks once made real. */
+  RealView: ComponentType<RealViewProps<Config, Payload>>;
+
+  /** Draft for a remix of an entry. Default behaviour is a copy; reset what should change. */
+  remix: (payload: Payload) => Payload;
+  /** True when a remix draft really differs from its parent (guard against credit sniping). */
+  differs: (parent: Payload, draft: Payload) => boolean;
+
+  /** Scenes for the 9:16 clip. */
+  clip: (drop: Drop<Config>, entry: Entry<Payload>, chain: ChainLink<Payload>[], kind: ClipKind) => ClipScene[];
+  /** Deterministic, instant checks while creating (AI coaching is separate). */
+  feedback: (payload: Payload, drop: Drop<Config>, context: FeedbackContext<Payload>) => FeedbackResult;
+}
+
+/**
+ * A type as the engine sees it: config and payload are plain JSON objects that the engine has
+ * validated with the type's own schemas before handing them over.
+ */
+export type RegisteredDropType = DropTypeDef<Record<string, unknown>, Record<string, unknown>>;
+
+/**
+ * Registers a type. Keeps Config/Payload precise inside the type's folder and erases them at
+ * the registry boundary; the engine only ever calls a type with data that passed its schemas
+ * (see parseConfig / parseEntry in registry.ts), which is what makes the erasure sound.
+ */
+export function defineDropType<Config extends Record<string, unknown>, Payload extends Record<string, unknown>>(
+  def: DropTypeDef<Config, Payload>,
+): RegisteredDropType {
+  return def as unknown as RegisteredDropType;
+}
