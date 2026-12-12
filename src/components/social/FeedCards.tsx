@@ -201,8 +201,10 @@ function FitZoom({ children, min = 0.5, align = "start" }: { children: ReactNode
     if (!o || !i) return;
     const fit = () => {
       i.style.zoom = "1";
+      // Both boxes as drawn (getBoundingClientRect), so the ratio stays right when the card scales its rows (useFitCard).
       const r = i.getBoundingClientRect();
-      const z = Math.min(1, o.clientHeight / Math.max(r.height, 1), o.clientWidth / Math.max(r.width, 1));
+      const b = o.getBoundingClientRect();
+      const z = Math.min(1, b.height / Math.max(r.height, 1), b.width / Math.max(r.width, 1));
       i.style.zoom = String(Math.max(z, min));
       i.style.visibility = z < min ? "hidden" : "";
       o.dataset.zoom = z < min ? "hidden" : z.toFixed(2);
@@ -375,7 +377,21 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         </Rail>
       )}>
       <TopRows>
-        <CardHeader kind="drop" />
+        {/* The kind and the lead in one row above the art: the middle of the card is the card itself
+            (a tap there opens the Drop), never a link to somewhere else. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <CardHeader kind="drop" />
+          {lead ? (
+            <Link href={`/e/${lead.id}`} data-testid={winner ? "drop-winner" : "drop-lead"} className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
+              <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
+              <span className="min-w-0 break-all">@{lead.author.handle}</span>
+              <span data-testid="vote-count" className={clsx("nums shrink-0 font-mono", ended ? "text-cream" : "text-win")}>{formatCount(lead.votes_count, { compact: true })} votes</span>
+              {winner ? <span className="shrink-0 font-mono text-ink-2">&middot; winner</span> : null}
+            </Link>
+          ) : (
+            <span className={clsx("self-start rounded-pill bg-art-chip px-3 py-1.5 text-chip", TINY_HIDDEN)}>{ended ? "Ended with no entries." : "No entries yet. Be the first."}</span>
+          )}
+        </div>
         {video ? <div aria-hidden className="min-h-0 grow basis-0" /> : (
         <FitZoom>
           {/* The cover: the record sleeve for a post. A short-video Drop shows its video behind the card instead. Room for the sticker. */}
@@ -383,16 +399,6 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
             <Sleeve drop={drop} lead={lead} now={now} ended={ended} label={ended ? `Fan ${nounOf(drop.type)}, ${winner ? "the winner" : "top entry"}` : `Fan ${nounOf(drop.type)} leading`} size={212} />
           </Link>
         </FitZoom>
-        )}
-        {lead ? (
-          <Link href={`/e/${lead.id}`} data-testid={winner ? "drop-winner" : "drop-lead"} className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
-            <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
-            <span className="min-w-0 break-all">@{lead.author.handle}</span>
-            <span data-testid="vote-count" className={clsx("nums shrink-0 font-mono", ended ? "text-cream" : "text-win")}>{formatCount(lead.votes_count, { compact: true })} votes</span>
-            {winner ? <span className="shrink-0 font-mono text-ink-2">&middot; winner</span> : null}
-          </Link>
-        ) : (
-          <span className={clsx("self-start rounded-pill bg-art-chip px-3 py-1.5 text-chip", TINY_HIDDEN)}>{ended ? "Ended with no entries." : "No entries yet. Be the first."}</span>
         )}
       </TopRows>
       <Info>
@@ -421,7 +427,17 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
         </Rail>
       )}>
       <TopRows>
-        <CardHeader kind="moment" />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <CardHeader kind="moment" />
+          {lead ? (
+            <Link href={`/e/${lead.id}`} data-testid="drop-winner" className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
+              <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
+              <span className="min-w-0 break-all">@{lead.author.handle}</span>
+              <span data-testid="vote-count" className="nums shrink-0 font-mono">{formatCount(lead.votes_count, { compact: true })} votes</span>
+              <span className="shrink-0 font-mono text-ink-2">&middot; winner</span>
+            </Link>
+          ) : null}
+        </div>
         <FitZoom>
           <div ref={ref}>
             <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto block pb-2 pl-2 pr-9 pt-8" aria-label={`Open ${drop.title}`}>
@@ -429,14 +445,6 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
             </Link>
           </div>
         </FitZoom>
-        {lead ? (
-          <Link href={`/e/${lead.id}`} data-testid="drop-winner" className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
-            <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
-            <span className="min-w-0 break-all">@{lead.author.handle}</span>
-            <span data-testid="vote-count" className="nums shrink-0 font-mono">{formatCount(lead.votes_count, { compact: true })} votes</span>
-            <span className="shrink-0 font-mono text-ink-2">&middot; winner</span>
-          </Link>
-        ) : null}
       </TopRows>
       <Info>
         <DropQuestions drop={drop} status={status} ctaHref={href} ctaIcon={<Play size={18} strokeWidth={2} fill="currentColor" aria-hidden />}
