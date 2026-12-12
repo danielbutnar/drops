@@ -4,7 +4,8 @@ import clsx from "clsx";
 import { Check, Droplet, RefreshCw } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { SourceBadge, formatCount } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
@@ -15,8 +16,10 @@ import { entryText } from "@/drops/registry";
 import { useDrop, useDropEntries, useIsParticipant, useMyVotes, useVote } from "@/lib/api/drops";
 import { rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
+import { qk } from "@/lib/query/keys";
 import { useDropState } from "@/lib/realtime/useDropState";
 import { getSupabase } from "@/lib/supabase/browser";
+import type { DropState } from "@/lib/types";
 
 // The card renderer loads only when there is something to celebrate: /live stays light.
 const HelpedCardButton = dynamic(() => import("@/clip/HelpedCardButton"), {
@@ -30,7 +33,13 @@ const HelpedCardButton = dynamic(() => import("@/clip/HelpedCardButton"), {
  * vote creates the guest account silently. After close it shows the result; when the owner
  * makes it real, the celebration (the one big moment) with the "I helped make this" card.
  */
-export function LiveScreen({ dropId }: { dropId: string }) {
+export function LiveScreen({ dropId, initialState = null }: { dropId: string; initialState?: DropState | null }) {
+  // The server read the state for the first HTML: seed the poll with it (once, before it runs).
+  const queryClient = useQueryClient();
+  useState(() => {
+    if (initialState && queryClient.getQueryData(qk.dropState(dropId)) === undefined) queryClient.setQueryData(qk.dropState(dropId), initialState);
+    return null;
+  });
   const { userId, profile, isGuest } = useSession();
   const sheet = useAuthSheet();
   const { toast, toastError } = useToast();
