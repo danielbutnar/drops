@@ -483,6 +483,21 @@ body {
   backdrop-filter: blur(14px);
 }
 
+/* ── 6c. Hover for mouse users (DESKTOP_AUDIT row 3) ──
+   Unlayered on purpose, so a hover beats the resting text and background utilities.
+   Touch screens never match (hover: hover). */
+@media (hover: hover) and (pointer: fine) {
+  :is([role="tab"][aria-selected="false"], [role="radio"][aria-checked="false"], button[aria-pressed="false"]):not(:disabled):hover {
+    color: var(--ink);
+  }
+  :is([data-testid="top-creator"], [data-testid="search-result"], [data-testid="notification-item"], [data-testid="follow-list-item"], a[data-testid^="settings-"], button[data-testid^="settings-"]):hover {
+    background-color: var(--sunken);
+  }
+  :is([data-testid="open-type"], [data-testid="open-suggestion"], [data-testid="create-drop-option"]):hover {
+    background-color: var(--raised);
+  }
+}
+
 /* ── 7. Desktop layout (>= 1024 px; DESIGN §6 "Layout") ────────
    Below 1024 px nothing here applies: the phone column stays as it is.
    The bottom tab bar becomes the left nav (BottomNav), so the nav height is
