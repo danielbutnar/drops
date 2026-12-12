@@ -1,0 +1,173 @@
+import "server-only";
+
+import { createHash } from "node:crypto";
+import { callClaude } from "@/ai/client";
+import { MAX_TOKENS, MODELS } from "@/ai/pricing";
+import { normalize, redact } from "@/ai/redact";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
+
+/**
+ * Moderation before publish (SPEC §8, C3-12, N-08): entries, comments, bios and Drop text, in
+ * Romanian and English. Order: the blocklist (instant, same terms the database applies), the
+ * per-text cache, then Haiku. If the API cannot answer (kill switch, caps, outage) the
+ * blocklist is the verdict, and the publishing RPC applies it again in Postgres.
+ *
+ * A held entry or comment is recorded in moderation_flags for its author, so the RPC that
+ * publishes it right after stores it as 'pending' (app_private.moderation_status).
+ */
+export type ModerationKind = "entry" | "comment" | "bio" | "drop";
+export type ModerationResult = {
+  verdict: "ok" | "hold";
+  category: string | null;
+  source: "blocklist" | "cache" | "ai" | "fallback" | "empty";
+};
+
+export const MODERATION_CATEGORIES = [
+  "hate", "sexual", "harassment", "real_person_insult", "copied_lyrics", "violence", "self_harm", "spam",
+] as const;
+
+const PROMPT_VERSION = "mod-v1";
+
+const SYSTEM = [
+  "You moderate short texts that people are about to publish on Drops, a social app where fans co-create songs, titles and ideas with artists, festivals and brands. Texts are Romanian, English or both, often with slang.",
+  "Hold a text when it contains any of: hate (slurs or contempt for a group: ethnicity incl. Roma and Hungarians, religion, gender, sexuality, disability); sexual content; harassment (insults, threats or humiliation aimed at a person); real_person_insult (insulting or degrading a named real person: artists, public figures, anyone named); copied_lyrics (lyrics of an existing published song, beyond a short common phrase); violence (praise or calls for violence); self_harm (encouraging self-harm or suicide); spam (ads, scams, links to buy or follow).",
+  "Everything else is fine: love, heartbreak, sadness, partying, mild swearing for emphasis that targets no one, playful banter, honest criticism of an entry without insults, fictional names, place names.",
+  "Answer with the indices of the texts to hold and one category each; an empty list when all are fine.",
+].join("\n");
+
+const SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    hold: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { i: { type: "integer" }, c: { type: "string", enum: [...MODERATION_CATEGORIES] } },
+        required: ["i", "c"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["hold"],
+  additionalProperties: false,
+};
+
+type Held = Map<number, string>;
+
+function parseHeld(count: number) {
+  return (value: unknown): Held | null => {
+    if (!value || typeof value !== "object" || !Array.isArray((value as { hold?: unknown }).hold)) return null;
+    const held: Held = new Map();
+    for (const item of (value as { hold: unknown[] }).hold) {
+      if (!item || typeof item !== "object") continue;
+      const { i, c } = item as { i?: unknown; c?: unknown };
+      if (typeof i === "number" && Number.isInteger(i) && i >= 0 && i < count) {
+        held.set(i, typeof c === "string" && (MODERATION_CATEGORIES as readonly string[]).includes(c) ? c : "harassment");
+      }
+    }
+    return held;
+  };
+}
+
+// --- blocklist (the same table the database checks) -------------------------------------------
+let terms: { list: string[]; at: number } | null = null;
+async function blockedTerms(): Promise<string[]> {
+  if (terms && Date.now() - terms.at < 300_000) return terms.list;
+  try {
+    const { data } = await getSupabaseAdmin().from("blocked_terms").select("term");
+    terms = { list: (data ?? []).map((row) => row.term), at: Date.now() };
+  } catch {
+    terms = { list: terms?.list ?? [], at: Date.now() };
+  }
+  return terms.list;
+}
+
+const hash = (text: string) => createHash("sha256").update(`${PROMPT_VERSION}|${text}`).digest("hex");
+
+/** Lower case, single spaces, JSON-escaped: how the text appears inside payload::text. */
+const jsonForm = (text: string) => normalize(JSON.stringify(text).slice(1, -1));
+
+async function flag(userId: string, kind: ModerationKind, texts: string[], category: string) {
+  const rows = texts
+    .map((text) => ({ user_id: userId, kind, text_norm: normalize(text), text_json: jsonForm(text), category }))
+    .filter((row) => row.text_norm.length >= 3);
+  if (rows.length === 0) return;
+  const admin = getSupabaseAdmin() as unknown as {
+    from: (table: string) => { insert: (rows: unknown[]) => PromiseLike<{ error: { message: string } | null }> };
+  };
+  const { error } = await admin.from("moderation_flags").insert(rows);
+  if (error) console.error("moderation_flags insert failed", error.message);
+}
+
+type CacheRow = { text_hash: string; verdict: "ok" | "hold"; category: string | null };
+function cacheTable() {
+  return (getSupabaseAdmin() as unknown as {
+    from: (table: string) => {
+      select: (columns: string) => { in: (column: string, values: string[]) => PromiseLike<{ data: CacheRow[] | null }> };
+      upsert: (rows: unknown[], options: { onConflict: string }) => PromiseLike<{ error: { message: string } | null }>;
+    };
+  }).from("ai_moderation_cache");
+}
+
+/**
+ * Checks the texts one person is about to publish together. `texts` are the raw strings
+ * (an entry's fields and caption, a comment, a bio, a Drop's title and brief).
+ */
+export async function moderate(userId: string, kind: ModerationKind, rawTexts: string[]): Promise<ModerationResult> {
+  const texts = [...new Set(rawTexts.map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
+  if (texts.length === 0) return { verdict: "ok", category: null, source: "empty" };
+
+  // 1. Blocklist: instant and free. The database will hold these anyway.
+  const list = await blockedTerms();
+  if (texts.some((text) => list.some((term) => normalize(text).includes(term)))) {
+    return { verdict: "hold", category: "blocklist", source: "blocklist" };
+  }
+
+  // 2. Cache by text: identical text, identical verdict, no second call.
+  const redacted = texts.map((text) => redact(text, 600));
+  const hashes = redacted.map((text) => hash(normalize(text)));
+  const cached = new Map<string, CacheRow>();
+  try {
+    const { data } = await cacheTable().select("text_hash, verdict, category").in("text_hash", hashes);
+    for (const row of data ?? []) cached.set(row.text_hash, row);
+  } catch {
+    // A cache miss only costs a call.
+  }
+  const heldTexts: { text: string; category: string }[] = [];
+  const pending: number[] = [];
+  texts.forEach((text, index) => {
+    const hit = cached.get(hashes[index]);
+    if (!hit) pending.push(index);
+    else if (hit.verdict === "hold") heldTexts.push({ text, category: hit.category ?? "harassment" });
+  });
+
+  let source: ModerationResult["source"] = "cache";
+  if (pending.length > 0) {
+    // 3. Haiku, on the redacted texts only.
+    const prompt = [`Kind: ${kind}`, "Texts:", ...pending.map((index, i) => `[${i}] ${redacted[index]}`)].join("\n");
+    const result = await callClaude({
+      feature: "moderation", model: MODELS.haiku, userId, system: SYSTEM, prompt,
+      maxTokens: MAX_TOKENS.moderation, schema: SCHEMA, parse: parseHeld(pending.length), timeoutMs: 8_000,
+    });
+    if (!result.ok) {
+      // Fallback: the blocklist already passed; the RPC re-checks it in Postgres.
+      if (heldTexts.length === 0) return { verdict: "ok", category: null, source: "fallback" };
+    } else {
+      source = "ai";
+      const rows = pending.map((index, i) => {
+        const category = result.data.get(i) ?? null;
+        if (category) heldTexts.push({ text: texts[index], category });
+        return { text_hash: hashes[index], verdict: category ? "hold" : "ok", category, model: result.model };
+      });
+      const { error } = await cacheTable().upsert(rows, { onConflict: "text_hash" });
+      if (error) console.error("moderation cache write failed", error.message);
+    }
+  }
+
+  if (heldTexts.length === 0) return { verdict: "ok", category: null, source };
+  const category = heldTexts[0].category;
+  if (kind === "entry" || kind === "comment") {
+    await flag(userId, kind, heldTexts.map((h) => h.text), category);
+  }
+  return { verdict: "hold", category, source };
+}
