@@ -90,12 +90,10 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
     onChange({ ...value, artist: name, artist_account: c?.account ?? null, artist_account_handle: c?.account_handle ?? null });
   };
   const toggleCompare = (name: string) => {
-    setCompare((list) => {
-      if (list.includes(name)) return list.filter((n) => n !== name);
-      const next = [...list, name].slice(-2);
-      if (next.length === 2) requestAnimationFrame(() => compareRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-      return next;
-    });
+    const adding = !compare.includes(name);
+    const next = adding ? [...compare, name].slice(-2) : compare.filter((n) => n !== name);
+    setCompare(next);
+    if (adding && next.length === 2) requestAnimationFrame(() => compareRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   };
   const setPoster = (patch: Partial<LineupEntry["poster"]>) => onChange({ ...value, poster: { ...value.poster, ...patch } });
   const style = styleKey(value.poster.style);
