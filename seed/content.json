@@ -711,8 +711,8 @@
     },
     {
       "id": "drop_irina_title", "owner": "acc_irinarimes", "type": "song_title", "status": "finalists", "demo_data": true, "demo_concept": true,
-      "title": "Name the next single (demo concept)",
-      "brief": "Demo concept for HACKSTAGE, not an announcement by the artist: a mid-tempo song about two people who keep missing each other by one metro stop. Fans propose the title; the artist picks from the top 3.",
+      "title": "Name my next single",
+      "brief": "A mid-tempo song about two people who keep missing each other by one metro stop. Fans propose the title; the artist picks from the top 3.",
       "timing": {"opened_at": "2026-11-30T18:00:00Z", "closes_at": "2026-12-10T21:00:00Z", "pick_due_at": "2026-12-16T12:00:00Z"},
       "cover": {"style": "night-gradient", "palette": ["#0E1B3D", "#3D5AFE", "#FFB300"], "motif": "metro-line"},
       "config": {
@@ -736,8 +736,8 @@
     },
     {
       "id": "drop_inna_title", "owner": "acc_inna", "type": "song_title", "status": "live", "demo_data": true, "demo_concept": true,
-      "title": "Name the next single (demo concept)",
-      "brief": "Demo concept for HACKSTAGE, not an announcement by the artist: a summer dance-pop single in English about nights by the sea. Fans propose the title; the artist picks from the top 3.",
+      "title": "Name my next dance single",
+      "brief": "A summer dance-pop single in English about nights by the sea. Fans propose the title; the artist picks from the top 3.",
       "timing": {"opened_hours_ago": 44, "closes_in_hours": 52},
       "cover": {"style": "sunset-chrome", "palette": ["#FF4FA3", "#1A1A1A", "#FFD166"], "motif": "sea-horizon"},
       "config": {
@@ -761,8 +761,8 @@
     },
     {
       "id": "drop_antonia_title", "owner": "acc_antonia", "type": "song_title", "status": "live", "demo_data": true, "demo_concept": true,
-      "title": "Name the summer single (demo concept)",
-      "brief": "Demo concept for HACKSTAGE, not an announcement by the artist: a warm Latin-pop single for the first hot week of summer. Fans propose the title; the artist picks from the top 3.",
+      "title": "Name my summer single",
+      "brief": "A warm Latin-pop single for the first hot week of summer. Fans propose the title; the artist picks from the top 3.",
       "timing": {"opened_hours_ago": 20, "closes_in_hours": 76},
       "cover": {"style": "sun-arch", "palette": ["#FF6B3D", "#FFF1E0", "#1F6F8B"], "motif": "sun"},
       "config": {
@@ -786,8 +786,8 @@
     },
     {
       "id": "drop_holymolly_title", "owner": "acc_holymolly", "type": "song_title", "status": "finalists", "demo_data": true, "demo_concept": true,
-      "title": "Name the next single (demo concept)",
-      "brief": "Demo concept for HACKSTAGE, not an announcement by the artist: an upbeat pop song about a weekend that refuses to end. Fans propose the title; the artist picks from the top 3.",
+      "title": "Name our next single",
+      "brief": "An upbeat pop song about a weekend that refuses to end. Fans propose the title; the artist picks from the top 3.",
       "timing": {"opened_at": "2026-11-27T17:00:00Z", "closes_at": "2026-12-09T21:00:00Z", "pick_due_at": "2026-12-15T12:00:00Z"},
       "cover": {"style": "confetti", "palette": ["#FF7A1F", "#FF4081", "#F1F8E9"], "motif": "calendar"},
       "config": {
@@ -878,8 +878,8 @@
     },
     {
       "id": "drop_bp_sunday_close", "owner": "acc_beachplease", "type": "lineup", "status": "live", "demo_data": true, "demo_concept": true,
-      "title": "Who closes Sunday on the Main Stage?",
-      "brief": "Demo concept for HACKSTAGE, not an official line-up process: Beach, Please! 2027, Sunday night, the last set of the festival. Pick who closes the Main Stage, say why, choose the poster. The festival picks from the top 3.",
+      "title": "Pick who closes Sunday on the Main Stage",
+      "brief": "Beach, Please! 2027, Sunday night, the last set of the festival. Pick who closes the Main Stage, say why, choose the poster. The festival picks from the top 3.",
       "timing": {"opened_hours_ago": 70, "closes_in_hours": 40},
       "cover": {"style": "festival-poster", "palette": ["#FF3D7F", "#FFD23F", "#111111"], "motif": "main-stage-sunrise"},
       "config": {
@@ -919,8 +919,8 @@
     },
     {
       "id": "drop_nibiru_nye_encore", "owner": "acc_nibiru", "type": "choice", "status": "live", "demo_data": true, "demo_concept": true,
-      "title": "Call the last song of 2026",
-      "brief": "Demo concept for HACKSTAGE: at the NIBIRU New Year's Eve party, KOSMA plays one last song at 23:56 before the countdown. Pick it, or add one option. Most votes plays.",
+      "title": "Pick the last song of 2026",
+      "brief": "At the NIBIRU New Year's Eve party, KOSMA plays one last song at 23:56 before the countdown. Pick it, or add one option. Most votes plays.",
       "timing": {"opened_hours_ago": 30, "closes_in_hours": 18},
       "cover": {"style": "countdown", "palette": ["#0B0B2B", "#FFD166", "#7A5CFF"], "motif": "clock-23-56"},
       "config": {
@@ -991,8 +991,8 @@
     },
     {
       "id": "drop_bp_tee", "owner": "acc_beachplease", "type": "merch", "status": "live", "demo_data": true, "demo_concept": true,
-      "title": "Make the 2027 festival tee",
-      "brief": "Demo concept for HACKSTAGE: build the 2027 tee in 3D. Pick the garment, the colour, the print and where it sits. Most votes wins.",
+      "title": "Design the 2027 festival tee",
+      "brief": "Build the 2027 tee in 3D. Pick the garment, the colour, the print and where it sits. Most votes wins.",
       "timing": {"opened_hours_ago": 90, "closes_in_hours": 6},
       "cover": {"style": "garment-3d", "palette": ["#E8D8B8", "#111111", "#FF6B3D"], "motif": "tee"},
       "config": {
