@@ -402,6 +402,52 @@ eq(after[1], before[1], "recount_counters leaves entry counters unchanged");
 eq(after[2], before[2], "recount_counters leaves follow counters unchanged");
 eq(after[3], before[3], "recount_counters leaves tallies unchanged");
 
+// --- 8. what the client code assumes about the schema ----------------------------------------------
+console.log("\nclient contract");
+{
+  // PostgREST embeds name their foreign key (profiles!drops_owner_id_fkey): every name used in
+  // src/ must be a real constraint, or the embed fails at runtime.
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(path.join(dir, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [path.join(dir, e.name)] : []);
+  const used = new Set();
+  for (const file of walk(path.join(root, "src"))) {
+    for (const m of fs.readFileSync(file, "utf8").matchAll(/[!"]([a-z_]+_fkey)\b/g)) used.add(m[1]);
+  }
+  const real = new Set((await q(`select conname from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace`)).map((r) => r.conname));
+  const missing = [...used].filter((name) => !real.has(name));
+  ok(used.size > 0 && missing.length === 0, missing.length === 0 ? `all ${used.size} foreign-key names used by the client exist` : `foreign-key names used by the client but missing in the schema: ${missing.join(", ")}`);
+
+  // The explicit column lists the client selects, read as the roles the browser uses.
+  const anonReads = [
+    ["profiles (PROFILE_LITE)", `select id, handle, display_name, kind, avatar, accent_color, verified, demo_note, followers_count, following_count, bio, city from public.profiles limit 1`],
+    ["drops", `select id, title, type, status, phase, participants_count, entries_lock_at, final_shortlist, result_note, is_live_real, made_real, winner_entry_id, likes_count from public.drops limit 1`],
+    ["entries", `select id, drop_id, author_id, parent_id, root_id, generation, payload, caption, votes_count, likes_count, remixes_count, ai_assisted, status from public.entries limit 1`],
+    ["comments", `select id, author_id, target_kind, target_id, body, status, created_at from public.comments limit 1`],
+    ["credits", `select id, drop_id, entry_id, user_id, role, share_pct, rewards, created_at from public.credits limit 1`],
+    ["drop_participants", `select drop_id, user_id from public.drop_participants limit 1`],
+    ["shares", `select ref_code, kind, channel from public.shares limit 1`],
+  ];
+  for (const [label, sql] of anonReads) {
+    let error = null;
+    try { await as(null, () => q(sql)); } catch (e) { error = String(e?.message ?? e); }
+    ok(error === null, error === null ? `anon can read ${label} with the columns the client selects` : `anon read of ${label} failed: ${error}`);
+  }
+  let shareError = null;
+  try { await as(null, () => q(`insert into public.shares (drop_id, entry_id, user_id, kind, channel) values ($1, $2, null, 'entry_clip', 'link') returning ref_code`, [crowd.id, e1.id])); } catch (e) { shareError = String(e?.message ?? e); }
+  ok(shareError === null, shareError === null ? "anon can record a share and read back its ref_code" : `anon share insert failed: ${shareError}`);
+  const ownReads = [
+    ["notifications", `select id, kind, data, actor_id, drop_id, entry_id, read_at, seen_at, created_at from public.notifications where user_id = $1 limit 1`],
+    ["votes", `select entry_id, phase from public.votes where voter_id = $1 limit 1`],
+    ["likes", `select target_id from public.likes where user_id = $1 limit 1`],
+    ["follows", `select followee_id from public.follows where follower_id = $1 limit 1`],
+  ];
+  for (const [label, sql] of ownReads) {
+    let error = null;
+    try { await as(f5, () => q(sql, [f5])); } catch (e) { error = String(e?.message ?? e); }
+    ok(error === null, error === null ? `a signed-in user can read their own ${label}` : `own read of ${label} failed: ${error}`);
+  }
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {
   for (const f of failures) console.log(`  FAILED: ${f}`);
