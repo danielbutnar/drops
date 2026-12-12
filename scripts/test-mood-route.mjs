@@ -40,9 +40,25 @@ export async function callClaude(call) {
 `),
   "@/lib/supabase/admin": write("admin.mjs", `
 export function getSupabaseAdmin() {
-  let id = null;
-  const q = { select() { return q; }, eq(_c, v) { id = v; return q; }, async maybeSingle() { return { data: globalThis.__mood.drops[id] ?? null, error: null }; } };
-  return { from() { return q; } };
+  const t = globalThis.__mood;
+  return {
+    from(table) {
+      let id = null;
+      if (table === "drops") {
+        const q = { select() { return q; }, eq(_c, v) { id = v; return q; }, async maybeSingle() { return { data: t.drops[id] ?? null, error: null }; } };
+        return q;
+      }
+      if (table === "ai_mood_cache") {
+        const q = {
+          select() { return q; }, eq(_c, v) { id = v; return q; },
+          async maybeSingle() { if (t.cacheDown) throw new Error("cache down"); const row = t.dbCache.get(id); return { data: row ? { result: row.result } : null, error: null }; },
+          async upsert(row, opts) { t.upserts.push({ row, opts }); if (t.cacheDown) return { error: { message: "down" } }; t.dbCache.set(row.key, row); return { error: null }; },
+        };
+        return q;
+      }
+      throw new Error("unexpected table " + table);
+    },
+  };
 }
 `),
   "@/lib/supabase/server": write("server.mjs", `
@@ -110,13 +126,15 @@ const DROPS = {
 };
 
 let user = 0;
-globalThis.__mood = { enabled: true, calls: [], drops: DROPS, claims: null, reply: () => null };
+globalThis.__mood = { enabled: true, calls: [], drops: DROPS, claims: null, reply: () => null, dbCache: new Map(), upserts: [], cacheDown: false };
 const T = globalThis.__mood;
 const fresh = () => {
   T.enabled = true;
   T.calls = [];
   T.claims = nextCaller();
   T.reply = () => null;
+  T.upserts = [];
+  T.cacheDown = false;
   sameCaller = false;
 };
 
@@ -206,6 +224,44 @@ await test("the same mood on the same Drop is served from the cache, for anyone"
   assert.equal(r.body.cached, true);
   assert.deepEqual(r.body.ranking.map((x) => x.id), ["o2", "o1", "o3", "o4", "o5"]);
   assert.equal(T.calls.length, 0);
+});
+
+await test("a real answer is stored for every server instance; a stored one is served without Claude", async () => {
+  T.reply = codruAnswer;
+  await post({ drop_id: CODRU_ID, mood: "raw" });
+  assert.equal(T.upserts.length, 1);
+  const { row, opts } = T.upserts[0];
+  assert.equal(opts.onConflict, "key");
+  assert.equal(row.drop_id, CODRU_ID);
+  assert.equal(row.mood, "raw");
+  assert.equal(row.model, "claude-haiku-5-5");
+  assert.equal(row.result.source, "ai");
+  assert.equal(JSON.stringify(row).includes(T.claims.userId), false, "never who asked");
+  // Another instance: not in its memory, but in the table.
+  const { moodCacheKey } = await import(pathToFileURL(path.join(root, "src/ai/mood.ts")).href);
+  const options = model.optionFacts(model.configSchema.parse(DROPS[CODRU_ID].config));
+  const key = moodCacheKey(CODRU_ID, "wistful", options);
+  T.dbCache.set(key, { key, result: { ...row.result, read: "Wistful: from the table" } });
+  T.reply = () => { throw new Error("Claude must not be called for a stored answer"); };
+  T.calls = [];
+  const r = await post({ drop_id: CODRU_ID, mood: "Wistful" });
+  assert.equal(r.body.cached, true);
+  assert.equal(r.body.read, "Wistful: from the table");
+  assert.deepEqual(r.body.mood, { key: "nostalgic", label: "Wistful" }, "the label is the asker's own word");
+  assert.equal(T.calls.length, 0);
+});
+
+await test("a cache that is down never breaks the answer, and failures are never stored", async () => {
+  T.cacheDown = true;
+  T.reply = codruAnswer;
+  const r = await post({ drop_id: CODRU_ID, mood: "dark" });
+  assert.equal(r.body.source, "ai");
+  T.cacheDown = false;
+  T.upserts = [];
+  T.enabled = false;
+  const f = await post({ drop_id: CODRU_ID, mood: "epic" });
+  assert.equal(f.body.source, "rules");
+  assert.equal(T.upserts.length, 0);
 });
 
 await test("a typed mood goes to the model as typed, keyed to the library when it can be", async () => {
