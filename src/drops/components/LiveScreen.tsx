@@ -22,6 +22,7 @@ import { qk } from "@/lib/query/keys";
 import { useDropState } from "@/lib/realtime/useDropState";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { DropState } from "@/lib/types";
+import { resultNote } from "@/lib/resultNote";
 
 // The card renderer loads only when there is something to celebrate: /live stays light.
 const HelpedCardButton = dynamic(() => import("@/clip/HelpedCardButton"), {
@@ -223,7 +224,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
                 <h2 className="font-serif text-display leading-[1.08] [text-wrap:balance]">{entryText(state.type, state.winner.payload)}</h2>
               </>
             ) : <h2 className="font-serif text-title">No winner this time</h2>}
-            {state.result_note ? <p className="text-body">{state.result_note}</p> : null}
+            {resultNote(state.result, state.result_note) ? <p data-testid="live-result-note" className="text-body">{resultNote(state.result, state.result_note)}</p> : null}
             {demoConcept ? <p className="text-caption text-ink-2">A demo concept: the fans&rsquo; pick, not a release.</p> : null}
             <Credits state={state} />
           </section>
