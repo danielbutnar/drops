@@ -149,11 +149,11 @@ export function DemoPill() {
   const noteId = useId();
   if (!demoPage(pathname)) return null;
   return (
-    <div className="relative shrink-0 max-lg:mr-auto"
+    <div className="relative shrink-0 max-lg:-ml-1 max-lg:mr-auto"
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
       onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
       <button type="button" data-testid="demo-pill" aria-expanded={open} aria-controls={noteId} onClick={() => setOpen((o) => !o)}
-        className="flex h-11 items-center rounded-pill px-1 text-[0.625rem] font-bold uppercase leading-none tracking-[0.09em] text-ink-2 transition-colors duration-150 hover:text-ink lg:h-8 lg:px-3 lg:text-[0.6875rem] lg:shadow-[inset_0_0_0_1px_var(--line-2)]">
+        className="flex h-11 items-center rounded-pill text-[0.625rem] font-bold uppercase leading-none tracking-[0.09em] text-ink-2 transition-colors duration-150 hover:text-ink lg:h-8 lg:px-3 lg:text-[0.6875rem] lg:shadow-[inset_0_0_0_1px_var(--line-2)]">
         {/* 44 px tap target on a phone, the visible pill inside it. */}
         <span data-slot="demo-pill" className="flex h-6 items-center rounded-pill px-2 shadow-[inset_0_0_0_1px_var(--line-2)] lg:contents">
         Demo
