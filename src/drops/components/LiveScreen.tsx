@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Check, Droplet, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
+import { JoinOneTap } from "@/components/auth/JoinOneTap";
 import { Chip, SourceBadge, formatCount } from "@/components/ui/Bits";
 import { LinkButton } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
@@ -18,8 +19,8 @@ import { getSupabase } from "@/lib/supabase/browser";
 
 /**
  * /live/[id]: the light vote page a room opens from the QR. No feed, no nav, no realtime
- * connection: it polls the cached state every 1.5 s and says so. The first vote creates the
- * guest account silently.
+ * connection: it polls the cached state every 1.5 s and says so. Signed out, "Join and vote"
+ * (JoinOneTap) makes the guest in one explicit tap; a vote tap opens the join sheet.
  */
 export function LiveScreen({ dropId }: { dropId: string }) {
   const { userId, profile, isGuest } = useSession();
@@ -107,6 +108,7 @@ export function LiveScreen({ dropId }: { dropId: string }) {
         {state.owner ? <p className="text-caption text-ink-2">{state.owner.display_name} asks</p> : null}
         <h1 data-testid="drop-title" className="font-serif text-display">{state.title}</h1>
         {profile && isGuest ? <Chip testId="guest-chip">You&rsquo;re @{profile.handle}</Chip> : null}
+        <JoinOneTap />
       </header>
 
       <p className="flex items-baseline gap-2">

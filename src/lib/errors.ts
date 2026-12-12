@@ -23,6 +23,13 @@ const MESSAGES: Record<string, string> = {
   email_taken: "There's already an account with that email. Log in instead.",
   weak_password: "Use at least 8 characters for the password.",
   invalid_credentials: "Wrong email or password.",
+  // Auth (slice 7). join_cancelled is empty on purpose: closing the join sheet is not an error.
+  join_cancelled: "",
+  invalid_email: "That doesn't look like an email address.",
+  same_password: "Pick a password you haven't used here before.",
+  reset_expired: "This reset link has expired. Ask for a new one.",
+  email_not_confirmed: "This email isn't confirmed yet.",
+  signup_failed: "We couldn't create the account. Try again.",
   rate_limited: "Too many tries. Wait a few seconds and try again.",
   not_configured: "Drops can't reach its backend right now.",
   network: "You're offline or the connection dropped. Try again.",
@@ -40,6 +47,7 @@ export function errorCode(error: unknown): string {
     if (e.name === "TypeError" && /fetch|network/i.test(message)) return "network";
     if (/invalid login credentials/i.test(message)) return "invalid_credentials";
     if (/rate limit|too many/i.test(message)) return "rate_limited";
+    if (/email not confirmed/i.test(message)) return "email_not_confirmed";
     if (typeof e.code === "string" && e.code in MESSAGES) return e.code;
   }
   return "unknown";
