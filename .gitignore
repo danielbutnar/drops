@@ -40,3 +40,5 @@ yarn-error.log*
 
 # Supabase CLI working files
 supabase/.temp/
+.preview-url
+.scratch/

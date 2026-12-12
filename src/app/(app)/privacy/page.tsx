@@ -34,6 +34,14 @@ export default function PrivacyPage() {
         <li>To keep it safe: checking text for abuse before it is published (legitimate interest).</li>
         <li>To show Drop owners how their Drop did, only as aggregates (totals, cities, time curves) with at least 10 people per group; owners never see who voted for what (legitimate interest).</li>
       </ul>
+      <p>
+        Owners see anonymous aggregate counts about their own Drops, never who voted. Any breakdown by city, country or
+        audience counts a group only when it has at least 10 people; smaller groups fold into &ldquo;Other&rdquo;. Location
+        breakdowns use only the city and country of people who agreed to share them (the insights setting at sign-up and
+        in Settings). &ldquo;Your top contributors&rdquo; ranks fans only by what is already public on their profiles: entries,
+        remixes, wins and the votes those entries received. The &ldquo;Worth releasing?&rdquo; read sends only a Drop&apos;s
+        totals to Anthropic (Claude), never a name, a handle or a single vote.
+      </p>
       <h2>Who processes it for us</h2>
       <ul>
         <li>Supabase (database and sign-in), stored in the EU (Frankfurt, Germany).</li>

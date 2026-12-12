@@ -4,7 +4,10 @@ import { getDropType, parseConfig, parseEntry, entryText } from "@/drops/registr
 import type { ChainLink } from "@/drops/types/types";
 import type { Drop, Entry, ProfileLite } from "@/lib/types";
 
-type Props = { drop: Drop; entry: Pick<Entry, "payload">; author?: ProfileLite | null };
+type Props = { drop: Drop; entry: Pick<Entry, "payload"> & { id?: string }; author?: ProfileLite | null };
+
+/** The winner of a Drop made real carries the MADE REAL stamp wherever it shows. */
+const stampedOf = (drop: Drop, entry: { id?: string }) => drop.status === "made_real" && entry.id !== undefined && drop.winner_entry_id === entry.id;
 
 /** For entries of a type this build does not know (or a payload that fails its schema). */
 function FallbackArt({ drop, entry }: Props) {
@@ -28,14 +31,14 @@ function resolve(drop: Drop, payload: unknown) {
 export function EntryPreview(props: Props) {
   const r = resolve(props.drop, props.entry.payload);
   if (!r) return <FallbackArt {...props} />;
-  return <r.type.Preview drop={r.drop} payload={r.payload} author={props.author} />;
+  return <r.type.Preview drop={r.drop} payload={r.payload} author={props.author} stamped={stampedOf(props.drop, props.entry)} />;
 }
 
 /** The type's Full render (entry page). */
 export function EntryFull(props: Props) {
   const r = resolve(props.drop, props.entry.payload);
   if (!r) return <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><FallbackArt {...props} /></div>;
-  return <r.type.Full drop={r.drop} payload={r.payload} author={props.author} />;
+  return <r.type.Full drop={r.drop} payload={r.payload} author={props.author} stamped={stampedOf(props.drop, props.entry)} />;
 }
 
 /** The type's RealView for the winner of a Drop that was made real. */
