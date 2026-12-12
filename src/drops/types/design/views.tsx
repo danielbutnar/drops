@@ -4,7 +4,7 @@
 import clsx from "clsx";
 import { Stamp } from "@/components/ui/Stamp";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
-import { CreditList, STAMP_ZONE } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import { realLabel, type DesignConfig, type DesignEntry } from "./model";
 import { SignAtDusk, SignPoster, Wristband } from "./sign";
@@ -68,6 +68,7 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
   return (
     <div className="flex flex-col gap-3">
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><Preview {...props} /></div>
+      <FullPanel>
       <div className="grid grid-cols-2 gap-3">
         <figure className="flex flex-col gap-1.5">
           <Wristband design={payload} text={text} aspect={aspect} className="aspect-square rounded-card" />
@@ -82,6 +83,7 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
         <p className="text-quote text-ink-2">&ldquo;{[payload.lettering.cut, payload.animation.effect].filter(Boolean).join("; ")}&rdquo;</p>
       ) : null}
       <Specs payload={payload} />
+      </FullPanel>
     </div>
   );
 }

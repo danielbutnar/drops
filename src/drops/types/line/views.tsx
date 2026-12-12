@@ -10,7 +10,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { playKaraoke, stopKaraoke, useKaraoke } from "@/drops/types/shared/beat";
 import { isDemoConcept, mediaUrl, proofText } from "@/drops/types/shared/credits";
 import { countSyllables, hash, syllabify } from "@/drops/types/shared/text";
-import { CreditList, PlayButton, STAMP_ZONE } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel, PlayButton, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import type { Drop } from "@/lib/types";
 import { bestRhyme, clean, realLabel, type LineConfig, type LineEntry } from "./model";
@@ -285,6 +285,7 @@ export function Full(props: EntryViewProps<LineConfig, LineEntry>) {
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
         <Preview {...props} />
       </div>
+      <FullPanel>
       {script ? (
         payload.delivery ? <p className="text-caption text-ink-2">Delivery: {payload.delivery}</p> : null
       ) : (
@@ -298,6 +299,7 @@ export function Full(props: EntryViewProps<LineConfig, LineEntry>) {
         </div>
       )}
       {payload.note ? <p className="text-quote text-ink-2">&ldquo;{payload.note}&rdquo;</p> : null}
+      </FullPanel>
     </div>
   );
 }
