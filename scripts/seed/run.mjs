@@ -8,12 +8,12 @@
 //   --types=a,b         load only Drops of these types
 //   --all-types         load every Drop, registered type or not
 //                       (default: the types registered in src/drops/registry.ts — N-21)
-//   --seed=N            random seed (default 20261214: the first that passes every check with the
-//                       12 Dec content; on a failed check the next seeds are tried)
+//   --seed=N            random seed (default 20261215: passes every check with the model-v2
+//                       content of 12 Dec 18:50; on a failed check the next seeds are tried)
 //   --attempts=N        how many seeds to try before giving up (default 4)
 //   SEED_NOW=<iso>      the moment live Drops are measured from (default: now)
-//   SEED_MIN_CLOSE=<iso> no live Drop closes before this (default 2026-12-14T10:00:00Z,
-//                       noon on 14 Dec in Bucharest; the pitch is 13 Dec 11:00)
+//   SEED_MIN_CLOSE=<iso> no live Drop closes before this (default 2026-12-14T11:00:00Z, 13:00 on
+//                       14 Dec in Bucharest: demo concepts stay OPEN past 14 Dec 12:00, §3.6)
 //
 // Idempotent: every seeded row has an id starting 5eed5eed-; a run removes the previous seed's
 // generated rows (votes, likes, follows, comments, shares, credits, notifications), upserts
@@ -58,7 +58,7 @@ function registeredTypes() {
 
 const content = applyPatches(JSON.parse(fs.readFileSync(path.join(root, "seed", "content.json"), "utf8")));
 const now = args.now ? Date.parse(args.now) : process.env.SEED_NOW ? Date.parse(process.env.SEED_NOW) : Date.now();
-const minCloseAt = Date.parse(process.env.SEED_MIN_CLOSE || "2026-12-14T10:00:00Z");
+const minCloseAt = Date.parse(process.env.SEED_MIN_CLOSE || "2026-12-14T11:00:00Z");
 let enabledTypes = null;
 if (typeof args.types === "string") enabledTypes = new Set(args.types.split(","));
 else if (!args["all-types"]) enabledTypes = registeredTypes();
@@ -83,12 +83,13 @@ if (!url && !args.dry) {
   process.exit(1);
 }
 
-/** jsonb_to_recordset insert: one parameter per batch, typed by the column list. */
+/** jsonb_to_recordset insert: one parameter per batch, typed by the column list. Each batch is its
+ *  own statement, so its own short transaction: no seed write holds a lock for more than seconds. */
 async function insertRows(tx, table, columns, rows, suffix = "") {
   const cols = columns.map(([c]) => c).join(", ");
   const defs = columns.map(([c, t]) => `${c} ${t}`).join(", ");
-  for (let i = 0; i < rows.length; i += 4000) {
-    const batch = rows.slice(i, i + 4000);
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const batch = rows.slice(i, i + BATCH);
     await tx.unsafe(
       `insert into ${table} (${cols}) select ${cols} from jsonb_to_recordset($1::text::jsonb) as x(${defs}) ${suffix}`,
       [JSON.stringify(batch)],
@@ -96,6 +97,24 @@ async function insertRows(tx, table, columns, rows, suffix = "") {
   }
 }
 
+const BATCH = 2000;
+
+/** Deletes in chunks of BATCH rows, each its own short transaction (row triggers keep counters). */
+async function deleteChunked(sql, table, column, like) {
+  let total = 0;
+  for (;;) {
+    const r = await sql.unsafe(
+      `delete from ${table} where ctid = any(array(select ctid from ${table} where ${column}::text like $1 limit ${BATCH}))`, [like]);
+    total += r.count;
+    if (r.count < BATCH) return total;
+  }
+}
+
+/**
+ * The load runs as many short transactions (autocommit statements in batches of BATCH rows), never
+ * one long one: a single multi-minute transaction blocked every other staging write (17:02, 12 Dec).
+ * Mid-run the seed is partly loaded; a rerun is idempotent, and the counters are recounted at the end.
+ */
 async function load(sql, plan) {
   const people = [...plan.accounts, ...plan.fans];
   const dropIds = plan.drops.map((d) => d.id);
@@ -103,17 +122,12 @@ async function load(sql, plan) {
   const userIds = people.map((p) => p.id);
   const like = `${SEED_PREFIX}%`;
 
-  await sql.begin(async (tx) => {
-    await tx.unsafe("set local statement_timeout = 0");
+  const tx = sql; // autocommit: every statement below is its own transaction
+  {
     // 1. the previous seed's generated rows (identified by seed ids only)
-    await tx`delete from public.votes where voter_id::text like ${like}`;
-    await tx`delete from public.likes where user_id::text like ${like}`;
-    await tx`delete from public.follows where follower_id::text like ${like}`;
-    await tx`delete from public.comments where id::text like ${like}`;
-    await tx`delete from public.notifications where id::text like ${like}`;
-    await tx`delete from public.credits where id::text like ${like}`;
-    await tx`delete from public.shares where id::text like ${like}`;
-    await tx`delete from public.drop_participants where user_id::text like ${like}`;
+    for (const [table, column] of [["public.votes", "voter_id"], ["public.likes", "user_id"], ["public.follows", "follower_id"],
+      ["public.comments", "id"], ["public.notifications", "id"], ["public.credits", "id"], ["public.shares", "id"],
+      ["public.drop_participants", "user_id"]]) await deleteChunked(sql, table, column, like);
     // 2. seeded rows no longer in the plan; never one a real user touched (C3-06, scripts/seed/prune.mjs)
     await pruneStale(tx, { like, dropIds, entryIds, userIds });
 
@@ -127,10 +141,16 @@ async function load(sql, plan) {
       raw_app_meta_data: { provider: "email", providers: ["email"], seed: true, ...(p.demo ? { demo: true } : {}) },
       created_at: iso(p.created),
     }));
-    // emails move between seed rows across runs: free them first so the unique index never trips
-    await tx`update auth.users set email = id::text || '@seed-old.drops.local' where id::text like ${like}`;
-    for (let i = 0; i < authRows.length; i += 4000) {
-      await tx.unsafe(
+    // Emails move between seed rows across runs. Restartable: one short transaction frees only the
+    // seeded rows holding an email another planned row wants, then upserts; a crash leaves nothing
+    // half-renamed (12 Dec: a run that died between a blanket free and the upsert left temp handles).
+    await sql.begin(async (t) => {
+    await t.unsafe(`update auth.users u set email = u.id::text || '@seed-old.drops.local'
+      from jsonb_to_recordset($1::text::jsonb) as x(id uuid, email text)
+      where u.email = x.email and u.id <> x.id and u.id::text like '${SEED_PREFIX}%'`,
+      [JSON.stringify(authRows.map((r) => ({ id: r.id, email: r.email })))]);
+    for (let i = 0; i < authRows.length; i += BATCH) {
+      await t.unsafe(
         `insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
            raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
            confirmation_token, email_change, email_change_token_new, recovery_token)
@@ -140,9 +160,10 @@ async function load(sql, plan) {
                                                  created_at timestamptz)
          on conflict (id) do update set email = excluded.email, raw_app_meta_data = excluded.raw_app_meta_data,
            email_confirmed_at = excluded.email_confirmed_at, created_at = excluded.created_at, updated_at = now()`,
-        [JSON.stringify(authRows.slice(i, i + 4000))],
+        [JSON.stringify(authRows.slice(i, i + BATCH))],
       );
     }
+    });
     // identities for the hand-written accounts (the demo login signs them in by magic link)
     const loginIds = plan.accounts.map((a) => a.id);
     await tx`insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -156,9 +177,12 @@ async function load(sql, plan) {
 
     // 4. profiles
     const profileRows = people.map((p) => ({
-      id: p.id, handle: p.handle, display_name: p.display_name, kind: p.kind, bio: p.bio, avatar: p.avatar,
+      id: p.id, handle: p.handle, display_name: p.display_name, kind: p.kind, bio: p.bio,
+      // §6.7: owners get the designed mark (palette + monogram + ring), as migration 2026121215207 marks them
+      avatar: p.kind !== "fan" && Array.isArray(p.avatar?.palette) ? { ...p.avatar, mark: true } : p.avatar,
       accent_color: p.accent_color, city: p.city, country_code: p.country_code, lat: p.lat, lng: p.lng,
-      verified: false, demo_note: p.demo_note, official_links: p.official_links, consent_insights: p.consent_insights,
+      // §6.7: only @drops (run by us) has the tick
+      verified: p.handle === "drops", demo_note: p.demo_note, official_links: p.official_links, consent_insights: p.consent_insights,
       is_test: false, is_guest: false, joined_via: p.joinedVia ?? null, interests: p.interests,
       onboarded_at: p.visible === false ? null : iso(p.created), created_at: iso(p.created),
     }));
@@ -167,10 +191,20 @@ async function load(sql, plan) {
       ["lng", "float8"], ["verified", "boolean"], ["demo_note", "text"], ["official_links", "jsonb"],
       ["consent_insights", "boolean"], ["is_test", "boolean"], ["is_guest", "boolean"], ["joined_via", "text"],
       ["interests", "text[]"], ["onboarded_at", "timestamptz"], ["created_at", "timestamptz"]];
-    // handles move between seed rows across runs: free them first so the unique index never trips
-    await tx`update public.profiles set handle = 'x' || substr(md5(id::text), 1, 20) where id::text like ${like}`;
-    await insertRows(tx, "public.profiles", profileCols, profileRows,
-      `on conflict (id) do update set ${profileCols.slice(1).map(([c]) => `${c} = excluded.${c}`).join(", ")}`);
+    // Handles move between seed rows across runs. Restartable, as for emails: one short transaction
+    // frees only the seeded rows holding a handle another planned row wants, then upserts.
+    await sql.begin(async (t) => {
+    await t.unsafe(`update public.profiles p set handle = 'x' || substr(md5(p.id::text), 1, 20)
+      from jsonb_to_recordset($1::text::jsonb) as x(id uuid, handle text)
+      where p.handle = x.handle and p.id <> x.id and p.id::text like '${SEED_PREFIX}%'`,
+      [JSON.stringify(profileRows.map((r) => ({ id: r.id, handle: r.handle })))]);
+    // an owner-uploaded photo (avatar.photo) survives a reseed, like a video cover (aa21527)
+    const setProfile = (c) => c === "avatar"
+      ? "avatar = case when public.profiles.avatar ? 'photo' then excluded.avatar || jsonb_build_object('photo', public.profiles.avatar -> 'photo') else excluded.avatar end"
+      : `${c} = excluded.${c}`;
+    await insertRows(t, "public.profiles", profileCols, profileRows,
+      `on conflict (id) do update set ${profileCols.slice(1).map(([c]) => setProfile(c)).join(", ")}`);
+    });
     console.log(`  profiles ${profileRows.length}`);
 
     // 5. Drops (winner set after the entries exist)
@@ -199,8 +233,15 @@ async function load(sql, plan) {
       ["cover", "jsonb"], ["config", "jsonb"], ["rules", "jsonb"], ["status", "text"], ["opens_at", "timestamptz"],
       ["closes_at", "timestamptz"], ["closed_at", "timestamptz"], ["phase", "text"], ["final_shortlist", "uuid[]"],
       ["result", "jsonb"], ["result_note", "text"], ["is_live_real", "boolean"], ["made_real", "jsonb"], ["created_at", "timestamptz"]];
+    // cover is MERGED, never replaced: other tools add to a seeded Drop's cover after the seed (slice 11
+    // posts video covers with scripts/seed/video-covers.mjs), and a reseed must keep what they added.
+    // The seed's own keys (style, motif, palette, …) update; the video keys are never written here.
+    const COVER_KEEP = ["kind", "video_path", "poster_path", "duration_s", "start_s", "sound", "cleared"];
+    const setCol = (c) => c === "cover"
+      ? `cover = coalesce(public.drops.cover, '{}'::jsonb) || (excluded.cover - array[${COVER_KEEP.map((k) => `'${k}'`).join(", ")}]::text[])`
+      : `${c} = excluded.${c}`;
     await insertRows(tx, "public.drops", dropCols, dropRows,
-      `on conflict (id) do update set ${dropCols.slice(1).map(([c]) => `${c} = excluded.${c}`).join(", ")}, final_votes_count = 0, entries_lock_at = null, final_started_at = null, final_closes_at = null`);
+      `on conflict (id) do update set ${dropCols.slice(1).map(([c]) => setCol(c)).join(", ")}, final_votes_count = 0, entries_lock_at = null, final_started_at = null, final_closes_at = null`);
     console.log(`  drops ${dropRows.length}`);
 
     // 6. entries, parents first
@@ -253,14 +294,23 @@ async function load(sql, plan) {
       })));
     console.log(`  comments ${plan.comments.length} · follows ${plan.follows.length} · likes ${plan.likes.length} · shares ${plan.shares.length} · votes ${plan.votes.length} · credits ${plan.credits.length} · notifications ${plan.notifications.length}`);
 
-    // 8. counters, then the proof texts that quote them
-    const [{ n }] = await tx`select public.recount_counters() as n`;
+    // 8. counters, then the proof texts that quote them: one Drop per transaction (recount_counters()
+    //    with no argument is one statement over every Drop and profile, minutes of locks)
+    for (const id of dropIds) await tx`select public.recount_counters(${id}::uuid)`;
+    const n = dropIds.length;
+    await tx`update public.profiles p set
+        followers_count = (select count(*) from public.follows f where f.followee_id = p.id),
+        following_count = (select count(*) from public.follows f where f.follower_id = p.id)
+      where p.id::text like ${like}`;
+    await tx`update public.comments c set
+        likes_count = (select count(*) from public.likes l where l.target_kind = 'comment' and l.target_id = c.id)
+      where c.id::text like ${like}`;
     await tx`update public.drops set made_real = jsonb_set(made_real, '{text}', to_jsonb(
         replace(replace(made_real->>'text', '{votes}', to_char(votes_count, 'FM999,999,999')),
                 '{participants}', to_char(participants_count, 'FM999,999,999'))))
       where id::text like ${like} and made_real is not null and made_real->>'text' like '%{%'`;
     console.log(`  recount_counters: ${n} Drops`);
-  });
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -278,7 +328,7 @@ try {
   console.log(`now ${iso(now)} · live Drops close no earlier than ${iso(minCloseAt)}`);
   console.log(`types: ${enabledTypes ? [...enabledTypes].join(", ") : "all"}`);
 
-  const baseSeed = Number(args.seed ?? 20261214);
+  const baseSeed = Number(args.seed ?? 20261215);
   const attempts = args.dry || args.checks ? 1 : Number(args.attempts ?? 4);
   let failed = 0;
   for (let attempt = 0; attempt < attempts; attempt++) {
