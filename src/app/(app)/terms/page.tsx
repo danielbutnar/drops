@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Terms · Drops", description: "The rules for using Drops." };
+export const metadata: Metadata = { title: "Terms", description: "The rules for using Drops." };
 
 export default function TermsPage() {
   return (

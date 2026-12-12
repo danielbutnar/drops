@@ -16,6 +16,7 @@ import { artProps, isDemoConcept, shareLink } from "@/components/social/social-u
 import { Avatar, UnderlineTabs, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
+import { DeskDropGrid } from "@/components/ui/DeskDropCard";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
@@ -395,7 +396,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           ) : <Grid>{(remixed.data ?? []).map((e) => <EntryTile key={e.id} entry={e} kind="remixed" />)}</Grid>
         ) : owned.isLoading ? <GridSkeleton /> : ownedDrops.length === 0 ? (
           <EmptyState title="No Drops yet" body={isSelf ? "Open one and let people create with you." : "When they open a Drop, it shows up here."} action={isSelf ? <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton> : undefined} />
-        ) : <Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} />)}</Grid>}
+        ) : <DeskDropGrid drops={ownedDrops} testId="profile-item"><Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} />)}</Grid></DeskDropGrid>}
       </div>
 
       {editing && isSelf ? <EditProfileSheet profile={profile} onClose={() => setEditing(false)} /> : null}
