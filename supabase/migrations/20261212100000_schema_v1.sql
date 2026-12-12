@@ -29,7 +29,7 @@ create table public.profiles (
   consent_insights boolean not null default false,
   is_test boolean not null default false,
   is_guest boolean not null default false,
-  -- Attribution: the share ref_code or the Drop id the account first arrived through.
+  -- Attribution: where the account first arrived from: `drop:<id>`, `entry:<id>` or `share:<id>`.
   joined_via text check (joined_via is null or char_length(joined_via) <= 64),
   interests text[] not null default '{}',
   onboarded_at timestamptz,
@@ -101,12 +101,22 @@ create table public.drops (
   -- Voting phase. `open`: votes_per_user votes per account. `final` (decision = live_final):
   -- one vote per account on the shortlist, split hidden until close.
   phase text not null default 'open' check (phase in ('open','final')),
+  -- Entries (and remixes) lock here while open voting continues. Null: they lock at close.
+  entries_lock_at timestamptz,
   final_started_at timestamptz,
+  -- Optional end of the final (shown as a countdown; final votes stop here).
+  final_closes_at timestamptz,
   final_min_votes integer not null default 5 check (final_min_votes >= 0),
-  -- Top entries while the Drop is in `finalists` (artist_pick shortlist or live_final ballot).
-  shortlist uuid[] not null default '{}',
-  -- How the winner was decided; written by close_drop. See docs in 20261212100100_rpc_v1.sql.
+  -- Entry ids on the ballot while the Drop is in `finalists`: the artist_pick shortlist or the
+  -- live_final ballot, best first.
+  final_shortlist uuid[] not null default '{}',
+  -- How the winner was decided; written by close_drop. See 20261212100100_rpc_v1.sql.
   result jsonb,
+  -- The same, as one sentence for people, e.g. "Decided by last night's votes".
+  result_note text,
+  -- True only for Drops whose every number comes from real people (the Room Drop): shown with
+  -- the "Live" badge. Everything seeded shows "Demo data". Set with the secret key only.
+  is_live_real boolean not null default false,
   winner_entry_id uuid,
   made_real jsonb,
   entries_count integer not null default 0,
@@ -151,6 +161,8 @@ create table public.entries (
   payload jsonb not null default '{}'::jsonb
     check (jsonb_typeof(payload) = 'object' and pg_column_size(payload) <= 16384),
   caption text check (caption is null or char_length(caption) <= 280),
+  -- True when the author used a Spark suggestion; shown as "AI-assisted".
+  ai_assisted boolean not null default false,
   status text not null default 'published' check (status in ('published','hidden','pending')),
   moderation jsonb,
   likes_count integer not null default 0,
@@ -451,14 +463,16 @@ alter table public.blocked_terms enable row level security;
 -- No policies: only the service role and security definer functions read it.
 
 -- ---------------------------------------------------------------------------------------------
--- shares (attribution: a clip, link or card someone shared; ref_code travels in the URL as ?ref=)
+-- shares (attribution: a clip or card someone shared; ref_code travels in the URL as ?ref=.
+-- Joins record it in profiles.joined_via as `share:<id>`, votes in votes.ref_entry_id.)
 -- ---------------------------------------------------------------------------------------------
 create table public.shares (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references public.profiles (id) on delete set null,
   drop_id uuid references public.drops (id) on delete cascade,
   entry_id uuid references public.entries (id) on delete cascade,
-  kind text not null check (kind in ('clip','link','card')),
+  kind text not null check (kind in ('entry_clip','winner_clip','helped_card')),
+  channel text not null default 'link' check (channel in ('web_share','link','png','download')),
   ref_code text not null unique
     default substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)
     check (ref_code ~ '^[a-z0-9]{6,32}$'),

@@ -1,5 +1,6 @@
 // Applies every migration and the minimal seed to an in-process Postgres (PGlite) with a stub of
 process.on("unhandledRejection", (e) => { console.error("ERROR:", e?.message ?? e, e?.where ?? ""); process.exit(1); });
+process.on("uncaughtException", (e) => { console.error("ERROR:", e?.message ?? e, e?.where ?? ""); process.exit(1); });
 // Supabase's auth schema and roles, then drives the RPCs the way the app does:
 // `set role authenticated` + request.jwt.claims, so GRANTs and RLS are really exercised.
 //
@@ -247,8 +248,8 @@ eq((await as(f6, () => q(`select id from public.comments where target_id = $1`, 
 const ob = await rpc(f9, "complete_onboarding", { p_interests: ["music", "brands"], p_city: "Timisoara", p_country_code: "ro", p_consent_insights: true });
 const f9p = await one(`select city, country_code, consent_insights, following_count, onboarded_at is not null as done from public.profiles where id = $1`, [f9]);
 eq([ob.followed, f9p.city, f9p.country_code, f9p.consent_insights, f9p.following_count, f9p.done], [2, "Timisoara", "RO", true, 2, true], "complete_onboarding saves city/consent and auto-follows (test accounts excluded)");
-await as(f5, () => q(`insert into public.shares (user_id, entry_id, kind) values ($1, $2, 'link')`, [f5, e4.id]));
-await fails(as(f5, () => q(`insert into public.shares (user_id, entry_id, kind) values ($1, $2, 'link')`, [f6, e4.id])), "row-level security", "a share cannot be attributed to someone else");
+await as(f5, () => q(`insert into public.shares (user_id, entry_id, kind) values ($1, $2, 'entry_clip')`, [f5, e4.id]));
+await fails(as(f5, () => q(`insert into public.shares (user_id, entry_id, kind) values ($1, $2, 'entry_clip')`, [f6, e4.id])), "row-level security", "a share cannot be attributed to someone else");
 ok((await one(`select ref_code from public.shares where user_id = $1`, [f5])).ref_code.length === 10, "share gets a ref_code");
 
 // --- 4. close (crowd) + made real + credits ------------------------------------------------------
@@ -299,7 +300,17 @@ const q1 = await newEntry(f1, quiet.id, { option: "A" });
 await rpc(f3, "cast_vote", { p_entry_id: q1.id });
 await rpc(owner, "close_drop", { p_drop_id: quiet.id });
 d = await dropRow(quiet.id);
-eq([d.status, d.winner_entry_id, d.result.reason], ["closed", null, "threshold_not_reached"], "below vote_threshold: closed with no winner, and it says why");
+eq([d.status, d.winner_entry_id, d.result.reason, d.result_note], ["closed", null, "threshold_not_reached", "Closed without a winner: no entry reached 5 votes"], "below vote_threshold: closed with no winner, and it says why");
+const locked = await openDrop(owner, { vote_threshold: 1 });
+const lk1 = await newEntry(f1, locked.id, { option: "A" });
+await fails(rpc(f2, "lock_entries", { p_drop_id: locked.id }), "not_owner", "only the owner locks entries");
+await rpc(owner, "lock_entries", { p_drop_id: locked.id });
+await fails(entry(f2, locked.id, { option: "B" }), "entries_locked", "entries lock while the Drop stays live");
+eq((await rpc(f3, "cast_vote", { p_entry_id: lk1.id })).voted, true, "open voting continues after entries lock");
+await rpc(f1, "create_entry", { p_drop_id: solo.id, p_payload: { option: "Z" }, p_terms_accepted: true, p_ai_assisted: true }).catch(() => {});
+const ai = await openDrop(owner, {});
+await rpc(f1, "create_entry", { p_drop_id: ai.id, p_payload: { option: "Z" }, p_terms_accepted: true, p_ai_assisted: true });
+eq((await one(`select ai_assisted from public.entries where drop_id = $1`, [ai.id])).ai_assisted, true, "ai_assisted is stored on the entry");
 
 // --- 5. artist_pick ------------------------------------------------------------------------------
 console.log("\nartist_pick");
@@ -313,7 +324,7 @@ await rpc(f6, "cast_vote", { p_entry_id: p2.id });
 await rpc(f7, "cast_vote", { p_entry_id: p1.id });
 await rpc(artist, "close_drop", { p_drop_id: pick.id });
 d = await dropRow(pick.id);
-eq([d.status, d.shortlist], ["finalists", [p2.id, p1.id]], "first close shortlists the top 2 by votes");
+eq([d.status, d.final_shortlist], ["finalists", [p2.id, p1.id]], "first close shortlists the top 2 by votes");
 await fails(rpc(f8, "cast_vote", { p_entry_id: p1.id }), "drop_not_live", "no open votes while the artist is picking");
 await fails(rpc(artist, "close_drop", { p_drop_id: pick.id, p_winner_entry_id: p3.id }), "not_finalist", "the artist can only pick from the shortlist");
 await rpc(artist, "close_drop", { p_drop_id: pick.id, p_winner_entry_id: p1.id });
@@ -341,7 +352,7 @@ async function finalDrop(minVotes) {
   await fails(rpc(f1, "start_final", { p_drop_id: fd.id }), "not_owner", "only the owner starts the final");
   await rpc(owner, "start_final", { p_drop_id: fd.id });
   d = await dropRow(fd.id);
-  eq([d.status, d.phase, d.shortlist, d.final_started_at !== null], ["finalists", "final", [a.id, b.id, c.id], true], "start_final: top 3 by open votes, ties to the earlier entry");
+  eq([d.status, d.phase, d.final_shortlist, d.final_started_at !== null], ["finalists", "final", [a.id, b.id, c.id], true], "start_final: top 3 by open votes, ties to the earlier entry");
   await fails(entry(f9, fd.id, { option: "E" }), "drop_not_live", "entries lock in the final");
   await fails(rpc(f9, "cast_vote", { p_entry_id: a.id }), "drop_not_live", "open votes lock in the final");
   await rpc(f5, "cast_vote", { p_entry_id: b.id, p_phase: "final" });
@@ -364,11 +375,12 @@ async function finalDrop(minVotes) {
   await rpc(f5, "cast_vote", { p_entry_id: c.id, p_phase: "final" });
   await rpc(owner, "close_drop", { p_drop_id: fd.id });
   d = await dropRow(fd.id);
-  eq([d.winner_entry_id, d.result.decided_by, d.result.reason, d.result.final_votes], [a.id, "open_votes", "final_below_min_votes", 1], "final below final_min_votes: the open-phase leader wins and the result says why");
+  eq([d.winner_entry_id, d.result.decided_by, d.result.reason, d.result.final_votes, d.result_note], [a.id, "open_votes", "final_below_min_votes", 1, "Decided by last night's votes"], "final below final_min_votes: the open-phase leader wins and the result says why");
 }
 {
   const { fd, a, b } = await finalDrop(2);
-  await rpc(owner, "start_final", { p_drop_id: fd.id });
+  await rpc(owner, "start_final", { p_drop_id: fd.id, p_duration_seconds: 120 });
+  ok((await dropRow(fd.id)).final_closes_at !== null, "start_final can set a final deadline");
   await rpc(f5, "cast_vote", { p_entry_id: b.id, p_phase: "final" });
   await rpc(f6, "cast_vote", { p_entry_id: a.id, p_phase: "final" });
   await rpc(owner, "close_drop", { p_drop_id: fd.id });

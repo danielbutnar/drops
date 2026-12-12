@@ -100,7 +100,9 @@ export type Credit = Omit<Tables<"credits">, "role" | "rewards"> & {
 };
 export type CreditWithUser = Credit & { user: ProfileLite };
 
-export type Share = Tables<"shares"> & { kind: "clip" | "link" | "card" };
+export type ShareKind = "entry_clip" | "winner_clip" | "helped_card";
+export type ShareChannel = "web_share" | "link" | "png" | "download";
+export type Share = Omit<Tables<"shares">, "kind" | "channel"> & { kind: ShareKind; channel: ShareChannel };
 
 /** One coalesced snapshot per Drop: broadcast on `drop:<id>` and returned by get_drop_tally. */
 export type DropTally = {
@@ -109,6 +111,7 @@ export type DropTally = {
   phase: DropPhase;
   votes_count: number;
   final_votes_count: number;
+  /** Entry ids on the ballot (drops.final_shortlist), best first. */
   shortlist: string[];
   result: DropResult | null;
   entries_count: number;
@@ -137,8 +140,14 @@ export type DropState = Omit<DropTally, "entry_votes"> & {
   type: string;
   decision: "crowd" | "artist_pick" | "live_final";
   closes_at: string | null;
+  entries_lock_at: string | null;
   final_started_at: string | null;
+  final_closes_at: string | null;
   final_min_votes: number;
+  /** One sentence on how the winner was decided, e.g. "Decided by last night's votes". */
+  result_note: string | null;
+  /** True only when every number is from real people ("Live" badge); otherwise "Demo data". */
+  is_live_real: boolean;
   made_real: MadeRealProof | null;
   owner: { handle: string; display_name: string; avatar: AvatarParams; verified: boolean } | null;
   shortlist_entries: StateEntry[];

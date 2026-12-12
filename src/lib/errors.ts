@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   no_votes_left: "You've used all your votes in this Drop.",
   own_entry: "You can't vote for your own entry.",
   entry_limit_reached: "You've reached the entry limit for this Drop.",
+  entries_locked: "Entries are locked. You can still vote.",
   remix_not_allowed: "Remixes are off for this Drop.",
   remix_identical: "Change something first: a remix has to differ from the original.",
   terms_required: "Tick the terms to enter.",

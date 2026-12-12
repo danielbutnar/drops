@@ -7,7 +7,7 @@
 --   src/lib/errors.ts: not_authenticated, profile_missing, not_found, invalid_input,
 --   drop_not_live, no_votes_left, entry_limit_reached, remix_not_allowed, terms_required,
 --   not_owner, invalid_state, not_finalist, content_blocked, own_entry, remix_identical,
---   not_enough_entries.
+--   not_enough_entries, entries_locked.
 -- * Lock order inside a transaction: entries -> drops -> drop_participants -> drop_tallies.
 -- * Helpers live in app_private, which PostgREST does not expose.
 
@@ -184,7 +184,7 @@ set search_path = public, pg_temp
 as $$
 begin
   insert into drop_tallies (drop_id, status, phase, shortlist, result, winner_entry_id)
-  values (new.id, new.status, new.phase, new.shortlist, new.result, new.winner_entry_id)
+  values (new.id, new.status, new.phase, new.final_shortlist, new.result, new.winner_entry_id)
   on conflict (drop_id) do nothing;
   return new;
 end;
@@ -240,7 +240,7 @@ begin
   insert into drop_tallies (drop_id, status, phase, votes_count, final_votes_count, shortlist, result,
                             entries_count, participants_count,
                             entry_votes, winner_entry_id, version, updated_at)
-  select d.id, d.status, d.phase, d.votes_count, d.final_votes_count, d.shortlist, d.result,
+  select d.id, d.status, d.phase, d.votes_count, d.final_votes_count, d.final_shortlist, d.result,
          d.entries_count, d.participants_count,
          coalesce((select jsonb_object_agg(e.id::text, e.votes_count)
                    from entries e where e.drop_id = d.id and e.status = 'published'), '{}'::jsonb),
@@ -405,7 +405,8 @@ create or replace function public.create_entry(
   p_payload jsonb,
   p_caption text default null,
   p_parent_id uuid default null,
-  p_terms_accepted boolean default false
+  p_terms_accepted boolean default false,
+  p_ai_assisted boolean default false
 )
 returns public.entries
 language plpgsql
@@ -438,6 +439,9 @@ begin
      or (v_drop.closes_at is not null and v_drop.closes_at <= now()) then
     raise exception 'drop_not_live';
   end if;
+  if v_drop.entries_lock_at is not null and v_drop.entries_lock_at <= now() then
+    raise exception 'entries_locked';
+  end if;
 
   perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':' || p_drop_id::text, 0));
 
@@ -462,12 +466,12 @@ begin
   v_status := app_private.moderation_status(coalesce(v_caption, '') || ' ' || p_payload::text);
 
   insert into entries (id, drop_id, author_id, parent_id, root_id, generation, payload, caption,
-                       status, moderation)
+                       ai_assisted, status, moderation)
   values (
     v_id, p_drop_id, v_uid, p_parent_id,
     case when v_is_remix then coalesce(v_parent.root_id, v_parent.id) else v_id end,
     case when v_is_remix then v_parent.generation + 1 else 0 end,
-    p_payload, v_caption, v_status,
+    p_payload, v_caption, coalesce(p_ai_assisted, false), v_status,
     case when v_status = 'pending' then jsonb_build_object('held_by', 'blocklist', 'at', now()) end
   )
   returning * into v_entry;
@@ -546,10 +550,11 @@ begin
     end if;
     v_limit := app_private.rule_int(v_drop.rules, 'votes_per_user', 3);
   else
-    if v_drop.status <> 'finalists' or v_drop.phase <> 'final' then
+    if v_drop.status <> 'finalists' or v_drop.phase <> 'final'
+       or (v_drop.final_closes_at is not null and v_drop.final_closes_at <= now()) then
       raise exception 'drop_not_live';
     end if;
-    if not (p_entry_id = any (v_drop.shortlist)) then raise exception 'not_finalist'; end if;
+    if not (p_entry_id = any (v_drop.final_shortlist)) then raise exception 'not_finalist'; end if;
     v_limit := 1;
   end if;
 
@@ -884,11 +889,32 @@ begin
 end;
 $$;
 
+-- lock_entries (owner only): entries and remixes stop at p_at (default now) while open voting
+-- continues. Pass null to unlock.
+create or replace function public.lock_entries(p_drop_id uuid, p_at timestamptz default now())
+returns public.drops
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_uid uuid := app_private.require_user();
+  v_drop drops%rowtype;
+begin
+  select * into v_drop from drops where id = p_drop_id for update;
+  if not found then raise exception 'not_found'; end if;
+  if v_drop.owner_id <> v_uid then raise exception 'not_owner'; end if;
+  if v_drop.status <> 'live' then raise exception 'invalid_state'; end if;
+  update drops set entries_lock_at = p_at where id = p_drop_id returning * into v_drop;
+  return v_drop;
+end;
+$fn$;
+
 -- ---------------------------------------------------------------------------------------------
 -- start_final (owner only, decision = live_final): entries lock, the top shortlist_size
 -- entries by open votes go on the ballot, everyone gets one fresh vote.
 -- ---------------------------------------------------------------------------------------------
-create or replace function public.start_final(p_drop_id uuid)
+create or replace function public.start_final(p_drop_id uuid, p_duration_seconds integer default null)
 returns public.drops
 language plpgsql
 security definer
@@ -920,8 +946,10 @@ begin
   if cardinality(v_shortlist) < 2 then raise exception 'not_enough_entries'; end if;
 
   update drops
-    set status = 'finalists', phase = 'final', shortlist = v_shortlist,
-        final_started_at = now(), final_votes_count = 0
+    set status = 'finalists', phase = 'final', final_shortlist = v_shortlist,
+        final_started_at = now(), final_votes_count = 0,
+        final_closes_at = case when p_duration_seconds is not null and p_duration_seconds > 0
+                               then now() + make_interval(secs => p_duration_seconds) end
     where id = p_drop_id returning * into v_drop;
 
   -- Everyone who shaped the Drop hears that the final is on.
@@ -989,7 +1017,7 @@ begin
 
   if v_decision = 'artist_pick' then
     if v_drop.status = 'finalists' then
-      v_shortlist := v_drop.shortlist;
+      v_shortlist := v_drop.final_shortlist;
     else
       select coalesce(array_agg(s.id order by s.votes_count desc, s.created_at asc), '{}')
         into v_shortlist
@@ -1006,12 +1034,12 @@ begin
       if cardinality(v_shortlist) = 0 then
         -- Nothing to shortlist: close with no winner.
         update drops
-          set status = 'closed', closed_at = now(), shortlist = '{}',
+          set status = 'closed', closed_at = now(), final_shortlist = '{}',
               result = jsonb_build_object('mode', 'artist_pick', 'decided_by', 'none',
                                           'reason', 'no_entries')
           where id = p_drop_id returning * into v_drop;
       else
-        update drops set status = 'finalists', shortlist = v_shortlist
+        update drops set status = 'finalists', final_shortlist = v_shortlist
           where id = p_drop_id returning * into v_drop;
         insert into notifications (user_id, kind, actor_id, drop_id, entry_id, data)
         select e.author_id, 'drop_closing', v_uid, p_drop_id, e.id,
@@ -1025,7 +1053,7 @@ begin
       if not found then raise exception 'not_found'; end if;
       v_has_winner := true;
       update drops
-        set status = 'closed', closed_at = now(), shortlist = v_shortlist,
+        set status = 'closed', closed_at = now(), final_shortlist = v_shortlist,
             winner_entry_id = p_winner_entry_id,
             result = jsonb_build_object('mode', 'artist_pick', 'decided_by', 'artist')
         where id = p_drop_id returning * into v_drop;
@@ -1038,12 +1066,12 @@ begin
       from (
         select e.id,
                (select count(*) from votes v where v.entry_id = e.id and v.phase = 'final') as final_votes
-        from entries e where e.id = any (v_drop.shortlist)
+        from entries e where e.id = any (v_drop.final_shortlist)
       ) s;
 
     if v_final_total >= v_drop.final_min_votes then
       select e.* into v_winner from entries e
-        where e.id = any (v_drop.shortlist) and e.status = 'published'
+        where e.id = any (v_drop.final_shortlist) and e.status = 'published'
         order by (select count(*) from votes v where v.entry_id = e.id and v.phase = 'final') desc,
                  e.votes_count desc, e.created_at asc
         limit 1;
@@ -1051,7 +1079,7 @@ begin
       v_result := jsonb_build_object('mode', 'live_final', 'decided_by', 'final_votes');
     else
       select e.* into v_winner from entries e
-        where e.id = any (v_drop.shortlist) and e.status = 'published'
+        where e.id = any (v_drop.final_shortlist) and e.status = 'published'
         order by e.votes_count desc, e.created_at asc
         limit 1;
       v_has_winner := found;
@@ -1094,13 +1122,27 @@ begin
       where id = p_drop_id returning * into v_drop;
   end if;
 
+  if v_drop.status = 'closed' then
+    update drops set result_note = case
+        when result ->> 'reason' = 'final_below_min_votes' then 'Decided by last night''s votes'
+        when result ->> 'reason' = 'final_not_started' then 'Decided by the open vote'
+        when result ->> 'reason' = 'threshold_not_reached'
+          then 'Closed without a winner: no entry reached ' || v_threshold || ' votes'
+        when result ->> 'reason' = 'no_entries' then 'Closed without a winner: there were no entries'
+        when result ->> 'decided_by' = 'final_votes' then 'Decided by the final vote'
+        when result ->> 'decided_by' = 'artist' then 'Picked by the owner from the fans'' top entries'
+        else 'Decided by the fans'' votes'
+      end
+      where id = p_drop_id returning * into v_drop;
+  end if;
+
   if v_has_winner then
     perform app_private.notify(v_winner.author_id, 'winner', v_uid, p_drop_id, v_winner.id,
       jsonb_build_object('drop_title', v_drop.title, 'votes', v_winner.votes_count));
   end if;
 
   update drop_tallies
-    set status = v_drop.status, phase = v_drop.phase, shortlist = v_drop.shortlist,
+    set status = v_drop.status, phase = v_drop.phase, shortlist = v_drop.final_shortlist,
         result = v_drop.result, winner_entry_id = v_drop.winner_entry_id,
         version = version + 1, updated_at = now()
     where drop_id = p_drop_id;
@@ -1287,8 +1329,12 @@ as $$
     'type', d.type,
     'decision', coalesce(d.rules ->> 'decision', 'crowd'),
     'closes_at', d.closes_at,
+    'entries_lock_at', d.entries_lock_at,
     'final_started_at', d.final_started_at,
+    'final_closes_at', d.final_closes_at,
     'final_min_votes', d.final_min_votes,
+    'result_note', d.result_note,
+    'is_live_real', d.is_live_real,
     'made_real', d.made_real,
     'owner', (select jsonb_build_object('handle', o.handle, 'display_name', o.display_name,
                                         'avatar', o.avatar, 'verified', o.verified)
@@ -1298,9 +1344,9 @@ as $$
                'id', e.id, 'payload', e.payload, 'caption', e.caption,
                'votes_count', e.votes_count, 'generation', e.generation,
                'author_handle', p.handle, 'author_name', p.display_name)
-             order by array_position(d.shortlist, e.id))
+             order by array_position(d.final_shortlist, e.id))
       from entries e join profiles p on p.id = e.author_id
-      where e.id = any (d.shortlist) and e.status = 'published'), '[]'::jsonb),
+      where e.id = any (d.final_shortlist) and e.status = 'published'), '[]'::jsonb),
     'winner', (
       select jsonb_build_object(
                'id', e.id, 'payload', e.payload, 'caption', e.caption,
@@ -1408,9 +1454,10 @@ begin
   foreach v_sig in array array[
     'public.open_drop(text, text, text, jsonb, jsonb, jsonb, timestamptz, boolean)',
     'public.publish_drop(uuid)',
-    'public.create_entry(uuid, jsonb, text, uuid, boolean)',
+    'public.create_entry(uuid, jsonb, text, uuid, boolean, boolean)',
     'public.cast_vote(uuid, text, uuid)',
-    'public.start_final(uuid)',
+    'public.start_final(uuid, integer)',
+    'public.lock_entries(uuid, timestamptz)',
     'public.mark_notifications_seen(uuid[])',
     'public.unvote(uuid)',
     'public.toggle_like(text, uuid)',

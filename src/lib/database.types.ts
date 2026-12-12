@@ -57,10 +57,14 @@ type DropRow = {
   closes_at: string | null;
   closed_at: string | null;
   phase: string;
+  entries_lock_at: string | null;
   final_started_at: string | null;
+  final_closes_at: string | null;
   final_min_votes: number;
-  shortlist: string[];
+  final_shortlist: string[];
   result: Json | null;
+  result_note: string | null;
+  is_live_real: boolean;
   winner_entry_id: string | null;
   made_real: Json | null;
   entries_count: number;
@@ -82,6 +86,7 @@ type EntryRow = {
   generation: number;
   payload: Json;
   caption: string | null;
+  ai_assisted: boolean;
   status: string;
   moderation: Json | null;
   likes_count: number;
@@ -191,6 +196,7 @@ type ShareRow = {
   drop_id: string | null;
   entry_id: string | null;
   kind: string;
+  channel: string;
   ref_code: string;
   created_at: string;
 };
@@ -327,6 +333,7 @@ export type Database = {
           p_caption?: string | null;
           p_parent_id?: string | null;
           p_terms_accepted?: boolean;
+          p_ai_assisted?: boolean;
         };
         Returns: EntryRow;
       };
@@ -342,7 +349,8 @@ export type Database = {
         Returns: CommentRow;
       };
       hide_entry: { Args: { p_entry_id: string; p_hidden?: boolean }; Returns: EntryRow };
-      start_final: { Args: { p_drop_id: string }; Returns: DropRow };
+      start_final: { Args: { p_drop_id: string; p_duration_seconds?: number | null }; Returns: DropRow };
+      lock_entries: { Args: { p_drop_id: string; p_at?: string | null }; Returns: DropRow };
       close_drop: { Args: { p_drop_id: string; p_winner_entry_id?: string | null }; Returns: DropRow };
       mark_made_real: { Args: { p_drop_id: string; p_proof: Json }; Returns: DropRow };
       mark_notifications_read: { Args: { p_ids?: string[] | null }; Returns: number };
