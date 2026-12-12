@@ -20,7 +20,7 @@ export type AiFeature = "spark" | "moderation" | "draft" | "verdict";
 export const MAX_TOKENS: Record<AiFeature, number> = {
   spark: 400,
   draft: 900,
-  moderation: 50,
+  moderation: 220, // a copied_lyrics hold names the song, the artist and the quote
   verdict: 600,
 };
 
