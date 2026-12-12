@@ -1,62 +1,91 @@
 @import "tailwindcss";
 
+/* Direction A "Night drop" + grafts (docs/DESIGN.md). Token NAMES are the
+   ones the code already uses; only their values changed. The name → role
+   table is DESIGN §2. New A tokens (volt, heat, amber, raised …) sit beside. */
+
 /* ── 1. Tokens ─────────────────────────────────────────────── */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* chrome: no hue */
-  --paper: #F6F1E9;      /* app background */
-  --surface: #FFFCF7;    /* cards, sheets, nav, rail discs, text on ink */
-  --sunken: #EEE7DB;     /* wells, neutral chips, skeletons, disabled */
-  --line: #E3DACB;       /* 1px hairline, decorative only */
-  --ink: #1C1815;        /* text, icons, primary button, vote disc */
-  --ink-2: #5C5349;      /* secondary text, inactive nav and tabs */
-  --ink-3: #877D70;      /* non-text only: dashed slots, grabber, connectors */
+  /* chrome: no hue. Depth is lightness: paper < surface < sunken < raised */
+  --paper: #050507;      /* A ink-0: app background, desktop side rails */
+  --surface: #0E0E13;    /* A ink-1: cards, sheets, nav, rail discs; text on a light (ink) pill */
+  --sunken: #17171F;     /* A ink-2: wells, inputs, neutral chips, skeletons, disabled */
+  --raised: #24242F;     /* A ink-3: icon tiles, selected segment, pressed, toasts */
+  --line: rgba(255, 255, 255, 0.12);   /* hairline; card edge, field and ghost-button ring */
+  --line-2: rgba(255, 255, 255, 0.2);  /* chips, tags, glass buttons */
+  --ink: #F6F6F1;        /* A text: primary text, icons, display type */
+  --ink-2: #ABABB8;      /* A text-2: secondary text, inactive tabs */
+  --ink-3: #80808E;      /* A text-3: tertiary text >= 11px (not on raised), dashed slots, grabber */
 
-  /* seal: "this is real" and nothing else */
-  --seal: #B5301A;
-  --seal-soft: #FBE6DD;
+  /* volt: act, vote or real. Solid fill on 5 things only (DESIGN rule 1) */
+  --volt: #C9FF2F;
+  --volt-ink: #0A0B05;   /* text and icons on volt */
+  --volt-12: rgba(201, 255, 47, 0.12);
+  --volt-30: rgba(201, 255, 47, 0.3);
+
+  /* heat: liked heart, unread badge, last-hour countdown */
+  --heat: #FF3B6B;
+  /* amber: soft warning, always with an icon, never red */
+  --amber: #FFB224;
+
+  /* seal = "this is real": in Night it is Volt */
+  --seal: var(--volt);
+  --seal-soft: var(--volt-12);
 
   /* feedback: always with an icon */
-  --ok: #2C6A4D;
-  --ok-soft: #E0EEE4;
-  --warn: #8F5410;
-  --warn-soft: #F9EACD;
+  --ok: var(--volt);
+  --ok-soft: rgba(201, 255, 47, 0.1);
+  --warn: var(--amber);
+  --warn-soft: rgba(255, 178, 36, 0.12);
 
   /* on art */
-  --cream: #FFF8EE;
-  --art-chip: rgba(20, 16, 12, 0.72);
-  --dim: rgba(20, 16, 12, 0.46);
-  --scrim-b: linear-gradient(to top, rgba(20, 16, 12, 0.86) 0%, rgba(20, 16, 12, 0.78) 45%, rgba(20, 16, 12, 0) 100%);
-  --scrim-t: linear-gradient(to bottom, rgba(20, 16, 12, 0.6) 0%, rgba(20, 16, 12, 0) 100%);
+  --cream: #F6F6F1;
+  --art-chip: rgba(5, 5, 7, 0.72);
+  --glass: rgba(18, 18, 24, 0.55);
+  --dim: rgba(0, 0, 0, 0.62);
+  --scrim-b: linear-gradient(to top, rgba(5, 5, 7, 0.94) 0%, rgba(5, 5, 7, 0.8) 45%, rgba(5, 5, 7, 0) 100%);
+  --scrim-t: linear-gradient(to bottom, rgba(5, 5, 7, 0.66) 0%, rgba(5, 5, 7, 0) 100%);
+  --scrim: var(--scrim-b);
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
-  /* art defaults (overridden per type, then per owner) */
-  --art-a: #5B2BFF;
+  /* art defaults (overridden per type, then per owner). Cover hues: magenta
+     #FF2E7E, violet #7A1BFF, cobalt #2E6BFF, aqua #2EE6D6, orange #FF7A1F,
+     sun #FFE45C. No green or lime in art: Volt has no rival. */
+  --art-a: #7A1BFF;
   --art-b: #2E6BFF;
-  --art-glow: #FFC46B;
-  --type: #5B2BFF;
+  --art-glow: #FF2E7E;
+  --type: #9D6BFF;
 
-  /* data */
-  --chart-1: #5F3DC4;
-  --chart-2: #946200;
-  --chart-3: #3B5BDB;
-  --chart-4: #0B7285;
-  --chart-5: #B41FD1;
-  --chart-6: #3A7A12;
-  --chart-7: #C2255C;
-  --chart-8: #5C5349;
-  --seq-1: #EEE7DB;
-  --seq-2: #D9CDB9;
-  --seq-3: #B8A88F;
-  --seq-4: #8A7A64;
-  --seq-5: #5C5349;
-  --seq-6: #1C1815;
+  /* data (all >= 4.5:1 on surface; Volt never in charts) */
+  --chart-1: #9D7BFF;
+  --chart-2: #FFE45C;
+  --chart-3: #4D8BFF;
+  --chart-4: #2EE6D6;
+  --chart-5: #FF5FB4;
+  --chart-6: #FF7A1F;
+  --chart-7: #FF2E7E;
+  --chart-8: #ABABB8;
+  --seq-1: #24242F;
+  --seq-2: #3A3A48;
+  --seq-3: #565666;
+  --seq-4: #80808E;
+  --seq-5: #ABABB8;
+  --seq-6: #F6F6F1;
 
-  /* depth */
-  --sh-1: 0 1px 2px rgba(64, 44, 20, 0.05), 0 6px 18px rgba(64, 44, 20, 0.06);
-  --sh-2: 0 2px 4px rgba(64, 44, 20, 0.06), 0 18px 44px rgba(64, 44, 20, 0.12);
-  --sh-art: 0 24px 48px -16px rgba(20, 16, 12, 0.45);
+  /* depth: hairlines on chrome, black shadows only over art, glow is Volt only */
+  --sh-1: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --sh-2: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 18px 48px rgba(0, 0, 0, 0.6);
+  --sh-art: 0 30px 60px rgba(0, 0, 0, 0.55);
+  --sh-sheet: 0 -24px 64px rgba(0, 0, 0, 0.6);
+  --sh-volt: 0 0 0 1px var(--volt-30), 0 10px 34px rgba(201, 255, 47, 0.26);
+  --ring-volt: 0 0 0 1.5px var(--volt), 0 0 0 5px var(--volt-12);
+
+  /* fonts: the code still says var(--font-anton) / font-serif; these aliases keep it valid */
+  --font-anton: var(--font-big-shoulders);
+  --font-fraunces: var(--font-big-shoulders);
+  --font-instrument: var(--font-inter);
 
   /* layout */
   --nav-h: 64px;
@@ -64,16 +93,16 @@
 }
 
 /* per-Drop-type accent: art gradient (a → b), light shape (glow), solid for dots and bars */
-[data-type="line"]         { --art-a: #5B2BFF; --art-b: #2E6BFF; --art-glow: #FFC46B; --type: #5B2BFF; }
-[data-type="song_title"]   { --art-a: #FF2E7E; --art-b: #FF8A1F; --art-glow: #FFE45C; --type: #E0246F; }
-[data-type="lineup"]       { --art-a: #FF6A1F; --art-b: #FFD23F; --art-glow: #FFF3B0; --type: #946200; }
-[data-type="choice"]       { --art-a: #0A8F7F; --art-b: #2EE6D6; --art-glow: #F4FF7A; --type: #0A8F7F; }
-[data-type="design"]       { --art-a: #7A1BFF; --art-b: #FF3DB0; --art-glow: #8FA4FF; --type: #B41FD1; }
-[data-type="merch"]        { --art-a: #1FA84F; --art-b: #B6F23A; --art-glow: #FFF3B0; --type: #3A7A12; }
-[data-type="video_moment"] { --art-a: #2E6BFF; --art-b: #38D6FF; --art-glow: #FF8FB8; --type: #1F6BE0; }
+[data-type="line"]         { --art-a: #7A1BFF; --art-b: #2E6BFF; --art-glow: #FF2E7E; --type: #9D6BFF; }
+[data-type="song_title"]   { --art-a: #FF2E7E; --art-b: #7A1BFF; --art-glow: #FFE45C; --type: #FF2E7E; }
+[data-type="lineup"]       { --art-a: #FF7A1F; --art-b: #FFE45C; --art-glow: #FF2E7E; --type: #FF7A1F; }
+[data-type="choice"]       { --art-a: #FF7A1F; --art-b: #FF2E7E; --art-glow: #FFE45C; --type: #FF5FB4; }
+[data-type="design"]       { --art-a: #2EE6D6; --art-b: #FF2E7E; --art-glow: #7A1BFF; --type: #2EE6D6; }
+[data-type="merch"]        { --art-a: #FFE45C; --art-b: #FF7A1F; --art-glow: #FF2E7E; --type: #FFE45C; }
+[data-type="video_moment"] { --art-a: #2E6BFF; --art-b: #2EE6D6; --art-glow: #FF2E7E; --type: #4D8BFF; }
 
 /* owner palettes override the type gradient (never the chrome) */
-[data-owner="beach-please"] { --art-a: #06140E; --art-b: #0E5A38; --art-glow: #4BE37E; }
+[data-owner="beach-please"] { --art-a: #2A0B5E; --art-b: #FF2E7E; --art-glow: #FFB224; }
 [data-owner="nibiru"]       { --art-a: #140B2E; --art-b: #5A1E8C; --art-glow: #FF5FB4; }
 
 /* ── 2. Tailwind v4 mapping ────────────────────────────────── */
@@ -82,10 +111,18 @@
   --color-paper: var(--paper);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
   --color-line: var(--line);
+  --color-line-2: var(--line-2);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
+  --color-volt: var(--volt);
+  --color-volt-ink: var(--volt-ink);
+  --color-volt-12: var(--volt-12);
+  --color-volt-30: var(--volt-30);
+  --color-heat: var(--heat);
+  --color-amber: var(--amber);
   --color-seal: var(--seal);
   --color-seal-soft: var(--seal-soft);
   --color-ok: var(--ok);
@@ -94,6 +131,7 @@
   --color-warn-soft: var(--warn-soft);
   --color-cream: var(--cream);
   --color-art-chip: var(--art-chip);
+  --color-glass: var(--glass);
   --color-dim: var(--dim);
   --color-type: var(--type);
   --color-chart-1: var(--chart-1);
@@ -111,32 +149,49 @@
   --color-seq-5: var(--seq-5);
   --color-seq-6: var(--seq-6);
 
-  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-poster: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+  /* font-serif keeps its name and now means Display (Big Shoulders 900 caps, §4) */
+  --font-serif: var(--font-big-shoulders), Impact, "Arial Narrow", sans-serif;
+  --font-display: var(--font-big-shoulders), Impact, "Arial Narrow", sans-serif;
+  --font-poster: var(--font-big-shoulders), Impact, "Arial Narrow", sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", monospace;
   --font-hand: var(--font-caveat), "Segoe Print", cursive;
 
   /* type scale: text-display, text-title … (size, line, tracking, weight) */
-  --text-display: 2rem;
-  --text-display--line-height: 2.25rem;
-  --text-display--letter-spacing: -0.02em;
-  --text-display--font-weight: 600;
-  --text-title: 1.375rem;
+  --text-display-xl: 3.125rem;
+  --text-display-xl--line-height: 2.8125rem;
+  --text-display-xl--letter-spacing: 0.005em;
+  --text-display-xl--font-weight: 900;
+  --text-display: 2.6875rem;
+  --text-display--line-height: 2.4375rem;
+  --text-display--letter-spacing: 0.005em;
+  --text-display--font-weight: 900;
+  --text-display-m: 2rem;
+  --text-display-m--line-height: 1.9rem;
+  --text-display-m--letter-spacing: 0.005em;
+  --text-display-m--font-weight: 900;
+  --text-title: 1.5rem;
   --text-title--line-height: 1.625rem;
-  --text-title--letter-spacing: -0.01em;
-  --text-title--font-weight: 600;
-  --text-heading: 1.1875rem;
-  --text-heading--line-height: 1.5rem;
-  --text-heading--font-weight: 600;
+  --text-title--letter-spacing: 0.01em;
+  --text-title--font-weight: 800;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.375rem;
+  --text-heading--letter-spacing: 0.01em;
+  --text-heading--font-weight: 800;
   --text-kpi: 2.5rem;
-  --text-kpi--line-height: 2.75rem;
-  --text-kpi--font-weight: 600;
-  --text-numeral: 1.5rem;
-  --text-numeral--line-height: 1.625rem;
-  --text-numeral--font-weight: 600;
+  --text-kpi--line-height: 2.5rem;
+  --text-kpi--font-weight: 900;
+  --text-numeral: 1.875rem;
+  --text-numeral--line-height: 1.875rem;
+  --text-numeral--font-weight: 900;
   --text-quote: 1.125rem;
-  --text-quote--line-height: 1.625rem;
-  --text-quote--font-weight: 400;
+  --text-quote--line-height: 1.5rem;
+  --text-quote--letter-spacing: -0.01em;
+  --text-quote--font-weight: 600;
+  --text-input: 1.3125rem;
+  --text-input--line-height: 1.6875rem;
+  --text-input--letter-spacing: -0.015em;
+  --text-input--font-weight: 700;
   --text-body: 0.9375rem;
   --text-body--line-height: 1.375rem;
   --text-label: 0.9375rem;
@@ -150,16 +205,21 @@
   --text-caption--font-weight: 500;
   --text-micro: 0.6875rem;
   --text-micro--line-height: 0.875rem;
-  --text-micro--letter-spacing: 0.08em;
-  --text-micro--font-weight: 600;
-  --text-hand: 1.75rem;
-  --text-hand--line-height: 1.75rem;
+  --text-micro--letter-spacing: 0.09em;
+  --text-micro--font-weight: 700;
+  --text-mono: 0.75rem;
+  --text-mono--line-height: 1rem;
+  --text-mono--font-weight: 500;
+  --text-hand: 2rem;
+  --text-hand--line-height: 2rem;
   --text-hand--font-weight: 700;
 
-  --radius-well: 14px;
-  --radius-field: 20px;
-  --radius-card: 24px;
-  --radius-sheet: 32px;
+  --radius-tag: 6px;
+  --radius-thumb: 8px;
+  --radius-well: 12px;
+  --radius-field: 16px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
   --radius-pill: 999px;
 
   --spacing-gutter: 20px;
@@ -169,44 +229,60 @@
   --shadow-1: var(--sh-1);
   --shadow-2: var(--sh-2);
   --shadow-art: var(--sh-art);
+  --shadow-sheet: var(--sh-sheet);
+  --shadow-volt: var(--sh-volt);
+  --shadow-ring-volt: var(--ring-volt);
 
-  --ease-drop: cubic-bezier(0.22, 0.8, 0.24, 1);
-  --ease-stamp: cubic-bezier(0.2, 1.3, 0.4, 1);
+  --ease-drop: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-stamp: cubic-bezier(0.2, 1.35, 0.35, 1);
+  --ease-sheet: cubic-bezier(0.2, 1.08, 0.3, 1);
 
-  --animate-stamp: stamp 420ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
-  --animate-ripple: ripple 380ms cubic-bezier(0.22, 0.8, 0.24, 1) 420ms both;
-  --animate-write: write 400ms cubic-bezier(0.22, 0.8, 0.24, 1) 620ms both;
-  --animate-vote: vote 320ms cubic-bezier(0.22, 0.8, 0.24, 1);
-  --animate-tick: tick 180ms cubic-bezier(0.22, 0.8, 0.24, 1);
-  --animate-rise: rise 320ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
-  --animate-sheet: sheet 320ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  --animate-stamp: stamp 480ms cubic-bezier(0.2, 1.35, 0.35, 1) both;
+  --animate-ripple: ripple 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 480ms both;
+  --animate-flash: flash 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 440ms both;
+  --animate-write: write 400ms cubic-bezier(0.2, 0.8, 0.2, 1) 700ms both;
+  --animate-vote: vote 340ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-tick: tick 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-flip: flip 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-rise: rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-sheet: sheet 420ms cubic-bezier(0.2, 1.08, 0.3, 1) both;
   --animate-live: live 2.4s ease-in-out infinite;
-  --animate-skeleton: skeleton 1.2s ease-in-out infinite;
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
 
   @keyframes stamp {
-    0% { opacity: 0; transform: rotate(-14deg) scale(1.6); }
-    100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+    0% { opacity: 0; transform: rotate(-10deg) scale(1.4); }
+    60% { opacity: 1; transform: rotate(-3deg) scale(0.96); }
+    100% { opacity: 1; transform: rotate(-4deg) scale(1); }
   }
   @keyframes ripple {
-    0% { opacity: 0.35; transform: scale(1); }
-    100% { opacity: 0; transform: scale(1.6); }
+    0% { opacity: 0.45; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.7); }
+  }
+  @keyframes flash {
+    0% { opacity: 0; }
+    25% { opacity: 0.55; }
+    100% { opacity: 0; }
   }
   @keyframes write {
     0% { clip-path: inset(0 100% 0 0); }
     100% { clip-path: inset(0 0 0 0); }
   }
   @keyframes vote {
-    0% { transform: scale(1); }
-    35% { transform: scale(0.92); }
-    70% { transform: scale(1.06); }
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(201, 255, 47, 0.5); }
+    35% { transform: scale(0.9); }
+    70% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(201, 255, 47, 0); }
     100% { transform: scale(1); }
   }
   @keyframes tick {
-    0% { opacity: 0; transform: translateY(6px); }
+    0% { opacity: 0; transform: translateY(8px); }
     100% { opacity: 1; transform: translateY(0); }
   }
+  @keyframes flip {
+    0% { opacity: 0; transform: perspective(200px) rotateX(-80deg); }
+    100% { opacity: 1; transform: perspective(200px) rotateX(0); }
+  }
   @keyframes rise {
-    0% { opacity: 0; transform: translateY(8px); }
+    0% { opacity: 0; transform: translateY(10px); }
     100% { opacity: 1; transform: translateY(0); }
   }
   @keyframes sheet {
@@ -219,7 +295,7 @@
   }
   @keyframes skeleton {
     0%, 100% { opacity: 1; }
-    50% { opacity: 0.55; }
+    50% { opacity: 0.5; }
   }
 }
 
@@ -236,15 +312,39 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
+::selection {
+  background: var(--volt);
+  color: var(--volt-ink);
+}
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--volt);
   outline-offset: 2px;
 }
 .on-art :focus-visible {
   outline-color: var(--cream);
 }
 
-/* ── 4. The few custom utilities ───────────────────────────── */
+/* ── 4. Display role (font-serif / font-display / font-poster) ─ */
+@layer utilities {
+  /* Display shouts: Big Shoulders 900. Beats font-semibold on purpose. */
+  .font-serif,
+  .font-display,
+  .font-poster {
+    font-weight: 900;
+  }
+  /* caps by default; `normal-case` still wins (zero specificity) */
+  :where(.font-serif, .font-display, .font-poster) {
+    text-transform: uppercase;
+  }
+  /* Inter talks: a fan's words stay Inter until sung or made real (rule 3) */
+  .font-serif.text-quote {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    text-transform: none;
+  }
+}
+
+/* ── 5. The few custom utilities ───────────────────────────── */
 /* saturated gradient + light shape + grain. Content only, never chrome. */
 @utility art {
   position: relative;
@@ -261,8 +361,8 @@ body {
     z-index: -1;
     background-image: var(--grain);
     background-size: 160px 160px;
-    mix-blend-mode: soft-light;
-    opacity: 0.5;
+    mix-blend-mode: overlay;
+    opacity: 0.55;
     pointer-events: none;
   }
 }
@@ -271,6 +371,13 @@ body {
 }
 @utility scrim-t {
   background-image: var(--scrim-t);
+}
+/* glass: round buttons and info chips on art; text on it also sits on a scrim */
+@utility glass {
+  background-color: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 /* dashed = a slot the fans fill (sleeve title, empty states, Spark proposal) */
 @utility slot {
@@ -281,6 +388,13 @@ body {
   border: 1.5px dashed var(--cream);
   border-radius: var(--radius-well);
 }
+/* Spark: the only gradient border in the app */
+@utility spark-border {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(90deg, var(--volt), #2EE6D6, #7A1BFF) border-box;
+}
 @utility nums {
   font-variant-numeric: tabular-nums lining-nums;
 }
@@ -288,7 +402,13 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* ── 5. Reduced motion: no loops, no moves, fades only ─────── */
+/* The stage QR must stay dark-on-light to scan on every phone. */
+[data-testid="stage-qr"] {
+  --ink: #050507;
+  --surface: #FFFFFF;
+}
+
+/* ── 6. Reduced motion: no loops, no moves, fades only ─────── */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
