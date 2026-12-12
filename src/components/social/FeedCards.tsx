@@ -12,6 +12,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
 import { useToast } from "@/components/ui/Toast";
 import { EntryPreview } from "@/drops/components/EntryRender";
+import { DropCoverVideo, useVisibleVideoCover } from "@/drops/video/CoverVideo";
 import { dropVerb, entryText, getDropType } from "@/drops/registry";
 import { creditSplit, formatPct, type FeedItem } from "@/lib/api/feed";
 import { useIsFollowing, useToggleFollow } from "@/lib/api/social";
@@ -193,8 +194,10 @@ function PersonRow({ person, caption, follow = false, demo = false }: { person: 
 }
 
 /** The card frame: full-bleed art, a stretched link under everything, the rail on the right. */
-function CardFrame({ item, href, label, rail, poster, children, variant, like }: {
+function CardFrame({ item, href, label, rail, poster, children, variant, like, media }: {
   item: FeedItem; href: string; label: string; rail: ReactNode; poster: string | null; children: ReactNode; variant?: string; like: LikeState;
+  /** Full-bleed background under everything (a Drop posted as a short video). */
+  media?: ReactNode;
 }) {
   const kind = item.kind === "chain" ? "entry" : item.kind;
   const bursts = useHeartBursts();
@@ -209,6 +212,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like }:
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
       {...artProps(item.drop)} className="art on-art relative h-full w-full shrink-0 touch-manipulation snap-start snap-always lg:mx-auto lg:aspect-[9/16] lg:w-auto lg:max-w-[560px] lg:overflow-visible lg:rounded-card">
+      {media}
       <Link href={href} aria-label={label} tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div className="pointer-events-none relative z-10 flex h-full animate-rise flex-col lg:overflow-hidden lg:rounded-card">{children}</div>
@@ -239,8 +243,10 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
   const like = useLikeState("drop", drop.id, drop.likes_count);
   const left = drop.status === "live" ? leftLabel(drop.closes_at, now) : null;
   const verb = drop.status === "live" ? dropVerb(drop.type) : drop.status === "finalists" && drop.phase === "final" ? "Vote in the final" : "See the Drop";
+  const video = useVisibleVideoCover(drop);
   return (
     <CardFrame item={item} href={`/d/${drop.id}`} label={drop.title} poster={null} like={like}
+      media={video ? <DropCoverVideo drop={drop} variant="feed" /> : undefined}
       rail={(
         <Rail>
           <LikeDisc kind="drop" targetId={drop.id} count={drop.likes_count} state={like} />
@@ -251,9 +257,11 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
       )}>
       <div className="h-14 shrink-0" />
       <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 pl-6 pr-[64px] lg:pr-6">
-        <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
-          <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
-        </Link>
+        {video ? null : (
+          <Link href={`/d/${drop.id}`} data-dbltap className="pointer-events-auto" aria-label={`Open ${drop.title}`}>
+            <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
+          </Link>
+        )}
         {lead ? (
           <Link href={`/e/${lead.id}`} className="pointer-events-auto mt-1 flex max-w-full items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
             <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={22} />

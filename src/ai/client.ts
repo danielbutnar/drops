@@ -41,7 +41,12 @@ export type ClaudeCall<T> = {
   /** Validates the parsed JSON; null means invalid. */
   parse: (value: unknown) => T | null;
   timeoutMs?: number;
+  /** Optional JPEG images sent before the prompt (video moderation frames), base64 without a data: prefix. */
+  images?: string[];
 };
+
+/** Input tokens an image costs, pessimistically: (w × h) / 750 for frames ≤ 640 px on the long side. */
+const IMAGE_TOKENS = 600;
 
 export function aiEnabled(): boolean {
   const flag = (process.env.AI_ENABLED ?? "true").trim().toLowerCase();
@@ -62,7 +67,8 @@ function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 async function reserve(call: ClaudeCall<unknown>, maxTokens: number): Promise<{ id: string } | { reason: string }> {
-  const amount = reserveUsd(call.model, call.system.length + call.prompt.length + JSON.stringify(call.schema).length, maxTokens);
+  const imageChars = (call.images?.length ?? 0) * IMAGE_TOKENS * 2;
+  const amount = reserveUsd(call.model, call.system.length + call.prompt.length + JSON.stringify(call.schema).length + imageChars, maxTokens);
   const { data, error } = await rpc("ai_reserve", {
     p_user_id: call.userId, p_feature: call.feature, p_model: call.model, p_reserve_usd: Number(amount.toFixed(6)),
   });
@@ -110,7 +116,15 @@ export async function callClaude<T>(call: ClaudeCall<T>): Promise<AiResult<T>> {
         thinking,
         output_config: { effort: call.model === "claude-sonnet-5-5" ? "medium" : "low", format: { type: "json_schema", schema: call.schema } },
         system: call.system,
-        messages: [{ role: "user", content: call.prompt }],
+        messages: [{
+          role: "user",
+          content: call.images && call.images.length > 0
+            ? [
+              ...call.images.map((data): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })),
+              { type: "text", text: call.prompt },
+            ]
+            : call.prompt,
+        }],
       },
       { timeout: call.timeoutMs ?? 20_000 },
     );
@@ -119,7 +133,7 @@ export async function callClaude<T>(call: ClaudeCall<T>): Promise<AiResult<T>> {
     // An HTTP error status means nothing was generated (not billed). A timeout or a dropped
     // connection may have been billed: count the worst case.
     const billed = !(error instanceof Anthropic.APIError && typeof error.status === "number");
-    const worst = billed ? costUsd(call.model, Math.ceil(call.prompt.length / 2), maxTokens) : 0;
+    const worst = billed ? costUsd(call.model, Math.ceil(call.prompt.length / 2) + (call.images?.length ?? 0) * IMAGE_TOKENS, maxTokens) : 0;
     await finish(slot.id, 0, 0, worst, false, latencyMs);
     const detail = error instanceof Anthropic.APIError ? `api_${error.status ?? "connection"}` : "network";
     console.error("Claude call failed", call.feature, detail);
