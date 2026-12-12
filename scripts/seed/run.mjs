@@ -25,6 +25,7 @@ import postgres from "postgres";
 import { applyPatches } from "./patches.mjs";
 import { buildPlan, SEED_PREFIX } from "./plan.mjs";
 import { runChecks } from "./checks.mjs";
+import { pruneStale } from "./prune.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = Object.fromEntries(
@@ -112,11 +113,8 @@ async function load(sql, plan) {
     await tx`delete from public.credits where id::text like ${like}`;
     await tx`delete from public.shares where id::text like ${like}`;
     await tx`delete from public.drop_participants where user_id::text like ${like}`;
-    // 2. seeded Drops, entries and people that are no longer in the plan (e.g. a type turned off)
-    await tx`update public.drops set winner_entry_id = null where id::text like ${like}`;
-    await tx`delete from public.entries where id::text like ${like} and not (id = any(${entryIds}::uuid[]))`;
-    await tx`delete from public.drops where id::text like ${like} and not (id = any(${dropIds}::uuid[]))`;
-    await tx`delete from auth.users where id::text like ${like} and not (id = any(${userIds}::uuid[]))`;
+    // 2. seeded rows no longer in the plan; never one a real user touched (C3-06, scripts/seed/prune.mjs)
+    await pruneStale(tx, { like, dropIds, entryIds, userIds });
 
     // 3. auth users (one throwaway password hash: nobody signs in with a password; demo
     //    accounts sign in through /api/auth/demo, which needs app_metadata.demo = true)
