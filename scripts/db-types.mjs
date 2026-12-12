@@ -22,10 +22,17 @@ if (!ref || !env.SUPABASE_ACCESS_TOKEN) {
   console.error("db:types needs SUPABASE_ACCESS_TOKEN and NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_PROJECT_REF).");
   process.exit(1);
 }
+// The CLI installed in this repo (devDependency), called directly: no pnpm on PATH needed.
+const win = process.platform === "win32";
+const bin = path.join(root, "node_modules", ".bin", win ? "supabase.cmd" : "supabase");
+if (!/^[a-z0-9]{16,32}$/.test(ref)) {
+  console.error("SUPABASE_PROJECT_REF does not look like a project ref.");
+  process.exit(1);
+}
 const out = execFileSync(
-  process.platform === "win32" ? "pnpm.cmd" : "pnpm",
-  ["exec", "supabase", "gen", "types", "typescript", "--project-id", ref, "--schema", "public"],
-  { cwd: root, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, shell: process.platform === "win32" },
+  win ? `"${bin}"` : bin,
+  ["gen", "types", "typescript", "--project-id", ref, "--schema", "public"],
+  { cwd: root, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, shell: win, stdio: ["ignore", "pipe", "inherit"] },
 );
 if (!out.includes("export type Database")) {
   console.error("Unexpected output from supabase gen types; file left unchanged.");

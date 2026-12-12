@@ -28,7 +28,7 @@ function withAuthor(row: Parameters<typeof toEntry>[0] & WithAuthor): EntryWithA
 export type DropFilter = "live" | "made_real" | "all";
 export type EntrySort = "top" | "new" | "remixes";
 
-/** Drops for feeds and pickers. Test accounts' Drops are hidden unless you own them. */
+/** Drops for feeds and pickers, most people in first. Drafts never show. */
 export function useDrops(filter: DropFilter = "live", options: { ownerId?: string; limit?: number } = {}) {
   const key = `${filter}:${options.ownerId ?? ""}:${options.limit ?? 30}`;
   return useQuery({

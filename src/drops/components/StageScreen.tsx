@@ -18,9 +18,16 @@ import { useDropTally } from "@/lib/realtime/useDropTally";
 
 const noopSubscribe = () => () => {};
 
-/** The public origin: NEXT_PUBLIC_SITE_URL when set, else wherever the stage is open. */
+/**
+ * The origin phones should open: wherever the stage itself is open, except on a laptop's
+ * localhost (phones cannot reach it), where NEXT_PUBLIC_SITE_URL is used when set.
+ */
+function clientOrigin(): string {
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+  return local && SITE_URL !== "" ? SITE_URL : window.location.origin;
+}
 function useOrigin(): string {
-  return useSyncExternalStore(noopSubscribe, () => SITE_URL || window.location.origin, () => SITE_URL);
+  return useSyncExternalStore(noopSubscribe, clientOrigin, () => "");
 }
 
 /** A QR code as one SVG path (ink on surface, quiet zone included). */

@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
@@ -52,6 +53,7 @@ export function AuthSheetProvider({ children }: { children: ReactNode }) {
 
 function AuthSheet({ view, setView, onClose }: { view: View; setView: (v: View) => void; onClose: () => void }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +98,8 @@ function AuthSheet({ view, setView, onClose }: { view: View; setView: (v: View) 
     e.preventDefault();
     void run(async () => {
       await secureAccount({ email, password });
+      // Same user id, new facts (is_guest is now false): reload the profile so the chip goes.
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
       toast("Account secured. Everything you made is still yours.");
       onClose();
       router.refresh();

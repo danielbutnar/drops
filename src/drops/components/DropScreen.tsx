@@ -155,8 +155,11 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const owner = useOwnerAction(dropId);
 
   const [termsAccepted, setTermsAccepted] = useState(false);
-  // Arriving with ?remix=<entry id> (the Remix button on an entry) opens the sheet on that entry.
-  const [creating, setCreating] = useState<{ parentId: string | null } | null>(() => (remixId ? { parentId: remixId } : null));
+  // ?remix=<entry id> (the Remix button on an entry) opens the sheet on that entry. The URL is
+  // the source of truth, not an initial state: Next keeps this screen's state alive when the
+  // user comes back to it, so a state initialiser would not run again.
+  const [entering, setEntering] = useState(false);
+  const creating: { parentId: string | null } | null = remixId ? { parentId: remixId } : entering ? { parentId: null } : null;
   const [makingReal, setMakingReal] = useState(false);
   // The entry being remixed is read on its own: it may not be in the loaded top list, and the
   // sheet must not mount before it is known (its draft starts from the parent).
@@ -400,7 +403,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
                 <span className="text-caption text-ink-2">Terms</span>
               </label>
             ) : null}
-            <Button block disabled={!canEnter} onClick={() => setCreating({ parentId: null })} data-testid="drop-enter">
+            <Button block disabled={!canEnter} onClick={() => setEntering(true)} data-testid="drop-enter">
               {entriesLocked ? "Entries locked" : dropVerb(drop.type)}
             </Button>
           </div>
@@ -413,7 +416,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
 
       {sheetReady && typed ? (
         <CreateSheet key={remixParent?.id ?? "new"} drop={{ ...drop, ...typed.drop, owner: drop.owner }} type={typed.type} parent={remixParent} others={allEntries}
-          termsAccepted={termsAccepted} onTermsChange={setTermsAccepted} onClose={() => { setCreating(null); if (remixId) router.replace(`/d/${dropId}`); }} />
+          termsAccepted={termsAccepted} onTermsChange={setTermsAccepted} onClose={() => { setEntering(false); if (remixId) router.replace(`/d/${dropId}`); }} />
       ) : null}
       {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => setMakingReal(false)} /> : null}
     </article>
