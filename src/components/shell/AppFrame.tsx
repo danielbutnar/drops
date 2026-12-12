@@ -2,20 +2,20 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 import { AccountStrip } from "@/components/shell/AccountStrip";
 import { BottomNav } from "@/components/shell/BottomNav";
-import { DesktopRail } from "@/components/shell/DesktopRail";
 import { NotificationListener } from "@/components/shell/NotificationListener";
 import { ErrorBoundary } from "@/components/ui/States";
 
 /**
  * The app shell. Mobile first: one column, 430 px max, the bottom nav fixed under it.
- * From 1024 px (Instagram / TikTok / Spotify web): the nav becomes a left vertical nav, the
- * column widens per screen type (globals.css "Desktop layout": the feed takes the whole middle,
- * the Drop page is two columns, reading screens are 720 px), and from 1280 px a right rail
- * shows live Drops, trending entries and how a Drop works.
+ * From 1024 px (Instagram / TikTok / Spotify web; DESKTOP_DIRECTION §2 item 2): the nav is the
+ * left column (with the Drops open now), the account strip is the sticky top bar across the
+ * main area, and the content width follows the screen type (globals.css "Desktop layout": up to
+ * 1520 px for Home, two columns for the Drop page, 720 px for reading screens). No right rail:
+ * its lists moved into the nav and the pages.
  */
 export function AppFrame({ children }: { children: ReactNode }) {
   return (
-    <div data-slot="app-frame" className="mx-auto flex min-h-dvh w-full justify-center lg:max-w-[1680px] lg:justify-start">
+    <div data-slot="app-frame" className="mx-auto flex min-h-dvh w-full justify-center lg:justify-start">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-pill focus:bg-ink focus:px-4 focus:py-2 focus:text-label focus:text-paper">
         Skip to content
       </a>
@@ -24,15 +24,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <div data-slot="app-column" className="relative flex min-h-dvh w-full max-w-app flex-col bg-paper lg:mx-auto lg:min-w-0">
         <NotificationListener />
         <AccountStrip />
-        <main id="main" className="flex-1 pb-[calc(var(--nav-h)+env(safe-area-inset-bottom)+16px)]">
+        <main id="main" className="flex-1 pb-[calc(var(--nav-h)+env(safe-area-inset-bottom)+16px)] lg:mx-auto lg:w-full lg:min-w-0">
           <ErrorBoundary>{children}</ErrorBoundary>
         </main>
       </div>
-
-      <aside data-slot="rail-right" aria-label="Live now and trending"
-        className={clsx("sticky top-0 hidden h-dvh w-[320px] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line px-6 py-6 [scrollbar-width:thin] xl:flex 2xl:w-[360px]")}>
-        <DesktopRail />
-      </aside>
     </div>
   );
 }

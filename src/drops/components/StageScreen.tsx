@@ -446,10 +446,10 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race, track
         </div>
       </section>
 
-      <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2.6vh] overflow-hidden [&>*]:shrink-0">
+      <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2vh] overflow-hidden [&>*]:shrink-0">
         <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [text-wrap:balance]")}>{state.title}</h1>
         {/* The Drop's official track, credited under the ask (wraps, never cut). */}
-        {track ? <p data-testid="stage-track" className={clsx(T.body, "-mt-[1.4vh] text-ink-2")}>&#9834; {track}</p> : null}
+        {track ? <p data-testid="stage-track" className={clsx(T.body, "-mt-[1vh] text-ink-2")}>&#9834; {track}</p> : null}
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
           <span key={total} data-testid="stage-total" className={clsx(T.total, "nums animate-tick font-serif")}>{formatCount(total)}</span>
           <span className="flex flex-col gap-2 pb-[0.6vh]">
@@ -500,21 +500,20 @@ function Stat({ value, label, testId }: { value: number; label: string; testId: 
 function Race({ rows }: { rows: RaceRow[] }) {
   const lead = Math.max(1, rows[0]?.votes ?? 1);
   return (
-    <div data-testid="stage-race" className="flex flex-col gap-[1.2vh]">
+    <div data-testid="stage-race" className="flex flex-col gap-[1vh]">
       <h2 className={clsx(T.micro, "font-semibold uppercase tracking-[0.08em] text-ink-2")}>Leading now</h2>
       <ol className="flex flex-col gap-[1.2vh]">
         {rows.map((row, i) => (
-          <li key={row.id} data-testid="stage-race-row" data-entry={row.id} data-votes={row.votes} className="flex flex-col gap-[1vh] rounded-field bg-surface px-6 py-[1.2vh] shadow-1">
-            <div className="flex items-baseline gap-5">
+          <li key={row.id} data-testid="stage-race-row" data-entry={row.id} data-votes={row.votes} className="flex flex-col gap-[0.8vh] rounded-field bg-surface px-5 py-[1vh] shadow-1">
+            <div className="flex items-baseline gap-4">
               <span className="nums shrink-0 font-mono text-[28px] text-ink-3">{i + 1}</span>
-              <span className={clsx(T.race, "min-w-0 flex-1 font-serif [overflow-wrap:anywhere] [text-wrap:balance]")}>{row.text}</span>
+              <span className={clsx(T.race, "min-w-0 flex-1 font-serif [overflow-wrap:anywhere] [text-wrap:balance]")}>
+                {row.text} <span className="whitespace-nowrap font-sans text-[28px] font-normal normal-case leading-none text-ink-2">@{row.handle}</span>
+              </span>
               <span key={row.votes} className={clsx(T.race, "nums shrink-0 animate-tick font-serif")}>{formatCount(row.votes)}</span>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="h-2.5 min-w-0 flex-1 rounded-pill bg-sunken">
-                <div className={clsx("h-full rounded-pill transition-[width] duration-700 ease-drop", i === 0 ? "bg-ink" : "bg-ink-3")} style={{ width: `${Math.round((row.votes / lead) * 100)}%` }} />
-              </div>
-              <span className={clsx(T.micro, "shrink-0 text-ink-2")}>@{row.handle}</span>
+            <div className="h-2 rounded-pill bg-sunken">
+              <div className={clsx("h-full rounded-pill transition-[width] duration-700 ease-drop", i === 0 ? "bg-ink" : "bg-ink-3")} style={{ width: `${Math.round((row.votes / lead) * 100)}%` }} />
             </div>
           </li>
         ))}

@@ -36,6 +36,7 @@ import { rememberArrival } from "@/lib/auth/actions";
 import { isDemoConcept } from "@/drops/types/shared/credits";
 import { useSession } from "@/lib/auth/session";
 import { useDropTally } from "@/lib/realtime/useDropTally";
+import { useRoomCounts } from "@/lib/api/roomVote";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
 import { goBack } from "@/components/auth/back";
 
@@ -207,6 +208,9 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const entriesQuery = useDropEntries(dropId, sort);
   const topQuery = useDropEntries(dropId, "top");
   const { tally, mode } = useDropTally(dropId, { enabled: dropQuery.data != null });
+  // Phones in the room vote without an account (room_votes): their votes and devices are added to
+  // every count here, so the page, the stage and /live show one number.
+  const room = useRoomCounts(dropId, dropQuery.data?.status === "live" || dropQuery.data?.status === "finalists");
   const myVotes = useMyVotes(dropId);
   const vote = useVote(dropId);
   const owner = useOwnerAction(dropId);
@@ -269,7 +273,12 @@ export function DropScreen({ dropId }: { dropId: string }) {
 
   const drop = dropQuery.data;
   const typed = useMemo(() => (drop ? typedDrop(drop) : null), [drop]);
-  const allEntries = useMemo(() => topQuery.data ?? [], [topQuery.data]);
+  const allEntries = useMemo(() => {
+    const top = topQuery.data ?? [];
+    const plus = room.open_by_entry;
+    if (Object.keys(plus).length === 0) return top;
+    return [...top].sort((a, b) => (b.votes_count + (plus[b.id] ?? 0)) - (a.votes_count + (plus[a.id] ?? 0)));
+  }, [topQuery.data, room.open_by_entry]);
   const byId = useMemo(() => new Map(allEntries.map((e) => [e.id, e])), [allEntries]);
   const creditsQuery = useDropCredits(dropId, drop?.status === "made_real");
   const participant = useIsParticipant(dropId, drop?.status === "made_real");
@@ -297,7 +306,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const picking = status === "finalists" && drop.phase === "open";
   const entriesLocked = drop.entries_lock_at !== null;
   const canEnter = openVoting && !entriesLocked && typed !== null;
-  const votesOf = (entry: EntryWithAuthor) => tally?.entry_votes[entry.id] ?? entry.votes_count;
+  const votesOf = (entry: EntryWithAuthor) => (tally?.entry_votes[entry.id] ?? entry.votes_count) + (room.open_by_entry[entry.id] ?? 0);
   const shortlist = drop.final_shortlist.map((id) => byId.get(id)).filter((e): e is EntryWithAuthor => e !== undefined);
   const winner = drop.winner_entry_id ? byId.get(drop.winner_entry_id) ?? null : null;
   // The fan's stake (§4.1): their best entry on the vote ladder, ties to the earlier entry.
@@ -329,7 +338,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
   // never "Promised by" (PRODUCT_MODEL §3.6).
   const concept = isDemoConcept(drop);
   const sponsor = sponsorOf(drop.config);
-  const fans = tally?.participants_count ?? drop.participants_count;
+  // Accounts that took part + room phones that voted without an account (one number with the stage).
+  const fans = (tally?.participants_count ?? drop.participants_count) + room.devices;
   // The cover slot: the Drop's art today; a Drop posted as a short video (cover.kind "video") gets
   // slice 11's player in the same box.
   const coverKind = typeof drop.cover?.kind === "string" ? drop.cover.kind : "art";
@@ -356,7 +366,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
     rememberRules(dropId, userId);
     setAcceptedNow(dropId);
   };
-  const entries = entriesQuery.data ?? [];
+  const entries = sort === "top" ? allEntries : entriesQuery.data ?? [];
 
   const onVote = (entry: EntryWithAuthor, phase: "open" | "final") => {
     const already = phase === "final" ? mine.final === entry.id : mine.open.includes(entry.id);
@@ -378,10 +388,11 @@ export function DropScreen({ dropId }: { dropId: string }) {
     onError: (error) => { toastError(error); setConfirm(null); },
   });
   const entriesN = tally?.entries_count ?? drop.entries_count;
-  const votesN = tally?.votes_count ?? drop.votes_count;
+  const votesN = (tally?.votes_count ?? drop.votes_count) + room.open_total;
+  const finalN = (tally?.final_votes_count ?? drop.final_votes_count) + room.final_total;
   // Every irreversible step names its consequence (PRODUCT_MODEL §5, Run panel).
   const closeConfirm = (): OwnerConfirm => inFinal
-    ? { title: "Close the vote?", body: `${plural(tally?.final_votes_count ?? drop.final_votes_count, "final vote")} in. The finalist with the most final votes wins, and everyone in the Drop is told.`, label: "Close the vote", danger: true, action: { kind: "close" }, done: "Final closed." }
+    ? { title: "Close the vote?", body: `${plural(finalN, "final vote")} in. The finalist with the most final votes wins, and everyone in the Drop is told.`, label: "Close the vote", danger: true, action: { kind: "close" }, done: "Final closed." }
     : rules.decision === "artist_pick"
       ? { title: "Close and shortlist?", body: `${plural(entriesN, "entry", "entries")}, ${plural(votesN, "vote")}. Nobody can take part or vote after this. The top ${rules.shortlist_size} become your shortlist, then you pick the winner.`, label: "Close and shortlist", danger: true, action: { kind: "close" }, done: "Shortlist ready. Pick the winner." }
       : { title: "Close now?", body: `${plural(entriesN, "entry", "entries")}, ${plural(votesN, "vote")}. Nobody can take part or vote after this. The most-voted entry wins if it has at least ${plural(rules.vote_threshold, "vote")}.`, label: "Close now", danger: true, action: { kind: "close" }, done: "Drop closed." };
@@ -544,7 +555,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
                 <Stamp size={96} animate className="text-cream!" />
                 <p className="font-serif text-title">{participant.data ? "You helped make this. It's real now." : "The fans made this. It's real now."}</p>
                 <p className="animate-write font-hand text-hand text-cream">we did that</p>
-                <p className="text-chip">{plural(drop.participants_count, "fan")} shaped it</p>
+                <p className="text-chip">{plural(drop.participants_count + room.devices, "fan")} shaped it</p>
                 <p data-testid="made-real-claim" className="text-caption text-ink-2">{proofLine(drop.owner)}</p>
                 {drop.made_real?.url ? <a href={drop.made_real.url} target="_blank" rel="noreferrer noopener" className="text-chip underline">See the proof</a> : null}
               </div>
@@ -568,7 +579,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           <section id="finalists" aria-label={inFinal ? "Final vote" : "Finalists"} className="flex scroll-mt-20 flex-col gap-3">
             <div className="flex items-end justify-between">
               <h2 className="font-serif text-title">{inFinal ? "The final" : "Finalists"}</h2>
-              {inFinal ? <span className="text-caption text-ink-2"><span data-testid="final-total" className="nums font-semibold text-ink">{formatCount(tally?.final_votes_count ?? drop.final_votes_count)}</span> final votes · split hidden until close</span> : null}
+              {inFinal ? <span className="text-caption text-ink-2"><span data-testid="final-total" className="nums font-semibold text-ink">{formatCount(finalN)}</span> final votes · split hidden until close</span> : null}
             </div>
             <ul className="flex flex-col gap-2">
               {shortlist.map((entry) => {
@@ -596,7 +607,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
         <section id="entries" aria-label="Entries" className="flex scroll-mt-20 flex-col gap-3">
           <div className="flex items-end justify-between">
             <h2 className="flex items-baseline gap-2 font-serif text-title">Entries <span className="nums font-mono text-mono text-ink-2">{formatCount(tally?.entries_count ?? drop.entries_count)}</span></h2>
-            <span className="text-caption text-ink-2">{plural(tally?.votes_count ?? drop.votes_count, "vote")}</span>
+            <span className="text-caption text-ink-2">{plural(votesN, "vote")}</span>
           </div>
           {type === undefined ? null : <Segmented label="Sort entries" value={sort} onChange={setSort} options={[{ value: "top", label: "Top" }, { value: "new", label: "New" }, { value: "remixes", label: "Remixes" }]} />}
           {type === undefined ? (

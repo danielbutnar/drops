@@ -46,6 +46,8 @@ const MESSAGES: Record<string, string> = {
   photo_check_unavailable: "We can't check photos right now. Your picture stays as it is; try again later.",
   update_failed: "We couldn't save that. Try again.",
   rate_limited: "Too many tries. Wait a few seconds and try again.",
+  posting_fast: "You're posting fast. Try again in a minute.",
+  check_unavailable: "We couldn't check that just now. Try again.",
   not_configured: "Drops can't reach its backend right now.",
   network: "You're offline or the connection dropped. Try again.",
 };
