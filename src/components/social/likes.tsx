@@ -46,16 +46,18 @@ function reducedMotion(): boolean {
 function HeartBurst({ x, y }: { x: number; y: number }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
-    ref.current?.animate(
+    const ease = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+    const animation = ref.current?.animate(
       [
-        { transform: "scale(0.2) rotate(-12deg)", opacity: 0 },
-        { transform: "scale(1.15) rotate(-6deg)", opacity: 1, offset: 0.25 },
-        { transform: "scale(0.95) rotate(-6deg)", opacity: 1, offset: 0.45 },
-        { transform: "scale(1) translateY(-8px) rotate(-6deg)", opacity: 1, offset: 0.7 },
-        { transform: "scale(1.1) translateY(-56px) rotate(-6deg)", opacity: 0 },
+        { transform: "scale(0.2) rotate(-12deg)", opacity: 0, easing: ease },
+        { transform: "scale(1.15) rotate(-6deg)", opacity: 1, offset: 0.2, easing: ease },
+        { transform: "scale(0.95) rotate(-6deg)", opacity: 1, offset: 0.35 },
+        { transform: "scale(1) rotate(-6deg)", opacity: 1, offset: 0.7, easing: "ease-in" },
+        { transform: "scale(1.1) translateY(-64px) rotate(-6deg)", opacity: 0 },
       ],
-      { duration: 850, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" },
+      { duration: 900, fill: "forwards" },
     );
+    return () => animation?.cancel();
   }, []);
   return (
     <span ref={ref} className="absolute text-heat opacity-0" style={{ left: x - 48, top: y - 48 }}>
@@ -73,7 +75,7 @@ export function useHeartBursts() {
     next.current += 1;
     const id = next.current;
     setBursts((list) => [...list.slice(-2), { id, x, y }]);
-    window.setTimeout(() => setBursts((list) => list.filter((b) => b.id !== id)), 900);
+    window.setTimeout(() => setBursts((list) => list.filter((b) => b.id !== id)), 950);
   }, []);
   const layer = (
     <span aria-hidden className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
