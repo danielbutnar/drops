@@ -43,7 +43,12 @@ export type ClaudeCall<T> = {
   timeoutMs?: number;
   /** One image sent before the prompt (vision: the avatar photo check). */
   image?: { mediaType: "image/webp" | "image/jpeg" | "image/png"; data: string };
+  /** Optional JPEG images sent before the prompt (video moderation frames), base64 without a data: prefix. */
+  images?: string[];
 };
+
+/** Input tokens an image costs, pessimistically: (w × h) / 750 for frames ≤ 640 px on the long side. */
+const IMAGE_TOKENS = 600;
 
 export function aiEnabled(): boolean {
   const flag = (process.env.AI_ENABLED ?? "true").trim().toLowerCase();
@@ -64,9 +69,9 @@ function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 async function reserve(call: ClaudeCall<unknown>, maxTokens: number): Promise<{ id: string } | { reason: string }> {
-  // An image of up to 512 × 512 costs about 350 input tokens; count it as 2,000 characters.
-  const imageChars = call.image ? 2_000 : 0;
-  const amount = reserveUsd(call.model, call.system.length + call.prompt.length + imageChars + JSON.stringify(call.schema).length, maxTokens);
+  // Images: one avatar (≈350 tokens, counted as 2,000 characters) and/or video frames (IMAGE_TOKENS each).
+  const imageChars = (call.image ? 2_000 : 0) + (call.images?.length ?? 0) * IMAGE_TOKENS * 2;
+  const amount = reserveUsd(call.model, call.system.length + call.prompt.length + JSON.stringify(call.schema).length + imageChars, maxTokens);
   const { data, error } = await rpc("ai_reserve", {
     p_user_id: call.userId, p_feature: call.feature, p_model: call.model, p_reserve_usd: Number(amount.toFixed(6)),
   });
@@ -116,9 +121,10 @@ export async function callClaude<T>(call: ClaudeCall<T>): Promise<AiResult<T>> {
         system: call.system,
         messages: [{
           role: "user",
-          content: call.image
+          content: call.image || (call.images && call.images.length > 0)
             ? [
-              { type: "image", source: { type: "base64", media_type: call.image.mediaType, data: call.image.data } },
+              ...(call.image ? [{ type: "image" as const, source: { type: "base64" as const, media_type: call.image.mediaType, data: call.image.data } }] : []),
+              ...(call.images ?? []).map((data): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })),
               { type: "text", text: call.prompt },
             ]
             : call.prompt,
@@ -131,7 +137,7 @@ export async function callClaude<T>(call: ClaudeCall<T>): Promise<AiResult<T>> {
     // An HTTP error status means nothing was generated (not billed). A timeout or a dropped
     // connection may have been billed: count the worst case.
     const billed = !(error instanceof Anthropic.APIError && typeof error.status === "number");
-    const worst = billed ? costUsd(call.model, Math.ceil(call.prompt.length / 2), maxTokens) : 0;
+    const worst = billed ? costUsd(call.model, Math.ceil(call.prompt.length / 2) + (call.images?.length ?? 0) * IMAGE_TOKENS, maxTokens) : 0;
     await finish(slot.id, 0, 0, worst, false, latencyMs);
     const detail = error instanceof Anthropic.APIError ? `api_${error.status ?? "connection"}` : "network";
     console.error("Claude call failed", call.feature, detail);

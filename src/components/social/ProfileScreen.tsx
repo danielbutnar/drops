@@ -16,6 +16,7 @@ import { artProps, isDemoConcept, shareLink } from "@/components/social/social-u
 import { Avatar, UnderlineTabs, VerifiedTick, formatCount } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
+import { DeskDropGrid } from "@/components/ui/DeskDropCard";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
@@ -353,9 +354,13 @@ export function ProfileScreen({ handle }: { handle: string }) {
         <div className="flex flex-wrap gap-2">
           {isSelf ? (
             <>
-              {/* Instagram: two buttons. Insights, Open a Drop and Log out live in /settings. */}
+              {/* Instagram: Edit and Share. Artists and brands get Open a Drop as a third, quiet action
+                  (PRODUCT_MODEL §5: never only in Settings). Log out and Insights live in /settings. */}
               <Button variant="secondary" size="sm" onClick={() => setEditing(true)} data-testid="edit-profile-open" className="flex-1">Edit profile</Button>
               <Button variant="secondary" size="sm" onClick={() => void onShare()} data-testid="share-profile" className="flex-1">Share profile</Button>
+              {profile.kind !== "fan" ? (
+                <LinkButton href="/open" variant="tertiary" size="sm" data-testid="profile-open-drop" className="w-full">Open a Drop</LinkButton>
+              ) : null}
               <AccountFooter profileId={profile.id} className="w-full pt-1" />
             </>
           ) : blocked ? null : (
@@ -391,7 +396,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           ) : <Grid>{(remixed.data ?? []).map((e) => <EntryTile key={e.id} entry={e} kind="remixed" />)}</Grid>
         ) : owned.isLoading ? <GridSkeleton /> : ownedDrops.length === 0 ? (
           <EmptyState title="No Drops yet" body={isSelf ? "Open one and let people create with you." : "When they open a Drop, it shows up here."} action={isSelf ? <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton> : undefined} />
-        ) : <Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} />)}</Grid>}
+        ) : <DeskDropGrid drops={ownedDrops} testId="profile-item"><Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} />)}</Grid></DeskDropGrid>}
       </div>
 
       {editing && isSelf ? <EditProfileSheet profile={profile} onClose={() => setEditing(false)} /> : null}

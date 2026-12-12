@@ -18,5 +18,5 @@ export default function StageClip({ winnerId, dropId, status }: { winnerId: stri
   const live = useMemo(() => (source ? { ...source, drop: { ...source.drop, status } } : null), [source, status]);
   const { plan, look } = usePlanAndLook(live, "winner_clip", "stage", `/live/${dropId}`);
   if (!plan || !look) return <div aria-hidden className="aspect-[9/16] h-full animate-skeleton rounded-card bg-sunken" />;
-  return <ClipPlayer plan={plan} look={look} loop autoSound className="h-full" buttonClassName="h-16 px-7 text-[28px] font-semibold" />;
+  return <ClipPlayer plan={plan} look={look} loop autoSound spaceKey className="h-full" buttonClassName="h-16 px-7 text-[28px] font-semibold" />;
 }

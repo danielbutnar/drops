@@ -10,8 +10,10 @@ const POLL_MS = 1500;
  * Polls the public, edge-cached state of a Drop (GET /api/drops/[id]/state, s-maxage=1). This
  * is what /live phones and the stage read: no session, no realtime connection, the same bytes
  * for everyone. `fresh` is false after a failed poll (show "Reconnecting", keep the last state).
+ * The stage passes `origin` (one client per room) and polls every second.
  */
-export function useDropState(dropId: string, options: { intervalMs?: number } = {}) {
+export function useDropState(dropId: string, options: { intervalMs?: number; origin?: boolean } = {}) {
+  const origin = options.origin === true;
   const query = useQuery({
     queryKey: qk.dropState(dropId),
     refetchInterval: options.intervalMs ?? POLL_MS,
@@ -21,7 +23,9 @@ export function useDropState(dropId: string, options: { intervalMs?: number } = 
     queryFn: async (): Promise<DropState | null> => {
       // no-cache: the browser would otherwise answer from its own stale-while-revalidate copy and
       // show a change (final, close, made real) up to 2 s late; the CDN still absorbs the room.
-      const response = await fetch(`/api/drops/${dropId}/state`, { headers: { Accept: "application/json" }, cache: "no-cache" });
+      // `origin`: the one projector skips the CDN's 1 s copy (a vote reaches the stage within ~1.5 s).
+      const url = origin ? `/api/drops/${dropId}/state?at=${Date.now()}` : `/api/drops/${dropId}/state`;
+      const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-cache" });
       if (response.status === 404) return null;
       if (!response.ok) throw new Error("state_unavailable");
       return (await response.json()) as DropState;

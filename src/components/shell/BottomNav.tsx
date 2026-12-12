@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowRight, ChartNoAxesColumn, Compass, Home, Inbox, Plus, User } from "lucide-react";
+import { ChartNoAxesColumn, Compass, Droplet, Home, Inbox, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
@@ -64,7 +64,9 @@ function NavBar({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Main" className={clsx("fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-app border-t border-line bg-surface pb-safe",
       "lg:sticky lg:inset-auto lg:top-0 lg:mx-0 lg:flex lg:h-dvh lg:w-[232px] lg:max-w-none lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-t-0 lg:bg-paper lg:px-3 lg:pb-5 lg:pt-6 lg:[scrollbar-width:none] xl:w-[248px]")}>
-      <Link href="/" aria-label="Drops, home" className="hidden px-3 font-display text-[2.125rem] leading-none tracking-[0.01em] lg:block">Drops</Link>
+      <Link href="/" aria-label="Drops, home" className="hidden items-center gap-2 px-3 font-display text-[2.125rem] leading-none tracking-[0.01em] lg:flex">
+        <Droplet size={26} strokeWidth={2} fill="currentColor" aria-hidden className="text-volt" />Drops
+      </Link>
       <div className="flex h-nav items-stretch lg:mt-7 lg:h-auto lg:flex-col lg:gap-1">
         {link(items[0])}
         {link(items[1])}
@@ -78,17 +80,15 @@ function NavBar({ pathname }: { pathname: string | null }) {
         {link(items[2])}
         {link(items[3])}
       </div>
-      <div className="hidden px-1 lg:mt-6 lg:block">
-        <Link href="/open" className={buttonClass({ size: "sm", block: true })}>Open a Drop</Link>
-        {status === "signed_out" ? (
-          <Link href="/signup?as=brand" className="mt-3 flex items-center justify-between gap-2 rounded-field px-3 py-2.5 text-ink-2 transition-colors hover:bg-surface hover:text-ink">
-            <span className="flex flex-col">
-              <span className="text-label text-ink">For artists &amp; brands</span>
-              <span className="text-caption">Ask your fans. Make the winner real.</span>
-            </span>
-            <ArrowRight size={18} strokeWidth={1.75} aria-hidden />
-          </Link>
-        ) : null}
+      <div className="hidden lg:mt-6 lg:block">
+        <div className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
+          <p className="text-micro uppercase text-ink-2">For artists &amp; brands</p>
+          <p className="text-body">Ask your fans to make something with you.</p>
+          <Link href="/open" className={buttonClass({ variant: "secondary", size: "sm", block: true, className: "mt-1" })}>Open a Drop</Link>
+          {status === "signed_out" ? (
+            <Link href="/signup?as=brand" className="self-start text-caption text-ink-2 underline underline-offset-2 hover:text-ink">Sign up as an artist or brand</Link>
+          ) : null}
+        </div>
       </div>
       <div className="hidden lg:mt-auto lg:flex lg:flex-col lg:gap-3 lg:pt-6">
         <Link href="/insights" aria-current={pathname?.startsWith("/insights") ? "page" : undefined}
