@@ -16,7 +16,7 @@ export function CreateHub() {
   const now = useNow(60_000);
   // Taking entries now: live, not locked, deadline not passed (expired Drops are never offered).
   const open = now === null ? [] : (live.data ?? []).filter((d) =>
-    d.status === "live" && d.phase === "open" && !isExpired(d, now)
+    d.status === "live" && d.phase === "open" && !isExpired(d, now) && getDropType(d.type) !== undefined
     && (d.entries_lock_at === null || new Date(d.entries_lock_at).getTime() > now));
   return (
     <div className="flex flex-col gap-4">
