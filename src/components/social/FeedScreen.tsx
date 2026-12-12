@@ -25,7 +25,9 @@ function parseTab(value: string | null): FeedTab {
 /** For you / Following / Live. Cream over art with the top scrim; ink on paper when empty. */
 function FeedTabs({ tab, onArt, onChange }: { tab: FeedTab; onArt: boolean; onChange: (tab: FeedTab) => void }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-14 justify-center pt-2">
+    // Phones: the account row (droplet, For artists, Log in) floats over the feed's first 60 px, so the
+    // tabs sit on their own row under it; desktop keeps them on top of the card.
+    <div className="pointer-events-none absolute inset-x-0 top-[60px] z-30 flex h-12 justify-center lg:top-0 lg:h-14 lg:pt-2">
       <div role="tablist" aria-label="Feed" className="pointer-events-auto flex h-11 items-center gap-6">
         {TABS.map((t) => {
           const active = t.value === tab;

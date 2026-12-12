@@ -18,13 +18,13 @@ import { shareLink } from "@/components/social/social-utils";
  * filled one. Every control works signed out: the first tap creates the guest.
  */
 export function Rail({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-auto flex flex-col items-center gap-3 [@container(max-height:660px)]:gap-2">{children}</div>;
+  return <div className="pointer-events-auto flex flex-col items-center gap-3 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2">{children}</div>;
 }
 
 const disc = "glass relative flex h-[46px] w-[46px] items-center justify-center rounded-pill text-ink transition-transform duration-[120ms] ease-drop active:scale-[0.92] hover:bg-raised";
 
 function Count({ children, testId }: { children: ReactNode; testId?: string }) {
-  return <span data-testid={testId} className="nums mt-1 rounded-pill [@container(max-height:660px)]:mt-0.5 bg-art-chip px-2 py-0.5 font-mono text-[12px] font-semibold leading-4 text-cream">{children}</span>;
+  return <span data-testid={testId} className="nums mt-1 rounded-pill max-lg:[@container(max-height:712px)]:mt-0.5 lg:[@container(max-height:660px)]:mt-0.5 bg-art-chip px-2 py-0.5 font-mono text-[12px] font-semibold leading-4 text-cream">{children}</span>;
 }
 
 /** One ripple ring out of a disc (like burst, vote pulse). Keyed so each tap replays it. */

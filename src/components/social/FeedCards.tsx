@@ -227,7 +227,7 @@ function CardHeader({ kind }: { kind: keyof typeof KIND_TAG }) {
 
 /**
  * Every card is a flow layout, a grid (no content is positioned over other content):
- *   row 1: the tabs' safe area (nothing sits under the tabs)
+ *   row 1: the safe area of the floating account row and the tabs (nothing sits under them)
  *   row 2: the top rows: what the card is, context, and the art, which gives way first
  *   row 3: the info block at its natural height
  * with the rail in its own column beside rows 2–3 (outside the card on desktop). Only decoration
@@ -251,10 +251,10 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
     <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
-      {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
+      {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
       {media}
       {/* Decoration only, under the content: the scrims, the ENDED tint, the poster words, the tap target. */}
-      <div aria-hidden className="scrim-t pointer-events-none absolute inset-x-0 top-0 z-0 h-[120px] lg:rounded-t-card" />
+      <div aria-hidden className="scrim-t pointer-events-none absolute inset-x-0 top-0 z-0 h-[160px] lg:h-[120px] lg:rounded-t-card" />
       {ended ? <div aria-hidden className="pointer-events-none absolute inset-0 z-0 [backdrop-filter:saturate(0.4)_brightness(0.78)] lg:rounded-card" /> : null}
       <Link href={href} aria-label={label} aria-hidden tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
@@ -268,23 +268,23 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
 
 /** Row 2: the top of the card (kind, context) and the art, which gives way first. */
 function TopRows({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-none relative z-10 col-start-1 row-start-2 flex min-h-0 animate-rise flex-col gap-2 px-5 pb-1 pt-1 [@container(max-height:540px)]:py-0">{children}</div>;
+  return <div className="pointer-events-none relative z-10 col-start-1 row-start-2 flex min-h-0 animate-rise flex-col gap-2 px-5 pb-1 pt-1 max-lg:[@container(max-height:592px)]:py-0 lg:[@container(max-height:540px)]:py-0">{children}</div>;
 }
 
 /** Row 3: the info block at its natural height. */
 function Info({ children }: { children: ReactNode }) {
   return (
-    <div className="pointer-events-none relative z-10 col-start-1 row-start-3 flex min-w-0 animate-rise flex-col gap-2.5 pb-4 pl-4 pr-3 pt-2 lg:pr-5 [@container(max-height:660px)]:gap-2 [@container(max-height:660px)]:pb-3 [@container(max-height:540px)]:pt-1">
+    <div className="pointer-events-none relative z-10 col-start-1 row-start-3 flex min-w-0 animate-rise flex-col gap-2.5 pb-4 pl-4 pr-3 pt-2 lg:pr-5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2 max-lg:[@container(max-height:712px)]:pb-3 lg:[@container(max-height:660px)]:pb-3 max-lg:[@container(max-height:592px)]:pt-1 lg:[@container(max-height:540px)]:pt-1">
       {children}
     </div>
   );
 }
 
 /** On short cards the deal's labels run inline and the main button is 48 px. */
-const DEAL_SHORT = "[@container(max-height:660px)]:[&>div]:py-1.5 [@container(max-height:660px)]:[&_.block]:inline [@container(max-height:660px)]:[&_.block:first-child]:mr-1.5";
-const CTA_SHORT = "[@container(max-height:660px)]:h-12 [@container(max-height:660px)]:text-[1.25rem]";
+const DEAL_SHORT = "max-lg:[@container(max-height:712px)]:[&>div]:py-1.5 lg:[@container(max-height:660px)]:[&>div]:py-1.5 max-lg:[@container(max-height:712px)]:[&_.block]:inline lg:[@container(max-height:660px)]:[&_.block]:inline max-lg:[@container(max-height:712px)]:[&_.block:first-child]:mr-1.5 lg:[@container(max-height:660px)]:[&_.block:first-child]:mr-1.5";
+const CTA_SHORT = "max-lg:[@container(max-height:712px)]:h-12 lg:[@container(max-height:660px)]:h-12 max-lg:[@container(max-height:712px)]:text-[1.25rem] lg:[@container(max-height:660px)]:text-[1.25rem]";
 /** On tiny cards (360×560 phones, 1280×577 laptops) the extras go: the lead chip, the caption. */
-const TINY_HIDDEN = "[@container(max-height:540px)]:hidden";
+const TINY_HIDDEN = "max-lg:[@container(max-height:592px)]:hidden lg:[@container(max-height:540px)]:hidden";
 
 // --- the four card kinds -----------------------------------------------------------------------------------
 
@@ -296,7 +296,7 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
   const steps = useAskSteps();
   return (
     <>
-      <div data-testid="ask-block" data-state={status.state} className="flex flex-col gap-2.5 [@container(max-height:660px)]:gap-2">
+      <div data-testid="ask-block" data-state={status.state} className="flex flex-col gap-2.5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2">
         <OwnerRow profile={drop.owner} verb={over ? "asked:" : "asks:"} demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
         <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps} />
         <Deal drop={drop} state={status.state} className={DEAL_SHORT} />
