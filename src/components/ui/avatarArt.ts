@@ -68,3 +68,6 @@ export function isLight(hex: string): boolean {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45;
 }
+
+/** PALETTE_FINAL §6.3: pull a colour toward its own grey (k = 0.6 keeps 60% of its chroma). */
+export const muteHex = (hex: string, k = 0.6) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, y = 0.299 * r + 0.587 * g + 0.114 * b, m = (c: number) => Math.round(y + (c - y) * k).toString(16).padStart(2, "0"); return "#" + m(r) + m(g) + m(b); };
