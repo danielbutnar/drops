@@ -1,26 +1,308 @@
 @import "tailwindcss";
 
+/* ── 1. Tokens ─────────────────────────────────────────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* chrome: no hue */
+  --paper: #F6F1E9;      /* app background */
+  --surface: #FFFCF7;    /* cards, sheets, nav, rail discs, text on ink */
+  --sunken: #EEE7DB;     /* wells, neutral chips, skeletons, disabled */
+  --line: #E3DACB;       /* 1px hairline, decorative only */
+  --ink: #1C1815;        /* text, icons, primary button, vote disc */
+  --ink-2: #5C5349;      /* secondary text, inactive nav and tabs */
+  --ink-3: #877D70;      /* non-text only: dashed slots, grabber, connectors */
+
+  /* seal: "this is real" and nothing else */
+  --seal: #B5301A;
+  --seal-soft: #FBE6DD;
+
+  /* feedback: always with an icon */
+  --ok: #2C6A4D;
+  --ok-soft: #E0EEE4;
+  --warn: #8F5410;
+  --warn-soft: #F9EACD;
+
+  /* on art */
+  --cream: #FFF8EE;
+  --art-chip: rgba(20, 16, 12, 0.72);
+  --dim: rgba(20, 16, 12, 0.46);
+  --scrim-b: linear-gradient(to top, rgba(20, 16, 12, 0.86) 0%, rgba(20, 16, 12, 0.78) 45%, rgba(20, 16, 12, 0) 100%);
+  --scrim-t: linear-gradient(to bottom, rgba(20, 16, 12, 0.6) 0%, rgba(20, 16, 12, 0) 100%);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  /* art defaults (overridden per type, then per owner) */
+  --art-a: #5B2BFF;
+  --art-b: #2E6BFF;
+  --art-glow: #FFC46B;
+  --type: #5B2BFF;
+
+  /* data */
+  --chart-1: #5F3DC4;
+  --chart-2: #946200;
+  --chart-3: #3B5BDB;
+  --chart-4: #0B7285;
+  --chart-5: #B41FD1;
+  --chart-6: #3A7A12;
+  --chart-7: #C2255C;
+  --chart-8: #5C5349;
+  --seq-1: #EEE7DB;
+  --seq-2: #D9CDB9;
+  --seq-3: #B8A88F;
+  --seq-4: #8A7A64;
+  --seq-5: #5C5349;
+  --seq-6: #1C1815;
+
+  /* depth */
+  --sh-1: 0 1px 2px rgba(64, 44, 20, 0.05), 0 6px 18px rgba(64, 44, 20, 0.06);
+  --sh-2: 0 2px 4px rgba(64, 44, 20, 0.06), 0 18px 44px rgba(64, 44, 20, 0.12);
+  --sh-art: 0 24px 48px -16px rgba(20, 16, 12, 0.45);
+
+  /* layout */
+  --nav-h: 64px;
+  --app-w: 430px;
 }
 
+/* per-Drop-type accent: art gradient (a → b), light shape (glow), solid for dots and bars */
+[data-type="line"]         { --art-a: #5B2BFF; --art-b: #2E6BFF; --art-glow: #FFC46B; --type: #5B2BFF; }
+[data-type="song_title"]   { --art-a: #FF2E7E; --art-b: #FF8A1F; --art-glow: #FFE45C; --type: #E0246F; }
+[data-type="lineup"]       { --art-a: #FF6A1F; --art-b: #FFD23F; --art-glow: #FFF3B0; --type: #946200; }
+[data-type="choice"]       { --art-a: #0A8F7F; --art-b: #2EE6D6; --art-glow: #F4FF7A; --type: #0A8F7F; }
+[data-type="design"]       { --art-a: #7A1BFF; --art-b: #FF3DB0; --art-glow: #8FA4FF; --type: #B41FD1; }
+[data-type="merch"]        { --art-a: #1FA84F; --art-b: #B6F23A; --art-glow: #FFF3B0; --type: #3A7A12; }
+[data-type="video_moment"] { --art-a: #2E6BFF; --art-b: #38D6FF; --art-glow: #FF8FB8; --type: #1F6BE0; }
+
+/* owner palettes override the type gradient (never the chrome) */
+[data-owner="beach-please"] { --art-a: #06140E; --art-b: #0E5A38; --art-glow: #4BE37E; }
+[data-owner="nibiru"]       { --art-a: #140B2E; --art-b: #5A1E8C; --art-glow: #FF5FB4; }
+
+/* ── 2. Tailwind v4 mapping ────────────────────────────────── */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-seal: var(--seal);
+  --color-seal-soft: var(--seal-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-cream: var(--cream);
+  --color-art-chip: var(--art-chip);
+  --color-dim: var(--dim);
+  --color-type: var(--type);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+  --color-seq-1: var(--seq-1);
+  --color-seq-2: var(--seq-2);
+  --color-seq-3: var(--seq-3);
+  --color-seq-4: var(--seq-4);
+  --color-seq-5: var(--seq-5);
+  --color-seq-6: var(--seq-6);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-poster: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+  --font-hand: var(--font-caveat), "Segoe Print", cursive;
+
+  /* type scale: text-display, text-title … (size, line, tracking, weight) */
+  --text-display: 2rem;
+  --text-display--line-height: 2.25rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.625rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 600;
+  --text-heading: 1.1875rem;
+  --text-heading--line-height: 1.5rem;
+  --text-heading--font-weight: 600;
+  --text-kpi: 2.5rem;
+  --text-kpi--line-height: 2.75rem;
+  --text-kpi--font-weight: 600;
+  --text-numeral: 1.5rem;
+  --text-numeral--line-height: 1.625rem;
+  --text-numeral--font-weight: 600;
+  --text-quote: 1.125rem;
+  --text-quote--line-height: 1.625rem;
+  --text-quote--font-weight: 400;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.25rem;
+  --text-label--font-weight: 600;
+  --text-chip: 0.8125rem;
+  --text-chip--line-height: 1rem;
+  --text-chip--font-weight: 600;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--font-weight: 500;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 0.875rem;
+  --text-micro--letter-spacing: 0.08em;
+  --text-micro--font-weight: 600;
+  --text-hand: 1.75rem;
+  --text-hand--line-height: 1.75rem;
+  --text-hand--font-weight: 700;
+
+  --radius-well: 14px;
+  --radius-field: 20px;
+  --radius-card: 24px;
+  --radius-sheet: 32px;
+  --radius-pill: 999px;
+
+  --spacing-gutter: 20px;
+  --spacing-nav: var(--nav-h);
+  --container-app: var(--app-w);
+
+  --shadow-1: var(--sh-1);
+  --shadow-2: var(--sh-2);
+  --shadow-art: var(--sh-art);
+
+  --ease-drop: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-stamp: cubic-bezier(0.2, 1.3, 0.4, 1);
+
+  --animate-stamp: stamp 420ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  --animate-ripple: ripple 380ms cubic-bezier(0.22, 0.8, 0.24, 1) 420ms both;
+  --animate-write: write 400ms cubic-bezier(0.22, 0.8, 0.24, 1) 620ms both;
+  --animate-vote: vote 320ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  --animate-tick: tick 180ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  --animate-rise: rise 320ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  --animate-sheet: sheet 320ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  --animate-live: live 2.4s ease-in-out infinite;
+  --animate-skeleton: skeleton 1.2s ease-in-out infinite;
+
+  @keyframes stamp {
+    0% { opacity: 0; transform: rotate(-14deg) scale(1.6); }
+    100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+  }
+  @keyframes ripple {
+    0% { opacity: 0.35; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.6); }
+  }
+  @keyframes write {
+    0% { clip-path: inset(0 100% 0 0); }
+    100% { clip-path: inset(0 0 0 0); }
+  }
+  @keyframes vote {
+    0% { transform: scale(1); }
+    35% { transform: scale(0.92); }
+    70% { transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+  @keyframes tick {
+    0% { opacity: 0; transform: translateY(6px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes rise {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes sheet {
+    0% { transform: translateY(100%); }
+    100% { transform: translateY(0); }
+  }
+  @keyframes live {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  @keyframes skeleton {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
   }
 }
 
+/* ── 3. Base ───────────────────────────────────────────────── */
+html {
+  background: var(--paper);
+}
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.on-art :focus-visible {
+  outline-color: var(--cream);
+}
+
+/* ── 4. The few custom utilities ───────────────────────────── */
+/* saturated gradient + light shape + grain. Content only, never chrome. */
+@utility art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--cream);
+  background:
+    radial-gradient(60% 45% at 72% 22%, var(--art-glow) 0%, transparent 70%),
+    linear-gradient(160deg, var(--art-a) 0%, var(--art-b) 100%);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: var(--grain);
+    background-size: 160px 160px;
+    mix-blend-mode: soft-light;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+@utility scrim-b {
+  background-image: var(--scrim-b);
+}
+@utility scrim-t {
+  background-image: var(--scrim-t);
+}
+/* dashed = a slot the fans fill (sleeve title, empty states, Spark proposal) */
+@utility slot {
+  border: 1.5px dashed var(--ink-3);
+  border-radius: var(--radius-well);
+}
+@utility slot-on-art {
+  border: 1.5px dashed var(--cream);
+  border-radius: var(--radius-well);
+}
+@utility nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ── 5. Reduced motion: no loops, no moves, fades only ─────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 180ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    animation-name: fade !important;
+    transition-duration: 120ms !important;
+    transition-property: opacity, background-color, color !important;
+    scroll-behavior: auto !important;
+  }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
