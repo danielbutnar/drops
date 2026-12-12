@@ -20,8 +20,13 @@ export const LETTERING = ["wide_geometric", "neon_tube", "grotesk", "stencil_cus
 export const PATTERNS = ["starfield", "sound_wave", "concentric_waves", "bulbs", "none"] as const;
 export const ANIMATIONS = ["none", "pulse", "orbit", "scan", "wave", "bpm_sync"] as const;
 
+/** The real object a design dresses: one design language, many objects (the entry stays the same JSON). */
+export const OBJECT_MODELS = ["sign", "globe", "stage"] as const;
+export type ObjectModel = (typeof OBJECT_MODELS)[number];
+
 export const configSchema = z.object({
   object: text(120).default("Entrance sign"),
+  model: z.enum(OBJECT_MODELS).catch("sign").default("sign"),
   locked: z.object({ text: text(24).default("NIBIRU"), aspect: text(8).default("5:1") }).catch({ text: "NIBIRU", aspect: "5:1" }).default({ text: "NIBIRU", aspect: "5:1" }),
   open: z.array(z.string()).catch([...DIMENSIONS]).default([...DIMENSIONS])
     .transform((list) => DIMENSIONS.filter((d) => list.includes(d))),
@@ -112,22 +117,110 @@ function lum(c: string) {
 }
 export const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
+/** The letters against the sky (the gradient's far end counts a little less). */
+export const readability = (d: DesignEntry) =>
+  Math.max(contrast(d.colors.primary, d.colors.background), d.colors.gradient ? contrast(d.colors.glow, d.colors.background) * 0.85 : 0);
+
+/** "4:1" → 4, clamped to 1…8 (5 when unreadable). */
+export function aspectOf(aspect: string): number {
+  const m = aspect.match(/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/);
+  const r = m ? Number(m[1]) / Number(m[2]) : 5;
+  return Math.min(8, Math.max(1, r));
+}
+
+/** Each real object: its size, how far it must read from, the lock words, the colour-well names. Our concept values, not a real spec. */
+export const MODELS = {
+  sign: { label: "Entrance sign", faceW: 14, bandH: null, distance: 100, from: "from the road", lock: "14 m LED", wells: ["Sky", "Letters", "Shape", "Glow"] },
+  globe: { label: "Lattice globe", faceW: null, bandH: 2.6, distance: 60, from: "across the festival field", lock: "18 m globe", wells: ["Band", "Letters", "Lattice", "Glow"] },
+  stage: { label: "Stage banner", faceW: 20, bandH: null, distance: 80, from: "from the back of the crowd", lock: "20 m banner", wells: ["Sky", "Letters", "Shape", "Glow"] },
+} as const;
+
+/** The face's real size in metres (the sign's panel, the globe's letter band). */
+export function faceSize(config: Pick<DesignConfig, "model" | "locked">): { w: number; h: number } {
+  const M = MODELS[config.model];
+  const a = aspectOf(config.locked.aspect);
+  if (M.bandH !== null) return { w: M.bandH * a, h: M.bandH };
+  return { w: M.faceW, h: M.faceW / a };
+}
+
+/** Width per letter and cap height, as fractions of the font size, for each lettering style. */
+export const LETTER_METRICS: Record<string, { width: number; cap: number }> = {
+  wide_geometric: { width: 0.86, cap: 0.72 },
+  neon_tube: { width: 0.62, cap: 0.72 },
+  grotesk: { width: 0.7, cap: 0.73 },
+  stencil_custom: { width: 0.5, cap: 0.75 },
+  rounded: { width: 0.7, cap: 0.71 },
+  retro_script: { width: 0.52, cap: 0.7 },
+};
+
+/** How tall the letters stand on the real object, in metres (the same fit the face renderer uses). */
+export function letterHeightM(d: DesignEntry, text: string, w: number, h: number): number {
+  const f = LETTER_METRICS[d.lettering.style] ?? LETTER_METRICS.wide_geometric;
+  return Math.min(h * 0.58, (w * 0.7) / (Math.max(1, text.length) * (f.width + d.lettering.tracking))) * f.cap;
+}
+
+/** Twelve curated night colours, for fine-tuning one colour (no free colour picker). */
+export const NIGHT = ["#F6F6F1", "#FFD166", "#FFB224", "#FF6B3D", "#FF2E7E", "#FF8FBF", "#B9A8FF", "#7A5CFF", "#2EE6D6", "#9AF4EC", "#3A2A8A", "#0B0B2B"];
+
+export type Look = { name: string; colors: Omit<DesignEntry["colors"], "gradient">; shape: string; tilt?: number; lettering: string; pattern: string };
+/** Curated starting looks: never a blank canvas. */
+export const LOOKS: Look[] = ([[0, "ellipse_ring", "wide_geometric", "starfield"], [2, "arrow", "stencil_custom", "concentric_waves"], [4, "wave_line", "retro_script", "sound_wave"], [3, "ellipse_ring", "rounded", "bulbs"], [1, "arrow", "grotesk", "bulbs"], [5, "wave_line", "neon_tube", "starfield"]] as const)
+  .map(([pi, shape, lettering, pattern]) => ({ name: PALETTES[pi].name, colors: PALETTES[pi].colors, shape, lettering, pattern }));
+/** The globe's own look: pink lattice, white letters. Inspired by the festival's installation, not a replica. */
+export const PINK_GLOBE: Look = { name: "Pink globe", colors: { background: "#14061A", primary: "#FFF1F7", accent: "#FF4FA3", glow: "#FF9ACB" }, shape: "ellipse_ring", tilt: 12, lettering: "wide_geometric", pattern: "bulbs" };
+export const looksFor = (model: ObjectModel): Look[] => (model === "globe" ? [PINK_GLOBE, ...LOOKS.slice(0, 5)] : LOOKS);
+
+/** A look applied to a design: only the dimensions the owner left open change. */
+export function applyLook(value: DesignEntry, look: Look, open: readonly Dimension[]): DesignEntry {
+  const next: DesignEntry = { ...value, colors: { ...value.colors }, shape: { ...value.shape }, lettering: { ...value.lettering }, pattern: { ...value.pattern } };
+  if (open.includes("colors")) next.colors = { ...look.colors, gradient: null };
+  if (open.includes("shape")) next.shape = { ...next.shape, kind: look.shape, ...(look.tilt !== undefined ? { tilt_deg: look.tilt } : {}) };
+  if (open.includes("lettering")) next.lettering = { ...next.lettering, style: look.lettering };
+  if (open.includes("pattern")) next.pattern = { ...next.pattern, kind: look.pattern };
+  return next;
+}
+export const lookEntry = (look: Look): DesignEntry => applyLook(designFor("look"), look, DIMENSIONS);
+/** Whether a design wears this look (its colours, shape, lettering and pattern). */
+export const wearsLook = (d: DesignEntry, look: Look) =>
+  d.colors.primary.toLowerCase() === look.colors.primary.toLowerCase() && d.colors.background.toLowerCase() === look.colors.background.toLowerCase()
+  && d.shape.kind === look.shape && d.lettering.style === look.lettering && d.pattern.kind === look.pattern;
+
+const toHex = (n: number) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0");
+/** Mixes the letters toward white, a tenth at a time, until they read (4.5:1), at most ten steps. */
+export function brighten(colors: DesignEntry["colors"]): DesignEntry["colors"] {
+  let primary = colors.primary;
+  const base = parseInt(colors.primary.slice(1), 16);
+  const rgb = [(base >> 16) & 255, (base >> 8) & 255, base & 255];
+  for (let i = 1; i <= 10 && contrast(primary, colors.background) < 4.5; i += 1) {
+    primary = `#${rgb.map((v) => toHex(v + (255 - v) * (i / 10))).join("")}`;
+  }
+  return { ...colors, primary };
+}
+
 export function feedback(payload: DesignEntry, drop: Drop<DesignConfig>, { others, parent }: FeedbackContext<DesignEntry>): FeedbackResult {
   const checks: FeedbackCheck[] = [];
   const name = payload.name.trim();
-  checks.push({ label: "Name", ok: name.length >= 2, hint: name ? `„${name}”` : "Give your design a name" });
-  const c = Math.max(contrast(payload.colors.primary, payload.colors.background), payload.colors.gradient ? contrast(payload.colors.glow, payload.colors.background) * 0.85 : 0);
-  checks.push({ label: "Readable", ok: c >= 3, hint: c >= 3 ? `Letters read from the road (contrast ${c.toFixed(1)}:1)` : `Low contrast (${c.toFixed(1)}:1): brighten the letters or darken the sky` });
+  checks.push({ label: "Name", ok: name.length >= 2, short: "Name it to post", hint: name ? `„${name}”` : "Give your design a name" });
+  const c = readability(payload);
+  const M = MODELS[drop.config.model];
+  const { w, h } = faceSize(drop.config);
+  const text = drop.config.locked.text;
+  const tall = letterHeightM(payload, text, w, h);
+  checks.push(c >= 3
+    ? { label: "Readable", ok: true, hint: `${text} reads ${M.from} at ${M.distance} m: ${c.toFixed(1)}:1, letters ${tall.toFixed(1)} m tall` }
+    : { label: "Readable", ok: false, warn: true, short: `Hard to read ${M.from}`, hint: `Hard to read ${M.from} (${c.toFixed(1)}:1). Brighten the letters or darken the sky` });
   const same = others.find((o) => sig(o) === sig(payload));
   const sameName = name ? others.find((o) => squash(o.name) === squash(name)) : undefined;
   checks.push({
     label: "Fresh",
     ok: !same && !sameName,
-    hint: same ? `Same look as „${same.name}”: change a dimension` : sameName ? `„${sameName.name}” is taken: rename it` : "Nobody has this look yet",
+    ...(same || sameName ? { warn: true, short: same ? "Same look as another entry" : "That name is taken" } : {}),
+    hint: same ? `Same look as „${same.name}”: change one thing` : sameName ? `„${sameName.name}” is taken: rename it` : "Nobody has this look yet",
   });
   if (parent) {
     const dims = changed(parent, payload);
-    checks.push({ label: "Remix", ok: dims.length > 0 && differs(parent, payload), hint: dims.length > 0 ? `You changed ${dims.join(", ")}` : "Change at least one dimension" });
+    const ok = dims.length > 0 && differs(parent, payload);
+    checks.push({ label: "Remix", ok, ...(ok ? {} : { warn: true, short: "Change one thing to remix" }), hint: dims.length > 0 ? `You changed ${dims.join(", ")}` : "Change at least one dimension" });
   }
   return { score: Math.round((checks.filter((x) => x.ok).length / checks.length) * 100), checks };
 }

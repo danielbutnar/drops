@@ -190,6 +190,10 @@ export function createRig(e: Engine, opts: {
   minAspect?: number;
   /** Keep a subject this big (world units, at the target) in frame: `dist` then scales the fitted distance (1 = fitted). */
   frame?: { w: number; h: number; pad?: number };
+  /** The camera never goes below this height (orbit). */
+  minY?: number;
+  /** Radians of turn per pixel of drag (default 0.0105). */
+  sensitivity?: number;
   onTouched?: () => void;
   onChange?: (pose: Pose) => void;
 }): Rig {
@@ -219,7 +223,7 @@ export function createRig(e: Engine, opts: {
     }
     camera.position.set(
       tx + dist * Math.cos(cur.pitch) * Math.sin(camYaw),
-      ty + dist * Math.sin(cur.pitch),
+      Math.max(opts.minY ?? -Infinity, ty + dist * Math.sin(cur.pitch)),
       tz + dist * Math.cos(cur.pitch) * Math.cos(camYaw),
     );
     const narrow = opts.minAspect && camera.aspect < opts.minAspect ? opts.minAspect / camera.aspect : 1;
@@ -276,7 +280,7 @@ export function createRig(e: Engine, opts: {
       pinch = d;
     } else {
       // Turntable: dragging right turns the object right; orbit: the camera goes round the other way.
-      vel = (opts.mode === "turntable" ? 1 : -1) * dx * 0.0105;
+      vel = (opts.mode === "turntable" ? 1 : -1) * dx * (opts.sensitivity ?? 0.0105);
       cur.yaw = clamp(cur.yaw + vel, yawLimit);
       if (opts.pitchDrag) cur.pitch = clamp(cur.pitch + dy * 0.004, pitchLimit);
     }
@@ -306,6 +310,8 @@ export function createRig(e: Engine, opts: {
 
   return {
     go: (pose, ms = 1100) => {
+      // The camera never moves under the fan's finger: a move asked for mid-drag is dropped.
+      if (dragging) return;
       vel = 0;
       const b: Pose = { ...cur, ...pose, target: [...(pose.target ?? cur.target)] };
       if (e.reduced || ms <= 1) { tween = null; Object.assign(cur, b); place(); e.kick(); return; }
