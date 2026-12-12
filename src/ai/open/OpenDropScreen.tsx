@@ -37,7 +37,7 @@ import "./open.css";
  * open_drop; a hold offers "Save as draft". Then: share link, QR, stage, "View your Drop".
  */
 
-const field = "w-full rounded-field bg-sunken px-4 text-body text-ink shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-volt";
+const field = "w-full rounded-field bg-sunken px-4 text-body text-ink shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-focus";
 
 const DECISION_LABELS: Record<Decision, { label: string; hint: string }> = {
   crowd: { label: "Fans decide", hint: "The most-voted entry wins when it ends, if it reaches the minimum votes." },
@@ -176,7 +176,7 @@ function WizardHeader({ index, heading, onClose, onStep }: {
               <button type="button" disabled={!done} onClick={() => onStep(i)} aria-current={now ? "step" : undefined}
                 aria-label={`Step ${i + 1}: ${s.title}${done ? " (done, go back)" : ""}`}
                 className="flex w-full flex-col gap-1.5 text-left disabled:cursor-default">
-                <span className={clsx("h-1.5 w-full rounded-pill", done ? "bg-volt/70" : now ? "bg-volt" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")} />
+                <span className={clsx("h-1.5 w-full rounded-pill", done ? "bg-ink/70" : now ? "bg-ink" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")} />
                 <span className={clsx("truncate text-[0.625rem] font-bold uppercase leading-3 tracking-[0.03em]", now ? "text-ink" : done ? "text-ink-2" : "text-ink-3")}>{s.short}</span>
               </button>
             </li>
@@ -271,7 +271,7 @@ function FormatStep({ audience, signedIn, asParam, selected, onAs, onPick, onDra
           <li key={t.key} className="[&:last-child:nth-child(odd)]:col-span-2 lg:[&:last-child:nth-child(odd)]:col-span-1">
             <button type="button" data-testid="open-type" data-type={t.key} onClick={() => onPick(t)} aria-pressed={selected === t.key}
               className={clsx("flex h-full min-h-[132px] w-full flex-col gap-2 rounded-card bg-surface p-3.5 text-left shadow-1 transition-[transform,box-shadow] duration-[120ms] ease-drop active:scale-[0.98] hover:bg-raised",
-                selected === t.key && "shadow-ring-volt")}>
+                selected === t.key && "shadow-[inset_0_0_0_1.5px_var(--ink)]")}>
               <span data-type={t.key} className="art flex h-10 w-10 items-center justify-center rounded-well"><t.icon size={20} strokeWidth={2} aria-hidden /></span>
               <span className="font-display text-[1.25rem] font-black uppercase leading-5">{formatName(t)}</span>
               <span className="text-caption text-ink-2">e.g. &ldquo;{formatExample(t, audience)}&rdquo;</span>
@@ -307,7 +307,7 @@ function HelpMeWrite({ onDrafted, audience }: { onDrafted: (t: RegisteredDropTyp
     <section aria-label="Help me write it" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-testid="open-help"
         className="flex min-h-11 items-center gap-3 text-left">
-        <Sparkles size={20} aria-hidden className="shrink-0 text-volt" />
+        <Sparkles size={20} aria-hidden className="shrink-0 text-ink" />
         <span className="min-w-0 flex-1">
           <span className="block text-label">Help me write it</span>
           <span className="block text-caption text-ink-2">Optional. Describe your idea in one sentence and get a first draft of every step.</span>
@@ -339,10 +339,10 @@ function ForBrands({ signedIn }: { signedIn: boolean }) {
     <section aria-label="For artists and brands" data-testid="open-for-brands" className="flex flex-col gap-2 rounded-card p-4 shadow-[inset_0_0_0_1px_var(--line-2)]">
       <h2 className="text-micro uppercase text-ink-2">For artists, brands and festivals</h2>
       <ul className="flex flex-col gap-1.5 text-caption text-ink-2">
-        <li className="flex gap-2"><Check size={16} aria-hidden className="mt-px shrink-0 text-volt" /><span><b className="text-ink">Free</b> during the beta. You fund and deliver the prize; Drops never holds money.</span></li>
-        <li className="flex gap-2"><Check size={16} aria-hidden className="mt-px shrink-0 text-volt" /><span><b className="text-ink">Everyone</b> sees it in the feed; anyone can take part and vote.</span></li>
-        <li className="flex gap-2"><Check size={16} aria-hidden className="mt-px shrink-0 text-volt" /><span><b className="text-ink">The winner</b> stays the author; you get a licence to use it, with credit.</span></li>
-        <li className="flex gap-2"><Check size={16} aria-hidden className="mt-px shrink-0 text-volt" /><span><b className="text-ink">Every entry</b> gets a safety check, and you can hide what breaks your rules.</span></li>
+        <li className="flex gap-2"><Check size={16} aria-hidden className="mt-px shrink-0 text-valid" /><span><b className="text-ink">Free</b> during the beta. You fund and deliver the prize; Drops never holds money.</span></li>
+        <li className="flex gap-2"><Check size={16} aria-hidden className="mt-px shrink-0 text-valid" /><span><b className="text-ink">Everyone</b> sees it in the feed; anyone can take part and vote.</span></li>
+        <li className="flex gap-2"><Check size={16} aria-hidden className="mt-px shrink-0 text-valid" /><span><b className="text-ink">The winner</b> stays the author; you get a licence to use it, with credit.</span></li>
+        <li className="flex gap-2"><Check size={16} aria-hidden className="mt-px shrink-0 text-valid" /><span><b className="text-ink">Every entry</b> gets a safety check, and you can hide what breaks your rules.</span></li>
       </ul>
       {!signedIn ? <p className="text-caption text-ink">No account needed to start: you sign in at the end, and your draft is kept.</p> : null}
     </section>
@@ -374,9 +374,9 @@ function CountedField({ label, hint, value, max, onChange, multiline = false, te
 }) {
   const over = value.length > max;
   return (
-    <label className="group flex flex-col gap-1.5 rounded-field bg-sunken p-3 shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-ring-volt">
+    <label className="group flex flex-col gap-1.5 rounded-field bg-sunken p-3 shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-ring-focus">
       <span className="flex items-center justify-between gap-3">
-        <span className="text-micro uppercase text-ink-2 group-focus-within:text-volt">{label}</span>
+        <span className="text-micro uppercase text-ink-2 group-focus-within:text-ink">{label}</span>
         <span data-testid={`${testId}-count`} className={clsx("nums font-mono text-mono", over ? "text-warn" : "text-ink-2")}>{value.length} / {max}</span>
       </span>
       <textarea rows={multiline ? 4 : 1} maxLength={multiline ? max : max + 40} value={value} placeholder={placeholder}
@@ -400,7 +400,7 @@ function AskStep({ type, deal, setDeal, audience, onBack, onNext }: BodyProps) {
       </p>
       {deal.aiNote ? (
         <p data-testid="open-ai-note" className="flex items-start gap-2 rounded-field bg-surface p-3 text-caption text-ink-2 shadow-1">
-          <Sparkles size={16} aria-hidden className="mt-px shrink-0 text-volt" />
+          <Sparkles size={16} aria-hidden className="mt-px shrink-0 text-ink" />
           <span><span className="font-semibold text-ink">A first draft from the helper. Change anything.</span> {deal.aiNote}</span>
         </p>
       ) : null}
@@ -412,7 +412,7 @@ function AskStep({ type, deal, setDeal, audience, onBack, onNext }: BodyProps) {
         <div className="-mx-gutter flex gap-2 overflow-x-auto px-gutter pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
           {type.suggestions.map((s) => (
             <button key={s.title} type="button" data-testid="open-suggestion" onClick={() => setDeal(withSuggestion(deal, s))}
-              className={clsx("h-10 shrink-0 rounded-pill px-4 text-chip shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-raised", deal.title === s.title ? "bg-volt-12 text-volt" : "bg-surface text-ink")}>
+              className={clsx("h-10 shrink-0 rounded-pill px-4 text-chip shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-raised", deal.title === s.title ? "bg-raised text-ink" : "bg-surface text-ink")}>
               {s.title}
             </button>
           ))}
@@ -471,7 +471,7 @@ function PrizeStep({ deal, setDeal, audience, profile, onBack, onNext }: BodyPro
             return (
               <button key={c.kind} type="button" data-testid={`open-reward-chip-${c.kind}`} aria-pressed={on}
                 onClick={() => (on ? set({ rewards: deal.rewards.filter((r) => r.kind !== c.kind) }) : addReward(c.kind, c.label[audience]))}
-                className={clsx("inline-flex h-11 items-center gap-1.5 rounded-pill px-4 text-chip hover:bg-raised", on ? "bg-volt-12 text-volt shadow-[inset_0_0_0_1px_var(--volt-30)]" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
+                className={clsx("inline-flex h-11 items-center gap-1.5 rounded-pill px-4 text-chip hover:bg-raised", on ? "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--ink-3)]" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
                 {on ? <Check size={16} strokeWidth={2.5} aria-hidden /> : null}{c.chip}
               </button>
             );
@@ -500,7 +500,7 @@ function PrizeStep({ deal, setDeal, audience, profile, onBack, onNext }: BodyPro
                     onChange={(e) => setReward(r.id, { amount: e.target.value })} data-testid="open-reward-amount" className={clsx(field, "h-11")} />
                 ) : null}
                 <label className="flex min-h-9 items-center gap-2 px-1 text-caption text-ink-2">
-                  <input type="checkbox" checked={r.shared} onChange={(e) => setReward(r.id, { shared: e.target.checked })} className="h-5 w-5 accent-[var(--volt)]" />
+                  <input type="checkbox" checked={r.shared} onChange={(e) => setReward(r.id, { shared: e.target.checked })} className="h-5 w-5 accent-[var(--ink)]" />
                   Share it with the fans whose entries the winner remixed
                 </label>
               </li>
@@ -516,7 +516,7 @@ function PrizeStep({ deal, setDeal, audience, profile, onBack, onNext }: BodyPro
         <div className="flex flex-wrap gap-2">
           {CREDIT_OPTIONS[audience].map((c) => (
             <button key={c} type="button" onClick={() => set({ credit: c })} aria-pressed={deal.credit === c}
-              className={clsx("h-10 rounded-pill px-3.5 text-chip hover:bg-raised", deal.credit === c ? "bg-volt-12 text-volt shadow-[inset_0_0_0_1px_var(--volt-30)]" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
+              className={clsx("h-10 rounded-pill px-3.5 text-chip hover:bg-raised", deal.credit === c ? "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--ink-3)]" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
               {c}
             </button>
           ))}
@@ -587,7 +587,7 @@ function RulesStep({ deal, setDeal, profile, onBack, onNext }: BodyProps) {
         <input value={deal.allowed} maxLength={300} onChange={(e) => set({ allowed: e.target.value })} data-testid="open-allowed" aria-label="What's allowed (optional)"
           placeholder="Optional, e.g. Romanian or English, no brand names" className={clsx(field, "h-12")} />
         <label className="flex min-h-11 items-center gap-3">
-          <input type="checkbox" checked={deal.remix} onChange={(e) => set({ remix: e.target.checked })} className="h-6 w-6 shrink-0 accent-[var(--volt)]" data-testid="open-remix" />
+          <input type="checkbox" checked={deal.remix} onChange={(e) => set({ remix: e.target.checked })} className="h-6 w-6 shrink-0 accent-[var(--ink)]" data-testid="open-remix" />
           <span className="text-body">Fans may remix each other&rsquo;s entries (the credit follows the chain)</span>
         </label>
         <details className="rounded-field bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--line)]">
@@ -604,7 +604,7 @@ function RulesStep({ deal, setDeal, profile, onBack, onNext }: BodyProps) {
         </ul>
         <label className="flex min-h-11 items-start gap-3">
           <input type="checkbox" checked={deal.ownerTerms} onChange={(e) => set({ ownerTerms: e.target.checked })} data-testid="open-owner-terms"
-            className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--volt)]" />
+            className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--ink)]" />
           <span className="text-body">I&rsquo;ll fund and deliver these rewards and keep to these owner terms.</span>
         </label>
       </Section>

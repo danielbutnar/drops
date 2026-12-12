@@ -7,7 +7,7 @@ import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode }
 
 /** Inputs: 17 px so iOS never zooms on focus; 56 high; Volt ring on focus (DESIGN §8 field). */
 export const inputClass =
-  "h-14 w-full min-w-0 rounded-field bg-sunken px-4 text-[1.0625rem] leading-[1.375rem] text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-3 focus:shadow-ring-volt focus:outline-none disabled:text-ink-2";
+  "h-14 w-full min-w-0 rounded-field bg-sunken px-4 text-[1.0625rem] leading-[1.375rem] text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-3 focus:shadow-ring-focus focus:outline-none disabled:text-ink-2";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string;

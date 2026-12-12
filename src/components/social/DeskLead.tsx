@@ -142,7 +142,7 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
 
       <div className="flex items-center gap-2">
         <button type="button" onClick={like.toggle} aria-pressed={like.liked} aria-label={like.liked ? "Unlike" : "Like"} className={PILL}>
-          <Heart size={18} strokeWidth={2} fill={like.liked ? "currentColor" : "none"} aria-hidden className={like.liked ? "text-heat" : undefined} />
+          <Heart size={18} strokeWidth={2} fill={like.liked ? "currentColor" : "none"} aria-hidden className={like.liked ? "text-ink" : undefined} />
           <span className="nums font-mono">{formatCount(like.count, { compact: true })}</span>
         </button>
         <button type="button" onClick={onComments} aria-label={`Comments, ${drop.comments_count}`} className={PILL}>

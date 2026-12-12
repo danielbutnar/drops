@@ -133,13 +133,13 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
     return (
       <li key={entry.id} data-testid="live-entry" data-entry-id={entry.id}>
         <button type="button" data-testid={phase === "final" ? "final-vote" : "vote-button"} aria-pressed={pressed} disabled={disabled} onClick={() => cast(entry.id, phase)}
-          className={clsx("flex min-h-16 w-full items-center gap-3 rounded-field bg-surface py-3 pl-4 pr-3 text-left transition-transform duration-[120ms] ease-drop active:scale-[0.98] disabled:opacity-100", pressed ? "shadow-ring-volt" : "shadow-1")}>
+          className={clsx("flex min-h-16 w-full items-center gap-3 rounded-field bg-surface py-3 pl-4 pr-3 text-left transition-transform duration-[120ms] ease-drop active:scale-[0.98] disabled:opacity-100", pressed ? "shadow-[inset_0_0_0_1.5px_var(--action)]" : "shadow-1")}>
           <span className="min-w-0 flex-1">
             <span className="block font-serif text-quote font-semibold">{entry.text}</span>
             <span className="block text-caption text-ink-2">@{entry.handle}{entry.mineEntry ? " · yours" : pressed ? " · your vote" : ""}</span>
           </span>
           {entry.votes !== null ? <span data-testid="vote-count" className="nums font-mono text-label text-ink-2">{formatCount(entry.votes)}</span> : null}
-          <span className={clsx("flex size-11 shrink-0 items-center justify-center rounded-pill", pressed ? "animate-vote bg-volt text-volt-ink shadow-volt" : entry.mineEntry ? "bg-sunken text-ink-3" : "text-ink shadow-[inset_0_0_0_2px_var(--ink-3)]")}>
+          <span className={clsx("flex size-11 shrink-0 items-center justify-center rounded-pill", pressed ? "animate-vote bg-action text-action-ink" : entry.mineEntry ? "bg-sunken text-ink-3" : "text-ink shadow-[inset_0_0_0_2px_var(--ink-3)]")}>
             {pressed ? <Check size={22} strokeWidth={2.5} aria-hidden /> : <Droplet size={22} strokeWidth={1.75} aria-hidden />}
           </span>
         </button>

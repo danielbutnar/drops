@@ -113,7 +113,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
       footer={
         <div className="flex flex-col gap-3">
           <p className="flex items-start gap-2 text-caption text-ink-2">
-            <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-volt" />
+            <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-valid" />
             <span>Rules accepted. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{credit}&rdquo;</span></span>
           </p>
           <Button block loading={create.isPending} disabled={!ready || !termsAccepted} onClick={onPost} data-testid="create-submit">

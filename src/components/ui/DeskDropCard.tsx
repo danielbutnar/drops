@@ -28,10 +28,12 @@ export type DeskDrop = Pick<
   "id" | "type" | "title" | "config" | "rules" | "status" | "phase" | "closes_at" | "closed_at" | "is_live_real" | "winner_entry_id" | "result"
 > & { owner: ProfileLite };
 
+/** A grid or shelf shows many cards, so their buttons are secondary (neutral): the one
+    action-coloured element stays the screen's own primary action. Made real is the win colour. */
 const CTA_TONE: Record<DropStatusInfo["ctaTone"], string> = {
-  volt: "bg-volt text-volt-ink shadow-volt",
-  outline: "bg-transparent text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]",
-  cream: "bg-cream text-paper",
+  volt: "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--line-2)]",
+  outline: "bg-transparent text-ink shadow-[inset_0_0_0_1px_var(--line-2)]",
+  cream: "bg-transparent text-win shadow-[inset_0_0_0_1px_var(--win-line)]",
 };
 
 /** Display 30/29; long asks step down a size instead of being cut (the mock: never an ellipsis). */
@@ -93,7 +95,7 @@ export function DeskDropCard({ drop, now, slot, winner, winnerHandle, ctaIcon, h
         <OwnerRow profile={drop.owner} size={40} link={false} verb={past ? "asked:" : "asks:"} demo={status.demo} />
         <PresentedBy drop={drop} className="mt-1 pl-1 text-ink-2" />
         <H className={clsx("mt-2 break-words font-display uppercase [text-wrap:balance]", askSize(drop.title))}>
-          <Link href={`/d/${drop.id}`} className="outline-none after:absolute after:inset-0 after:z-[5] after:rounded-[20px] focus-visible:after:shadow-[inset_0_0_0_2px_var(--volt)]">
+          <Link href={`/d/${drop.id}`} className="outline-none after:absolute after:inset-0 after:z-[5] after:rounded-[20px] focus-visible:after:shadow-[inset_0_0_0_2px_var(--focus)]">
             {drop.title}
           </Link>
         </H>

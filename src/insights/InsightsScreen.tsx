@@ -186,7 +186,7 @@ function Filters({ data, filters, setParams }: { data: Overview; filters: Insigh
     <section data-testid="insights-filter" aria-label="Filters" className="flex flex-col gap-2">
       <div className="px-gutter">
         <select aria-label="Drop" value={filters.drop ?? ""} onChange={(e) => setParams({ drop: e.target.value || null })}
-          className="h-11 w-full rounded-field bg-sunken px-3 text-label text-ink shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:shadow-ring-volt">
+          className="h-11 w-full rounded-field bg-sunken px-3 text-label text-ink shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:shadow-ring-focus">
           <option value="">{data.scope ? `All Drops (${formatCount(data.drops.length)})` : "Every Drop"}</option>
           {data.drops.map((d) => (
             <option key={d.id} value={d.id}>{data.scope ? d.title : `${d.owner_name}: ${d.title}`}</option>

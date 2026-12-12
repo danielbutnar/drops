@@ -34,7 +34,7 @@ export function YoureIn({ entryId, held, stake, when, votesLeft, onVote, onClose
       }>
       <div className="flex flex-col gap-3 pb-2">
         <p className="flex items-start gap-2 text-body">
-          <Check size={20} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0 text-volt" />
+          <Check size={20} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0 text-valid" />
           <span data-testid="youre-in-line" className="nums font-semibold">
             {held ? "Only you see it for now: a quick safety check, then it goes live." : [stake, when].filter(Boolean).join(" · ")}
           </span>

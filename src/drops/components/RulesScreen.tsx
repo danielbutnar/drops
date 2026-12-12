@@ -120,7 +120,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
             <span className="rounded-tag bg-cream px-2 py-1 font-display text-[0.8125rem] uppercase leading-4 tracking-[0.04em] text-paper">{typeLabel}</span>
           </div>
           <div className="relative scrim-b px-gutter pb-5 pt-14">
-            <p className="text-micro uppercase text-volt">The rules · read before you {verb ? verb.toLowerCase().replace(/ it$/, "") : "enter"}</p>
+            <p className="text-micro uppercase text-ink-2">The rules · read before you {verb ? verb.toLowerCase().replace(/ it$/, "") : "enter"}</p>
             <h1 className="mt-1 font-serif text-display">{drop.title}</h1>
             <div className="mt-2 flex items-center gap-2">
               <Avatar name={drop.owner.display_name} avatar={drop.owner.avatar} size={28} />
@@ -157,7 +157,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
             {sponsor ? <p data-testid="rules-funded-by" className="text-caption text-ink-2">{fundedLine(sponsor)}.</p> : null}
           </Section>
 
-          <Section title="Your credit" icon={<PenLine size={18} strokeWidth={1.75} aria-hidden className="text-volt" />}>
+          <Section title="Your credit" icon={<PenLine size={18} strokeWidth={1.75} aria-hidden className="text-ink-2" />}>
             <p className="font-serif text-quote">&ldquo;{rules.credit}&rdquo;</p>
             <p className="text-caption text-ink-2">If a remix wins, the credit and any shared reward split along the chain: the winner 50%, the original 25%, everyone in between 25%. It is not a songwriting share.</p>
           </Section>
@@ -193,7 +193,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
         {mode === "accept" ? (
           <div className="flex flex-col gap-3">
             <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} data-testid="drop-terms-accept" className="h-6 w-6 shrink-0 accent-[var(--volt)]" />
+              <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} data-testid="drop-terms-accept" className="h-6 w-6 shrink-0 accent-[var(--ink)]" />
               <span className="text-body">I accept the rules and terms</span>
             </label>
             <Button block disabled={!ticked} onClick={onAccept} data-testid="drop-terms-continue">{startLabel(verb)}</Button>

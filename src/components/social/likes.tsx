@@ -64,7 +64,7 @@ function HeartBurst({ x, y }: { x: number; y: number }) {
     return () => animation?.cancel();
   }, []);
   return (
-    <span ref={ref} className="absolute text-heat opacity-0" style={{ left: x - 48, top: y - 48 }}>
+    <span ref={ref} className="absolute text-ink opacity-0" style={{ left: x - 48, top: y - 48 }}>
       <Heart size={96} strokeWidth={1.25} fill="currentColor" className="drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]" />
     </span>
   );

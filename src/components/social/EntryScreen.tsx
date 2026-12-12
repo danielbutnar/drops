@@ -87,11 +87,11 @@ function EntryVote({ drop, entry }: { drop: DropWithOwner; entry: EntryWithAutho
     <div className="flex items-center gap-3">
       <button type="button" data-testid="vote-button" aria-pressed={voted} aria-label={voted ? "Take back your vote" : "Vote for this"} disabled={vote.isPending} onClick={onClick}
         className={clsx("relative flex h-14 w-14 shrink-0 items-center justify-center rounded-pill transition-transform duration-[120ms] ease-drop active:scale-[0.92]",
-          voted ? "bg-volt text-volt-ink shadow-volt" : empty ? "bg-sunken text-ink-2" : "text-volt shadow-[inset_0_0_0_1.5px_var(--volt)]")}>
+          voted ? "bg-action text-action-ink" : empty ? "bg-sunken text-ink-2" : "text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)]")}>
         <span key={pulse} className={clsx("flex", pulse > 0 && "animate-vote")}>
           <Droplet size={24} strokeWidth={voted ? 2 : 1.75} fill={voted ? "currentColor" : "none"} aria-hidden />
         </span>
-        {voted && pulse > 0 ? <span key={`r${pulse}`} aria-hidden className="pointer-events-none absolute inset-0 animate-ripple rounded-pill border-2 border-volt" style={{ animationDelay: "0ms" }} /> : null}
+        {voted && pulse > 0 ? <span key={`r${pulse}`} aria-hidden className="pointer-events-none absolute inset-0 animate-ripple rounded-pill border-2 border-action" style={{ animationDelay: "0ms" }} /> : null}
       </button>
       <span className="flex flex-col">
         <span className="text-label">{voted ? "Voted" : "Vote"}</span>

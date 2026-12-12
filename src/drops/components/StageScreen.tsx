@@ -205,7 +205,7 @@ function Indicators({ state, mode, fresh, label, demoConcept }: { state: DropSta
     <div className="flex shrink-0 items-center justify-end gap-3">
       {demoConcept ? <StageChip testId="demo-concept" quiet>Demo concept</StageChip> : null}
       {state.is_live_real ? (
-        <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 rounded-pill bg-seal" />Real people</StageChip>
+        <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 rounded-pill bg-ink-2" />Real people</StageChip>
       ) : (
         <StageChip testId="source-badge" source="demo" quiet><FlaskConical size={28} strokeWidth={1.75} aria-hidden />Demo data</StageChip>
       )}
@@ -439,7 +439,7 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race, track
         <div className="flex max-w-full shrink-0 flex-col items-center gap-[0.6vh] rounded-field bg-art-chip px-6 py-[1.2vh] text-center">
           {join.code ? (
             <p data-testid="stage-url" data-url={join.url} className="text-[max(28px,3.3vh)] font-semibold leading-tight [overflow-wrap:anywhere]">
-              {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-volt">{join.code}</span>
+              {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-action">{join.code}</span>
             </p>
           ) : (
             <p data-testid="stage-url" data-url={join.url} className="font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{join.url.replace(/^https?:\/\//, "")}</p>

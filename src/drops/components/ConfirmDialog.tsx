@@ -37,7 +37,7 @@ export function ConfirmDialog({ title, body, confirmLabel, cancelLabel = "Cancel
         {irreversible ? <p className="text-caption font-semibold text-ink">This can&rsquo;t be undone.</p> : null}
         <div className="mt-1 flex flex-col gap-2">
           <Button block size="sm" variant={danger ? "tertiary" : "primary"} loading={loading} onClick={onConfirm} data-testid="confirm-ok"
-            className={clsx(danger && "bg-heat! text-paper!")}>
+            className={clsx(danger && "bg-error! text-paper!")}>
             {confirmLabel}
           </Button>
           <button ref={cancelRef} type="button" onClick={onCancel} data-testid="confirm-cancel"
