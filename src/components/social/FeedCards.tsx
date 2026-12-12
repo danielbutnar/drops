@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { CommentDisc, LikeDisc, Rail, ShareDisc, VoteCta } from "@/components/social/ActionRail";
 import { ASK_FIT, ASK_FIT_COMPACT, Ask, PresentedBy, SLOT_FIT, fitStyle, useFit, type FitStep } from "@/components/social/drop-card";
 import { CtaButton, Deal, EndedRibbon, FansIn, OwnerRow, StatusChip } from "@/drops/components/Clarity";
-import { dropStatus, type DropStatusInfo } from "@/drops/clarity";
+import { dropStatus, isEntriesLocked, type DropStatusInfo } from "@/drops/clarity";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
 import { artProps, burstHours, isDemoConcept, isDemoData, langOf, statusLabel } from "@/components/social/social-utils";
 import { Avatar, RealPeopleChip, formatCount } from "@/components/ui/Bits";
@@ -463,13 +463,14 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
   );
 }
 
-function remixOpen(drop: DropWithOwner): boolean {
-  return drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && drop.entries_lock_at === null;
+function remixOpen(drop: DropWithOwner, now: number | null): boolean {
+  return drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && !isEntriesLocked(drop.entries_lock_at, now);
 }
 
 /** "Remix: build on this line" (COMPREHENSION #3): what a remix is, in the button itself. */
 function RemixLink({ drop, entry }: { drop: DropWithOwner; entry: EntryWithAuthor }) {
-  if (!remixOpen(drop)) return null;
+  const now = useNow(60_000);
+  if (!remixOpen(drop, now)) return null;
   return (
     <Link href={`/d/${drop.id}?remix=${entry.id}`} data-testid="card-remix"
       className="pointer-events-auto inline-flex h-11 items-center gap-1.5 self-start rounded-pill px-1 text-[14px] font-semibold text-cream underline decoration-1 underline-offset-4">
