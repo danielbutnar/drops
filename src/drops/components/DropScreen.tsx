@@ -5,6 +5,8 @@ import { ArrowLeft, ArrowUp, Check, FileText, Gift, PenLine, Share2, Trophy, Use
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { ClipButton } from "@/clip/ClipButton";
+import { InviteButton } from "@/clip/InviteButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { Avatar, Chip, Segmented, SourceBadge, VerifiedTick, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
@@ -372,6 +374,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
                 <Link href={`/e/${winner.id}`} className="block h-56 overflow-hidden rounded-card shadow-art"><EntryPreview drop={drop} entry={winner} author={winner.author} /></Link>
               )
             ) : null}
+            {winner ? <div className="flex"><ClipButton entryId={winner.id} label="Winner clip" winner /></div> : null}
             {drop.result_note ? <p data-testid="drop-result-note" className="text-body text-ink-2">{drop.result_note}</p> : null}
             {status === "made_real" ? (
               <div data-testid={participant.data ? "celebration" : "made-real-note"} className="flex flex-col items-center gap-2 rounded-card bg-seal-soft p-5 text-center">
@@ -468,6 +471,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
               ) : null}
               {status === "made_real" ? <Chip tone="outline">Made real</Chip> : null}
               {status === "closed" && !drop.winner_entry_id ? <Chip tone="outline">Closed without a winner</Chip> : null}
+              {status === "live" || status === "finalists" ? <InviteButton drop={drop} /> : null}
             </div>
           </section>
         ) : null}

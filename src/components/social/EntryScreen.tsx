@@ -5,6 +5,7 @@ import { ArrowLeft, Droplet, GitFork, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ClipButton } from "@/clip/ClipButton";
 import { Comments } from "@/components/social/Comments";
 import { LikeButton } from "@/components/social/LikeButton";
 import { RemixTree } from "@/components/social/RemixTree";
@@ -257,6 +258,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           )}
           <Button variant="secondary" onClick={() => void onShare()} icon={<Share2 size={18} aria-hidden />} data-testid="share-button">Share</Button>
         </div>
+        <ClipButton entryId={entry.id} block size="lg" winner={drop.winner_entry_id === entry.id && (drop.status === "closed" || drop.status === "made_real")} />
       </section>
 
       <div className="px-gutter">

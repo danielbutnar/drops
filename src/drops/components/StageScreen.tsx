@@ -59,16 +59,20 @@ function QrCode({ value, label }: { value: string; label: string }) {
 }
 
 // Stage type scale (DESIGN §8 /stage: nothing under 28 px; display 96, total 220), shrinking
-// with the height so 1280×720 projectors get the same composition.
+// with the height so 1280×720 projectors get the same composition. Multi-line Display keeps
+// leading >= 1 so Romanian diacritics (Ș Ț Ă Â Î) never collide between lines.
 const T = {
   micro: "text-[28px] leading-none",
   body: "text-[max(28px,3.3vh)] leading-[1.2]",
   title: "text-[max(36px,5.9vh)] leading-[0.95]",
-  display: "text-[clamp(56px,8.9vh,96px)] leading-[0.92]",
-  winner: "text-[clamp(60px,9.6vh,104px)] leading-[0.92]",
+  display: "text-[clamp(56px,8.9vh,96px)] leading-[1.02]",
+  winner: "text-[clamp(60px,9.6vh,104px)] leading-[1.06]",
   total: "text-[clamp(140px,20.4vh,220px)] leading-[0.78]",
   hand: "text-[clamp(80px,11vh,120px)] leading-none",
 };
+
+/** Owner buttons at stage size (the shared Button tops out at 22 px). */
+const STAGE_BUTTON = "h-16! px-8! text-[28px]!";
 
 const WALL = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5", "bg-chart-6", "bg-chart-7", "bg-chart-8"];
 function wallColor(handle: string): string {
@@ -167,12 +171,12 @@ export function StageScreen({ dropId }: { dropId: string }) {
       ) : (
         <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,40fr)_minmax(0,60fr)] gap-[4vh]">
           <section aria-label="Join" className="art flex min-h-0 flex-col items-center justify-center gap-[2.5vh] rounded-card p-[4vh]">
-            <p className={clsx(T.title, "rounded-pill bg-art-chip px-7 py-3 font-serif")}>Scan to vote</p>
-            <div className="aspect-square w-[min(100%,46vh)] min-w-[260px]">
+            <p className={clsx(T.title, "shrink-0 rounded-pill bg-art-chip px-7 py-3 font-serif")}>Scan to vote</p>
+            <div className="aspect-square max-h-[46vh] min-h-[220px] max-w-full flex-1">
               {liveUrl ? <QrCode value={liveUrl} label={`QR code to vote: ${liveUrl}`} /> : <div className="h-full w-full animate-skeleton rounded-card bg-sunken" />}
             </div>
-            <p data-testid="stage-url" className="max-w-full rounded-field bg-art-chip px-5 py-2 text-center font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{liveUrl.replace(/^https?:\/\//, "")}</p>
-            <p className={clsx(T.body, "rounded-pill bg-art-chip px-6 py-2")}>No app, no sign-up: scan and vote.</p>
+            <p data-testid="stage-url" className="max-w-full shrink-0 rounded-field bg-art-chip px-5 py-2 text-center font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{liveUrl.replace(/^https?:\/\//, "")}</p>
+            <p className={clsx(T.body, "shrink-0 rounded-pill bg-art-chip px-6 py-2 text-center")}>No app. No sign-up.</p>
           </section>
 
           <section aria-label="Now" className="flex min-h-0 flex-col gap-[2.6vh]">
@@ -213,14 +217,14 @@ export function StageScreen({ dropId }: { dropId: string }) {
       {isOwner ? (
         <div data-testid="owner-controls" className="flex flex-wrap justify-end gap-3">
           {canStartFinal ? (
-            <Button loading={owner.isPending} data-testid="final-start" onClick={() => act({ kind: "start_final" }, "The final is on.")}>Start final</Button>
+            <Button className={STAGE_BUTTON} loading={owner.isPending} data-testid="final-start" onClick={() => act({ kind: "start_final" }, "The final is on.")}>Start final</Button>
           ) : null}
           {canClose ? (
-            <Button variant={canStartFinal ? "secondary" : "primary"} loading={owner.isPending} data-testid="drop-close" onClick={() => act({ kind: "close" }, "Closed.")}>Close</Button>
+            <Button className={STAGE_BUTTON} variant={canStartFinal ? "secondary" : "primary"} loading={owner.isPending} data-testid="drop-close" onClick={() => act({ kind: "close" }, "Closed.")}>Close</Button>
           ) : null}
           {canMakeReal ? (
             // The tap also unlocks audio on this laptop, so the winner clip can play with sound.
-            <Button data-testid="drop-made-real" onClick={() => { unlockAudio(); setMakingReal(true); }}>Make it real</Button>
+            <Button className={STAGE_BUTTON} data-testid="drop-made-real" onClick={() => { unlockAudio(); setMakingReal(true); }}>Make it real</Button>
           ) : null}
         </div>
       ) : null}

@@ -859,7 +859,10 @@ export function drawFrame(ctx: Ctx, plan: ClipPlan, look: ClipLook, tRaw: number
   ctx.restore();
 }
 
-/** The "I helped make this" card (a still): art, the winning words, the stamp, "we did that". */
+/**
+ * The "I helped make this" card (a still): art, the words, the winner, "we did that", the
+ * people count, and the link strip. Laid out bottom-up so nothing collides at any text length.
+ */
 export function drawCardFrame(ctx: Ctx, plan: ClipPlan, look: ClipLook, extras: { viewerHandle: string | null; participants: number; madeRealText: string | null; winnerText: string }) {
   const { cream, volt, artChip, paper } = look.palette;
   const display: Font = { family: look.fonts.display, weight: 900 };
@@ -869,64 +872,169 @@ export function drawCardFrame(ctx: Ctx, plan: ClipPlan, look: ClipLook, extras: 
   const x = 60;
   const w = CLIP_W - 120;
 
-  micro(ctx, look, plan.dropTitle, 84, 330, cream, 32, "left", 900);
-  const head = fit(ctx, "I HELPED MAKE THIS", display, [190, 170, 150], 640, 3);
-  ctx.save();
-  ctx.translate(CLIP_W / 2, 520);
-  ctx.rotate((-3 * Math.PI) / 180);
-  ctx.translate(-CLIP_W / 2, -520);
-  const headH = slamLines(ctx, head, display, { x: 84, y: 380, maxWidth: 640, lineHeight: 1.0, t: 10_000, startMs: 0, stepMs: 0, style: () => ({ color: cream, alpha: 1 }), band: artChip, bandPad: 20 });
-  ctx.restore();
-  if (plan.madeReal) stamp(ctx, look, CLIP_W - 200, 560, 260, 2000, true);
+  // Bottom up: the link strip, the people line, "we did that", then the winner panel.
+  const stripY = 1650;
+  const stripH = 220;
+  const youY = stripY - 44;
+  const handY = youY - 74;
+  const win = fit(ctx, upper(extras.winnerText), display, [112, 98, 86, 74, 64], w - 96, 2);
+  const real = extras.madeRealText ? fit(ctx, extras.madeRealText, text, [36, 32], w - 96, 2) : null;
+  const ph = 88 + win.lines.length * win.size + 64 + (real ? real.lines.length * real.size * 1.3 + 16 : 0) + 28;
+  const panelEnd = (plan.madeReal ? handY - 120 : youY - 70);
+  const py = panelEnd - ph;
 
-  const win = fit(ctx, upper(extras.winnerText), display, [120, 104, 90, 78, 66], w - 96, 3);
-  const real = extras.madeRealText ? fit(ctx, extras.madeRealText, text, [38, 34], w - 96, 3) : null;
-  const py = Math.max(380 + headH + 90, 900);
-  const ph = 90 + win.lines.length * win.size + 70 + (real ? real.lines.length * real.size * 1.3 + 20 : 0) + 30;
+  // The head takes what is left above the panel.
+  micro(ctx, look, plan.dropTitle, 84, 330, cream, 32, "left", 900);
+  const room = py - 60 - 380;
+  const sizes = [180, 160, 140, 124, 110, 96].filter((size) => size * 3 <= room);
+  const head = fit(ctx, "I HELPED MAKE THIS", display, sizes.length > 0 ? sizes : [96], 640, 3);
+  const headMid = 380 + (head.lines.length * head.size) / 2;
+  ctx.save();
+  ctx.translate(CLIP_W / 2, headMid);
+  ctx.rotate((-3 * Math.PI) / 180);
+  ctx.translate(-CLIP_W / 2, -headMid);
+  slamLines(ctx, head, display, { x: 84, y: 380, maxWidth: 640, lineHeight: 1.0, t: 10_000, startMs: 0, stepMs: 0, style: () => ({ color: cream, alpha: 1 }), band: artChip, bandPad: 20 });
+  ctx.restore();
+  if (plan.madeReal) stamp(ctx, look, CLIP_W - 190, headMid, 250, 2000, true);
+
   panel(ctx, look, x, py, w, ph);
-  micro(ctx, look, plan.madeReal ? "Made real" : "The fans' pick", x + 48, py + 70, volt, 28, "left", w - 96);
-  let cy = py + 96;
-  cy += para(ctx, win, display, x + 48, cy, w - 96, cream, "left", 1.0) + 10;
+  micro(ctx, look, plan.madeReal ? "Made real" : "The fans' pick", x + 48, py + 68, volt, 28, "left", w - 96);
+  let cy = py + 92;
+  cy += para(ctx, win, display, x + 48, cy, w - 96, cream, "left", 1.0) + 8;
   ctx.font = `600 34px ${look.fonts.sans}`;
   ctx.fillStyle = withAlpha(cream, 0.8);
   if (plan.authorHandle) ctx.fillText(`by @${plan.authorHandle}`, x + 48, cy + 36);
   cy += 60;
   if (real) para(ctx, real, text, x + 48, cy, w - 96, cream, "left", 1.3);
 
-  let hy = py + ph + 150;
   if (plan.madeReal) {
-    ctx.font = `700 140px ${look.fonts.hand}`;
+    ctx.font = `700 130px ${look.fonts.hand}`;
     ctx.fillStyle = volt;
-    ctx.fillText("we did that", x + 20, hy);
-    hy += 70;
+    ctx.fillText("we did that", x + 16, handY);
   }
   const others = Math.max(extras.participants - 1, 0);
   const you = extras.viewerHandle ? `@${extras.viewerHandle}` : "you";
-  ctx.font = `700 40px ${look.fonts.sans}`;
+  ctx.font = `700 42px ${look.fonts.sans}`;
   ctx.fillStyle = cream;
-  ctx.fillText(others > 0 ? `${you} + ${others.toLocaleString("en-US")} ${others === 1 ? "person" : "people"}` : you, x + 24, hy);
+  ctx.fillText(others > 0 ? `${you} + ${others.toLocaleString("en-US")} ${others === 1 ? "person" : "people"}` : you, x + 24, youY);
 
   // Link and QR on a dark strip.
-  const sy = Math.min(hy + 60, 1500);
   ctx.fillStyle = paper;
-  roundRect(ctx, x, sy, w, 240, 36);
+  roundRect(ctx, x, stripY, w, stripH, 36);
   ctx.fill();
-  qr(ctx, look, x + 20, sy + 20, 200);
-  droplet(ctx, x + 250, sy + 46, 42, cream);
+  qr(ctx, look, x + 20, stripY + 20, stripH - 40);
+  const tx = x + stripH + 10;
+  droplet(ctx, tx, stripY + 40, 42, cream);
   ctx.font = `900 56px ${look.fonts.display}`;
   ctx.fillStyle = cream;
-  ctx.fillText("DROPS", x + 302, sy + 88);
+  ctx.fillText("DROPS", tx + 52, stripY + 82);
   let size = 32;
   ctx.font = `700 ${size}px ${look.fonts.sans}`;
-  while (ctx.measureText(plan.link).width > w - 300 && size > 22) {
+  while (ctx.measureText(plan.link).width > w - stripH - 40 && size > 22) {
     size -= 2;
     ctx.font = `700 ${size}px ${look.fonts.sans}`;
   }
   ctx.fillStyle = volt;
-  ctx.fillText(plan.link, x + 250, sy + 150);
-  ctx.font = `500 28px ${look.fonts.sans}`;
+  ctx.fillText(plan.link, tx, stripY + 140);
+  ctx.font = `500 26px ${look.fonts.sans}`;
   ctx.fillStyle = look.palette.ink2;
-  ctx.fillText("Fans make it. Everyone votes. It becomes real.", x + 250, sy + 200);
+  ctx.fillText("Fans make it. Everyone votes. It becomes real.", tx, stripY + 186);
   chrome(ctx, { ...plan, scenes: [] }, look, 0);
+  ctx.restore();
+}
+
+/** What the owner's "Invite your fans" poster says. */
+export type InvitePoster = { title: string; brief: string; ownerName: string; dropType: string; link: string; isLiveReal: boolean; demoConcept: boolean };
+
+/**
+ * The owner's 1080×1920 invite poster (N-20): the Drop as a festival poster, the type's verb as
+ * the call, and a big scannable QR to the Drop.
+ */
+export function drawInvitePoster(ctx: Ctx, look: ClipLook, poster: InvitePoster) {
+  const { cream, artChip, volt, voltInk } = look.palette;
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  const text: Font = { family: look.fonts.sans, weight: 600 };
+  ctx.save();
+  art(ctx, look, 1400, 0.4);
+  // Header: the wordmark and the honesty badge.
+  droplet(ctx, 58, 70, 46, cream);
+  ctx.font = `900 58px ${look.fonts.display}`;
+  ctx.fillStyle = cream;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("DROPS", 112, 116);
+  const badge = poster.demoConcept ? "Demo concept" : poster.isLiveReal ? "Live · real people" : "Demo data";
+  ctx.font = `600 30px ${look.fonts.sans}`;
+  const bw = ctx.measureText(badge).width + 48;
+  chip(ctx, CLIP_W - 60 - bw, 66, bw, 58, artChip);
+  ctx.fillStyle = cream;
+  ctx.fillText(badge, CLIP_W - 60 - bw + 24, 106);
+
+  // The giant verb, as decoration (it repeats as real text on the button).
+  const verb = upper(VERBS[poster.dropType] ?? "Make it");
+  ctx.save();
+  ctx.translate(30, 470);
+  ctx.rotate((-6 * Math.PI) / 180);
+  ctx.globalAlpha = 0.16;
+  ctx.font = `900 300px ${look.fonts.display}`;
+  ctx.fillStyle = cream;
+  ctx.fillText(verb, 0, 0);
+  ctx.restore();
+
+  micro(ctx, look, `${poster.ownerName} asks the fans`, 84, 300, cream, 34, "left", 900);
+  const title = fit(ctx, upper(poster.title), display, [170, 150, 132, 116, 100, 88], 900, 4);
+  ctx.save();
+  const mid = 350 + (title.lines.length * title.size) / 2;
+  ctx.translate(CLIP_W / 2, mid);
+  ctx.rotate((-3 * Math.PI) / 180);
+  ctx.translate(-CLIP_W / 2, -mid);
+  const titleH = slamLines(ctx, title, display, { x: 84, y: 350, maxWidth: 900, lineHeight: 1.04, t: 10_000, startMs: 0, stepMs: 0, style: () => ({ color: cream, alpha: 1 }), band: artChip, bandPad: 20 });
+  ctx.restore();
+
+  let y = 350 + titleH + 70;
+  if (poster.brief.trim() !== "") {
+    const brief = fit(ctx, poster.brief, text, [40, 36, 32], 860, 3);
+    const h = brief.lines.length * brief.size * 1.3 + 64;
+    panel(ctx, look, 60, y, CLIP_W - 120, h);
+    para(ctx, brief, text, 110, y + 30, 860, cream, "left", 1.3);
+    y += h + 50;
+  }
+
+  // The call: the verb on a Volt pill, as the app's primary button.
+  const cta = `${verb} +`;
+  ctx.font = `900 64px ${look.fonts.display}`;
+  const cw = ctx.measureText(cta).width + 120;
+  ctx.fillStyle = volt;
+  roundRect(ctx, 60, y, cw, 112, 56);
+  ctx.fill();
+  ctx.fillStyle = voltInk;
+  ctx.fillText(cta, 120, y + 80);
+
+  // The QR, black on white, big enough to scan across a room.
+  const qrSize = 420;
+  const qrY = Math.max(y + 160, 1300);
+  const qrX = 60;
+  qr(ctx, look, qrX, Math.min(qrY, CLIP_H - qrSize - 80), qrSize);
+  const qy = Math.min(qrY, CLIP_H - qrSize - 80);
+  ctx.font = `900 72px ${look.fonts.display}`;
+  ctx.fillStyle = cream;
+  ctx.fillText("SCAN TO", qrX + qrSize + 50, qy + 130);
+  ctx.fillText("JOIN IN", qrX + qrSize + 50, qy + 205);
+  let size = 30;
+  ctx.font = `700 ${size}px ${look.fonts.sans}`;
+  const maxW = CLIP_W - (qrX + qrSize + 50) - 60;
+  while (ctx.measureText(poster.link).width > maxW && size > 20) {
+    size -= 2;
+    ctx.font = `700 ${size}px ${look.fonts.sans}`;
+  }
+  const lw = Math.min(ctx.measureText(poster.link).width, maxW) + 40;
+  ctx.fillStyle = artChip;
+  roundRect(ctx, qrX + qrSize + 50 - 20, qy + 250, lw, size + 34, (size + 34) / 2);
+  ctx.fill();
+  ctx.fillStyle = cream;
+  ctx.fillText(poster.link, qrX + qrSize + 50, qy + 250 + size + 8, maxW);
+  ctx.font = `500 30px ${look.fonts.sans}`;
+  ctx.fillStyle = withAlpha(cream, 0.85);
+  ctx.fillText("No app. One tap to vote.", qrX + qrSize + 50, qy + 360);
   ctx.restore();
 }
