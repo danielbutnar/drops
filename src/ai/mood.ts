@@ -19,7 +19,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 const MODEL: AiModel = MODELS.haiku;
 
 /** Bump when the prompt or the schema changes: cached answers of the old prompt are not reused. */
-const PROMPT_VERSION = 1;
+const PROMPT_VERSION = 2;
 
 /**
  * The same mood on the same options gives the same answer for everyone, so a real answer is kept:
@@ -104,6 +104,8 @@ export async function runMood(input: { userId: string; drop: MoodDrop; options: 
     understood: result.data.understood,
     read: result.data.read,
     ranking: result.data.understood ? result.data.ranking : [],
+    none_fits: result.data.noneFits,
+    ...(result.data.alternative ? { alternative: result.data.alternative } : {}),
     model: result.model,
   };
   await remember(key, input.drop.id, moodText, answer);

@@ -146,11 +146,11 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
           <type.Preview drop={drop} payload={draft} author={profile} live />
         </div>
 
-        <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} />
+        <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} onAiAssist={() => setAiAssisted(true)} />
 
         <Checklist checks={feedback.checks} />
 
-        <div className="flex flex-col gap-3">
+        {type.spark === false ? null : <div className="flex flex-col gap-3">
           {/* Spark: a quiet row, not a button that competes with Post. */}
           <button type="button" data-testid="spark-button" disabled={spark.loading} onClick={onSpark}
             className="flex min-h-12 w-full items-center gap-2.5 rounded-field bg-paper px-3.5 text-left shadow-1 transition-colors hover:bg-sunken disabled:opacity-70">
@@ -219,7 +219,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
               )}
             </div>
           ) : null}
-        </div>
+        </div>}
 
         {qualityBar(drop.config) !== "open" ? <p data-testid="create-quality-bar" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{QUALITY_COPY[qualityBar(drop.config)].rule}.</p> : null}
         <details className="rounded-field bg-sunken px-4 py-3">

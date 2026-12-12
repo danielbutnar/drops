@@ -84,6 +84,8 @@ export type CreateProps<Config, Payload> = {
   onChange: (next: Payload) => void;
   /** Set when remixing: the parent's payload. */
   parent: Payload | null;
+  /** A type's own AI helper shaped this draft (e.g. a pick made from an AI ranking): tag it AI-assisted. */
+  onAiAssist?: () => void;
 };
 
 export type EntryViewProps<Config, Payload> = {
@@ -145,6 +147,11 @@ export interface DropTypeDef<Config, Payload> {
   Preview: ComponentType<EntryViewProps<Config, Payload>>;
   /** Height of the create preview box; default "h-56". Merch's 3D garment needs more room. */
   createPreviewClass?: string;
+  /**
+   * false: the create sheet shows no generic Spark row, because the type has its own AI helper
+   * (one AI entry point per tool: choice ranks the options by mood and the fan writes the why).
+   */
+  spark?: boolean;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */
