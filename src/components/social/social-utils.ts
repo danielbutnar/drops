@@ -1,5 +1,7 @@
 "use client";
 
+import type { CSSProperties } from "react";
+import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { DropWithOwner, ProfileLite } from "@/lib/types";
 
@@ -11,9 +13,19 @@ export function ownerPalette(owner: Pick<ProfileLite, "handle"> | null | undefin
   return undefined;
 }
 
-/** Art attributes for anything drawn in a Drop's colours. */
+/**
+ * The owner's photo drawn inside a Drop's art (globals.css @utility art): large, cropped, in the
+ * type's duotone. Fictional owners wear their logo as their photo, so every account brings a
+ * picture; without one the art draws the type's motif. Spread on the element with the `art` class.
+ */
+export function artPhotoProps(owner: Pick<ProfileLite, "avatar"> | null | undefined): { "data-art-photo"?: ""; style?: CSSProperties } {
+  const photo = avatarPhotoUrl(owner?.avatar);
+  return photo ? { "data-art-photo": "", style: { "--art-photo": `url("${photo}")` } as CSSProperties } : {};
+}
+
+/** Art attributes for anything drawn in a Drop's colours (with the owner's photo in it). */
 export function artProps(drop: Pick<DropWithOwner, "type" | "owner">) {
-  return { "data-type": drop.type, "data-owner": ownerPalette(drop.owner) };
+  return { "data-type": drop.type, "data-owner": ownerPalette(drop.owner), ...artPhotoProps(drop.owner) };
 }
 
 /** Real artists' Drops are concepts made for the demo (DESIGN rule 8). */

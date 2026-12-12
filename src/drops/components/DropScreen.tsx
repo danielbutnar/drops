@@ -8,6 +8,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { DeskHeroSleeve } from "@/components/social/DeskLead";
+import { artPhotoProps } from "@/components/social/social-utils";
+import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { Avatar, Segmented, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -531,8 +533,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
         <div data-slot="drop-hero" className="contents"><div data-slot="drop-hero-panel" className="contents">
         {/* Cover slot: art, or the owner's short video (slice 11) when cleared. Ended art is desaturated. */}
         <div aria-hidden className={clsx("pointer-events-none absolute inset-0", clarity.state === "ended" && ENDED_ART)}>
-          <div className="art h-full w-full">
-            <svg className={clsx("absolute inset-x-0 top-0 h-[46%] w-full", coverVideo && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
+          <div className="art h-full w-full" {...artPhotoProps(drop.owner)}>
+            <svg className={clsx("absolute inset-x-0 top-0 h-[46%] w-full", (coverVideo || avatarPhotoUrl(drop.owner?.avatar)) && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
               <defs>
                 <linearGradient id="drop-sun" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="var(--cream)" stopOpacity=".95" />
