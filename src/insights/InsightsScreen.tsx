@@ -213,7 +213,7 @@ function Kpis({ data }: { data: Overview }) {
   const k = data.kpis;
   const tiles = [
     { label: "Fans taking part", value: formatCount(k.participants), sub: `${formatCount(k.returning)} in 2+ Drops` },
-    { label: "Entries", value: formatCount(k.entries), sub: `${formatCount(k.drops)} Drops · ${formatCount(k.made_real)} made real` },
+    { label: "Entries", value: formatCount(k.entries), sub: `${formatCount(k.drops)} ${k.drops === 1 ? "Drop" : "Drops"} · ${formatCount(k.made_real)} made real` },
     { label: "Remixes", value: formatCount(k.remixes), sub: `${pct(k.remixes, k.entries)} of entries` },
     { label: "Votes", value: formatCount(k.votes), sub: `${pct(k.remix_votes, k.votes)} on remixes` },
     { label: "Shares", value: formatCount(k.shares), sub: `${formatCount(k.clipped_entries)} entries shared` },

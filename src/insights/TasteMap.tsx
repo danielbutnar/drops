@@ -249,7 +249,11 @@ function CityPanel({ filters, city }: { filters: InsightFilters; city: MapCity }
 function placeLabels(cities: MapCity[], selKey: string | null, at: (c: MapCity) => { x: number; y: number; r: number }) {
   const keyOf = (c: MapCity) => `${c.country_code}|${c.city}`;
   const order = [...cities].sort((a, b) => (keyOf(b) === selKey ? 1 : 0) - (keyOf(a) === selKey ? 1 : 0) || b.votes - a.votes);
-  const boxes: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  // Every dot is an obstacle too, so a label never sits on another city's dot.
+  const boxes: { x0: number; x1: number; y0: number; y1: number; key?: string }[] = cities.map((c) => {
+    const p = at(c);
+    return { x0: p.x - p.r, x1: p.x + p.r, y0: p.y - p.r, y1: p.y + p.r, key: keyOf(c) };
+  });
   const out: { key: string; text: string; x: number; y: number; anchor: "start" | "end" | "middle" }[] = [];
   for (const c of order) {
     if (out.length >= 11) break;
@@ -267,7 +271,7 @@ function placeLabels(cities: MapCity[], selKey: string | null, at: (c: MapCity) 
       const x1 = s.x0 + w;
       const sy1 = s.y0 + (y1 - y0);
       if (s.x0 < 0 || x1 > W || s.y0 < 0) continue;
-      if (boxes.some((b) => s.x0 < b.x1 && x1 > b.x0 && s.y0 < b.y1 && sy1 > b.y0)) continue;
+      if (boxes.some((b) => b.key !== keyOf(c) && s.x0 < b.x1 && x1 > b.x0 && s.y0 < b.y1 && sy1 > b.y0)) continue;
       boxes.push({ x0: s.x0, x1, y0: s.y0, y1: sy1 });
       const tx = s.anchor === "start" ? s.x0 + 1 : s.anchor === "end" ? x1 - 1 : s.x0 + w / 2;
       out.push({ key: keyOf(c), text: c.city, x: tx, y: s.y0 + 11, anchor: s.anchor });
