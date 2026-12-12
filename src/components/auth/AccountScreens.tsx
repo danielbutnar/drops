@@ -145,7 +145,7 @@ export function SecureScreen() {
   if (session.status === "signed_out") {
     return (
       <AuthPage backHref={next} testId="secure-page">
-        <AuthHeading title="Log in first" caption="Securing an account works for the account you're using on this phone." />
+        <AuthHeading title="Log in first" caption="Securing an account works for the account you're using on this device." />
         <div className="flex flex-col gap-3">
           <LinkButton href={`/login?next=${encodeURIComponent(next)}`} block>Log in</LinkButton>
           <LinkButton href={`/signup?next=${encodeURIComponent(next)}`} block variant="secondary">Sign up</LinkButton>
