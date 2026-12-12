@@ -112,13 +112,16 @@ export function DiscoverScreen() {
   const pathname = usePathname();
   const type = params.get("type");
   const [term, setTerm] = useState("");
+  const [scope, setScope] = useState<"all" | "accounts" | "drops">("all");
   const deferred = useDeferredValue(term);
   const search = useDiscoverSearch(deferred);
   const types = useDropTypesInUse();
   const grid = useEntryGrid();
   const searching = deferred.trim().length >= 2;
   const results = search.data;
-  const nothing = results && results.profiles.length === 0 && results.drops.length === 0;
+  const shownProfiles = scope === "drops" ? [] : (results?.profiles ?? []);
+  const shownDrops = scope === "accounts" ? [] : (results?.drops ?? []).filter((d) => getDropType(d.type) !== undefined);
+  const nothing = results && shownProfiles.length === 0 && shownDrops.length === 0;
   const setType = (next: string | null) => router.replace(next ? `${pathname}?type=${next}` : pathname, { scroll: false });
 
   return (
@@ -133,11 +136,20 @@ export function DiscoverScreen() {
 
       {searching ? (
         <section aria-label="Search results" className="flex flex-col gap-2 px-gutter">
+          <div role="tablist" aria-label="Show" className="-ml-3 -mt-2 flex gap-1">
+            {([["all", "Top"], ["accounts", "Accounts"], ["drops", "Drops"]] as const).map(([value, label]) => (
+              <button key={value} type="button" role="tab" aria-selected={scope === value} onClick={() => setScope(value)} data-testid={`search-tab-${value}`}
+                className={clsx("h-11 rounded-pill px-3 text-chip", scope === value ? "text-ink underline decoration-2 underline-offset-8" : "text-ink-2")}>
+                {label}
+              </button>
+            ))}
+          </div>
           {search.isLoading ? <SkeletonRows rows={3} /> : search.isError ? <ErrorState error={search.error} onRetry={() => void search.refetch()} /> : nothing ? (
             <EmptyState title="Nothing matches that" body="Try a handle, a name or a word from a Drop's title." />
           ) : (
             <ul className="flex flex-col gap-2">
-              {(results?.profiles ?? []).map((p) => (
+              {scope === "all" && shownProfiles.length > 0 && shownDrops.length > 0 ? <li><h2 className="text-micro uppercase text-ink-2">Accounts</h2></li> : null}
+              {shownProfiles.map((p) => (
                 <li key={p.id}>
                   <Link href={`/u/${p.handle}`} data-testid="search-result" data-kind="profile" className="flex min-h-16 items-center gap-3 rounded-field bg-surface p-3 shadow-1">
                     <Avatar name={p.display_name} avatar={p.avatar} size={40} />
@@ -148,13 +160,14 @@ export function DiscoverScreen() {
                   </Link>
                 </li>
               ))}
-              {(results?.drops ?? []).map((d) => (
+              {scope === "all" && shownProfiles.length > 0 && shownDrops.length > 0 ? <li className="pt-2"><h2 className="text-micro uppercase text-ink-2">Drops</h2></li> : null}
+              {shownDrops.map((d) => (
                 <li key={d.id}>
                   <Link href={`/d/${d.id}`} data-testid="search-result" data-kind="drop" className="flex min-h-16 items-center gap-3 rounded-field bg-surface p-3 shadow-1">
                     <span data-type={d.type} className="art h-11 w-11 shrink-0 rounded-thumb" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-serif text-heading">{d.title}</span>
-                      <span className="block truncate text-caption text-ink-2">{getDropType(d.type)?.label ?? typeLabel(d.type)} &middot; {plural(d.participants_count, "fan")} in</span>
+                      <span className="block truncate text-caption text-ink-2">{d.owner_name ? <>{d.owner_name} &middot; </> : null}{getDropType(d.type)?.label ?? typeLabel(d.type)} &middot; {plural(d.participants_count, "fan")} in</span>
                     </span>
                   </Link>
                 </li>

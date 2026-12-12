@@ -209,7 +209,11 @@ export function formatPct(value: number): string {
   return `${value.toLocaleString("en", { maximumFractionDigits: 1 })}%`;
 }
 
-/** Discover search: accounts and Drops. Voter-only seed fans (avatar.lurker) and test accounts stay out. */
+/**
+ * Discover search: accounts and Drops. Drops match by title or by their owner's name or handle
+ * (UX audit #22: "nora" finds Nora Vânt's Drops). Voter-only seed fans (avatar.lurker) and test
+ * accounts stay out.
+ */
 export function useDiscoverSearch(term: string) {
   const q = term.trim().replace(/[%_,()]/g, "").slice(0, 40);
   return useQuery({
@@ -218,17 +222,27 @@ export function useDiscoverSearch(term: string) {
     staleTime: 30_000,
     queryFn: async () => {
       const supabase = getSupabase();
-      const [profiles, drops] = await Promise.all([
+      const dropColumns = "id, title, type, status, participants_count, owner:profiles!drops_owner_id_fkey!inner(is_test, display_name, handle)";
+      const [profiles, drops, byOwner] = await Promise.all([
         supabase.from("profiles").select(`${PROFILE_LITE}, followers_count`).eq("is_test", false).not("avatar", "cs", JSON.stringify({ lurker: true }))
           .or(`handle.ilike.${q}%,display_name.ilike.%${q}%`).order("followers_count", { ascending: false }).limit(8),
-        supabase.from("drops").select("id, title, type, status, participants_count, owner:profiles!drops_owner_id_fkey!inner(is_test)").neq("status", "draft").eq("owner.is_test", false)
+        supabase.from("drops").select(dropColumns).neq("status", "draft").eq("owner.is_test", false)
           .ilike("title", `%${q}%`).order("participants_count", { ascending: false }).limit(8),
+        supabase.from("drops").select(dropColumns).neq("status", "draft").eq("owner.is_test", false)
+          .or(`display_name.ilike.%${q}%,handle.ilike.${q}%`, { referencedTable: "owner" })
+          .order("participants_count", { ascending: false }).limit(8),
       ]);
       if (profiles.error) throw profiles.error;
       if (drops.error) throw drops.error;
+      if (byOwner.error) throw byOwner.error;
+      const seen = new Set<string>();
+      const merged = [...(drops.data ?? []), ...(byOwner.data ?? [])].filter((d) => !seen.has(d.id) && seen.add(d.id)).slice(0, 12);
       return {
         profiles: (profiles.data ?? []) as unknown as (ProfileLite & { followers_count: number })[],
-        drops: (drops.data ?? []).map((d) => ({ id: d.id, title: d.title, type: d.type, status: d.status, participants_count: d.participants_count })),
+        drops: merged.map((d) => {
+          const owner = d.owner as unknown as { display_name: string; handle: string } | null;
+          return { id: d.id, title: d.title, type: d.type, status: d.status, participants_count: d.participants_count, owner_name: owner?.display_name ?? null };
+        }),
       };
     },
   });
