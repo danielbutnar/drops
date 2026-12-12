@@ -8,8 +8,8 @@
 //   --types=a,b         load only Drops of these types
 //   --all-types         load every Drop, registered type or not
 //                       (default: the types registered in src/drops/registry.ts — N-21)
-//   --seed=N            random seed (default 20261214: the first that passes every check with the
-//                       12 Dec content; on a failed check the next seeds are tried)
+//   --seed=N            random seed (default 20261215: passes every check with the model-v2
+//                       content of 12 Dec 18:50; on a failed check the next seeds are tried)
 //   --attempts=N        how many seeds to try before giving up (default 4)
 //   SEED_NOW=<iso>      the moment live Drops are measured from (default: now)
 //   SEED_MIN_CLOSE=<iso> no live Drop closes before this (default 2026-12-14T11:00:00Z, 13:00 on
@@ -141,10 +141,16 @@ async function load(sql, plan) {
       raw_app_meta_data: { provider: "email", providers: ["email"], seed: true, ...(p.demo ? { demo: true } : {}) },
       created_at: iso(p.created),
     }));
-    // emails move between seed rows across runs: free them first so the unique index never trips
-    await tx`update auth.users set email = id::text || '@seed-old.drops.local' where id::text like ${like}`;
+    // Emails move between seed rows across runs. Restartable: one short transaction frees only the
+    // seeded rows holding an email another planned row wants, then upserts; a crash leaves nothing
+    // half-renamed (12 Dec: a run that died between a blanket free and the upsert left temp handles).
+    await sql.begin(async (t) => {
+    await t.unsafe(`update auth.users u set email = u.id::text || '@seed-old.drops.local'
+      from jsonb_to_recordset($1::text::jsonb) as x(id uuid, email text)
+      where u.email = x.email and u.id <> x.id and u.id::text like '${SEED_PREFIX}%'`,
+      [JSON.stringify(authRows.map((r) => ({ id: r.id, email: r.email })))]);
     for (let i = 0; i < authRows.length; i += BATCH) {
-      await tx.unsafe(
+      await t.unsafe(
         `insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
            raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
            confirmation_token, email_change, email_change_token_new, recovery_token)
@@ -157,6 +163,7 @@ async function load(sql, plan) {
         [JSON.stringify(authRows.slice(i, i + BATCH))],
       );
     }
+    });
     // identities for the hand-written accounts (the demo login signs them in by magic link)
     const loginIds = plan.accounts.map((a) => a.id);
     await tx`insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -184,14 +191,20 @@ async function load(sql, plan) {
       ["lng", "float8"], ["verified", "boolean"], ["demo_note", "text"], ["official_links", "jsonb"],
       ["consent_insights", "boolean"], ["is_test", "boolean"], ["is_guest", "boolean"], ["joined_via", "text"],
       ["interests", "text[]"], ["onboarded_at", "timestamptz"], ["created_at", "timestamptz"]];
-    // handles move between seed rows across runs: free them first so the unique index never trips
-    await tx`update public.profiles set handle = 'x' || substr(md5(id::text), 1, 20) where id::text like ${like}`;
+    // Handles move between seed rows across runs. Restartable, as for emails: one short transaction
+    // frees only the seeded rows holding a handle another planned row wants, then upserts.
+    await sql.begin(async (t) => {
+    await t.unsafe(`update public.profiles p set handle = 'x' || substr(md5(p.id::text), 1, 20)
+      from jsonb_to_recordset($1::text::jsonb) as x(id uuid, handle text)
+      where p.handle = x.handle and p.id <> x.id and p.id::text like '${SEED_PREFIX}%'`,
+      [JSON.stringify(profileRows.map((r) => ({ id: r.id, handle: r.handle })))]);
     // an owner-uploaded photo (avatar.photo) survives a reseed, like a video cover (aa21527)
     const setProfile = (c) => c === "avatar"
       ? "avatar = case when public.profiles.avatar ? 'photo' then excluded.avatar || jsonb_build_object('photo', public.profiles.avatar -> 'photo') else excluded.avatar end"
       : `${c} = excluded.${c}`;
-    await insertRows(tx, "public.profiles", profileCols, profileRows,
+    await insertRows(t, "public.profiles", profileCols, profileRows,
       `on conflict (id) do update set ${profileCols.slice(1).map(([c]) => setProfile(c)).join(", ")}`);
+    });
     console.log(`  profiles ${profileRows.length}`);
 
     // 5. Drops (winner set after the entries exist)
@@ -315,7 +328,7 @@ try {
   console.log(`now ${iso(now)} · live Drops close no earlier than ${iso(minCloseAt)}`);
   console.log(`types: ${enabledTypes ? [...enabledTypes].join(", ") : "all"}`);
 
-  const baseSeed = Number(args.seed ?? 20261214);
+  const baseSeed = Number(args.seed ?? 20261215);
   const attempts = args.dry || args.checks ? 1 : Number(args.attempts ?? 4);
   let failed = 0;
   for (let attempt = 0; attempt < attempts; attempt++) {
