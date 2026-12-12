@@ -10,6 +10,7 @@ const device = (n) => `33333333-3333-4333-8333-${String(n).padStart(12, "0")}`;
 
 const writes = [];
 let failWith = null; // { status, body } returned by the next room_votes write
+let noColumn = false; // the database before its migration: no voter_key column
 
 const server = http.createServer(async (req, res) => {
   let raw = "";
@@ -28,6 +29,9 @@ const server = http.createServer(async (req, res) => {
     const body = JSON.parse(raw);
     const row = Array.isArray(body) ? body[0] : body;
     writes.push(row);
+    if (noColumn && "voter_key" in row) {
+      return reply(400, { code: "PGRST204", message: "Could not find the 'voter_key' column of 'room_votes' in the schema cache", details: null, hint: null });
+    }
     if (failWith) {
       const f = failWith;
       failWith = null;
@@ -39,11 +43,13 @@ const server = http.createServer(async (req, res) => {
 });
 
 let POST;
+let roomNetwork;
 before(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${server.address().port}`;
   process.env.SUPABASE_SECRET_KEY = "unit-test-secret-not-real";
   ({ POST } = await import("../../src/app/api/live/[id]/vote/route.ts"));
+  ({ roomNetwork } = await import("../../src/lib/server/roomVotes.ts"));
 });
 after(() => server.close());
 
@@ -83,4 +89,30 @@ test("any other write error is still 503 unavailable", async () => {
   const res = await vote(5, "198.51.100.7");
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, "unavailable");
+});
+
+test("an IPv6 network is its /64: addresses inside it share one key", async () => {
+  assert.equal(roomNetwork("2001:db8:1:2::1"), "2001:db8:1:2::/64");
+  assert.equal(roomNetwork("2001:0db8:0001:0002:abcd:ef01:2345:6789"), "2001:db8:1:2::/64");
+  assert.equal(roomNetwork("[2001:DB8:1:2::99]"), "2001:db8:1:2::/64");
+  assert.equal(roomNetwork("2001:db8::7"), "2001:db8:0:0::/64");
+  assert.notEqual(roomNetwork("2001:db8:1:3::1"), roomNetwork("2001:db8:1:2::1"));
+  assert.equal(roomNetwork("::ffff:198.51.100.7"), "198.51.100.7");
+  assert.equal(roomNetwork("198.51.100.7"), "198.51.100.7");
+  await vote(6, "2001:db8:1:2::1");
+  const first = writes.at(-1).voter_key;
+  await vote(7, "2001:db8:1:2:ffff::2");
+  assert.equal(writes.at(-1).voter_key, first, "a second address in the same /64, same key");
+});
+
+test("before its migration (no voter_key column) the vote still counts", async () => {
+  noColumn = true;
+  try {
+    const res = await vote(8, "198.51.100.8");
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).counted, true);
+    assert.equal("voter_key" in writes.at(-1), false, "written again without the key");
+  } finally {
+    noColumn = false;
+  }
 });

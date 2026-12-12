@@ -29,7 +29,23 @@ export function roomAdmin(): SupabaseClient | null {
  */
 export function roomVoterKey(ip: string): string {
   const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-  return createHmac("sha256", `room-voter:${secret}`).update(ip).digest("hex").slice(0, 32);
+  return createHmac("sha256", `room-voter:${secret}`).update(roomNetwork(ip)).digest("hex").slice(0, 32);
+}
+
+/**
+ * The network of an address: an IPv4 address as it is, an IPv6 address as its /64 (one home,
+ * phone or venue network; the addresses inside it are the holder's to choose).
+ */
+export function roomNetwork(ip: string): string {
+  const addr = ip.trim().replace(/^\[|\]$/g, "").replace(/%.*$/, "").toLowerCase();
+  if (!addr.includes(":")) return addr;
+  const mapped = /^(?:0*:)*ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(addr); // ::ffff:a.b.c.d is IPv4
+  if (mapped) return mapped[1];
+  const [head, tail] = addr.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail !== undefined && tail !== "" ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => (g.replace(/^0+(?=.)/, "") || "0")).join(":")}::/64`;
 }
 
 /**

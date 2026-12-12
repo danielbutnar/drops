@@ -89,10 +89,14 @@ export async function POST(request: Request, context: RouteContext<"/api/live/[i
 
   const admin = roomAdmin();
   if (!admin) return Response.json({ error: "not_configured" }, { status: 503, headers: noStore });
-  const { data, error } = await admin
+  const vote = { drop_id: id, phase, device_id: device.id, entry_id: entryId };
+  const write = (row: Record<string, unknown>) => admin
     .from("room_votes")
-    .upsert({ drop_id: id, phase, device_id: device.id, entry_id: entryId, voter_key: roomVoterKey(clientIp(request)) }, { onConflict: "drop_id,phase,device_id", ignoreDuplicates: true })
+    .upsert(row, { onConflict: "drop_id,phase,device_id", ignoreDuplicates: true })
     .select("entry_id, created_at");
+  let { data, error } = await write({ ...vote, voter_key: roomVoterKey(clientIp(request)) });
+  // Code deployed before its migration (no voter_key column yet): the vote still counts.
+  if (error?.code === "PGRST204" && error.message.includes("voter_key")) ({ data, error } = await write(vote));
   // The database caps device votes per network in one phase (room_votes_network_cap).
   if (error?.message?.includes("room_network_cap")) return withCookie({ error: "rate_limited" }, device, { status: 429, headers: { "Retry-After": "30" } });
   if (error) return withCookie({ error: "unavailable" }, device, { status: 503 });
