@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { getDropType, parseConfig } from "@/drops/registry";
 import { parseRules } from "@/drops/rules";
+import { isDemoConcept } from "@/drops/types/shared/credits";
 import type { Drop, ProfileKind } from "@/lib/types";
 
 /** The one sentence (PRODUCT_MODEL §1): /welcome, the empty feed, the pitch. */
@@ -158,13 +159,34 @@ export function entryNoun(drop: Pick<Drop, "type">): string {
   return getDropType(drop.type)?.noun ?? "entry";
 }
 
-/** PRODUCT_MODEL §3 question 4: the first reward, "+ N more" when there are several. */
-export function winnerGets(drop: Pick<Drop, "rules">, max = Infinity): string {
+type RewardInput = Pick<Drop, "rules"> & { owner?: unknown };
+
+/**
+ * PRODUCT_MODEL §3 question 4: the first reward, "+ N more" when there are several. A demo
+ * concept's reward reads "(concept)": nobody promised it (§3.6). Pass the owner to get that.
+ */
+export function winnerGets(drop: RewardInput, max = Infinity): string {
   const rewards = parseRules(drop.rules).rewards.filter((r) => r.label.trim() !== "");
-  if (rewards.length === 0) return "Credit in the clip";
+  const concept = isDemoConcept(drop) ? " (concept)" : "";
+  if (rewards.length === 0) return `Credit in the clip${concept}`;
   // Reward labels may name the winner as @handle: on a card that reads as "you".
-  const first = clip(rewards[0].label.trim().replace(/@handle\b/g, "@you"), max);
-  return rewards.length > 1 ? `${first} + ${rewards.length - 1} more` : first;
+  const first = clip(rewards[0].label.trim().replace(/@handle\b/g, "@you"), Math.max(12, max - concept.length));
+  return rewards.length > 1 ? `${first}${concept} + ${rewards.length - 1} more` : `${first}${concept}`;
+}
+
+/** Real Drops only (§8.1): who funds the prize. Never on a demo concept. */
+export function promiseLine(ownerHandle: string): string {
+  return `Promised by @${ownerHandle} · Drops doesn't hold or guarantee rewards`;
+}
+
+/** The Rules page's sentence on a demo concept, in place of the promise (§3.6). */
+export function conceptRewardLine(ownerName: string): string {
+  return `Concept reward. ${ownerName} hasn't promised it: this Drop is a demo concept and won't be decided.`;
+}
+
+/** A made-real claim names who vouches for it: unverified owners self-declare. */
+export function proofLine(owner: { handle: string; verified: boolean }): string {
+  return owner.verified ? `Confirmed by @${owner.handle}` : `Self-declared by @${owner.handle}`;
 }
 
 const MAKE: Record<string, [string, string]> = {
@@ -187,14 +209,14 @@ export type Step = { title: string; sub: string; done: boolean; now: boolean };
  * final vote = step 2 now, ended or made real = steps 1–2 done and step 3 now.
  */
 export function howItWorks(
-  drop: Pick<Drop, "type" | "config" | "rules" | "entries_count" | "votes_count"> & { made_real?: Drop["made_real"]; status?: Drop["status"]; phase?: Drop["phase"] },
+  drop: Pick<Drop, "type" | "config" | "rules" | "entries_count" | "votes_count"> & { made_real?: Drop["made_real"]; status?: Drop["status"]; phase?: Drop["phase"]; owner?: unknown },
   state: DropState,
   ownerName?: string,
 ): [Step, Step, Step] {
   const rules = parseRules(drop.rules);
   const [makeNow, madePast] = MAKE[drop.type] ?? [`Make your ${entryNoun(drop)}`, "Fans made"];
   const made = youMake(drop).text.replace(/^1 line · /, "");
-  const reward = winnerGets(drop, 44);
+  const reward = winnerGets(drop, 36);
   // Shortlisted, and the owner is picking: making and voting are done, the pick is now.
   if (state === "final" && drop.status === "finalists" && drop.phase !== "final") {
     return [
@@ -234,7 +256,7 @@ const formatInt = (n: number) => new Intl.NumberFormat("en-US").format(n);
 
 const KIND_LABEL: Record<ProfileKind, string> = {
   fan: "Fan", artist: "Artist", festival: "Festival", venue: "Venue", label: "Label", brand: "Brand",
-  film: "Film", creator: "Creator", club: "Club", studio: "Studio", streamer: "Streamer", comedian: "Comedian",
+  film: "Film", creator: "Creator", club: "Club", studio: "Studio", streamer: "Streamer", comedian: "Comedian", actor: "Actor",
 };
 
 /** The kind badge's words. Unknown kinds read as "Fan" (one kind of account; everyone can take part). */

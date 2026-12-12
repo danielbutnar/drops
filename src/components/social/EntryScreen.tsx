@@ -168,7 +168,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
   const like = useLikeState("entry", entryId, entry?.likes_count ?? 0);
   const bursts = useHeartBursts();
   const onRenderClick = useDoubleTap((x, y) => {
-    bursts.add(x, y);
+    if (like.signedIn) bursts.add(x, y);
     if (!like.liked) navigator.vibrate?.(10);
     like.like();
   });
@@ -225,14 +225,13 @@ export function EntryScreen({ entryId }: { entryId: string }) {
             <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
           </button>
           <Link href={`/d/${drop.id}`} className="min-w-0 truncate rounded-pill bg-art-chip px-3 py-1.5 text-chip">in {drop.title}</Link>
+          {/* Made real: the stamp gets its own place in the row, never over the render's labels. */}
+          {madeReal ? <span className="ml-auto flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-surface shadow-1"><Stamp size={48} /></span> : null}
         </div>
         <span aria-hidden className="pointer-events-none absolute -right-6 top-10 -z-0 select-none whitespace-nowrap font-poster text-[96px] uppercase leading-none opacity-[0.16]">{drop.owner.display_name}</span>
         <div className="relative mx-auto w-full max-w-[340px] touch-manipulation" onClick={onRenderClick} data-testid="entry-render">
           <EntryFull drop={drop} entry={entry} author={entry.author} />
           {bursts.layer}
-          {madeReal ? (
-            <span className="absolute -right-3 -top-3 flex h-[104px] w-[104px] items-center justify-center rounded-pill bg-surface shadow-1"><Stamp size={96} /></span>
-          ) : null}
         </div>
       </div>
 
@@ -299,7 +298,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
 
       <section id="comments" aria-label="Comments" className="flex flex-col gap-3 px-gutter">
         <h2 className="font-serif text-title">Comments <span className="nums text-ink-2">{entry.comments_count > 0 ? formatCount(entry.comments_count) : ""}</span></h2>
-        <Comments kind="entry" targetId={entry.id} />
+        <Comments kind="entry" targetId={entry.id} ownerId={drop.owner_id} authorId={entry.author_id} />
       </section>
     </article>
   );

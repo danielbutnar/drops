@@ -10,7 +10,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { playKaraoke, stopKaraoke, useKaraoke } from "@/drops/types/shared/beat";
 import { isDemoConcept, mediaUrl, proofText } from "@/drops/types/shared/credits";
 import { countSyllables, hash, syllabify } from "@/drops/types/shared/text";
-import { CreditList, PlayButton } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel, PlayButton, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import type { Drop } from "@/lib/types";
 import { bestRhyme, clean, realLabel, type LineConfig, type LineEntry } from "./model";
@@ -159,11 +159,21 @@ export function DemoTag() {
   return <span className="shrink-0 rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span>;
 }
 
-function LyricPreview({ drop, payload, author }: EntryViewProps<LineConfig, LineEntry>) {
+/** The tempo (or the count-in while it plays). */
+function TempoChip({ drop, line }: { drop: Drop<LineConfig>; line: string }) {
+  const k = useKaraoke();
+  const config = drop.config;
+  const active = line !== "" && k.key === karaokeKey(drop, line);
+  return (
+    <span className="nums shrink-0 rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] leading-4 text-cream">
+      {active && k.phase === "count" ? `${k.count}…` : config.audio ? `♪ ${Math.round(config.audio.bpm)} BPM` : `${config.bpm} BPM`}
+    </span>
+  );
+}
+
+function LyricPreview({ drop, payload, author, stamped }: EntryViewProps<LineConfig, LineEntry>) {
   const config = drop.config;
   const line = payload.line.trim();
-  const k = useKaraoke();
-  const active = line !== "" && k.key === karaokeKey(drop, line);
   const before = clean(config.lines_before);
   const after = clean(config.lines_after);
   const poster = (config.song || config.artist || "Fan line").replace(/\s*\(.*\)\s*/g, "").trim();
@@ -172,14 +182,13 @@ function LyricPreview({ drop, payload, author }: EntryViewProps<LineConfig, Line
     <div data-type="line" className="art @container h-full min-h-40 w-full rounded-[inherit]">
       <StageLayer seed={hash(drop.id)} />
       <div className="relative flex h-full flex-col">
-        <div className="flex items-start justify-between gap-2 px-3 pt-3 @max-[220px]:hidden">
+        <div className={clsx("flex items-start justify-between gap-2 px-3 pt-3 @max-[220px]:hidden", stamped && STAMP_ZONE)}>
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate rounded-tag bg-ink px-2 py-1 font-display text-[0.8125rem] leading-4 tracking-[0.04em] text-paper">Fan line{config.section ? ` · ${config.section}` : ""}</span>
             {demo ? <DemoTag /> : null}
           </span>
-          <span className="nums shrink-0 rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] leading-4 text-cream">
-            {active && k.phase === "count" ? `${k.count}…` : config.audio ? `♪ ${Math.round(config.audio.bpm)} BPM` : `${config.bpm} BPM`}
-          </span>
+          {/* Stamped: the tempo moves to the bottom row, out of the stamp's corner. */}
+          {stamped ? null : <TempoChip drop={drop} line={line} />}
         </div>
         <FitOrHide className="pt-2 @max-[220px]:pt-3">
           <div className="w-full shrink-0 px-3">
@@ -195,6 +204,7 @@ function LyricPreview({ drop, payload, author }: EntryViewProps<LineConfig, Line
           )}
           {after.length > 0 ? <p className="line-clamp-1 text-[0.8125rem] leading-5 text-cream/80 @max-[220px]:hidden @min-[300px]:text-body">{after[0]}</p> : null}
           <div className="mt-1 flex items-center gap-3 @max-[220px]:hidden">
+            {stamped ? <TempoChip drop={drop} line={line} /> : null}
             <BeatCells drop={drop} line={line} />
             {author ? <span className="shrink-0 text-caption font-semibold text-cream/90">@{author.handle}</span> : null}
           </div>
@@ -205,7 +215,7 @@ function LyricPreview({ drop, payload, author }: EntryViewProps<LineConfig, Line
 }
 
 /** A film still: letterbox, a light in the dark, the cue and the fan's line as subtitles. */
-function ScriptPreview({ drop, payload, author }: EntryViewProps<LineConfig, LineEntry>) {
+function ScriptPreview({ drop, payload, author, stamped }: EntryViewProps<LineConfig, LineEntry>) {
   const config = drop.config;
   const line = payload.line.trim();
   const id = useId().replace(/:/g, "");
@@ -228,7 +238,7 @@ function ScriptPreview({ drop, payload, author }: EntryViewProps<LineConfig, Lin
       <div aria-hidden className="absolute inset-x-0 top-0 h-[9%] min-h-3 bg-paper" />
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[9%] min-h-3 bg-paper" />
       <div className="absolute inset-x-0 bottom-[max(9%,0.75rem)] top-[max(9%,0.75rem)] flex flex-col">
-        <div className="flex justify-end gap-2 px-3 pt-2 @max-[220px]:hidden">
+        <div className={clsx("flex gap-2 px-3 pt-2 @max-[220px]:hidden", stamped ? `justify-start ${STAMP_ZONE}` : "justify-end")}>
           {demo ? <DemoTag /> : null}
           <span className="max-w-[60%] truncate rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] leading-4 text-cream">{config.episode || config.production || "Scene"}</span>
         </div>
@@ -275,6 +285,7 @@ export function Full(props: EntryViewProps<LineConfig, LineEntry>) {
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
         <Preview {...props} />
       </div>
+      <FullPanel>
       {script ? (
         payload.delivery ? <p className="text-caption text-ink-2">Delivery: {payload.delivery}</p> : null
       ) : (
@@ -288,6 +299,7 @@ export function Full(props: EntryViewProps<LineConfig, LineEntry>) {
         </div>
       )}
       {payload.note ? <p className="text-quote text-ink-2">&ldquo;{payload.note}&rdquo;</p> : null}
+      </FullPanel>
     </div>
   );
 }

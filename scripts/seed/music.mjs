@@ -59,7 +59,7 @@ function musicDrop({ id, owner, track, title, brief, lang = "ro", syllables, rhy
     rules: {
       votes_per_user: 3,
       vote_threshold: 150,
-      decision: "artist_pick",
+      decision: "crowd",
       shortlist_size: 3,
       allowed: ro
         ? `One line in Romanian, about ${syllables} syllables (±1 shows a warning), rhyming with „${rhyme}”. Your own words only.`
@@ -91,13 +91,13 @@ export function addMusicDrops(c) {
   const drops = [
     musicDrop({
       id: "drop_gr_rujul", owner: "acc_alinaeremia", track: "rujul", title: "Write your line over „Rujul meu”",
-      brief: "Write one line of your own over the hook of „Rujul meu”. About 10 syllables, rhyming with „seară”. Press play to hear it on the official track; Alina picks from the fans' top 3.",
+      brief: "Write one line of your own over the hook of „Rujul meu”. About 10 syllables, rhyming with „seară”. Press play to hear it on the official track; most votes wins.",
       syllables: 10, rhyme: "seară", sound: "-ară|-ara", hours: 8, closes: 64,
       cover: { style: "night-out", palette: ["#B71C1C", "#FFEBEE", "#212121"], motif: "mirror-lights" },
     }),
     musicDrop({
       id: "drop_gr_secrete", owner: "acc_carlasdreams", track: "secrete", title: "Write your line over „Secrete”",
-      brief: "Write one line of your own over the hook of „Secrete”. About 10 syllables, rhyming with „știe”. Hear it on the official track before you post; the fans' top 3 go to the artist.",
+      brief: "Write one line of your own over the hook of „Secrete”. About 10 syllables, rhyming with „știe”. Hear it on the official track before you post; most votes wins.",
       syllables: 10, rhyme: "știe", sound: "-ie", hours: 14, closes: 58,
       cover: { style: "smoke-portrait", palette: ["#14141F", "#7B2CBF", "#F1E9FF"], motif: "sealed-envelope" },
     }),

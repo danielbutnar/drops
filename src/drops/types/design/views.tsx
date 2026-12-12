@@ -1,9 +1,10 @@
 "use client";
 
 /** How a `design` looks: the sign at the entrance at dusk; its mockups; the installed sign once real. */
+import clsx from "clsx";
 import { Stamp } from "@/components/ui/Stamp";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
-import { CreditList } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import { realLabel, type DesignConfig, type DesignEntry } from "./model";
 import { SignAtDusk, SignPoster, Wristband } from "./sign";
@@ -16,12 +17,13 @@ const LABEL: Record<string, string> = {
 };
 export const label = (k: string) => LABEL[k] ?? k.replace(/_/g, " ");
 
-export function Preview({ drop, payload, author }: EntryViewProps<DesignConfig, DesignEntry>) {
+export function Preview({ drop, payload, author, stamped }: EntryViewProps<DesignConfig, DesignEntry>) {
   const demo = isDemoConcept(drop);
   return (
     <div className="@container relative h-full min-h-40 w-full overflow-hidden rounded-[inherit]">
-      <div className="absolute inset-0"><SignAtDusk design={payload} text={drop.config.locked.text} aspect={drop.config.locked.aspect} className="h-full w-full" /></div>
-      <div className="absolute inset-x-3 top-3 flex flex-wrap items-start gap-1.5 pr-16 @max-[220px]:hidden">
+      {/* The sign is the picture; its lettering is drawn art (the ring passes over it), named by the labels below. */}
+      <div aria-hidden className="absolute inset-0"><SignAtDusk design={payload} text={drop.config.locked.text} aspect={drop.config.locked.aspect} className="h-full w-full" /></div>
+      <div className={clsx("absolute inset-x-3 top-3 flex flex-wrap items-start gap-1.5 @max-[220px]:hidden", stamped ? STAMP_ZONE : "pr-16")}>
         <span className="truncate rounded-tag bg-cream px-2 py-1 font-display text-[0.8125rem] uppercase leading-4 tracking-[0.04em] text-paper">{drop.config.object.split(",")[0]}</span>
         {demo ? <span className="shrink-0 rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span> : null}
       </div>
@@ -66,6 +68,7 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
   return (
     <div className="flex flex-col gap-3">
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><Preview {...props} /></div>
+      <FullPanel>
       <div className="grid grid-cols-2 gap-3">
         <figure className="flex flex-col gap-1.5">
           <Wristband design={payload} text={text} aspect={aspect} className="aspect-square rounded-card" />
@@ -80,6 +83,7 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
         <p className="text-quote text-ink-2">&ldquo;{[payload.lettering.cut, payload.animation.effect].filter(Boolean).join("; ")}&rdquo;</p>
       ) : null}
       <Specs payload={payload} />
+      </FullPanel>
     </div>
   );
 }

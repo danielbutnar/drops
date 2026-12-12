@@ -213,6 +213,10 @@ export function useVote(dropId: string) {
       return { ...(data as unknown as VoteResult), userId: account.userId, joinedAs: account.handle };
     },
     onMutate: async (input) => {
+      // Signed out, show nothing until the vote has happened (DESKTOP_AUDIT #12): the join sheet
+      // opens inside mutationFn, and the server's answer updates the tally after joining.
+      const { data: auth } = await getSupabase().auth.getSession();
+      if (!auth.session) return { previousTally: undefined, votesQueries: [] as [readonly unknown[], MyVotes | undefined][] };
       const tallyKey = qk.dropTally(dropId);
       await queryClient.cancelQueries({ queryKey: tallyKey });
       const previousTally = queryClient.getQueryData<DropTally | null>(tallyKey);

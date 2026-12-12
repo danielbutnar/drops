@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Droplet, GitFork, Heart, MessageCircle, Share2 } from "lucide-react";
+import { Droplet, GitFork, Heart, Info, MessageCircle, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { formatCount } from "@/components/ui/Bits";
@@ -18,13 +18,13 @@ import { shareLink } from "@/components/social/social-utils";
  * filled one. Every control works signed out: the first tap creates the guest.
  */
 export function Rail({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-auto flex flex-col items-center gap-3">{children}</div>;
+  return <div className="pointer-events-auto flex flex-col items-center gap-3 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2">{children}</div>;
 }
 
 const disc = "glass relative flex h-[46px] w-[46px] items-center justify-center rounded-pill text-ink transition-transform duration-[120ms] ease-drop active:scale-[0.92] hover:bg-raised";
 
 function Count({ children, testId }: { children: ReactNode; testId?: string }) {
-  return <span data-testid={testId} className="nums mt-1 rounded-pill bg-art-chip px-2 py-0.5 font-mono text-[12px] font-semibold leading-4 text-cream">{children}</span>;
+  return <span data-testid={testId} className="nums mt-1 rounded-pill max-lg:[@container(max-height:712px)]:mt-0.5 lg:[@container(max-height:660px)]:mt-0.5 bg-art-chip px-2 py-0.5 font-mono text-[12px] font-semibold leading-4 text-cream">{children}</span>;
 }
 
 /** One ripple ring out of a disc (like burst, vote pulse). Keyed so each tap replays it. */
@@ -206,3 +206,86 @@ export function ShareDisc({ path, title, text, dropId, entryId, kind }: { path: 
     </div>
   );
 }
+
+/**
+ * What a vote is, said once in plain words (COMPREHENSION #3): "3 votes left on this Drop", and
+ * an (i) that opens one sentence about how votes work.
+ */
+export function VotesLeftHint({ left, per, voted, className }: { left: number; per: number; voted?: boolean; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className={clsx("flex flex-col gap-1", className)}>
+      <span className="flex items-center gap-1">
+        <span data-testid="votes-left" className="nums text-[12px] font-semibold leading-4 text-cream">
+          {voted ? "Voted · " : ""}{left} {left === 1 ? "vote" : "votes"} left on this Drop
+        </span>
+        <button type="button" aria-expanded={open} aria-label="How votes work" onClick={() => setOpen((v) => !v)}
+          className="pointer-events-auto -my-3 flex h-11 w-9 items-center justify-center text-ink-2">
+          <Info size={15} strokeWidth={2} aria-hidden />
+        </button>
+      </span>
+      {open ? (
+        <span role="note" className="max-w-[260px] rounded-field bg-art-chip px-2.5 py-1.5 text-[12px] leading-4 text-cream">
+          Everyone gets {per} votes per Drop. Give them to the entries you&rsquo;d pick; you can take one back while voting is open. Most votes wins.
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The vote as a full button on a fan-entry card: "Vote for it", with the votes left spelled out
+ * under it. Same rules as VoteDisc (own entry, none left, the live final on the Drop page).
+ */
+export function VoteCta({ drop, entry, className }: { drop: DropWithOwner; entry: EntryWithAuthor; className?: string }) {
+  const { userId } = useSession();
+  const myVotes = useMyVotes(drop.id);
+  const vote = useVote(drop.id);
+  const { toast, toastError } = useToast();
+  const [pulse, setPulse] = useState(0);
+  const per = drop.rules.votes_per_user;
+  const big = "pointer-events-auto flex h-14 w-full items-center justify-center gap-2 rounded-pill font-display text-[22px] uppercase leading-none tracking-[0.04em] transition-transform duration-[120ms] active:scale-[0.98]";
+
+  if (drop.phase === "final" && (drop.status === "finalists" || drop.status === "live")) {
+    return <Link href={`/d/${drop.id}`} data-testid="feed-card-open" className={clsx(big, "bg-volt text-volt-ink shadow-volt", className)}><Droplet size={20} strokeWidth={2} aria-hidden />Vote in the final</Link>;
+  }
+  if (drop.status !== "live" || drop.phase !== "open") {
+    return <Link href={`/e/${entry.id}`} data-testid="feed-card-open" className={clsx(big, "text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]", className)}>See the entry</Link>;
+  }
+  if (userId && entry.author_id === userId) {
+    return <Link href={`/e/${entry.id}`} data-testid="feed-card-open" className={clsx(big, "text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]", className)}>Your entry · see it</Link>;
+  }
+  const open = myVotes.data?.open ?? [];
+  const voted = open.includes(entry.id);
+  const left = Math.max(per - open.length, 0);
+  const empty = !voted && left === 0 && userId !== null;
+  const onClick = () => {
+    if (empty) {
+      toast("You've used all your votes on this Drop. Take one back to move it.");
+      return;
+    }
+    const action = voted ? "unvote" : "vote";
+    if (action === "vote") {
+      setPulse((n) => n + 1);
+      navigator.vibrate?.(10);
+    }
+    vote.mutate({ entryId: entry.id, action }, {
+      onSuccess: (result) => toast(action === "vote" ? `Vote counted. ${result.votes_left} left on this Drop.` : `Vote taken back. ${result.votes_left} left on this Drop.`),
+      onError: toastError,
+    });
+  };
+  return (
+    <span className={clsx("flex flex-col gap-1.5", className)}>
+      <button type="button" data-testid="vote-button" aria-pressed={voted} disabled={vote.isPending} onClick={onClick}
+        className={clsx(big, "relative", empty ? "bg-sunken text-ink-2" : voted ? "bg-art-chip text-volt shadow-[inset_0_0_0_1.5px_var(--volt)]" : "bg-volt text-volt-ink shadow-volt")}>
+        <span key={pulse} className={clsx("flex", pulse > 0 && "animate-vote")}>
+          <Droplet size={20} strokeWidth={2} fill={voted ? "currentColor" : "none"} aria-hidden />
+        </span>
+        {voted ? "Voted · take it back" : "Vote for it"}
+        <Burst id={voted ? pulse : 0} className="border-volt" />
+      </button>
+      <VotesLeftHint left={left} per={per} voted={false} />
+    </span>
+  );
+}
+

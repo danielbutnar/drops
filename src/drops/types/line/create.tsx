@@ -79,8 +79,15 @@ function LyricCreate({ drop, value, onChange, parent }: CreateProps<LineConfig, 
             <span className="text-micro uppercase text-volt">Your line</span>
             <span className="nums font-mono text-mono text-ink-2">{value.line.length}/{LINE_MAX_CHARS}</span>
           </span>
-          <textarea value={value.line} rows={2} maxLength={LINE_MAX_CHARS + 30} data-testid="line-input"
-            onChange={(e) => onChange({ ...value, line: e.target.value.replace(/\n/g, " ") })}
+          <textarea value={value.line} rows={2} maxLength={LINE_MAX_CHARS} data-testid="line-input" enterKeyHint="send"
+            onChange={(e) => onChange({ ...value, line: e.target.value.replace(/[\r\n]+/g, " ") })}
+            onKeyDown={(e) => {
+              // One line: Enter never breaks it. Enter or Ctrl/⌘+Enter posts (DESKTOP_AUDIT row 28).
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              const submit = e.currentTarget.closest('[data-testid="create-sheet"]')?.querySelector<HTMLButtonElement>('[data-testid="create-submit"]');
+              if (submit && !submit.disabled) submit.click();
+            }}
             placeholder={parent ? "Rewrite it your way" : "Write your line"}
             className={clsx(fieldClass, "resize-none py-3 text-input shadow-ring-volt")} />
         </label>
