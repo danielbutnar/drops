@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { Comments } from "@/components/social/Comments";
 import { LikeButton } from "@/components/social/LikeButton";
+import { useDoubleTap, useHeartBursts, useLikeState } from "@/components/social/likes";
 import { RemixTree } from "@/components/social/RemixTree";
 import { artProps, isDemoConcept, isDemoData, shareLink } from "@/components/social/social-utils";
 import { Avatar, Chip, SourceBadge, VerifiedTick, formatCount, timeAgo } from "@/components/ui/Bits";
@@ -162,6 +163,13 @@ export function EntryScreen({ entryId }: { entryId: string }) {
   const entry = entryQuery.data;
   const dropQuery = useDrop(entry?.drop_id ?? "");
   const chain = useEntryChain(entry);
+  const like = useLikeState("entry", entryId, entry?.likes_count ?? 0);
+  const bursts = useHeartBursts();
+  const onRenderClick = useDoubleTap((x, y) => {
+    bursts.add(x, y);
+    if (!like.liked) navigator.vibrate?.(10);
+    like.like();
+  });
 
   useEffect(() => {
     rememberArrival(`entry:${entryId}`);
@@ -208,8 +216,9 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           <Link href={`/d/${drop.id}`} className="min-w-0 truncate rounded-pill bg-art-chip px-3 py-1.5 text-chip">in {drop.title}</Link>
         </div>
         <span aria-hidden className="pointer-events-none absolute -right-6 top-10 -z-0 select-none whitespace-nowrap font-poster text-[96px] uppercase leading-none opacity-[0.16]">{drop.owner.display_name}</span>
-        <div className="relative mx-auto w-full max-w-[340px]">
+        <div className="relative mx-auto w-full max-w-[340px] touch-manipulation" onClick={onRenderClick} data-testid="entry-render">
           <EntryFull drop={drop} entry={entry} author={entry.author} />
+          {bursts.layer}
           {madeReal ? (
             <span className="absolute -right-3 -top-3 flex h-[104px] w-[104px] items-center justify-center rounded-pill bg-surface shadow-1"><Stamp size={96} /></span>
           ) : null}
@@ -248,7 +257,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
       <section aria-label="Vote and actions" className="flex flex-col gap-4 px-gutter">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface p-4 shadow-1">
           <EntryVote drop={drop} entry={entry} />
-          <LikeButton kind="entry" targetId={entry.id} count={entry.likes_count} />
+          <LikeButton kind="entry" targetId={entry.id} count={entry.likes_count} state={like} />
         </div>
         <div className="flex gap-2">
           {canRemix ? (
