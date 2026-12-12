@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { parseEntry } from "@/drops/registry";
+import { fillHandle } from "@/drops/components/credit";
 import { buildTerms } from "@/drops/rules";
 import { askSpark, type SparkResult } from "@/drops/spark";
 import type { RegisteredDropType } from "@/drops/types/types";
@@ -48,7 +49,8 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onTerms
   const valid = type.entrySchema.safeParse(draft);
   const differs = !parentPayload || type.differs(parentPayload, draft);
   const canPost = valid.success && differs && termsAccepted;
-  const terms = buildTerms({ ownerName: drop.owner.display_name, context: type.termsContext(drop), rules: drop.rules });
+  const credit = fillHandle(drop.rules.credit, profile?.handle);
+  const terms = buildTerms({ ownerName: drop.owner.display_name, context: type.termsContext(drop), rules: { ...drop.rules, credit } });
 
   const onSpark = async () => {
     setSpark({ loading: true, result: null });
@@ -78,7 +80,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onTerms
           <label className="flex min-h-11 items-start gap-3">
             <input type="checkbox" checked={termsAccepted} onChange={(e) => onTermsChange(e.target.checked)} data-testid="drop-terms-accept" className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--ink)]" />
             <span className="text-caption text-ink-2">
-              I accept the terms. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{drop.rules.credit}&rdquo;</span>
+              I accept the terms. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{credit}&rdquo;</span>
             </span>
           </label>
           <Button block loading={create.isPending} disabled={!canPost} onClick={onPost} data-testid="create-submit">
