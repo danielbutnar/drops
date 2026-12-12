@@ -1,6 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DropState } from "@/lib/types";
+import { ensureAccount } from "@/lib/auth/actions";
 
 /**
  * The account-free room vote on /live (ops/LOAD_REPORT.md §4, fix (f)): this browser's device id
@@ -8,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
  * its votes on one Drop, and the one-tap vote. One vote per device per phase; the first stands.
  */
 
-export type RoomMine = { open: string | null; final: string | null };
+export type RoomMine = { open: string | null; final: string | null; kept?: boolean };
 export type RoomPhase = "open" | "final";
 
 const DEVICE_KEY = "drops.device";
@@ -66,7 +68,7 @@ export function useRoomVotes(dropId: string) {
       const local = readStored(dropId);
       const merged = { open: mine.open ?? local?.open ?? null, final: mine.final ?? local?.final ?? null };
       writeStored(dropId, merged);
-      return merged;
+      return { ...merged, kept: body.kept === true };
     },
     staleTime: Infinity,
     retry: 1,
@@ -111,6 +113,83 @@ export function useRoomVote(dropId: string) {
       const next = { ...now, [result.phase]: result.entryId };
       queryClient.setQueryData(mineKey(dropId), next);
       writeStored(dropId, next);
+    },
+  });
+}
+
+/** Device votes on one Drop, to add to the account counts wherever a count is shown. */
+export type RoomCounts = { open_total: number; final_total: number; devices: number; open_by_entry: Record<string, number> };
+const NO_ROOM: RoomCounts = { open_total: 0, final_total: 0, devices: 0, open_by_entry: {} };
+
+/**
+ * The room's device votes on a Drop, read from the cached state endpoint (no extra database read
+ * per viewer). While the Drop is open it refreshes every 3 s once phones have voted, else every
+ * 15 s; a closed Drop reads once.
+ */
+export function useRoomCounts(dropId: string, live: boolean): RoomCounts {
+  const query = useQuery({
+    queryKey: ["room-counts", dropId],
+    queryFn: async (): Promise<RoomCounts> => {
+      const response = await fetch(`/api/drops/${dropId}/state`);
+      if (!response.ok) return NO_ROOM;
+      const room = ((await response.json()) as DropState).room;
+      if (!room) return NO_ROOM;
+      return { open_total: room.open_total, final_total: room.final_total, devices: room.devices, open_by_entry: room.open_by_entry ?? {} };
+    },
+    staleTime: 2_000,
+    refetchInterval: (q) => (!live ? false : (q.state.data?.devices ?? 0) > 0 || (q.state.data?.open_total ?? 0) > 0 ? 3_000 : 15_000),
+    refetchIntervalInBackground: false,
+  });
+  return query.data ?? NO_ROOM;
+}
+
+const keepKey = (dropId: string) => `drops.keep.${dropId}`;
+
+/** The person asked to keep this Drop's room vote and has not been signed in for it yet. */
+export function keepWanted(dropId: string): boolean {
+  try {
+    return localStorage.getItem(keepKey(dropId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * "Keep it on your profile" (PRODUCT_MODEL §4.5): sign in or join (the join sheet), then claim this
+ * device's room votes for the account. The wish is remembered, so a sign-up that reloads the page
+ * still ends in the claim when /live opens again signed in.
+ */
+export function useKeepRoomVote(dropId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<number> => {
+      try {
+        localStorage.setItem(keepKey(dropId), "1");
+      } catch {}
+      try {
+        await ensureAccount("keep");
+      } catch (error) {
+        try {
+          localStorage.removeItem(keepKey(dropId));
+        } catch {}
+        throw error;
+      }
+      let res: Response;
+      try {
+        res = await fetch(`/api/live/${dropId}/claim`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ device_id: localDevice() }), cache: "no-store" });
+      } catch {
+        throw new RoomVoteError("No connection. Tap again.");
+      }
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; claimed?: number; error?: string };
+      if (!res.ok || !body.ok) throw new RoomVoteError(MESSAGES[body.error ?? ""] ?? "Couldn't keep it. Tap again.");
+      try {
+        localStorage.removeItem(keepKey(dropId));
+      } catch {}
+      return body.claimed ?? 0;
+    },
+    onSuccess: () => {
+      queryClient.setQueryData<RoomMine>(mineKey(dropId), (m) => (m ? { ...m, kept: true } : m));
+      void queryClient.invalidateQueries({ queryKey: ["room-counts", dropId] });
     },
   });
 }

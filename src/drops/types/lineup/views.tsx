@@ -3,7 +3,7 @@
 /** How a `lineup` pick looks: the festival poster, and the booking card once real. */
 import { Stamp } from "@/components/ui/Stamp";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
-import { CreditList } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import { bookedLabel, type LineupConfig, type LineupEntry } from "./model";
 import { PosterArt } from "./poster";
@@ -23,8 +23,10 @@ export function Full(props: EntryViewProps<LineupConfig, LineupEntry>) {
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
         <Preview {...props} />
       </div>
-      <p className="font-mono text-mono uppercase text-ink-2">{[config.stage, config.slot].filter(Boolean).join(" · ")}</p>
-      {payload.reason ? <p className="text-quote">&ldquo;{payload.reason}&rdquo;</p> : null}
+      <FullPanel>
+        <p className="font-mono text-mono uppercase text-ink-2">{[config.stage, config.slot].filter(Boolean).join(" · ")}</p>
+        {payload.reason ? <p className="text-quote">&ldquo;{payload.reason}&rdquo;</p> : null}
+      </FullPanel>
     </div>
   );
 }

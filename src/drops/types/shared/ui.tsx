@@ -17,6 +17,15 @@ export { creditRoll, orderChain } from "./credits";
  */
 export const STAMP_ZONE = "pr-[96px]";
 
+/**
+ * What a Full render shows under its art (play row, captions, specs, the fan's note), on a solid
+ * dark panel. The entry page sets Full on the Drop's own art, which can be bright yellow or orange;
+ * on this panel ink-2 reads at about 8:1 and ink at about 18:1, whatever the art behind it.
+ */
+export function FullPanel({ children, className }: { children: ReactNode; className?: string }) {
+  return <div data-testid="full-panel" className={clsx("flex flex-col gap-3 rounded-card bg-surface p-4 text-ink shadow-1", className)}>{children}</div>;
+}
+
 export const fieldClass =
   "rounded-field bg-sunken px-4 text-ink shadow-[inset_0_0_0_1px_var(--line)] placeholder:text-ink-3 focus:shadow-ring-volt focus:outline-none";
 

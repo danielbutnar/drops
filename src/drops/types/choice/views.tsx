@@ -6,7 +6,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { DemoTag, FitOrHide, PosterWord, StageLayer } from "@/drops/types/line/views";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
 import { hash } from "@/drops/types/shared/text";
-import { CreditList, STAMP_ZONE } from "@/drops/types/shared/ui";
+import { CreditList, FullPanel, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
 import { calledLabel, momentClock, splitOption, type ChoiceConfig, type ChoiceEntry } from "./model";
 
@@ -45,8 +45,10 @@ export function Full(props: EntryViewProps<ChoiceConfig, ChoiceEntry>) {
   return (
     <div className="flex flex-col gap-3">
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><Preview {...props} /></div>
-      <p className="font-mono text-mono uppercase text-ink-2">{[config.event, config.moment].filter(Boolean).join(" · ")}</p>
-      {props.payload.fan_added ? <p className="text-caption text-ink-2">A fan added this option.</p> : null}
+      <FullPanel>
+        <p className="font-mono text-mono uppercase text-ink-2">{[config.event, config.moment].filter(Boolean).join(" · ")}</p>
+        {props.payload.fan_added ? <p className="text-caption text-ink-2">A fan added this option.</p> : null}
+      </FullPanel>
     </div>
   );
 }

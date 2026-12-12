@@ -6,6 +6,15 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 
+// The last element that had focus. An opener that disables itself while it works (Enter → join
+// sheet) drops focus to <body> before the dialog mounts; the dialog then gives focus back here.
+let lastFocused: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    if (e.target instanceof HTMLElement && e.target !== document.body && !e.target.closest('[aria-modal="true"]')) lastFocused = e.target;
+  }, true);
+}
+
 /**
  * Keeps Tab inside `ref` while it is mounted, moves focus into it (unless a child already took it
  * with autoFocus) and gives focus back to where it was on close. Escape calls `onEscape`.
@@ -18,7 +27,10 @@ export function useDialogFocus(ref: React.RefObject<HTMLElement | null>, onEscap
 
   useEffect(() => {
     const root = ref.current;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = document.activeElement;
+    // If a child already took focus (autoFocus), or the opener dropped it, use the last element
+    // focused outside any dialog.
+    const previous = active instanceof HTMLElement && active !== document.body && !root?.contains(active) ? active : lastFocused;
     if (root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -47,7 +59,8 @@ export function useDialogFocus(ref: React.RefObject<HTMLElement | null>, onEscap
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
+      // After the close re-renders (an opener may still be disabled for a frame).
+      if (previous?.isConnected) requestAnimationFrame(() => { if (previous.isConnected) previous.focus({ preventScroll: true }); });
     };
   }, [ref]);
 }

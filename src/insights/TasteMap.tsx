@@ -5,6 +5,7 @@ import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { formatCount } from "@/components/ui/Bits";
+import { ScrollRow } from "@/components/ui/ScrollRow";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { useNow } from "@/lib/useNow";
 import { useCityTop, useTasteMap, type InsightFilters, type MapCity } from "@/insights/api";
@@ -101,7 +102,7 @@ export function TasteMap({ filters, country, onCountry }: { filters: InsightFilt
   const updated = map.dataUpdatedAt && now !== null ? Math.max(0, Math.round((now - map.dataUpdatedAt) / 1000)) : null;
 
   return (
-    <section data-testid="taste-map" aria-label="Taste map" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
+    <section data-testid="taste-map" aria-label="Taste map" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1 lg:col-start-2 lg:row-span-2">
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-micro uppercase text-ink-2">Taste map</p>
@@ -113,7 +114,7 @@ export function TasteMap({ filters, country, onCountry }: { filters: InsightFilt
         </span>
       </header>
 
-      <div role="group" aria-label="Country" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <ScrollRow role="group" aria-label="Country" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {[...SEGMENT_FILTERS.map((s) => ({ value: s.value as string | null, label: s.label })),
           ...countries.map((c) => ({ value: c.country_code as string | null, label: countryName(c.country_code) }))].map((opt) => (
           <button key={opt.value ?? "all"} type="button" aria-pressed={country === opt.value}
@@ -122,7 +123,7 @@ export function TasteMap({ filters, country, onCountry }: { filters: InsightFilt
             {opt.label}
           </button>
         ))}
-      </div>
+      </ScrollRow>
 
       <div role="tablist" aria-label="Map view" className="flex rounded-pill bg-sunken p-1">
         {(Object.keys(VIEWS) as ViewKey[]).map((key) => (

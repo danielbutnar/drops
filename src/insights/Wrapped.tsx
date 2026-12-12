@@ -17,7 +17,7 @@ type SlideProps = { palette: { type?: string; owner?: string }; poster: string; 
 
 function Slide({ palette, poster, index, total, children, label }: SlideProps) {
   return (
-    <li className="w-[84%] max-w-[340px] shrink-0 snap-center" aria-roledescription="slide" aria-label={`${index} of ${total}: ${label}`}>
+    <li className="w-[84%] max-w-[340px] shrink-0 snap-center lg:w-auto lg:max-w-none" aria-roledescription="slide" aria-label={`${index} of ${total}: ${label}`}>
       <div data-type={palette.type} data-owner={palette.owner} className="art flex h-[452px] flex-col justify-between rounded-card p-4 shadow-art">
         <div className="flex items-start justify-between">
           <span className="rounded-pill bg-art-chip px-2.5 py-1 text-micro uppercase">Wrapped · {index}/{total}</span>
@@ -147,11 +147,11 @@ export function Wrapped({ data, scopeName, ownerPalette }: { data: Overview; sco
   if (slides.length === 0) return null;
   return (
     <section aria-label={`${scopeName} wrapped`} aria-roledescription="carousel" className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between px-gutter">
+      <div className="flex items-baseline justify-between px-gutter lg:px-6">
         <h2 className="font-display text-title">Wrapped</h2>
-        <span className="text-caption text-ink-2">Swipe · {slides.length} cards</span>
+        <span className="text-caption text-ink-2 lg:hidden">Swipe · {slides.length} cards</span>
       </div>
-      <ol className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-gutter pb-2 [scrollbar-width:none]">
+      <ol className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-gutter pb-2 [scrollbar-width:none] lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-6">
         {slides.map((s, i) => (
           <Slide key={s.key} palette={s.palette} poster={s.poster} index={i + 1} total={slides.length} label={s.label}>{s.body}</Slide>
         ))}
