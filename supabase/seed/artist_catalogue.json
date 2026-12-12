@@ -1,0 +1,2375 @@
+{
+ "note": "Released song titles only (never lyrics), from public discographies. One source per artist, pinned to the revision read.",
+ "built_on": "2026-12-12",
+ "artists": [
+  {
+   "handle": "inna",
+   "source_url": "https://en.wikipedia.org/w/index.php?title=Inna_discography&oldid=1390518252",
+   "source_name": "Wikipedia (en): Inna discography, revision of 2026-12-09",
+   "checked_on": "2026-12-12",
+   "titles": [
+    {
+     "title": "Hot",
+     "year": 2008,
+     "role": "lead"
+    },
+    {
+     "title": "Love",
+     "year": 2009,
+     "role": "lead"
+    },
+    {
+     "title": "Déjà Vu",
+     "year": 2009,
+     "role": "lead"
+    },
+    {
+     "title": "Amazing",
+     "year": 2009,
+     "role": "lead"
+    },
+    {
+     "title": "I Need You for Christmas",
+     "year": 2009,
+     "role": "promotional"
+    },
+    {
+     "title": "10 Minutes",
+     "year": 2010,
+     "role": "lead"
+    },
+    {
+     "title": "Sun Is Up",
+     "year": 2010,
+     "role": "lead"
+    },
+    {
+     "title": "Club Rocker",
+     "year": 2011,
+     "role": "lead"
+    },
+    {
+     "title": "Un Momento",
+     "year": 2011,
+     "role": "lead"
+    },
+    {
+     "title": "Endless",
+     "year": 2011,
+     "role": "lead"
+    },
+    {
+     "title": "Wow",
+     "year": 2012,
+     "role": "lead"
+    },
+    {
+     "title": "Caliente",
+     "year": 2012,
+     "role": "lead"
+    },
+    {
+     "title": "Crazy Sexy Wild",
+     "year": 2012,
+     "role": "lead"
+    },
+    {
+     "title": "Inndia",
+     "year": 2012,
+     "role": "lead"
+    },
+    {
+     "title": "Ok",
+     "year": 2012,
+     "role": "promotional"
+    },
+    {
+     "title": "Alright",
+     "year": 2012,
+     "role": "promotional"
+    },
+    {
+     "title": "Oare",
+     "year": 2012,
+     "role": "promotional"
+    },
+    {
+     "title": "J'adore",
+     "year": 2012,
+     "role": "promotional"
+    },
+    {
+     "title": "More than Friends",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "Be My Lover",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "In Your Eyes",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "Boom Boom",
+     "year": 2013,
+     "role": "featured"
+    },
+    {
+     "title": "P.O.H.U.I.",
+     "year": 2013,
+     "role": "featured"
+    },
+    {
+     "title": "Everybody",
+     "year": 2013,
+     "role": "featured"
+    },
+    {
+     "title": "Piñata 2014",
+     "year": 2013,
+     "role": "featured"
+    },
+    {
+     "title": "Spre mare",
+     "year": 2013,
+     "role": "promotional"
+    },
+    {
+     "title": "Dame Tu Amor",
+     "year": 2013,
+     "role": "promotional"
+    },
+    {
+     "title": "Party Never Ends",
+     "year": 2013,
+     "role": "other"
+    },
+    {
+     "title": "Cola Song",
+     "year": 2014,
+     "role": "lead"
+    },
+    {
+     "title": "Good Time",
+     "year": 2014,
+     "role": "lead"
+    },
+    {
+     "title": "Diggy Down",
+     "year": 2014,
+     "role": "lead"
+    },
+    {
+     "title": "Strigă!",
+     "year": 2014,
+     "role": "featured"
+    },
+    {
+     "title": "Fie ce-o fi",
+     "year": 2014,
+     "role": "featured"
+    },
+    {
+     "title": "Summer in December",
+     "year": 2014,
+     "role": "featured"
+    },
+    {
+     "title": "Take Me Higher",
+     "year": 2014,
+     "role": "promotional"
+    },
+    {
+     "title": "Low",
+     "year": 2014,
+     "role": "promotional"
+    },
+    {
+     "title": "Devil's Paradise",
+     "year": 2014,
+     "role": "promotional"
+    },
+    {
+     "title": "Tell Me",
+     "year": 2014,
+     "role": "promotional"
+    },
+    {
+     "title": "Body and the Sun",
+     "year": 2014,
+     "role": "promotional"
+    },
+    {
+     "title": "Summer Days",
+     "year": 2014,
+     "role": "promotional"
+    },
+    {
+     "title": "Fata din rândul trei",
+     "year": 2014,
+     "role": "promotional"
+    },
+    {
+     "title": "Iarăși e Crăciunul",
+     "year": 2014,
+     "role": "other"
+    },
+    {
+     "title": "We Wanna",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Bop Bop",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Yalla",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Mai stai",
+     "year": 2015,
+     "role": "featured"
+    },
+    {
+     "title": "Te rog",
+     "year": 2015,
+     "role": "other"
+    },
+    {
+     "title": "Tu tens la força",
+     "year": 2015,
+     "role": "other"
+    },
+    {
+     "title": "Rendez Vous",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Heaven",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Say It with Your Body",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Cum ar fi?",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Call the Police",
+     "year": 2016,
+     "role": "other"
+    },
+    {
+     "title": "Gimme Gimme",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Ruleta",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Nirvana",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Show Me the Way",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Tu și eu",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Fade Away",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Nota de plată",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Don't Mind",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Tropical",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Hands Up",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "My Dreams",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Dream About the Ocean",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Lights",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Milk & Honey",
+     "year": 2017,
+     "role": "other"
+    },
+    {
+     "title": "Poveste de Crăciun",
+     "year": 2017,
+     "role": "other"
+    },
+    {
+     "title": "Me Gusta",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Pentru că",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "No Help",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Ra",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Iguana",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Stay",
+     "year": 2018,
+     "role": "featured"
+    },
+    {
+     "title": "La Vida",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Locura",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Sí, Mamá",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Sin Ti",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Tu Manera",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Te Vas",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Bebe",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Baila Conmigo",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Not My Baby",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "VKTM",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Discoteka",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Read My Lips",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Sober",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Nobody",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Call Me Now",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Pretty Thoughts",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Beautiful Lie",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Gucci Balenciaga",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Heartbreaker",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "One Reason",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Sunset Dinner",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Thicky",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Till Forever",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "You and I",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "A venit Crăciunul",
+     "year": 2020,
+     "role": "other"
+    },
+    {
+     "title": "Flashbacks",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Cool Me Down",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "It Don't Matter",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Maza",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Papa",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Up",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Summer's Not Ready",
+     "year": 2021,
+     "role": "featured"
+    },
+    {
+     "title": "Oh My God",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Paris to London",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Aici",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Party",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Like That",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Pretty Please",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "De dragul tău",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Acasă de Crăciun",
+     "year": 2021,
+     "role": "other"
+    },
+    {
+     "title": "Tare",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Wherever You Go",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Magical Love",
+     "year": 2022,
+     "role": "promotional"
+    },
+    {
+     "title": "Hello Hello",
+     "year": 2022,
+     "role": "promotional"
+    },
+    {
+     "title": "Blow It Up",
+     "year": 2022,
+     "role": "promotional"
+    },
+    {
+     "title": "Lalele",
+     "year": 2022,
+     "role": "other"
+    },
+    {
+     "title": "My Crystal Nails",
+     "year": 2023,
+     "role": "promotional"
+    },
+    {
+     "title": "Dame la mano",
+     "year": 2024,
+     "role": "other"
+    },
+    {
+     "title": "Echo",
+     "year": 2025,
+     "role": "featured"
+    }
+   ]
+  },
+  {
+   "handle": "themotans",
+   "source_url": "https://ro.wikipedia.org/w/index.php?title=The_Motans&oldid=17979314",
+   "source_name": "Wikipedia (ro): The Motans, revision of 2026-09-07",
+   "checked_on": "2026-12-12",
+   "titles": [
+    {
+     "title": "Versus",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Tu",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Jumătate Stai",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "42",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Weekend",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Fifty-Fifty",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "1000 RPM",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "August",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Nota de plată",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Friend Zone",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Lilith",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Drama Queen",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Jackpot",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Mr. Tort",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Pentru Că",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Subtitre",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Cel mai bun DJ",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Înainte să ne fi născut",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Maraton",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Saint Loneliness",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "2 Jumătăți",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Invitat",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Rămâi",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Poem",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Valuri Mari",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Bine Indispus",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Întâmplător",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Din trecut",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Spirit Ateist",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Ani lumină",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Cel Din Oglinda",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Astrologic Vorbind",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Insula",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Sigur",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Povestea unui naufragiat",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Vara în care m-ai găsit",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Copiii care au visat greșit",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "A mea",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "La Nesfârșit",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "În Golul Tău",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Toate Drumurile",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "3:00 AM",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Supererou",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Tare",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Tot ce contează",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Molii",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Cafe de flore",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Gata de Zbor",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Sativa",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "Opium",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "Sangria",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "Flagrant",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "STESUN",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "Generic",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "La ce te gândești",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "Tu O'clock",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "București",
+     "year": 2024,
+     "role": "lead"
+    },
+    {
+     "title": "Înapoi în viitor",
+     "year": 2024,
+     "role": "lead"
+    }
+   ]
+  },
+  {
+   "handle": "holymolly",
+   "source_url": "https://en.wikipedia.org/w/index.php?title=Holy_Molly&oldid=1369872142",
+   "source_name": "Wikipedia (en): Holy Molly, revision of 2026-08-17",
+   "checked_on": "2026-12-12",
+   "titles": [
+    {
+     "title": "Everybody's Scared",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Ménage à trois",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Back to Her",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Alcohol",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Twinkle Twinkle",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Talk Talk",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Gangster",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "C'est la vie",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Shot a Friend",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Bang Bang",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Plouă",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Douche",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Watch Me",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Sunday Night",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Pump It Up",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Talk to You Later",
+     "year": 2025,
+     "role": "lead"
+    }
+   ]
+  },
+  {
+   "handle": "alinaeremia",
+   "source_url": "https://en.wikipedia.org/w/index.php?title=Alina_Eremia_discography&oldid=1387220455",
+   "source_name": "Wikipedia (en): Alina Eremia discography, revision of 2026-11-23",
+   "checked_on": "2026-12-12",
+   "titles": [
+    {
+     "title": "Ţurai",
+     "year": 2005,
+     "role": "promotional"
+    },
+    {
+     "title": "Deep In Love",
+     "year": 2010,
+     "role": "lead"
+    },
+    {
+     "title": "With or Without You",
+     "year": 2012,
+     "role": "lead"
+    },
+    {
+     "title": "Tu ești vara mea",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "Got You on My Mind",
+     "year": 2013,
+     "role": "featured"
+    },
+    {
+     "title": "În dreapta ta",
+     "year": 2013,
+     "role": "featured"
+    },
+    {
+     "title": "E sărbătoare, Vine Moș Crăciun",
+     "year": 2013,
+     "role": "promotional"
+    },
+    {
+     "title": "Astăzi s-a născut Christos",
+     "year": 2013,
+     "role": "promotional"
+    },
+    {
+     "title": "Cum se face",
+     "year": 2014,
+     "role": "lead"
+    },
+    {
+     "title": "Când luminile se sting",
+     "year": 2014,
+     "role": "lead"
+    },
+    {
+     "title": "Iarna",
+     "year": 2014,
+     "role": "lead"
+    },
+    {
+     "title": "Ne facem auziți",
+     "year": 2014,
+     "role": "featured"
+    },
+    {
+     "title": "Played You",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "You",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "A fost o nebunie",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Original",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Ilegal",
+     "year": 2015,
+     "role": "featured"
+    },
+    {
+     "title": "Filme",
+     "year": 2015,
+     "role": "featured"
+    },
+    {
+     "title": "Don't Worry About It",
+     "year": 2015,
+     "role": "featured"
+    },
+    {
+     "title": "De ce ne îndrăgostim",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Rujul meu",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Dulce amar",
+     "year": 2016,
+     "role": "featured"
+    },
+    {
+     "title": "Johnny / Sanie cu zurgălăi",
+     "year": 2016,
+     "role": "featured"
+    },
+    {
+     "title": "Să înceapă gălăgia",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Crăciunul românesc",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Vorbe pe dos",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Poartă-mă",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "NaNaNa",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Îmbrăcați sau goi",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Îmi dai curaj",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Cineva",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "A fost să fie",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "În doi",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Don't Shut Me Down",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Out of My Mind",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Mă nenorocești",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Imnul optimismului",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Doar noi",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Aș da",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Tatuaj",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "You Light up the Night",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "69",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Freeze",
+     "year": 2018,
+     "role": "featured"
+    },
+    {
+     "title": "Love & Lover",
+     "year": 2018,
+     "role": "featured"
+    },
+    {
+     "title": "Filme cu noi",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "De sticlă",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Dragoste nu-i",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Printre cuvinte",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Anotimpuri",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Foi de adio",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "3 Luni",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Promite-mi",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Enchanté",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Imnul Forza ZU 2019",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Aripi de vis",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "BRB",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Noi",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Să fii fericit",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Cel mai frumos cadou",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Din trecut",
+     "year": 2020,
+     "role": "featured"
+    },
+    {
+     "title": "Dependența mea",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Gândurile mele",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Déjà Vu",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Bipolară",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Arde",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Benzina",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Interludiu",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Cerul roșu",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Red Lights",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Pune-mă la loc",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "20:29",
+     "year": 2022,
+     "role": "lead"
+    }
+   ]
+  },
+  {
+   "handle": "carlasdreams",
+   "source_url": "https://en.wikipedia.org/w/index.php?title=Carla's_Dreams&oldid=1371860230",
+   "source_name": "Wikipedia (en): Carla's Dreams, revision of 2026-08-28",
+   "checked_on": "2026-12-12",
+   "titles": [
+    {
+     "title": "Жить Выбираем",
+     "year": 2012,
+     "role": "featured"
+    },
+    {
+     "title": "P.O.H.U.I.",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "Lumea ta",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "Funeral Face (66 Inches)",
+     "year": 2013,
+     "role": "promotional"
+    },
+    {
+     "title": "Fie ce-o fi",
+     "year": 2014,
+     "role": "featured"
+    },
+    {
+     "title": "Прощай",
+     "year": 2014,
+     "role": "promotional"
+    },
+    {
+     "title": "Cum ne noi",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Te rog",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Sub pielea mea",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Acele",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Imperfect",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Sună-mă",
+     "year": 2016,
+     "role": "featured"
+    },
+    {
+     "title": "Aripile",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Unde",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Треугольники",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Ne bucurăm în ciuda lor",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Antiexemplu",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Tu și eu",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Până la sânge",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Beretta",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Tequila",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Dragostea din plic",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Anti CSD",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Frica",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Formula apei",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Animal de pradă",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Inima",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Lacrimi și pumni în pereți",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Luna",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "413",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "17 ani",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Pe umerii tăi slabi",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Poetic și murdar",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Monomaniac",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Praf de stele",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Ca benzina",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Karma",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Regina goală",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "CRV",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Ne topim",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Baila Conmigo",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Seară de seară",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Bambolina",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Itsova",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Te-ascund în vise",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Dependent",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Gust amar",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Anxietate",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Secrete",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Scara 2, etajul 7",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Simplu și ușor",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "3 inimi",
+     "year": 2020,
+     "role": "featured"
+    },
+    {
+     "title": "N-aud",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Aici",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Victima",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Înapoi",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "ae",
+     "year": 2023,
+     "role": "lead"
+    },
+    {
+     "title": "Din Cauza Ta",
+     "year": 2023,
+     "role": "featured"
+    },
+    {
+     "title": "Noaptea la 3",
+     "year": 2023,
+     "role": "featured"
+    }
+   ]
+  },
+  {
+   "handle": "irinarimes",
+   "source_url": "https://en.wikipedia.org/w/index.php?title=Irina_Rimes&oldid=1384289768",
+   "source_name": "Wikipedia (en): Irina Rimes, revision of 2026-11-07",
+   "checked_on": "2026-12-12",
+   "titles": [
+    {
+     "title": "Iubirea noastră mută",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Da' ce tu",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "Haina ta",
+     "year": 2016,
+     "role": "promotional"
+    },
+    {
+     "title": "I Loved You",
+     "year": 2016,
+     "role": "featured"
+    },
+    {
+     "title": "Ce s-a întâmplat cu noi",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "My Favourite Man",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Bolnavi amândoi",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Bandana",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Cosmos",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Octombrie Roșu",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Eroii pieselor noastre",
+     "year": 2017,
+     "role": "promotional"
+    },
+    {
+     "title": "Cupidon",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Piesa noastră",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Stai lângă mine",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Beau",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "În locul meu",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Cel mai bun prieten",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Cel mai bun DJ",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Nu știi tu să fii bărbat",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "In palme",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Dans",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "24:00",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Ce se intampla, doctore?",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Nicaieri",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Dorule",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "POEM",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Schhh",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Hero",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "3 Inimi",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Your Love",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Baiatul Meu Frumos",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Sarea de pe rana",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Perfectul Imperfect",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Nu Vreau",
+     "year": 2020,
+     "role": "featured"
+    },
+    {
+     "title": "N-avem timp",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Навсегда",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Ba ba ba (Inima mea bate)",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Ielele",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Acasă",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Gata de zbor",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Laisse tomber les filles",
+     "year": 2022,
+     "role": "lead"
+    }
+   ]
+  },
+  {
+   "handle": "antonia",
+   "source_url": "https://en.wikipedia.org/w/index.php?title=Antonia_Iacobescu&oldid=1387903077",
+   "source_name": "Wikipedia (en): Antonia Iacobescu, revision of 2026-11-25",
+   "checked_on": "2026-12-12",
+   "titles": [
+    {
+     "title": "Roses on Fire",
+     "year": 2009,
+     "role": "featured"
+    },
+    {
+     "title": "Morena",
+     "year": 2009,
+     "role": "featured"
+    },
+    {
+     "title": "Shake It Mamma",
+     "year": 2010,
+     "role": "lead"
+    },
+    {
+     "title": "Marionette",
+     "year": 2011,
+     "role": "lead"
+    },
+    {
+     "title": "Pleacă",
+     "year": 2011,
+     "role": "featured"
+    },
+    {
+     "title": "Jameia",
+     "year": 2012,
+     "role": "lead"
+    },
+    {
+     "title": "I Got You",
+     "year": 2012,
+     "role": "promotional"
+    },
+    {
+     "title": "Marabou",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "Hurricane",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "Hawaii",
+     "year": 2013,
+     "role": "promotional"
+    },
+    {
+     "title": "Wild Horses",
+     "year": 2014,
+     "role": "lead"
+    },
+    {
+     "title": "Întoarce-te acasă",
+     "year": 2014,
+     "role": "featured"
+    },
+    {
+     "title": "Fie ce-o fi",
+     "year": 2014,
+     "role": "featured"
+    },
+    {
+     "title": "Iarăși e Crăciunul",
+     "year": 2014,
+     "role": "other"
+    },
+    {
+     "title": "Chica Loca",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Greșesc",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Dream About My Face",
+     "year": 2015,
+     "role": "lead"
+    },
+    {
+     "title": "Vorbește lumea",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Sună-mă",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Get Up and Dance",
+     "year": 2016,
+     "role": "lead"
+    },
+    {
+     "title": "Call the Police",
+     "year": 2016,
+     "role": "other"
+    },
+    {
+     "title": "Dor de tine",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Iubirea mea",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Amya",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "El Amor",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Milk & Honey",
+     "year": 2017,
+     "role": "other"
+    },
+    {
+     "title": "Poveste de Crăciun",
+     "year": 2017,
+     "role": "other"
+    },
+    {
+     "title": "Adio",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Tango",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Hotel Lounge",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Mátame",
+     "year": 2018,
+     "role": "lead"
+    },
+    {
+     "title": "Sahara",
+     "year": 2018,
+     "role": "featured"
+    },
+    {
+     "title": "Touch Me",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Anxietate",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Trika Trika",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "În oglindă",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Lie I Tell Myself",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Como ¡Ay!",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Rebound",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Muți",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "A venit Crăciunul",
+     "year": 2020,
+     "role": "other"
+    },
+    {
+     "title": "Taifun",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Dinero",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Îmi placi tu",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "I Think I Love Him",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Benny Hana",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Amor",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Take Me Somewhere",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Complicated",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Una Favela",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Send Me Your Love",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Tranquilo Papi",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Clap Clap",
+     "year": 2022,
+     "role": "lead"
+    }
+   ]
+  },
+  {
+   "handle": "minelli",
+   "source_url": "https://en.wikipedia.org/w/index.php?title=Minelli_(singer)&oldid=1367691977",
+   "source_name": "Wikipedia (en): Minelli (singer), revision of 2026-08-04",
+   "checked_on": "2026-12-12",
+   "titles": [
+    {
+     "title": "21 Reasons",
+     "year": 2006,
+     "role": "promotional"
+    },
+    {
+     "title": "Și m-am îndrăgostit de tine",
+     "year": 2007,
+     "role": "lead"
+    },
+    {
+     "title": "Hello Lonely Girl",
+     "year": 2008,
+     "role": "lead"
+    },
+    {
+     "title": "Don't Go Baby",
+     "year": 2009,
+     "role": "lead"
+    },
+    {
+     "title": "Dacă strig",
+     "year": 2013,
+     "role": "lead"
+    },
+    {
+     "title": "Portilla de Bobo",
+     "year": 2013,
+     "role": "featured"
+    },
+    {
+     "title": "Soare din nori",
+     "year": 2013,
+     "role": "featured"
+    },
+    {
+     "title": "Hump",
+     "year": 2015,
+     "role": "featured"
+    },
+    {
+     "title": "Murder the Dancefloor",
+     "year": 2016,
+     "role": "featured"
+    },
+    {
+     "title": "Love On Repeat",
+     "year": 2016,
+     "role": "featured"
+    },
+    {
+     "title": "My Mind",
+     "year": 2016,
+     "role": "featured"
+    },
+    {
+     "title": "În dormitor",
+     "year": 2016,
+     "role": "featured"
+    },
+    {
+     "title": "Empty Spaces",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "My Heart",
+     "year": 2017,
+     "role": "lead"
+    },
+    {
+     "title": "Summer Love",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "No Sleep",
+     "year": 2017,
+     "role": "featured"
+    },
+    {
+     "title": "Haos",
+     "year": 2018,
+     "role": "promotional"
+    },
+    {
+     "title": "Mariola",
+     "year": 2019,
+     "role": "lead"
+    },
+    {
+     "title": "Paradise",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Addicted",
+     "year": 2019,
+     "role": "featured"
+    },
+    {
+     "title": "Bo$$",
+     "year": 2019,
+     "role": "promotional"
+    },
+    {
+     "title": "Loca",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Discoteka",
+     "year": 2020,
+     "role": "lead"
+    },
+    {
+     "title": "Done",
+     "year": 2020,
+     "role": "featured"
+    },
+    {
+     "title": "Separated",
+     "year": 2020,
+     "role": "promotional"
+    },
+    {
+     "title": "Rampampam",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Nothing Hurts",
+     "year": 2021,
+     "role": "lead"
+    },
+    {
+     "title": "Hola!",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "Party",
+     "year": 2021,
+     "role": "promotional"
+    },
+    {
+     "title": "MMM",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Deep Sea",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Get Get Down",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Could Be Something",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Peligrosa",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Think About U",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "No Tears",
+     "year": 2022,
+     "role": "lead"
+    },
+    {
+     "title": "Heart Instructions",
+     "year": 2022,
+     "role": "promotional"
+    },
+    {
+     "title": "Confused",
+     "year": 2022,
+     "role": "promotional"
+    },
+    {
+     "title": "In Love",
+     "year": 2025,
+     "role": "lead"
+    },
+    {
+     "title": "I Did",
+     "year": 2025,
+     "role": "featured"
+    }
+   ]
+  }
+ ]
+}

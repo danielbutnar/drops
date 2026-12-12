@@ -581,6 +581,83 @@ console.log("\nquality bar");
   await fails(as(qo, () => q(`update public.drops set config = config || '{"quality_bar":"open"}' where id = $1`, [openLine.id])), "permission denied", "the bar can't be changed with a direct table write");
 }
 
+// --- 10. title ideas (slice 12): the artist catalogue, and the recommender's checks vs the SQL ----
+console.log("\ntitle ideas");
+{
+  const { loadTs } = await import("./load-ts.mjs");
+  const { recommendTitles, ruleOf } = await loadTs("src/ai/titles/recommend.ts");
+  const { scoreTitle, songConfig } = await loadTs("src/ai/titles/score.ts");
+  const data = JSON.parse(fs.readFileSync(path.join(root, "supabase/seed/artist_catalogue.json"), "utf8"));
+
+  // The table: public read, service-role writes only, titles a JSON array.
+  const artist = await mkUser("cat_artist", "artist");
+  const fan = await mkUser("cat_fan");
+  await q(`insert into public.artist_catalogue (artist_id, titles, source_url, source_name, checked_on) values ($1, $2, 'https://en.wikipedia.org/w/index.php?title=X&oldid=1', 'Wikipedia (en): X', '2026-12-12')`,
+    [artist, JSON.stringify(data.artists[0].titles)]);
+  eq((await as(null, () => one(`select jsonb_array_length(titles) as n from public.artist_catalogue where artist_id = $1`, [artist]))).n, data.artists[0].titles.length, "artist_catalogue: anyone can read the titles");
+  await fails(as(fan, () => q(`insert into public.artist_catalogue (artist_id, titles, source_url, checked_on) values ($1, '[]', 'https://x.y', '2026-12-12')`, [fan])), "permission denied", "artist_catalogue: a signed-in user can't write");
+  await fails(as(artist, () => q(`update public.artist_catalogue set titles = '[]' where artist_id = $1`, [artist])), "permission denied", "artist_catalogue: not even the artist edits it from the app");
+  await fails(q(`insert into public.artist_catalogue (artist_id, titles, source_url, checked_on) values ($1, '{}', 'https://x.y', '2026-12-12')`, [fan]), "check", "artist_catalogue: titles must be an array");
+  await fails(q(`insert into public.artist_catalogue (artist_id, titles, source_url, checked_on) values ($1, '[]', 'javascript:x', '2026-12-12')`, [fan]), "check", "artist_catalogue: the source is an https URL");
+
+  // Parity: the database's port of the rules (quality_failure, what create_entry enforces on a
+  // Checked Drop) agrees with the verdict the recommender shows on every idea it can give.
+  const configs = [
+    { artist: "INNA", language: "en", mood_tags: ["dance-pop", "summer", "night", "sea"], working_title: "Summer Demo 3", title_max_words: 5 },
+    { artist: "Irina Rimes", language: "ro", mood_tags: ["bittersweet", "city", "metro"], working_title: "Metrou Demo", title_max_words: 4 },
+    { artist: "Holy Molly", language: "mixed", mood_tags: ["upbeat", "weekend"], working_title: "Weekend Demo", title_max_words: 2 },
+    { artist: "Antonia", language: "mixed", mood_tags: [], working_title: "", title_max_words: 1 },
+  ];
+  const titles = new Set([
+    "Summer Demo 3", "summer-demo 3", "SUMMER  DEMO 3!", "Metrou Demo", "Weekend demo", "",
+    "   ", "!!!", "Neon", "Neon pe peron", "Un doi trei patru cinci", "x".repeat(40), "x".repeat(41), "Ș".repeat(40),
+    "Dor de tine, București", "Pescăruși pe bloc la 3", "Прощай навсегда", "Corazón 💔 Roto", "Tu O'clock", "Fie ce-o fi",
+    "3:00 AM", "a b c d e f g h i j k l m", "Ăîâșț", "Ba ba ba (inima mea bate)", "Dans pe repeat",
+  ]);
+  for (const a of data.artists) {
+    for (const config of configs) {
+      const result = await recommendTitles({
+        mode: "style",
+        drop: { title: "Name it", brief: "A song about the sea at night.", config },
+        catalogue: { artistId: a.handle, artist: a.handle, titles: a.titles, sourceUrl: a.source_url, sourceName: a.source_name, checkedOn: a.checked_on },
+        draft: "", posted: [], ai: null,
+      });
+      for (const idea of result.ideas) titles.add(idea.title);
+    }
+    for (const t of a.titles.slice(0, 25)) titles.add(t.title);
+  }
+  let agree = 0, total = 0;
+  const diffs = [];
+  for (const config of configs) {
+    const parsed = songConfig(config);
+    const rows = await q(
+      `select t, app_private.quality_failure('song_title', $1::jsonb, jsonb_build_object('title', t), null) as rule from unnest($2::text[]) as t`,
+      [JSON.stringify({ ...config, quality_bar: "checked" }), [...titles]],
+    );
+    for (const row of rows) {
+      total += 1;
+      const ts = ruleOf(row.t, scoreTitle(row.t, parsed, []).checks);
+      if (ts === (row.rule ?? null)) agree += 1;
+      else diffs.push(`${JSON.stringify(row.t)} max ${config.title_max_words}: app ${ts}, sql ${row.rule}`);
+    }
+  }
+  ok(diffs.length === 0, diffs.length === 0 ? `title ideas: the app's checks and the SQL rules agree on ${agree}/${total} titles × configs` : `title ideas parity: ${diffs.slice(0, 5).join("; ")}`);
+
+  // And the verdict each idea carries (rule) is that same SQL verdict.
+  const inna = data.artists.find((a) => a.handle === "inna");
+  const sample = await recommendTitles({
+    mode: "style",
+    drop: { title: "Name it", brief: "Nights by the sea.", config: configs[2] },
+    catalogue: { artistId: "inna", artist: "INNA", titles: inna.titles, sourceUrl: inna.source_url, sourceName: inna.source_name, checkedOn: inna.checked_on },
+    draft: "", posted: [],
+    ai: async () => ({ ok: true, model: "stub", data: [{ title: "Salt and neon at three", why: "long", cues: [] }, { title: "Weekend Demo", why: "working", cues: [] }, { title: "Neon Neon", why: "ok", cues: [] }] }),
+  });
+  for (const idea of sample.ideas) {
+    const sql = (await one(`select app_private.quality_failure('song_title', $1::jsonb, jsonb_build_object('title', $2::text), null) as r`, [JSON.stringify({ ...configs[2], quality_bar: "checked" }), idea.title])).r;
+    eq(idea.rule, sql ?? null, `title ideas: “${idea.title}” carries the SQL verdict (${sql ?? "passes"})`);
+  }
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {
   for (const f of failures) console.log(`  FAILED: ${f}`);

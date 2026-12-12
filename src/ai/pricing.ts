@@ -14,7 +14,7 @@ const PRICES: Record<AiModel, { input: number; output: number }> = {
   "claude-sonnet-5-5": { input: 2, output: 10 },
 };
 
-export type AiFeature = "spark" | "moderation" | "draft" | "verdict";
+export type AiFeature = "spark" | "moderation" | "draft" | "verdict" | "titles";
 
 /** Hard output ceilings per feature: no call may ask for more. */
 export const MAX_TOKENS: Record<AiFeature, number> = {
@@ -22,6 +22,7 @@ export const MAX_TOKENS: Record<AiFeature, number> = {
   draft: 900,
   moderation: 220, // a copied_lyrics hold names the song, the artist and the quote
   verdict: 600,
+  titles: 900, // 8 title ideas, each with a one-line why and its cues
 };
 
 export function costUsd(model: AiModel, tokensIn: number, tokensOut: number): number {
