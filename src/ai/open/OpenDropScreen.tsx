@@ -90,8 +90,11 @@ export function OpenDropScreen() {
 
   // Each step starts at the top, with focus on its heading (desktop audit #17).
   const heading = useRef<HTMLHeadingElement>(null);
+  const firstStep = useRef(true);
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    // Not on arrival: only a step change moves focus (screen readers announce the new step).
+    if (firstStep.current) { firstStep.current = false; return; }
     heading.current?.focus({ preventScroll: true });
   }, [step, done, typeParam?.key]);
 
@@ -136,7 +139,7 @@ export function OpenDropScreen() {
           ) : null}
         </div>
         {type && active && step !== "format" && step !== "preview" ? (
-          <aside aria-label="Live preview" className="hidden lg:sticky lg:top-6 lg:block">
+          <aside aria-label="Live preview" className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-48px)] lg:overflow-y-auto lg:[scrollbar-width:thin]">
             <LivePreview deal={active} profile={profile} audience={audience} />
           </aside>
         ) : null}
@@ -157,7 +160,7 @@ function WizardHeader({ index, heading, onClose, onStep }: {
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-micro uppercase text-ink-2">Open a Drop · step {index + 1} of {STEPS.length}</p>
-          <h1 ref={heading} tabIndex={-1} data-testid="open-step-title" className="mt-1 font-display text-[2rem] font-black uppercase leading-[0.95] outline-none [text-wrap:balance]">{meta.title}</h1>
+          <h1 ref={heading} tabIndex={-1} data-testid="open-step-title" style={{ outline: "none" }} className="mt-1 font-display text-[2rem] font-black uppercase leading-[0.95] [text-wrap:balance]">{meta.title}</h1>
         </div>
         <button type="button" aria-label="Close" title="Close" onClick={onClose}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-sunken text-ink shadow-1 hover:bg-raised">
@@ -719,7 +722,7 @@ function LivePreview({ deal, profile, audience }: { deal: Deal; profile: Profile
         <span className="text-caption text-ink-3">updates as you type</span>
       </div>
       <Segmented label="Preview" value={view} onChange={setView} options={[{ value: "card", label: "Feed card" }, { value: "page", label: "Drop page" }]} />
-      {view === "card" ? <PreviewFeedCard deal={deal} owner={owner} now={now} /> : <PreviewDropTop deal={deal} owner={owner} now={now} />}
+      {view === "card" ? <PreviewFeedCard deal={deal} owner={owner} now={now} compact /> : <PreviewDropTop deal={deal} owner={owner} now={now} />}
     </div>
   );
 }

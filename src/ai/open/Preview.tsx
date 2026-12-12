@@ -36,11 +36,11 @@ export function previewDrop(deal: Deal, owner: PreviewOwner) {
 }
 
 /** The art card's top: the record sleeve with the format and the empty slot for the first entry. */
-function Sleeve({ deal, video }: { deal: Deal; video: boolean }) {
+function Sleeve({ deal, video, compact = false }: { deal: Deal; video: boolean; compact?: boolean }) {
   const type = getDropType(deal.type);
   return (
-    <div className="art -rotate-2 rounded-card shadow-art" style={{ width: 210, background: "radial-gradient(60% 45% at 30% 24%, var(--art-glow) 0%, transparent 70%), linear-gradient(160deg, var(--art-b) 0%, var(--art-a) 100%)" }}>
-      <div className="flex min-h-[170px] flex-col justify-between p-3">
+    <div className="art -rotate-2 rounded-card shadow-art" style={{ width: compact ? 180 : 210, background: "radial-gradient(60% 45% at 30% 24%, var(--art-glow) 0%, transparent 70%), linear-gradient(160deg, var(--art-b) 0%, var(--art-a) 100%)" }}>
+      <div className={clsx("flex flex-col justify-between gap-3 p-3", compact ? "min-h-[128px]" : "min-h-[170px]")}>
         <span className="self-start rounded-tag bg-cream px-2 py-1 font-display text-[0.8125rem] uppercase leading-4 tracking-[0.04em] text-paper">
           {type ? formatName(type) : "Drop"}
         </span>
@@ -57,16 +57,16 @@ function Sleeve({ deal, video }: { deal: Deal; video: boolean }) {
 }
 
 /** The feed card, as on Home (PRODUCT_MODEL §3: the 5 questions in order). */
-export function PreviewFeedCard({ deal, owner, now, className }: { deal: Deal; owner: PreviewOwner; now: number | null; className?: string }) {
+export function PreviewFeedCard({ deal, owner, now, compact = false, className }: { deal: Deal; owner: PreviewOwner; now: number | null; compact?: boolean; className?: string }) {
   const drop = previewDrop(deal, owner);
   const status = dropStatus(drop, now);
   return (
     <article inert data-testid="open-preview-card" data-type={deal.type} data-owner={ownerPalette(owner)}
       className={clsx("art on-art relative flex flex-col overflow-hidden rounded-card shadow-1", className)}>
-      <div className="flex justify-center px-4 pb-2 pt-6">
-        <Sleeve deal={deal} video={deal.cover.kind === "video"} />
+      <div className={clsx("flex justify-center px-4 pb-2", compact ? "pt-4" : "pt-6")}>
+        <Sleeve deal={deal} video={deal.cover.kind === "video"} compact={compact} />
       </div>
-      <div className="scrim-b flex flex-col gap-3 px-4 pb-4 pt-10">
+      <div className={clsx("scrim-b flex flex-col gap-3 px-4 pb-4", compact ? "pt-4" : "pt-10")}>
         <AskBlock drop={drop} now={now} link={false} heading="h3" titleTestId="open-preview-title"
           aside={<span className="text-[0.75rem] font-semibold text-ink-2">0 fans in · be the first</span>} />
         <CtaButton status={status} icon={<Plus size={20} strokeWidth={2.5} aria-hidden />} />
