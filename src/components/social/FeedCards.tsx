@@ -241,6 +241,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
 }) {
   const kind = item.kind === "chain" ? "entry" : item.kind;
   const bursts = useHeartBursts();
+  const cardRef = useFitCard();
   // Double-tap anywhere on the card but its controls: like (never un-like), a heart where the finger is.
   const onClickCapture = useDoubleTapCard((x, y) => {
     if (like.signedIn) bursts.add(x, y);
@@ -248,7 +249,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
     like.like();
   }, href);
   return (
-    <article data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
+    <article ref={cardRef} data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
       {...artProps(item.drop)} className="art on-art relative grid min-h-full w-full shrink-0 touch-manipulation snap-start snap-always grid-cols-[minmax(0,1fr)_auto] grid-rows-[6.75rem_minmax(0,1fr)_auto] lg:grid-rows-[3.5rem_minmax(0,1fr)_auto] lg:mx-auto lg:min-h-[100cqh] lg:w-[clamp(400px,calc(100cqh*0.5625),560px)] lg:rounded-card">
@@ -266,15 +267,58 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
   );
 }
 
+/**
+ * One card = one screen, at any height. The art gives way first (FitZoom); when even the info block
+ * and the rail at their natural size are taller than the screen under the safe area (landscape
+ * phones, 360 px tall), both scale down together (CSS zoom, never below 0.5) instead of growing the
+ * card, so nothing ever scrolls under the account row or the tabs.
+ */
+function useFitCard() {
+  const ref = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (!card) return;
+    let box: HTMLElement | null = card.parentElement;
+    while (box && !getComputedStyle(box).containerType.includes("size")) box = box.parentElement;
+    const scroller = box;
+    const info = card.querySelector<HTMLElement>(":scope > [data-fit=info]");
+    const top = card.querySelector<HTMLElement>(":scope > [data-fit=top]");
+    const rail = card.querySelector<HTMLElement>(":scope > [data-rail]");
+    if (!scroller || !info) return;
+    const fit = () => {
+      info.style.zoom = "";
+      if (rail) rail.style.zoom = "";
+      const sc = getComputedStyle(scroller);
+      const screen = scroller.clientHeight - parseFloat(sc.paddingTop) - parseFloat(sc.paddingBottom);
+      if (card.getBoundingClientRect().height - screen <= 0.5) return;
+      const safe = parseFloat(getComputedStyle(card).gridTemplateRows.split(" ")[0]) || 0;
+      const avail = screen - safe;
+      const railIn = rail !== null && getComputedStyle(rail).position !== "absolute";
+      let z = (avail - (top?.getBoundingClientRect().height ?? 0)) / info.getBoundingClientRect().height;
+      if (railIn) z = Math.min(z, avail / rail.getBoundingClientRect().height);
+      z = Math.max(0.5, Math.min(1, z));
+      if (z >= 0.995) return;
+      info.style.zoom = String(z);
+      if (railIn) rail.style.zoom = String(z);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    for (const el of [scroller, info, top, rail]) if (el) ro.observe(el);
+    void document.fonts?.ready.then(fit);
+    return () => ro.disconnect();
+  }, []);
+  return ref;
+}
+
 /** Row 2: the top of the card (kind, context) and the art, which gives way first. */
 function TopRows({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-none relative z-10 col-start-1 row-start-2 flex min-h-0 animate-rise flex-col gap-2 px-5 pb-1 pt-1 max-lg:[@container(max-height:592px)]:py-0 lg:[@container(max-height:540px)]:py-0">{children}</div>;
+  return <div data-fit="top" className="pointer-events-none relative z-10 col-start-1 row-start-2 flex min-h-0 animate-rise flex-col gap-2 px-5 pb-1 pt-1 max-lg:[@container(max-height:592px)]:py-0 lg:[@container(max-height:540px)]:py-0">{children}</div>;
 }
 
 /** Row 3: the info block at its natural height. */
 function Info({ children }: { children: ReactNode }) {
   return (
-    <div className="pointer-events-none relative z-10 col-start-1 row-start-3 flex min-w-0 animate-rise flex-col gap-2.5 pb-4 pl-4 pr-3 pt-2 lg:pr-5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2 max-lg:[@container(max-height:712px)]:pb-3 lg:[@container(max-height:660px)]:pb-3 max-lg:[@container(max-height:592px)]:pt-1 lg:[@container(max-height:540px)]:pt-1">
+    <div data-fit="info" className="pointer-events-none relative z-10 col-start-1 row-start-3 flex min-w-0 animate-rise flex-col gap-2.5 pb-4 pl-4 pr-3 pt-2 lg:pr-5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2 max-lg:[@container(max-height:712px)]:pb-3 lg:[@container(max-height:660px)]:pb-3 max-lg:[@container(max-height:592px)]:pt-1 lg:[@container(max-height:540px)]:pt-1">
       {children}
     </div>
   );
