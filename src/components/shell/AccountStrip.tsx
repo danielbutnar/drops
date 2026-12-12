@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, type MouseEvent } from "react";
 import { HeaderAvatar } from "@/components/auth/HeaderAvatar";
-import { TopFeedTabs, TopSearch } from "@/components/shell/TopBar";
+import { DemoPill, TopFeedTabs, TopSearch } from "@/components/shell/TopBar";
 import { nextFrom } from "@/lib/auth/next";
 import { useSession } from "@/lib/auth/session";
 
@@ -38,6 +38,7 @@ export function AccountStrip() {
       </Link>
       <Suspense fallback={null}><TopFeedTabs /></Suspense>
       <TopSearch />
+      <Suspense fallback={null}><DemoPill /></Suspense>
       {status === "loading" ? (
         <span aria-hidden className="h-11 w-11 lg:ml-auto" />
       ) : status === "signed_in" ? (

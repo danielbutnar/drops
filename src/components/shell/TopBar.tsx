@@ -134,3 +134,28 @@ export function TopSearch() {
     </div>
   );
 }
+
+/** PRODUCT_MODEL v2 §6.7: the one demo notice of the page, in the header of Home, Discover and profiles. */
+const DEMO_NOTE = "Seeded demo people and activity, except Drops marked Real people. Global Records artists, Beach, Please! and NIBIRU appear as demo concepts with the organisers' permission.";
+const demoPage = (path: string | null) => !!path && (path === "/" || path.startsWith("/discover") || path.startsWith("/u/"));
+
+/** The grey DEMO pill (desktop top bar); a click or Enter shows the sentence, Escape or a click elsewhere hides it. */
+export function DemoPill() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const noteId = useId();
+  if (!demoPage(pathname)) return null;
+  return (
+    <div className="relative hidden shrink-0 lg:block"
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+      onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+      <button type="button" data-testid="demo-pill" aria-expanded={open} aria-controls={noteId} onClick={() => setOpen((o) => !o)}
+        className="flex h-8 items-center rounded-pill px-3 text-[0.6875rem] font-bold uppercase leading-none tracking-[0.09em] text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] transition-colors duration-150 hover:text-ink">
+        Demo
+      </button>
+      {open ? (
+        <p id={noteId} role="note" className="absolute left-0 top-[calc(100%+8px)] z-50 w-[320px] rounded-[14px] bg-raised p-3 text-caption text-ink shadow-2">{DEMO_NOTE}</p>
+      ) : null}
+    </div>
+  );
+}
