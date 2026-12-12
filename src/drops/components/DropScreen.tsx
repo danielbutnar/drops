@@ -458,11 +458,9 @@ export function DropScreen({ dropId }: { dropId: string }) {
                 <span className="nums font-mono font-bold text-ink">{votesLeft}</span> {votesLeft === 1 ? "vote" : "votes"} left
               </span>
             ) : null}
-            {drop.is_live_real && !(openVoting || inFinal) ? (
-              // Real people, but no pulsing "Live" on a Drop that isn't open (UX audit #18).
+            {/* "Real people" wherever every number is real (PRODUCT_MODEL §3.5, §6.7); never a "Live" word (UX audit #18). */}
+            {drop.is_live_real ? (
               <span data-testid="source-badge" data-source="live">Real people</span>
-            ) : drop.is_live_real ? (
-              <span data-testid="source-badge" data-source="live" className="inline-flex items-center gap-1.5">Live · real people</span>
             ) : <span data-testid="source-badge" data-source="demo">Demo data</span>}
             {/* Connection state as a quiet dot, never a "Live" word next to a closed Drop (UX audit #18). */}
             {openVoting || inFinal ? (

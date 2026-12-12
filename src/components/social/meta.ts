@@ -46,7 +46,8 @@ export async function dropMetadata(id: string): Promise<Metadata> {
   const owner = drop.owner?.display_name ?? "Drops";
   const demo = drop.owner?.demo_note ? " Demo concept." : "";
   const fans = drop.participants_count > 0 ? ` ${drop.participants_count.toLocaleString("en")} fans in.` : "";
-  return meta(`${clip(drop.title, 70)} · ${owner}`, clip(`${labelOf(drop.type)} · ${stateLine(drop.status)}. ${drop.brief}${fans}${demo}`, 200));
+  // The page title template adds " · Drops": a Drop by @drops itself doesn't say it twice.
+  return meta(owner === "Drops" ? clip(drop.title, 70) : `${clip(drop.title, 70)} · ${owner}`, clip(`${labelOf(drop.type)} · ${stateLine(drop.status)}. ${drop.brief}${fans}${demo}`, 200));
 }
 
 export async function entryMetadata(id: string): Promise<Metadata> {

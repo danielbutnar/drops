@@ -8,6 +8,7 @@ import type { Tables } from "@/lib/database.types";
 import { qk } from "@/lib/query/keys";
 import { getSupabase } from "@/lib/supabase/browser";
 import { PROFILE_LITE, type DropWithOwner, type EntryWithAuthor, type ProfileLite } from "@/lib/types";
+import { withRoom } from "@/lib/api/roomTotals";
 
 type RawDrop = Tables<"drops"> & { owner: ProfileLite };
 type RawEntry = Tables<"entries"> & { author: ProfileLite };
@@ -65,7 +66,7 @@ export function useMoments(userId: string | undefined, handle: string) {
         for (const m of moments) m.winner = m.drop.winner_entry_id ? winners.get(m.drop.winner_entry_id) ?? null : null;
       }
       const rank = { winner: 0, chain: 1, remixed: 2, entered: 3, voted: 4 } as const;
-      return moments.sort((a, b) => rank[a.role] - rank[b.role] || b.at.localeCompare(a.at));
+      return withRoom(moments.sort((a, b) => rank[a.role] - rank[b.role] || b.at.localeCompare(a.at)));
     },
   });
 }

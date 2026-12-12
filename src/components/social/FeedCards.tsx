@@ -9,8 +9,8 @@ import { ASK_FIT, ASK_FIT_COMPACT, Ask, SLOT_FIT, fitStyle, useFit, type FitStep
 import { CtaButton, Deal, EndedRibbon, FansIn, OwnerRow, StatusChip } from "@/drops/components/Clarity";
 import { dropStatus, type DropStatusInfo } from "@/drops/clarity";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
-import { artProps, burstHours, isDemoConcept, langOf, statusLabel } from "@/components/social/social-utils";
-import { Avatar, formatCount } from "@/components/ui/Bits";
+import { artProps, burstHours, isDemoConcept, isDemoData, langOf, statusLabel } from "@/components/social/social-utils";
+import { Avatar, RealPeopleChip, formatCount } from "@/components/ui/Bits";
 import { Stamp } from "@/components/ui/Stamp";
 import { EntryPreview } from "@/drops/components/EntryRender";
 import { entryText, getDropType } from "@/drops/registry";
@@ -303,6 +303,7 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
         <div className="flex flex-wrap items-center gap-2.5">
           <StatusChip status={status} />
           {aside ?? <FansIn count={drop.participants_count} ended={over} />}
+          {drop.is_live_real && !isDemoData(drop) ? <RealPeopleChip className="pointer-events-auto" /> : null}
         </div>
       </div>
       <CtaButton status={status} label={cta} href={ctaHref} icon={ctaIcon} testId="feed-card-open" className={clsx("pointer-events-auto", CTA_SHORT)} />
@@ -428,7 +429,7 @@ function EntryContext({ drop, now }: { drop: DropWithOwner; now: number | null }
     <div data-testid="entry-context" className="flex flex-col gap-1.5">
       <OwnerRow profile={drop.owner} size={40} verb="asks:" demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
       <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps === ASK_FIT_TINY ? ASK_FIT_TINY : ASK_FIT_COMPACT} as="h3" />
-      <div className="flex flex-wrap items-center gap-2"><StatusChip status={status} /></div>
+      <div className="flex flex-wrap items-center gap-2"><StatusChip status={status} />{drop.is_live_real && !isDemoData(drop) ? <RealPeopleChip /> : null}</div>
     </div>
   );
 }

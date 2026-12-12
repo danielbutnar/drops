@@ -106,7 +106,7 @@ export async function shareLink(input: {
 
 /**
  * Only seeded Drops are demo data: they carry cover.demo_data = true. Everything people open
- * through the app, and every entry in it, is real ("Live · real people").
+ * through the app, and every entry in it, is real ("Real people").
  */
 export function isDemoData(drop: { is_live_real: boolean; cover: unknown }): boolean {
   const cover = drop.cover as { demo_data?: unknown } | null;
@@ -119,5 +119,5 @@ export function isExpired(drop: { status: string; closes_at: string | null }, no
 }
 
 export function sourceLabel(drop: { is_live_real: boolean; cover: unknown }): string {
-  return isDemoData(drop) ? "Demo data" : "Live · real people";
+  return isDemoData(drop) ? "Demo data" : "Real people";
 }

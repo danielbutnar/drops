@@ -397,7 +397,7 @@ function chrome(ctx: Ctx, plan: ClipPlan, look: ClipLook, t: number) {
   ctx.textAlign = "left";
   ctx.fillText("DROPS", 112, 142);
   // Honesty badge: seeded Drops are demo data, real artists' Drops a demo concept.
-  const badge = plan.demoConcept ? "Demo concept" : plan.isLiveReal ? "Live · real people" : "Demo data";
+  const badge = plan.demoConcept ? "Demo concept" : plan.isLiveReal ? "Real people" : "Demo data";
   ctx.font = `600 30px ${look.fonts.sans}`;
   const dot = plan.isLiveReal && !plan.demoConcept;
   const bw = ctx.measureText(badge).width + 48 + (dot ? 26 : 0);
@@ -969,7 +969,7 @@ export function drawInvitePoster(ctx: Ctx, look: ClipLook, poster: InvitePoster)
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.fillText("DROPS", 112, 116);
-  const badge = poster.demoConcept ? "Demo concept" : poster.isLiveReal ? "Live · real people" : "Demo data";
+  const badge = poster.demoConcept ? "Demo concept" : poster.isLiveReal ? "Real people" : "Demo data";
   ctx.font = `600 30px ${look.fonts.sans}`;
   const bw = ctx.measureText(badge).width + 48;
   chip(ctx, CLIP_W - 60 - bw, 66, bw, 58, artChip);

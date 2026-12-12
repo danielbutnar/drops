@@ -204,7 +204,7 @@ function Indicators({ state, mode, fresh, label, demoConcept }: { state: DropSta
     <div className="flex shrink-0 items-center justify-end gap-3">
       {demoConcept ? <StageChip testId="demo-concept" quiet>Demo concept</StageChip> : null}
       {state.is_live_real ? (
-        <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 animate-live rounded-pill bg-seal" />Live &middot; real people</StageChip>
+        <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 rounded-pill bg-seal" />Real people</StageChip>
       ) : (
         <StageChip testId="source-badge" source="demo" quiet><FlaskConical size={28} strokeWidth={1.75} aria-hidden />Demo data</StageChip>
       )}
@@ -464,14 +464,16 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race, track
         </dl>
 
         {finalists ? (
-          <div className="flex min-h-0 flex-col gap-[1.6vh]">
+          <div className="flex min-h-0 flex-col gap-[1.2vh]">
             <h2 className={clsx(T.title, "font-serif")}>{inFinal ? "The final: one vote each" : "Finalists"}</h2>
-            <ol data-testid="stage-shortlist" className="flex flex-col gap-[1.4vh]">
+            {/* Whole lines, never cut: the rows wrap and the column's fit scale (--fit) shrinks them to fit 720p. */}
+            <ol data-testid="stage-shortlist" className="flex flex-col gap-[1vh]">
               {state.shortlist_entries.map((entry, i) => (
-                <li key={entry.id} className="flex animate-rise items-center gap-6 rounded-field bg-surface px-7 py-[1.6vh] shadow-1" style={{ animationDelay: `${i * 90}ms` }}>
-                  <span className="nums font-mono text-[32px] text-ink-3">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="min-w-0 flex-1 truncate py-[0.06em] font-serif text-[max(36px,4.6vh)] leading-[1.16] [text-wrap-style:balance] [@media(min-height:900px)]:line-clamp-2 [@media(min-height:900px)]:whitespace-normal">{entryText(state.type, entry.payload)}</span>
-                  <span className={clsx(T.body, "shrink-0 text-ink-2")}>@{entry.author_handle}</span>
+                <li key={entry.id} className="flex animate-rise items-baseline gap-4 rounded-field bg-surface px-5 py-[1vh] shadow-1" style={{ animationDelay: `${i * 90}ms` }}>
+                  <span className="nums shrink-0 font-mono text-[28px] text-ink-3">{String(i + 1).padStart(2, "0")}</span>
+                  <span className={clsx(T.race, "min-w-0 flex-1 font-serif [overflow-wrap:anywhere] [text-wrap:balance]")}>
+                    {entryText(state.type, entry.payload)} <span className="whitespace-nowrap font-sans text-[28px] font-normal normal-case leading-none text-ink-2">@{entry.author_handle}</span>
+                  </span>
                 </li>
               ))}
             </ol>
@@ -490,7 +492,7 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race, track
 function Stat({ value, label, testId }: { value: number; label: string; testId: string }) {
   return (
     <div className="flex items-baseline gap-3">
-      <dd key={value} data-testid={testId} className="nums animate-tick font-serif text-[max(44px,5.6vh)] leading-none">{formatCount(value)}</dd>
+      <dd key={value} data-testid={testId} className="nums animate-tick font-serif text-[length:calc(max(44px,5.6vh)*var(--fit,1))] leading-none">{formatCount(value)}</dd>
       <dt className="text-ink-2">{label}</dt>
     </div>
   );
