@@ -148,7 +148,7 @@ export function SettingsScreen() {
       </div>
 
       {sheet === "logout" ? (
-        <Sheet title={`Log out of @${profile.handle}?`} caption={session.isGuest ? "You're a guest: on this phone, Continue as guest brings you back. Secure the account to use it anywhere." : login.data && !login.data.hasPassword ? "You can log back in any time with Google." : "You can log back in any time with your email and password."}
+        <Sheet title={`Log out of @${profile.handle}?`} caption={session.isGuest ? "You're a guest: on this device, Continue as guest brings you back. Secure the account to use it anywhere." : login.data && !login.data.hasPassword ? "You can log back in any time with Google." : "You can log back in any time with your email and password."}
           onClose={() => setSheet(null)} testId="logout-sheet">
           <div className="flex flex-col gap-3 pt-2">
             <Button block variant="secondary" data-testid="logout-confirm" onClick={() => void (async () => {

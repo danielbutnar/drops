@@ -23,7 +23,7 @@ export function JoinOneTap() {
     setBusy(true);
     try {
       const guest = await joinAsGuest();
-      toast(`Joined as @${guest.handle}. Tap an entry to vote.`);
+      toast(`Joined as @${guest.handle}. Pick an entry to vote.`);
     } catch (e) {
       toastError(e);
       setBusy(false);
@@ -35,7 +35,7 @@ export function JoinOneTap() {
     <div className="flex flex-col gap-2" data-testid="live-join">
       <Button block loading={busy} onClick={() => void onJoin()} data-testid="join-one-tap">Join and vote</Button>
       <p className="text-center text-caption text-ink-2">
-        One tap, no email needed. Or{" "}
+        No email needed. Or{" "}
         <Link href={`/signup?next=${next}`} className="font-semibold text-ink underline decoration-line-2 underline-offset-4">sign up</Link>
         {" / "}
         <Link href={`/login?next=${next}`} className="font-semibold text-ink underline decoration-line-2 underline-offset-4">log in</Link>.
