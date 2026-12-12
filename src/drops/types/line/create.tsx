@@ -2,54 +2,48 @@
 
 /** The `line` creator (a verse sheet or a screenplay page) and the owner's config editor. */
 import clsx from "clsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/Bits";
 import { stopKaraoke } from "@/drops/types/shared/beat";
 import { countSyllables, syllabify, words } from "@/drops/types/shared/text";
-import { ChoiceChips, FieldLabel, PlayButton, Stepper, fieldClass, toLines } from "@/drops/types/shared/ui";
+import { BeatStrip, ChoiceChips, FieldLabel, PlayButton, Stepper, fieldClass, toLines, type BeatCell } from "@/drops/types/shared/ui";
 import type { ConfigEditorProps, CreateProps } from "@/drops/types/types";
-import { LINE_MAX_CHARS, bestRhyme, clean, type LineAudio, type LineConfig, type LineEntry } from "./model";
+import { LINE_MAX_CHARS, bestRhyme, clean, rhymeSounds, type LineAudio, type LineConfig, type LineEntry } from "./model";
 import { useLinePlayer } from "./views";
 
-function ContextLine({ text, lang, n }: { text: string; lang: string; n: number }) {
-  const syl = countSyllables(text, lang);
+type GutterState = "plain" | "pending" | "ok";
+/** The row's mark: its rhyme letter (or line number). Green once it rhymes, dashed while yours is still to do. */
+function Gutter({ mark, state }: { mark: string; state: GutterState }) {
   return (
-    <p className="flex items-baseline gap-3 text-body text-ink-2">
-      <span aria-hidden className="w-4 shrink-0 font-mono text-mono text-ink-3">{n}</span>
-      <span className="min-w-0 flex-1">{text}</span>
-      <span aria-label={`about ${syl} syllables`} className="nums shrink-0 font-mono text-mono text-ink-3">{syl}</span>
+    <span aria-hidden className={clsx(
+      "grid size-[22px] place-items-center rounded-tag font-mono text-[0.6875rem] font-bold leading-none",
+      state === "ok" ? "text-ok shadow-[inset_0_0_0_1.5px_var(--ok)]"
+        : state === "pending" ? "border-[1.5px] border-dashed border-ink-3 text-ink-2"
+          : "text-ink-3 shadow-[inset_0_0_0_1px_var(--line-2)]",
+    )}>{mark}</span>
+  );
+}
+
+const ROW = "grid min-h-10 grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-x-2.5";
+
+/** A real line of the verse: its mark, its words (the rhyming end word underlined), its syllable count. */
+function ContextLine({ text, lang, mark, rhymeRow, rhymed }: { text: string; lang: string; mark: string; rhymeRow: boolean; rhymed: boolean }) {
+  const syl = countSyllables(text, lang);
+  const m = rhymeRow ? text.match(/^(.*?)(\S+?)([^\p{L}\p{N}]*)$/u) : null;
+  return (
+    <p className={clsx(ROW, "text-body text-ink-2")}>
+      <Gutter mark={mark} state={rhymeRow && rhymed ? "ok" : "plain"} />
+      <span className="min-w-0 break-words">
+        {m ? <>{m[1]}<span className={clsx("underline decoration-2 underline-offset-[5px]", rhymed ? "text-ok decoration-ok" : "decoration-ink-3")}>{m[2]}</span>{m[3]}</> : text}
+      </span>
+      <span aria-label={`about ${syl} syllables`} className="nums font-mono text-mono text-ink-3">{syl}</span>
     </p>
   );
 }
 
-/** Your syllables landing on the target beats: one box per beat, overflow in amber. */
-function SyllableGrid({ line, config, step }: { line: string; config: LineConfig; step: number }) {
-  const syllables = useMemo(() => syllabify(line, config.language), [line, config.language]);
-  const target = config.target_syllables;
-  const slots = Math.max(target, syllables.length);
-  const diff = syllables.length - target;
-  const onBeat = line.trim() !== "" && Math.abs(diff) <= config.syllable_tolerance;
-  return (
-    <div className="flex flex-col gap-2" data-testid="line-syllables">
-      <div className="flex flex-wrap gap-1" aria-hidden>
-        {Array.from({ length: slots }, (_, i) => {
-          const s = syllables[i];
-          const over = i >= target + config.syllable_tolerance;
-          return (
-            <span key={i} className={clsx(
-              "flex h-9 min-w-9 items-center justify-center rounded-tag px-1.5 text-[0.875rem] font-bold transition-colors duration-[80ms]",
-              i === step ? "text-volt shadow-[inset_0_0_0_1.5px_var(--volt)]" : s ? (over ? "bg-warn-soft text-warn" : "bg-raised text-ink") : "slot font-mono text-[0.75rem] font-medium text-ink-3",
-            )}>
-              {s ? s.text.replace(/[,.;:!?„”"“]+$/g, "") : i + 1}
-            </span>
-          );
-        })}
-      </div>
-      <p className={clsx("nums font-mono text-mono", onBeat ? "text-volt" : "text-ink-2")} aria-live="polite">
-        {line.trim() === "" ? `${target} BEATS TO FILL` : `~${syllables.length}/${target} SYL${onBeat ? " · ON THE BEAT" : diff > 0 ? ` · ${diff} TOO MANY` : ` · ${-diff} TO GO`}`}
-      </p>
-    </div>
-  );
+/** The line's syllables, punctuation-only pieces left out; `at` is the index the karaoke steps through. */
+function useCells(line: string, lang: string): BeatCell[] {
+  return useMemo(() => syllabify(line, lang).map((s, at) => ({ text: s.text, at })).filter((s) => /[\p{L}\p{N}]/u.test(s.text)), [line, lang]);
 }
 
 function LyricCreate({ drop, value, onChange, parent }: CreateProps<LineConfig, LineEntry>) {
@@ -58,28 +52,49 @@ function LyricCreate({ drop, value, onChange, parent }: CreateProps<LineConfig, 
   const after = clean(config.lines_after);
   const { playing, toggle, snapshot } = useLinePlayer(drop, value.line);
   const rhyme = config.rhyme_target ? bestRhyme(value.line, config) : null;
-  const rhymed = rhyme && (rhyme.kind === "perfect" || rhyme.kind === "near");
+  const rhymed = rhyme !== null && (rhyme.kind === "perfect" || rhyme.kind === "near");
   useEffect(() => () => stopKaraoke(), []);
+  // The editor grows with the line (up to 90 characters), so the whole line is always in view.
+  const field = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value.line]);
+
+  // The verse is the editor: the real lines with your row in place, a rhyme letter (or number) and a count each.
+  const rows = before.length + 1 + after.length;
+  const scheme = (config.rhyme_scheme ?? "").toUpperCase().replace(/[^A-Z]/g, "");
+  const letters = scheme.length === rows ? [...scheme] : null;
+  const mine = letters?.[before.length] ?? null;
+  const markOf = (i: number) => letters?.[i] ?? String(i + 1);
+  const cells = useCells(value.line, config.language);
+  const n = cells.length;
+  const target = config.target_syllables;
+  const onBeat = value.line.trim() !== "" && Math.abs(n - target) <= config.syllable_tolerance;
+  const bpm = config.audio ? Math.round(config.audio.bpm) : config.bpm;
+  const ending = (rhymeSounds(config)[0] ?? "").trim();
+  const ghost = config.rhyme_target === "" || ending === "" ? "" : ending.startsWith("-") ? ending : `-${ending}`;
+  const status = value.line.trim() === "" ? "WRITE, THEN PLAY" : playing ? (snapshot.phase === "count" ? `COUNT-IN ${snapshot.count}` : "SINGING YOUR LINE") : `${bpm} BPM`;
+  const context = (text: string, i: number) => (
+    <ContextLine key={`${i}${text}`} text={text} lang={config.language} mark={markOf(i)}
+      rhymeRow={config.rhyme_target !== "" && letters !== null && mine !== null && letters[i] === mine} rhymed={rhymed} />
+  );
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="The verse" className="flex flex-col gap-3 rounded-card bg-paper p-4 shadow-1">
-        <div className="flex flex-wrap items-center gap-2">
+      <section aria-label="The verse" data-testid="line-verse" className="flex flex-col gap-1 rounded-card bg-paper p-4 shadow-1">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
           <span className="rounded-tag bg-ink px-2 py-1 font-display text-[0.8125rem] leading-4 tracking-[0.04em] text-paper">{config.section || "Your line"}</span>
           {config.song ? <span className="min-w-0 truncate text-caption text-ink-2">{config.song}</span> : null}
-          {config.rhyme_target ? (
-            <span className={clsx("ml-auto rounded-pill px-2.5 py-1 font-mono text-mono", rhymed ? "bg-ok-soft text-ok shadow-[inset_0_0_0_1px_var(--volt-30)]" : "bg-sunken text-ink-2")}>
-              RHYME „{config.rhyme_target.toUpperCase()}”
-            </span>
-          ) : null}
+          {letters ? <span className="ml-auto font-mono text-mono text-ink-3">{scheme} · {bpm} BPM</span> : null}
         </div>
-        {before.map((l, i) => <ContextLine key={`${i}${l}`} n={i + 1} text={l} lang={config.language} />)}
-        <label className="flex flex-col gap-1.5">
-          <span className="flex items-center justify-between">
-            <span className="text-micro uppercase text-volt">Your line</span>
-            <span className="nums font-mono text-mono text-ink-2">{value.line.length}/{LINE_MAX_CHARS}</span>
-          </span>
-          <textarea value={value.line} rows={2} maxLength={LINE_MAX_CHARS} data-testid="line-input" enterKeyHint="send"
+        {before.map((l, i) => context(l, i))}
+        <label className={ROW}>
+          <span className="sr-only">Your line</span>
+          <Gutter mark={mine ?? String(before.length + 1)} state={!config.rhyme_target ? "plain" : rhymed ? "ok" : "pending"} />
+          <textarea ref={field} value={value.line} rows={2} maxLength={LINE_MAX_CHARS} data-testid="line-input" enterKeyHint="send"
             onChange={(e) => onChange({ ...value, line: e.target.value.replace(/[\r\n]+/g, " ") })}
             onKeyDown={(e) => {
               // One line: Enter never breaks it. Enter or Ctrl/⌘+Enter posts (DESKTOP_AUDIT row 28).
@@ -89,22 +104,22 @@ function LyricCreate({ drop, value, onChange, parent }: CreateProps<LineConfig, 
               if (submit && !submit.disabled) submit.click();
             }}
             placeholder={parent ? "Rewrite it your way" : "Write your line"}
-            className={clsx(fieldClass, "resize-none py-3 text-input shadow-ring-volt")} />
+            className={clsx(fieldClass, "min-w-0 resize-none overflow-hidden px-3 py-2.5 text-[1.1875rem] font-bold leading-6 shadow-ring-focus")} />
+          <span aria-live="polite" data-testid="line-count" className={clsx("nums font-mono text-mono", onBeat ? "text-ok" : "text-ink-2")}>{n}/{target}</span>
         </label>
-        <SyllableGrid line={value.line} config={config} step={playing && snapshot.phase === "line" ? snapshot.step : -1} />
-        {after.map((l, i) => <ContextLine key={`${i}${l}`} n={before.length + 2 + i} text={l} lang={config.language} />)}
+        {after.map((l, j) => context(l, before.length + 1 + j))}
+        {/* The beat strip: the line's syllables on the target's beats; the last beat holds the rhyme. */}
+        <BeatStrip testId="line-syllables" cells={cells} target={target} tolerance={config.syllable_tolerance} landed={rhymed}
+          step={playing && snapshot.phase === "line" ? snapshot.step : -1} ghost={ghost}>
+          <PlayButton playing={playing} onClick={toggle} label={config.audio ? "Hear it on the track" : "Hear it on the beat"} testId="line-play" />
+          <span className="font-mono text-mono text-ink-2">{status}</span>
+          <span className="nums ml-auto font-mono text-mono text-ink-3">{value.line.length}/{LINE_MAX_CHARS}</span>
+          <span className="w-full text-caption text-ink-3">
+            {config.audio ? `Over the official track „${config.audio.title}”.` : "Our own beat, made in your browser: no samples, no AI music."}
+          </span>
+          {config.concept_note ? <span className="w-full text-caption text-ink-3">{config.concept_note}</span> : null}
+        </BeatStrip>
       </section>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <PlayButton playing={playing} onClick={toggle} label={config.audio ? "Hear it on the track" : "Hear it on the beat"} testId="line-play" />
-        <span className="font-mono text-mono text-ink-2">
-          {value.line.trim() === "" ? "WRITE, THEN PLAY" : playing ? (snapshot.phase === "count" ? `COUNT-IN ${snapshot.count}` : "SINGING YOUR LINE") : `${config.audio ? Math.round(config.audio.bpm) : config.bpm} BPM`}
-        </span>
-        <span className="w-full text-caption text-ink-2">
-          {config.audio ? `Over the official track „${config.audio.title}”.` : "Our own beat, made in your browser: no samples, no AI music."}
-        </span>
-        {config.concept_note ? <span className="w-full text-caption text-ink-2">{config.concept_note}</span> : null}
-      </div>
 
       <FieldLabel label={parent ? "What did you change? (optional)" : "A note for the artist (optional)"} aside={`${value.note.length} / 200`}>
         <textarea value={value.note} maxLength={200} rows={2} data-testid="line-note" onChange={(e) => onChange({ ...value, note: e.target.value })}
