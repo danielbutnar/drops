@@ -172,7 +172,8 @@ export function useNotifications() {
         .select(`*, actor:profiles!notifications_actor_id_fkey(${PROFILE_LITE}), drop:drops!notifications_drop_id_fkey(id, title, type)`)
         .eq("user_id", userId as string).order("created_at", { ascending: false }).limit(80);
       if (error) throw error;
-      return (data ?? []).map((row) => ({
+      // About a Drop you can no longer see (hidden, drops.hidden_at): not listed, so no dead link.
+      return (data ?? []).filter((row) => !row.drop_id || row.drop).map((row) => ({
         ...(row as unknown as AppNotification),
         kind: row.kind as NotificationKind,
         data: (row.data ?? {}) as AppNotification["data"],

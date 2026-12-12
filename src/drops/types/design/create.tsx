@@ -263,7 +263,7 @@ export function Create({ drop, value, onChange, parent }: CreateProps<DesignConf
           <>
             <Group title={globe ? "The ring through the globe" : "Shape"} className="grid-cols-4">
               {SHAPES.map((k) => (
-                <Tile key={k} on={value.shape.kind === k} onClick={() => set("shape", { kind: k })} caption={globe && k === "ellipse_ring" ? "Tilted" : globe && k !== "none" ? short(k) : short(k)} testId="design-shape" value={k}>
+                <Tile key={k} on={value.shape.kind === k} onClick={() => set("shape", { kind: k })} caption={short(k)} testId="design-shape" value={k}>
                   <span className="block w-3/4">{ICON[k]}</span>
                 </Tile>
               ))}

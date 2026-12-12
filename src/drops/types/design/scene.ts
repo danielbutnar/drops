@@ -165,7 +165,8 @@ export function buildScene(e: Engine, opts: {
     globe.add(ring);
     const plinth = new T.Mesh(new T.CylinderGeometry(3.4, 4, 1.4, 48), new T.MeshStandardMaterial({ color: 0x1a1a20, roughness: 0.7, metalness: 0.2 }));
     plinth.position.y = 0.7; scene.add(plinth);
-    plaque.position.set(0, 0.72, 3.72); scene.add(plaque);
+    // On the plinth's sloped face: r(y) = 4 − 0.6·y/1.4, leaning back with it.
+    plaque.position.set(0, 0.72, 4 - (0.6 * 0.72) / 1.4 + 0.03); plaque.rotation.x = -Math.atan(0.6 / 1.4); scene.add(plaque);
     spill.position.set(0, CY, RB + 2);
     pool.scale.set(1.4, 2, 1); pool.position.set(0, 0.03, 2);
     halo.scale.set(26, 26, 1); halo.position.set(0, CY, -2);
@@ -282,8 +283,6 @@ export function buildScene(e: Engine, opts: {
 
   buildLattice(); paintSky(); paintFace(); paintNodes(0); paintPlaque(); tint(); e.kick();
 
-  let calls = 0;
-  const stopCount = e.animate(() => { calls = renderer.info.render.calls; return false; });
 
   return {
     setDesign: (d) => { design = d; buildLattice(); paintFace(performance.now() / 1000); paintNodes(performance.now() / 1000); tint(); e.kick(); },
@@ -302,9 +301,10 @@ export function buildScene(e: Engine, opts: {
         return true;
       });
     },
-    calls: () => calls,
+    // The last frame's draw calls (info resets at the start of each render).
+    calls: () => renderer.info.render.calls,
     rig,
-    dispose: () => { stopLive(); stopCount(); rig.dispose(); },
+    dispose: () => { stopLive(); rig.dispose(); },
   };
 }
 
