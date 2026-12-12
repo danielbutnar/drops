@@ -12,6 +12,7 @@
  * the art fills what is left (its panel is a size container, so it adds no height of its own).
  * FeedScreen renders this from 1024 px; the phone feed is untouched.
  */
+import clsx from "clsx";
 import { ArrowLeft, ArrowRight, Heart, MessageCircle, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -59,6 +60,39 @@ function useSleeveSize() {
   return [ref, size] as const;
 }
 
+/**
+ * The phone card's sleeve (the leading line on the art) and its lead chip, scaled to the box it
+ * gets: the art shrinks first and never pushes words (§6.1 rule 3). Used by the lead and by the
+ * Drop page's desktop hero.
+ */
+export function ScaledSleeve({ drop, lead, now, className }: { drop: DropWithOwner; lead: EntryWithAuthor | null; now: number | null; className?: string }) {
+  const [box, size] = useSleeveSize();
+  return (
+    <div ref={box} className={clsx("flex flex-col items-center justify-center gap-3", className)}>
+      <Link href={lead ? `/e/${lead.id}` : `/d/${drop.id}`} data-dbltap aria-label={lead ? "Open the leading entry" : `Open ${drop.title}`} className="block shrink-0" style={{ width: size, height: size }}>
+        <span className="block origin-top-left" style={{ width: 232, height: 232, transform: `scale(${size / 232})` }}>
+          <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
+        </span>
+      </Link>
+      {lead ? (
+        <Link href={`/e/${lead.id}`} className="flex max-w-full shrink-0 items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
+          <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={22} />
+          <span className="break-all">@{lead.author.handle}</span>
+          <span className="nums shrink-0 font-mono">{formatCount(lead.votes_count, { compact: true })} {lead.votes_count === 1 ? "vote" : "votes"}</span>
+        </Link>
+      ) : (
+        <span className="shrink-0 rounded-pill bg-art-chip px-3 py-1.5 text-chip">No entries yet · Yours could lead</span>
+      )}
+    </div>
+  );
+}
+
+/** The Drop page's desktop hero: the sleeve under the back / share row, filling the sticky art panel. */
+export function DeskHeroSleeve({ drop, lead }: { drop: DropWithOwner; lead: EntryWithAuthor | null }) {
+  const now = useNow(30_000);
+  return <ScaledSleeve drop={drop} lead={lead} now={now} className="relative z-[1] hidden h-[calc(100%-64px)] px-6 pb-6 lg:flex" />;
+}
+
 const PILL = "glass flex h-10 shrink-0 items-center gap-2 rounded-pill px-4 text-label font-semibold transition-colors duration-150 hover:bg-raised disabled:opacity-60";
 
 const TAB_LABEL: Record<FeedTab, string> = { "for-you": "For you", following: "Following", live: "Open now" };
@@ -73,7 +107,6 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
   const { userId } = useSession();
   const { toast } = useToast();
   const [sharing, setSharing] = useState(false);
-  const [middle, size] = useSleeveSize();
   const onClickCapture = useDoubleTapCard((x, y) => {
     bursts.add(x, y);
     like.like();
@@ -105,22 +138,7 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
         ) : null}
       </div>
 
-      <div ref={middle} className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-        <Link href={`/d/${drop.id}`} data-dbltap aria-label={`Open ${drop.title}`} className="block shrink-0" style={{ width: size, height: size }}>
-          <span className="block origin-top-left" style={{ width: 232, height: 232, transform: `scale(${size / 232})` }}>
-            <Sleeve drop={drop} lead={lead} now={now} label={`Fan ${nounOf(drop.type)} leading`} size={232} />
-          </span>
-        </Link>
-        {lead ? (
-          <Link href={`/e/${lead.id}`} className="flex max-w-full shrink-0 items-center gap-2 rounded-pill bg-art-chip py-1 pl-1 pr-3 text-chip">
-            <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={22} />
-            <span className="break-all">@{lead.author.handle}</span>
-            <span className="nums shrink-0 font-mono">{formatCount(lead.votes_count, { compact: true })} {lead.votes_count === 1 ? "vote" : "votes"}</span>
-          </Link>
-        ) : (
-          <span className="shrink-0 rounded-pill bg-art-chip px-3 py-1.5 text-chip">No entries yet · Yours could lead</span>
-        )}
-      </div>
+      <ScaledSleeve drop={drop} lead={lead} now={now} className="min-h-0 flex-1" />
 
       <div className="flex items-center gap-2">
         <button type="button" onClick={like.toggle} aria-pressed={like.liked} aria-label={like.liked ? "Unlike" : "Like"} className={PILL}>
@@ -146,7 +164,7 @@ function LeadAnswers({ slide }: { slide: Slide }) {
   const now = useNow(30_000);
   const status = dropStatus(drop, now);
   return (
-    <div key={drop.id} className="flex min-w-0 animate-rise flex-col justify-center gap-5 px-[clamp(28px,3vw,48px)] py-8">
+    <div key={drop.id} className="flex min-w-0 animate-rise flex-col justify-center gap-5 px-[clamp(28px,3vw,48px)] py-8 [@media(max-height:720px)]:gap-3.5 [@media(max-height:720px)]:py-6">
       <OwnerRow profile={drop.owner} size={56} verb={status.ended ? "asked:" : "asks:"} demo={status.demo} />
       <h2 data-testid="lead-title" className="break-words pb-[0.06em] font-display text-[length:var(--d-hero)] font-black uppercase leading-[0.9] [text-wrap:balance]">
         <Link href={`/d/${drop.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">{drop.title}</Link>
@@ -174,7 +192,7 @@ function LeadAnswers({ slide }: { slide: Slide }) {
   );
 }
 
-const LEAD_BOX = "grid min-h-[clamp(520px,calc(100dvh-var(--top)-72px),820px)] grid-cols-[minmax(0,1fr)_minmax(460px,1.08fr)] overflow-hidden rounded-sheet bg-surface shadow-[0_0_0_1px_var(--line),0_40px_120px_rgba(0,0,0,0.55)]";
+const LEAD_BOX = "grid min-h-[clamp(440px,calc(100dvh-var(--top)-48px),820px)] grid-cols-[minmax(0,1fr)_minmax(460px,1.08fr)] overflow-hidden rounded-sheet bg-surface shadow-[0_0_0_1px_var(--line),0_40px_120px_rgba(0,0,0,0.55)]";
 
 function DeskLead({ tab }: { tab: FeedTab }) {
   const { userId } = useSession();

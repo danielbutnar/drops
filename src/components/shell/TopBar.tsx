@@ -134,3 +134,34 @@ export function TopSearch() {
     </div>
   );
 }
+
+/** PRODUCT_MODEL v2 §6.7: the one demo notice of the page, in the header of Home, Discover and profiles. */
+const DEMO_NOTE = "Seeded demo people and activity, except Drops marked Real people. Global Records artists, Beach, Please! and NIBIRU appear as demo concepts with the organisers' permission.";
+const demoPage = (path: string | null) => !!path && (path === "/" || path.startsWith("/discover") || path.startsWith("/u/"));
+
+/**
+ * The grey DEMO pill, in the header at every width (on a phone next to the wordmark); a click or
+ * Enter shows the sentence, Escape or a click elsewhere hides it.
+ */
+export function DemoPill() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const noteId = useId();
+  if (!demoPage(pathname)) return null;
+  return (
+    <div className="relative shrink-0 max-lg:-ml-1 max-lg:mr-auto"
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+      onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+      <button type="button" data-testid="demo-pill" aria-expanded={open} aria-controls={noteId} onClick={() => setOpen((o) => !o)}
+        className="flex h-11 items-center rounded-pill text-[0.625rem] font-bold uppercase leading-none tracking-[0.09em] text-ink-2 transition-colors duration-150 hover:text-ink lg:h-8 lg:px-3 lg:text-[0.6875rem] lg:shadow-[inset_0_0_0_1px_var(--line-2)]">
+        {/* 44 px tap target on a phone, the visible pill inside it. */}
+        <span data-slot="demo-pill" className="flex h-6 items-center rounded-pill px-2 shadow-[inset_0_0_0_1px_var(--line-2)] lg:contents">
+        Demo
+        </span>
+      </button>
+      {open ? (
+        <p id={noteId} role="note" className="fixed inset-x-4 top-14 z-50 rounded-[14px] bg-raised p-3 text-caption text-ink shadow-2 lg:absolute lg:inset-x-auto lg:left-0 lg:top-[calc(100%+8px)] lg:w-[320px]">{DEMO_NOTE}</p>
+      ) : null}
+    </div>
+  );
+}
