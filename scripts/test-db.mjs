@@ -740,6 +740,43 @@ console.log("\nmoderation pass");
   // Writes without a signed-in author (seeds, the server) are not affected.
   await q(`insert into public.entries (drop_id, author_id, payload, status) values ($1, $2, '{"option":"A"}', 'published')`, [mDrop.id, mb]);
   ok(true, "pass: a service write needs no pass");
+  await db.exec(`alter table public.entries disable trigger entries_require_pass;
+    alter table public.comments disable trigger comments_require_pass;`);
+}
+
+// --- 14. reports: what holds an entry or comment for review --------------------------------------
+console.log("\nreports");
+{
+  const ro = await mkUser("report_owner", "artist");
+  const ra = await mkUser("report_author");
+  const guests = [await mkUser("report_guest_1"), await mkUser("report_guest_2"), await mkUser("report_guest_3")];
+  await q(`update public.profiles set is_guest = true where id = any($1::uuid[])`, [guests]);
+  const accounts = [await mkUser("report_acct_1"), await mkUser("report_acct_2"), await mkUser("report_acct_3"), await mkUser("report_acct_4")];
+  const rDrop = await openDrop(ro, { max_entries_per_user: 10 });
+  const target = await newEntry(ra, rDrop.id, { option: "A", why: "Leading the vote" });
+  const status = async (id, table = "entries") => (await one(`select status from public.${table} where id = $1`, [id])).status;
+  const report = (uid, kind, id) => rpc(uid, "report_content", { p_target_kind: kind, p_target_id: id, p_reason: "spam" });
+
+  for (const g of guests) await report(g, "entry", target.id);
+  eq(await status(target.id), "published", "reports: three guest reports do not pull an entry");
+  eq((await one(`select count(*)::int as n from public.reports where target_id = $1`, [target.id])).n, 3, "reports: the guests' reports are still recorded");
+  for (const a of accounts.slice(0, 3)) await report(a, "entry", target.id);
+  const pulled = await one(`select status, moderation ->> 'held_by' as held_by from public.entries where id = $1`, [target.id]);
+  eq([pulled.status, pulled.held_by], ["pending", "reports"], "reports: three accounts' reports still hold it for review");
+  await rpc(ro, "hide_entry", { p_entry_id: target.id, p_hidden: false });
+  await report(accounts[3], "entry", target.id);
+  eq(await status(target.id), "published", "reports: after the owner's approval, reports alone don't pull it again");
+  await rpc(ra, "edit_entry", { p_entry_id: target.id, p_payload: { option: "A", why: "Leading the vote, edited" } });
+  await report(accounts[2], "entry", target.id);
+  eq(await status(target.id), "pending", "reports: an approved entry edited since can be held by reports again");
+
+  const other = await newEntry(ra, rDrop.id, { option: "B", why: "Another one" });
+  await rpc(ra, "add_comment", { p_target_kind: "entry", p_target_id: other.id, p_body: "A comment to report" });
+  const c = await one(`select id from public.comments where author_id = $1 order by created_at desc limit 1`, [ra]);
+  for (const g of guests) await report(g, "comment", c.id);
+  eq(await status(c.id, "comments"), "published", "reports: three guest reports do not pull a comment");
+  for (const a of accounts.slice(0, 3)) await report(a, "comment", c.id);
+  eq(await status(c.id, "comments"), "pending", "reports: three accounts' reports hold a comment");
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
