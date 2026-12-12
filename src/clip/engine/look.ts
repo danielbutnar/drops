@@ -38,6 +38,11 @@ export type ClipLook = {
 /** Owner palettes in globals.css are keyed by a slug, not the handle. */
 const OWNER_SLUGS: Record<string, string> = { beachplease: "beach-please", "beach-please": "beach-please", nibiru: "nibiru" };
 
+/** The `data-owner` art palette of an owner (festival owners have their own). */
+export function artOwnerSlug(handle: string | null | undefined): string | undefined {
+  return handle ? OWNER_SLUGS[handle.toLowerCase()] : undefined;
+}
+
 function readVar(style: CSSStyleDeclaration, name: string, fallback: string): string {
   const value = style.getPropertyValue(name).trim();
   return value === "" ? fallback : value;
@@ -139,9 +144,9 @@ export function makeQr(value: string): { cells: boolean[][]; count: number } | n
 }
 
 /** Fonts, palette, grain, QR and (when the Drop has one) its official track, in parallel. */
-export async function prepareLook(dropType: string, ownerHandle: string, qrValue: string, trackFor: string | null = null): Promise<ClipLook> {
+export async function prepareLook(dropType: string, ownerHandle: string, qrValue: string, trackPath: string | null = null): Promise<ClipLook> {
   const fonts = readFonts();
-  const track = trackFor ? import("@/clip/track").then((m) => m.loadDropTrack(trackFor)) : Promise.resolve(null);
+  const track = trackPath ? import("@/clip/track").then((m) => m.loadTrack(trackPath)) : Promise.resolve(null);
   const [, buffer] = await Promise.all([loadFonts(fonts), track]);
   return { palette: readPalette(dropType, ownerHandle), fonts, grain: makeGrain(), qr: makeQr(qrValue), track: buffer };
 }

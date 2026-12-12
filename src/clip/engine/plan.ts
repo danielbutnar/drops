@@ -164,9 +164,10 @@ export function randomRefCode(): string {
 
 /**
  * The plan for one clip. `origin` is where the link points (production on stage laptops),
- * `refCode` the share's code printed on the end card.
+ * `refCode` the share's code printed on the end card; `path` replaces the /r/<code> link (the
+ * stage points at /live/<id>).
  */
-export function planClip(source: ClipSource, kind: ClipKind, link: { origin: string; refCode: string }): ClipPlan {
+export function planClip(source: ClipSource, kind: ClipKind, link: { origin: string; refCode: string; path?: string }): ClipPlan {
   const { drop, entry } = source;
   const demoConcept = isDemoConcept(drop);
   const scenes = (typeScenes(source, kind) ?? defaultScenes(source, kind)).map((scene) => ({ ...scene, durationMs: clampMs(scene.durationMs) }));
@@ -246,8 +247,8 @@ export function planClip(source: ClipSource, kind: ClipKind, link: { origin: str
     config,
     payload: entry.payload,
     authorHandle: entry.author?.handle ?? "",
-    link: `${host}/r/${link.refCode}`,
-    linkUrl: `${link.origin}/r/${link.refCode}`,
+    link: `${host}${link.path ?? `/r/${link.refCode}`}`,
+    linkUrl: `${link.origin}${link.path ?? `/r/${link.refCode}`}`,
     isLiveReal: drop.is_live_real === true,
     audio,
     madeReal: drop.status === "made_real" && !demoConcept,

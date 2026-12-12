@@ -29,20 +29,20 @@ export function clipKindFor(source: ClipSource): ClipKind {
   return drop.winner_entry_id === entry.id && (drop.status === "closed" || drop.status === "made_real") ? "winner_clip" : "entry_clip";
 }
 
-export function usePlanAndLook(source: ClipSource | null, kind: ClipKind | null, refCode: string) {
-  const plan = useMemo<ClipPlan | null>(() => (source && kind ? planClip(source, kind, { origin: shareOrigin(), refCode }) : null), [source, kind, refCode]);
+export function usePlanAndLook(source: ClipSource | null, kind: ClipKind | null, refCode: string, path?: string) {
+  const plan = useMemo<ClipPlan | null>(() => (source && kind ? planClip(source, kind, { origin: shareOrigin(), refCode, path }) : null), [source, kind, refCode, path]);
   const [look, setLook] = useState<{ key: string; look: ClipLook } | null>(null);
-  const lookKey = plan ? `${plan.dropType}:${plan.ownerHandle}:${plan.linkUrl}:${plan.audio ? source?.drop.id : ""}` : "";
+  const lookKey = plan ? `${plan.dropType}:${plan.ownerHandle}:${plan.linkUrl}:${plan.audio?.path ?? ""}` : "";
   useEffect(() => {
     if (!plan) return;
     let alive = true;
-    void prepareLook(plan.dropType, plan.ownerHandle, plan.linkUrl, plan.audio ? (source?.drop.id ?? null) : null).then((next) => {
+    void prepareLook(plan.dropType, plan.ownerHandle, plan.linkUrl, plan.audio?.path ?? null).then((next) => {
       if (alive) setLook({ key: lookKey, look: next });
     });
     return () => {
       alive = false;
     };
-  }, [plan, lookKey, source?.drop.id]);
+  }, [plan, lookKey]);
   return { plan, look: look && look.key === lookKey ? look.look : null };
 }
 

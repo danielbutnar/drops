@@ -93,12 +93,14 @@ function createPlayback(canvas: HTMLCanvasElement, plan: ClipPlan, look: ClipLoo
  * `loop`: the preview loops silently after the sound run; otherwise it holds on the end card.
  * `autoSound`: start with sound at once if audio was already unlocked by an earlier tap.
  */
-export function ClipPlayer({ plan, look, loop = true, autoSound = false, className, onEnded }: {
+export function ClipPlayer({ plan, look, loop = true, autoSound = false, className, buttonClassName, onEnded }: {
   plan: ClipPlan;
   look: ClipLook;
   loop?: boolean;
   autoSound?: boolean;
   className?: string;
+  /** The play button's size and type (the stage needs 28 px and up). */
+  buttonClassName?: string;
   onEnded?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -138,7 +140,7 @@ export function ClipPlayer({ plan, look, loop = true, autoSound = false, classNa
         aria-label={`Clip: ${plan.dropTitle}`} role="img" className="block h-full w-full" />
       {mode !== "sound" ? (
         <button type="button" onClick={() => playback.current?.start(true)} data-testid="clip-play"
-          className="absolute bottom-4 left-1/2 inline-flex h-12 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-pill bg-surface px-5 text-label text-ink shadow-2 transition-transform duration-[120ms] ease-drop active:scale-[0.97]">
+          className={clsx("absolute bottom-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-pill bg-surface text-ink shadow-2 transition-transform duration-[120ms] ease-drop active:scale-[0.97]", buttonClassName ?? "h-12 px-5 text-label")}>
           {mode === "ended" ? <RotateCcw size={20} strokeWidth={1.75} aria-hidden /> : <Volume2 size={20} strokeWidth={1.75} aria-hidden />}
           {mode === "ended" ? "Play again" : "Play with sound"}
         </button>
