@@ -126,6 +126,21 @@ const clean = (value: unknown, max: number) =>
     ? value.replace(/\s+/g, " ").trim().replace(/[{}[\]]+$/g, "").replace(/^["“„«]+|["”»]+$/g, "").trim().slice(0, max)
     : "";
 
+/**
+ * A note or critique: prose, so it ends on a whole sentence. A fragment glued to the last full stop
+ * ("…door gesture.ault", the model's output breaking off) is dropped, and a note over the limit is
+ * cut back to its last full sentence (or last whole word) instead of mid-word.
+ */
+export function prose(value: unknown, max: number): string {
+  let text = clean(value, 4_000).replace(/(\p{L}[.!?…])\p{L}{1,8}$/u, "$1");
+  if (text.length <= max) return text;
+  text = text.slice(0, max);
+  const stop = Math.max(text.lastIndexOf(". "), text.lastIndexOf("! "), text.lastIndexOf("? "));
+  if (stop >= max * 0.4) return text.slice(0, stop + 1);
+  const space = text.lastIndexOf(" ");
+  return `${(space > 0 ? text.slice(0, space) : text).replace(/[\s,;:–-]+$/u, "")}…`;
+}
+
 export function parseSpark(value: unknown): SparkOut | null {
   if (!value || typeof value !== "object") return null;
   const record = value as { ideas?: unknown; critique?: unknown };
@@ -138,9 +153,9 @@ export function parseSpark(value: unknown): SparkOut | null {
     const key = text.toLowerCase();
     if (text === "" || seen.has(key)) continue;
     seen.add(key);
-    ideas.push({ text, why: clean((idea as SparkIdeaOut).why, 120) });
+    ideas.push({ text, why: prose((idea as SparkIdeaOut).why, 120) });
     if (ideas.length === 3) break;
   }
   if (ideas.length === 0) return null;
-  return { ideas, critique: clean(record.critique, 320) };
+  return { ideas, critique: prose(record.critique, 320) };
 }

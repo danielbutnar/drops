@@ -46,6 +46,9 @@ export function DemoTag({ className }: { className?: string }) {
   );
 }
 
+/** The official account: the only owner with the verified tick (PRODUCT_MODEL §3.5). */
+const OFFICIAL_HANDLE = "drops";
+
 type OwnerProfile = Pick<ProfileLite, "handle" | "display_name" | "kind" | "avatar" | "verified"> & { demo_note?: string | null };
 
 /** Who asks: a face and a name, never only a handle (PRODUCT_MODEL §2). */
@@ -69,7 +72,7 @@ export function OwnerRow({ profile, size = 44, verb = "asks:", demo = false, lin
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate font-display text-[1.1875rem] font-black uppercase leading-5 tracking-[0.01em]">{profile.display_name}</span>
-          {profile.verified ? <VerifiedTick className="text-cream" /> : null}
+          {profile.handle === OFFICIAL_HANDLE ? <VerifiedTick className="text-cream" /> : null}
           <KindBadge kind={profile.kind} />
         </span>
         {verb || demo ? (
@@ -88,10 +91,10 @@ export function OwnerRow({ profile, size = 44, verb = "asks:", demo = false, lin
 }
 
 const TONES: Record<StatusTone, string> = {
-  volt: "bg-volt-12 text-volt shadow-[inset_0_0_0_1px_var(--volt-30)]",
-  heat: "bg-heat/15 text-heat shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--heat)_40%,transparent)]",
+  volt: "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]",
+  heat: "bg-final-soft text-final shadow-[inset_0_0_0_1px_var(--final-line)]",
   grey: "bg-sunken text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]",
-  cream: "bg-cream text-paper",
+  cream: "bg-win text-win-ink",
 };
 
 /** Is it open? One visual language everywhere (PRODUCT_MODEL §3, question 5). */
@@ -101,7 +104,7 @@ export function StatusChip({ status, className, testId = "status-chip" }: { stat
     <span data-testid={testId} data-state={status.state}
       className={clsx("inline-flex h-[30px] shrink-0 items-center gap-[7px] whitespace-nowrap rounded-pill px-3 text-[0.8125rem] font-extrabold leading-4 tracking-[0.02em]", TONES[status.tone], className)}>
       {status.state === "open" || status.state === "final"
-        ? <span aria-hidden className={clsx("h-2 w-2 rounded-pill bg-current", status.pulse && "animate-live")} /> : null}
+        ? <span aria-hidden className={clsx("h-2 w-2 rounded-pill", status.tone === "volt" ? "bg-live" : "bg-current", status.pulse && "animate-live")} /> : null}
       {status.state === "ended" || status.state === "draft" ? <Flag size={14} strokeWidth={2} aria-hidden /> : null}
       {status.state === "made_real" ? <Check size={15} strokeWidth={2.5} aria-hidden /> : null}
       <span><span className="uppercase">{head}</span>{rest.length ? ` · ${rest.join(" · ")}` : ""}</span>
@@ -236,7 +239,7 @@ export function StepsStrip({ drop, state, ownerName, className }: {
           {i > 0 ? <ArrowRight size={14} strokeWidth={2} aria-hidden className="self-center text-ink-3" /> : null}
           <div data-step={i + 1} data-now={s.now || undefined} data-done={s.done || undefined} className="flex min-w-0 flex-col gap-1">
             <span className={clsx("flex h-[22px] w-[22px] items-center justify-center rounded-pill font-mono text-[0.75rem] font-bold",
-              s.now ? "bg-volt text-volt-ink" : "text-ink shadow-[inset_0_0_0_1.5px_var(--ink-3)]")}>
+              s.now ? "bg-ink text-paper" : "text-ink shadow-[inset_0_0_0_1.5px_var(--ink-3)]")}>
               {s.done ? <Check size={13} strokeWidth={2.5} aria-label="Done" /> : i + 1}
             </span>
             <p className="break-words text-[0.75rem] font-semibold leading-[15px]">
@@ -261,7 +264,7 @@ export function EndedRibbon({ className }: { className?: string }) {
 }
 
 const CTA: Record<DropStatusInfo["ctaTone"], string> = {
-  volt: "bg-volt text-volt-ink shadow-volt",
+  volt: "bg-action text-action-ink",
   outline: "bg-transparent text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]",
   cream: "bg-cream text-paper",
 };

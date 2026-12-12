@@ -194,7 +194,7 @@ function Review({ phase, maxSeconds, onTrim, onRecheck, onReset }: {
         <label className="flex flex-col gap-1">
           <span className="flex justify-between text-micro uppercase text-ink-2"><span>Start at</span><span className="nums font-mono">{start.toFixed(1)} s</span></span>
           <input type="range" min={0} max={maxTrim} step={0.5} value={start} data-testid="video-trim" aria-label="Start at"
-            onChange={(e) => onTrim(Number(e.target.value))} className="h-11 accent-[var(--volt)]" />
+            onChange={(e) => onTrim(Number(e.target.value))} className="h-11 accent-[var(--ink)]" />
         </label>
       ) : null}
     </div>

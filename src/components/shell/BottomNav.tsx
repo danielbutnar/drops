@@ -53,7 +53,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
             </span>
           ) : <Icon size={22} strokeWidth={active ? 2.25 : 1.75} aria-hidden />}
           {item.key === "inbox" && count > 0 ? (
-            <span data-testid="inbox-badge" aria-label={`${count} unread`} className="nums absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-heat px-1 text-[11px] font-bold leading-none text-paper">
+            <span data-testid="inbox-badge" aria-label={`${count} unread`} className="nums absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-ink px-1 text-[11px] font-bold leading-none text-paper">
               {count > 99 ? "99" : count}
             </span>
           ) : null}
@@ -79,7 +79,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
         {link(items[1])}
         <Link href="/create" data-testid="nav-create" aria-label="Create: enter a Drop or open one" aria-current={creating ? "page" : undefined}
           className={clsx("relative flex h-full flex-1 items-center justify-center", ROW, creating ? clsx("lg:text-ink", ON) : "lg:text-ink-2 lg:hover:text-ink")}>
-          <span className="flex h-10 w-[52px] items-center justify-center rounded-well bg-volt text-volt-ink lg:h-[26px] lg:w-[26px] lg:rounded-[8px] lg:bg-transparent lg:text-current lg:shadow-[inset_0_0_0_1.75px_currentColor]">
+          <span className="flex h-10 w-[52px] items-center justify-center rounded-well bg-raised text-ink shadow-[inset_0_0_0_1px_var(--line-2)] lg:h-[26px] lg:w-[26px] lg:rounded-[8px] lg:bg-transparent lg:text-current lg:shadow-[inset_0_0_0_1.75px_currentColor]">
             <Plus size={22} strokeWidth={2.25} aria-hidden className="lg:h-4 lg:w-4" />
           </span>
           <span aria-hidden className="hidden text-label font-semibold lg:inline">Create</span>
@@ -89,7 +89,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
       </div>
       {/* PRODUCT_MODEL v2 §5: "Open a Drop" (Volt: an action you can take now) for everyone. */}
       <div className="hidden lg:block lg:py-2">
-        <Link href="/open" className={buttonClass({ block: true, className: "h-[50px]! text-[1.25rem]!" })}>Open a Drop</Link>
+        <Link href="/open" className={buttonClass({ variant: "secondary", block: true, className: "h-[50px]! text-[1.25rem]!" })}>Open a Drop</Link>
       </div>
       {/* Mounted on desktop only, so a phone never fetches a list it cannot see. */}
       {desktop ? <NavOpenNow /> : null}

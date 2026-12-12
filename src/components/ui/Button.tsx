@@ -13,8 +13,8 @@ const sizes: Record<Size, string> = { lg: "h-14 px-6 text-[1.375rem]", sm: "h-11
 function variantClass(variant: Variant, onArt: boolean): string {
   if (variant === "primary") {
     return onArt
-      ? "bg-volt text-volt-ink shadow-volt hover:brightness-110 disabled:opacity-70"
-      : "bg-volt text-volt-ink shadow-volt hover:brightness-110 disabled:bg-sunken disabled:text-ink-2 disabled:shadow-none";
+      ? "bg-action text-action-ink hover:brightness-110 disabled:opacity-70"
+      : "bg-action text-action-ink hover:brightness-110 disabled:bg-sunken disabled:text-ink-2 disabled:shadow-none";
   }
   if (variant === "secondary") {
     return onArt

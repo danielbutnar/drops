@@ -44,8 +44,8 @@ function markDone() {
   listeners.forEach((listener) => listener());
 }
 
-const BEACH = { seed: "beachplease", palette: ["#FF3D7F", "#FFD23F", "#111111"], mark: true };
-const COMETA = { seed: "fccometa", palette: ["#1E5BFF", "#F5F7FA", "#0E1A3A"], mark: true };
+const BEACH = { seed: "beachplease", palette: ["#6B2E5A", "#F4F1EA", "#1A0F2E"], mark: true };
+const COMETA = { seed: "fccometa", palette: ["#27457E", "#F4F1EA", "#0A1530"], mark: true };
 
 export function FirstRun() {
   const session = useSession();
@@ -162,7 +162,7 @@ function Cards({ onDone }: { onDone: () => void }) {
           </div>
           {last ? (
             <button type="button" onClick={onDone} data-testid="first-run-start"
-              className="flex h-14 items-center rounded-pill bg-volt px-8 font-display text-title uppercase text-volt-ink shadow-ring-volt">Start</button>
+              className="flex h-14 items-center rounded-pill bg-action px-8 font-display text-title uppercase text-action-ink">Start</button>
           ) : (
             <button type="button" onClick={() => go(index + 1)} data-testid="first-run-next"
               className="flex h-14 items-center rounded-pill px-7 font-display text-title uppercase text-ink shadow-[inset_0_0_0_2px_var(--ink)]">Next</button>
@@ -176,8 +176,8 @@ function Cards({ onDone }: { onDone: () => void }) {
 /** Card 1: the owner row and the ask, as on a Drop card. */
 function AskVisual() {
   return (
-    <div className="relative flex h-full flex-col justify-end p-5" style={{ background: "radial-gradient(60% 45% at 50% 38%, #FFD23F 0 55%, transparent 56%), linear-gradient(180deg, #7A1BFF 0%, #FF3D7F 100%)" }}>
-      <div className="rounded-[20px] bg-[#3a0d2bcc] p-4 backdrop-blur-sm">
+    <div data-type="choice" className="relative flex h-full flex-col justify-end p-5" style={{ background: "radial-gradient(70% 50% at 72% 18%, var(--art-glow) 0%, transparent 70%), linear-gradient(180deg, var(--art-a) 0%, var(--art-b) 100%)" }}>
+      <div className="rounded-[20px] bg-art-chip p-4 backdrop-blur-sm">
         <div className="flex items-center gap-2.5">
           <Avatar name="Beach, Please!" avatar={BEACH} size={40} />
           <div className="min-w-0">
@@ -200,22 +200,22 @@ const ENTRIES = [
 /** Card 2: entries with an idle vote disc and a cast one. */
 function VoteVisual() {
   return (
-    <div className="flex h-full flex-col justify-center gap-2.5 p-5" style={{ background: "radial-gradient(70% 50% at 70% 0%, #FF7A1F 0%, transparent 70%), linear-gradient(180deg, #4b2bd6 0%, #2E6BFF 100%)" }}>
+    <div data-type="song_title" className="flex h-full flex-col justify-center gap-2.5 p-5" style={{ background: "radial-gradient(70% 50% at 70% 0%, var(--art-glow) 0%, transparent 70%), linear-gradient(180deg, var(--art-a) 0%, var(--art-b) 100%)" }}>
       {ENTRIES.map((entry) => (
-        <div key={entry.who} className="flex items-center gap-3 rounded-[16px] bg-[#0b0b1acc] p-3">
+        <div key={entry.who} className="flex items-center gap-3 rounded-[16px] bg-art-chip p-3">
           <Avatar name={entry.who} avatar={{ seed: entry.who }} size={36} />
           <div className="min-w-0 flex-1">
             <p className="font-display text-[17px] font-black uppercase leading-[1] text-cream">{entry.line}</p>
             <p className="mt-0.5 text-[11px] text-cream/75">@{entry.who} · {entry.meta}</p>
           </div>
           {entry.state === "cast" ? (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-volt text-volt-ink" aria-label="Voted"><Check size={20} strokeWidth={3} /></span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-action text-action-ink" aria-label="Voted"><Check size={20} strokeWidth={3} /></span>
           ) : entry.state === "idle" ? (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-volt shadow-[inset_0_0_0_2px_var(--volt)]" aria-label="Vote"><Droplet size={18} strokeWidth={2} /></span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-action shadow-[inset_0_0_0_2px_var(--action)]" aria-label="Vote"><Droplet size={18} strokeWidth={2} /></span>
           ) : null}
         </div>
       ))}
-      <p className="self-end rounded-pill bg-[#0b0b1acc] px-3 py-1.5 text-micro text-cream"><Droplet size={12} className="mr-1 inline" aria-hidden />2 votes left</p>
+      <p className="self-end rounded-pill bg-art-chip px-3 py-1.5 text-micro text-cream"><Droplet size={12} className="mr-1 inline" aria-hidden />2 votes left</p>
     </div>
   );
 }
@@ -223,10 +223,10 @@ function VoteVisual() {
 /** Card 3: the made-real proof with the credit chain and shares. */
 function RealVisual() {
   return (
-    <div className="relative flex h-full flex-col justify-end p-5" style={{ background: "linear-gradient(180deg, #0E1A3A 0%, #1E5BFF 100%)" }}>
-      <Stamp size={84} className="absolute right-4 top-4 text-cream" />
-      <div className="rounded-[20px] bg-[#0b1230e6] p-4">
-        <span className="inline-flex items-center gap-1 rounded-pill bg-cream px-2.5 py-1 text-micro text-[#0B0B0F]"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
+    <div data-type="line" className="relative flex h-full flex-col justify-end p-5" style={{ background: "radial-gradient(70% 50% at 70% 0%, var(--art-glow) 0%, transparent 70%), linear-gradient(180deg, var(--art-a) 0%, var(--art-b) 100%)" }}>
+      <Stamp size={84} className="absolute right-4 top-4 text-win" />
+      <div className="rounded-[20px] bg-art-chip p-4">
+        <span className="inline-flex items-center gap-1 rounded-pill bg-win px-2.5 py-1 text-micro text-win-ink"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
         <p className="mt-2 font-display text-display-m uppercase leading-[0.95] text-cream">Peluza Sud nu e mută!</p>
         <p className="mt-1 flex items-center gap-1.5 text-caption text-cream/80"><Avatar name="FC Cometa" avatar={COMETA} size={18} />Sung by 11,000 at minute 22 · FC Cometa</p>
         <ul className="mt-3 flex flex-col gap-2">

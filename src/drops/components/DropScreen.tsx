@@ -51,7 +51,7 @@ function VoteControl({ pressed, disabled, onClick, final = false }: { pressed: b
   return (
     <button type="button" data-testid={final ? "final-vote" : "vote-button"} aria-pressed={pressed} aria-label={pressed ? "Voted" : "Vote"} disabled={disabled} onClick={onClick}
       className={clsx("flex h-11 w-11 shrink-0 items-center justify-center rounded-pill transition-transform duration-[120ms] ease-drop active:scale-[0.92]",
-        pressed ? "animate-vote bg-volt text-volt-ink" : disabled ? "text-ink-3 shadow-[inset_0_0_0_2px_var(--line-2)]" : "text-volt shadow-[inset_0_0_0_2px_var(--volt)]")}>
+        pressed ? "animate-vote bg-volt text-volt-ink" : disabled ? "text-ink-3 shadow-[inset_0_0_0_2px_var(--line-2)]" : "text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)]")}>
       {pressed ? <Check size={22} strokeWidth={2.75} aria-hidden /> : <ArrowUp size={22} strokeWidth={2.25} aria-hidden />}
     </button>
   );
@@ -129,7 +129,7 @@ function RewardsCard({ drop, onReadAll, credit, creditSub, handle }: {
           <DealRow key={i} icon={<Gift size={18} strokeWidth={1.75} aria-hidden />} title={fillHandle(r.label, handle)}
             sub={r.shared_along_chain ? "Shared along the remix chain: winner 50%, original 25%, in-between 25%" : "For the winning entry"} tag={r.shared_along_chain ? "Chain" : "Winner"} />
         ))}
-        <DealRow icon={<PenLine size={18} strokeWidth={1.75} aria-hidden className="text-volt" />} title={<>&ldquo;{rules.credit}&rdquo;</>} sub={creditSub} tag="Credit" />
+        <DealRow icon={<PenLine size={18} strokeWidth={1.75} aria-hidden className="text-ink-2" />} title={<>&ldquo;{rules.credit}&rdquo;</>} sub={creditSub} tag="Credit" />
         <DealRow icon={<Trophy size={18} strokeWidth={1.75} aria-hidden />} title={decision}
           sub={`${plural(rules.votes_per_user, "vote")} each · licensed only if it wins · you keep authorship`}>
           {rules.allowed !== "" ? <p className="mt-1 text-caption text-ink-2">Allowed: {rules.allowed}</p> : null}

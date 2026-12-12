@@ -32,7 +32,7 @@ export function PageFrame({ children, size = "form", className }: {
       )}>
       <Link href="/" aria-label="Drops, home"
         className="absolute left-8 top-6 hidden items-center gap-2 font-display text-[2.125rem] leading-none tracking-[0.01em] lg:flex">
-        <Droplet size={26} strokeWidth={2} fill="currentColor" aria-hidden className="text-volt" />Drops
+        <Droplet size={26} strokeWidth={2} fill="currentColor" aria-hidden className="text-ink" />Drops
       </Link>
       <div data-slot="page-frame-card"
         className={clsx(

@@ -51,10 +51,10 @@ export function LikeDisc({ kind, targetId, count, state }: { kind: LikeTarget; t
   return (
     <div className="flex flex-col items-center">
       <button type="button" data-testid="like-button" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"} disabled={like.pending} onClick={onClick} className={disc}>
-        <span key={liked ? `on-${burst}` : "off"} className={clsx("flex", liked && "text-heat", liked && burst > 0 && "animate-vote")}>
+        <span key={liked ? `on-${burst}` : "off"} className={clsx("flex", liked && "text-ink", liked && burst > 0 && "animate-vote")}>
           <Heart size={22} strokeWidth={1.75} fill={liked ? "currentColor" : "none"} aria-hidden />
         </span>
-        <Burst id={liked ? burst : 0} className="border-heat" />
+        <Burst id={liked ? burst : 0} className="border-ink" />
       </button>
       <Count testId="like-count">{formatCount(shown, { compact: true })}</Count>
     </div>
@@ -101,7 +101,7 @@ export function VoteDisc({ drop, entry, onVoted }: { drop: DropWithOwner; entry:
   if (drop.status === "finalists" && drop.phase === "final") {
     return (
       <div className="flex flex-col items-center">
-        <Link href={`/d/${drop.id}`} aria-label="Vote in the final" className="flex h-14 w-14 items-center justify-center rounded-pill bg-volt text-volt-ink shadow-volt">
+        <Link href={`/d/${drop.id}`} aria-label="Vote in the final" className="flex h-14 w-14 items-center justify-center rounded-pill bg-action text-action-ink">
           <Droplet size={24} strokeWidth={2} aria-hidden />
         </Link>
         <Count>Final on</Count>
@@ -149,18 +149,18 @@ export function VoteDisc({ drop, entry, onVoted }: { drop: DropWithOwner; entry:
     <div className="flex flex-col items-center">
       <button type="button" data-testid="vote-button" aria-pressed={voted} aria-label={voted ? "Take back your vote" : "Vote for this"} disabled={vote.isPending} onClick={onClick}
         className={clsx("relative flex h-14 w-14 items-center justify-center rounded-pill transition-transform duration-[120ms] ease-drop active:scale-[0.92]",
-          empty ? "bg-sunken text-ink-2" : "bg-volt text-volt-ink shadow-volt")}>
+          empty ? "bg-sunken text-ink-2" : "bg-action text-action-ink")}>
         <span key={pulse} className={clsx("flex", pulse > 0 && "animate-vote")}>
           <Droplet size={24} strokeWidth={voted ? 2 : 1.75} fill={voted ? "currentColor" : "none"} aria-hidden />
         </span>
-        <Burst id={voted ? pulse : 0} className="border-volt" />
+        <Burst id={voted ? pulse : 0} className="border-action" />
       </button>
       <span data-testid="votes-left" className="nums mt-1 rounded-pill bg-art-chip px-2 py-0.5 text-[12px] font-semibold leading-4 text-cream">
         {voted ? "Voted" : "Vote"} &middot; {left} left
       </span>
       <span aria-hidden className="mt-1 flex gap-1">
         {Array.from({ length: Math.min(per, 6) }, (_, i) => (
-          <span key={i} className={clsx("h-1.5 w-1.5 rounded-pill", i < left ? "bg-volt" : "bg-art-chip shadow-[inset_0_0_0_1px_var(--cream)]")} />
+          <span key={i} className={clsx("h-1.5 w-1.5 rounded-pill", i < left ? "bg-cream" : "bg-art-chip shadow-[inset_0_0_0_1px_var(--cream)]")} />
         ))}
       </span>
     </div>
@@ -178,7 +178,7 @@ export function LeaderboardDisc({ drop }: { drop: DropWithOwner }) {
   return (
     <div className="flex flex-col items-center">
       <Link href={`/d/${drop.id}#entries`} aria-label={final ? "Vote in the final" : "See the entries and vote"} data-testid="rail-leaderboard"
-        className="flex h-14 w-14 items-center justify-center rounded-pill bg-volt text-volt-ink shadow-volt transition-transform duration-[120ms] ease-drop active:scale-[0.92]">
+        className="flex h-14 w-14 items-center justify-center rounded-pill bg-action text-action-ink transition-transform duration-[120ms] ease-drop active:scale-[0.92]">
         <Droplet size={24} strokeWidth={1.75} aria-hidden />
       </Link>
       <Count>{final ? "Final on" : "Vote"}</Count>
@@ -247,7 +247,7 @@ export function VoteCta({ drop, entry, className }: { drop: DropWithOwner; entry
   const big = "pointer-events-auto flex h-14 w-full items-center justify-center gap-2 rounded-pill font-display text-[22px] uppercase leading-none tracking-[0.04em] transition-transform duration-[120ms] active:scale-[0.98]";
 
   if (drop.phase === "final" && (drop.status === "finalists" || drop.status === "live")) {
-    return <Link href={`/d/${drop.id}`} data-testid="feed-card-open" className={clsx(big, "bg-volt text-volt-ink shadow-volt", className)}><Droplet size={20} strokeWidth={2} aria-hidden />Vote in the final</Link>;
+    return <Link href={`/d/${drop.id}`} data-testid="feed-card-open" className={clsx(big, "bg-action text-action-ink", className)}><Droplet size={20} strokeWidth={2} aria-hidden />Vote in the final</Link>;
   }
   if (drop.status !== "live" || drop.phase !== "open") {
     return <Link href={`/e/${entry.id}`} data-testid="feed-card-open" className={clsx(big, "text-cream shadow-[inset_0_0_0_1.5px_var(--cream)]", className)}>See the entry</Link>;
@@ -277,12 +277,12 @@ export function VoteCta({ drop, entry, className }: { drop: DropWithOwner; entry
   return (
     <span className={clsx("flex flex-col gap-1.5", className)}>
       <button type="button" data-testid="vote-button" aria-pressed={voted} disabled={vote.isPending} onClick={onClick}
-        className={clsx(big, "relative", empty ? "bg-sunken text-ink-2" : voted ? "bg-art-chip text-volt shadow-[inset_0_0_0_1.5px_var(--volt)]" : "bg-volt text-volt-ink shadow-volt")}>
+        className={clsx(big, "relative", empty ? "bg-sunken text-ink-2" : voted ? "bg-art-chip text-action shadow-[inset_0_0_0_1.5px_var(--action)]" : "bg-action text-action-ink")}>
         <span key={pulse} className={clsx("flex", pulse > 0 && "animate-vote")}>
           <Droplet size={20} strokeWidth={2} fill={voted ? "currentColor" : "none"} aria-hidden />
         </span>
         {voted ? "Voted · take it back" : "Vote for it"}
-        <Burst id={voted ? pulse : 0} className="border-volt" />
+        <Burst id={voted ? pulse : 0} className="border-action" />
       </button>
       <VotesLeftHint left={left} per={per} voted={false} />
     </span>

@@ -31,7 +31,7 @@ function CommentLike({ comment }: { comment: CommentWithAuthor }) {
   return (
     <button type="button" onClick={like.toggle} disabled={like.pending} aria-pressed={like.liked} data-testid="comment-like"
       aria-label={like.liked ? "Unlike comment" : "Like comment"}
-      className={clsx("flex h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-pill", like.liked ? "text-heat" : "text-ink-2")}>
+      className={clsx("flex h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-pill", like.liked ? "text-ink" : "text-ink-2")}>
       <Heart size={16} strokeWidth={1.75} fill={like.liked ? "currentColor" : "none"} aria-hidden />
       <span className="nums text-[11px] leading-3">{like.count > 0 ? formatCount(like.count, { compact: true }) : ""}</span>
     </button>
@@ -41,7 +41,7 @@ function CommentLike({ comment }: { comment: CommentWithAuthor }) {
 function Badge({ comment, roles }: { comment: CommentWithAuthor; roles: Roles }) {
   if (roles.ownerId && comment.author_id === roles.ownerId) {
     const label = comment.author.kind === "artist" ? "Artist" : "Creator";
-    return <span className="ml-1.5 rounded-tag bg-volt px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-3 text-volt-ink">{label}</span>;
+    return <span className="ml-1.5 rounded-tag bg-raised px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-3 text-ink">{label}</span>;
   }
   if (roles.authorId && comment.author_id === roles.authorId) {
     return <span className="ml-1.5 rounded-tag px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-3 text-ink shadow-[inset_0_0_0_1px_var(--line-2)]">Author</span>;

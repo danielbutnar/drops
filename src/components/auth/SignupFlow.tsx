@@ -378,7 +378,7 @@ export function SignupFlow() {
             <AuthHeading title="One last thing" caption={<>You&rsquo;re joining as <span className="text-ink">@{handle}</span>.</>} />
             <label className="flex min-h-14 cursor-pointer items-center gap-4 rounded-field bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
               <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} data-testid="signup-age"
-                className="h-6 w-6 shrink-0 cursor-pointer accent-[var(--volt)]" />
+                className="h-6 w-6 shrink-0 cursor-pointer accent-[var(--ink)]" />
               <span className="text-label">I&rsquo;m 16 or older</span>
             </label>
             <p className="mt-2 text-caption text-ink-2">16 is the age of digital consent in Romania, where Drops runs.</p>

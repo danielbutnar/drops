@@ -80,17 +80,17 @@ function TopCreators() {
           {rows.map((p, i) => (
             <li key={p.id}>
               <Link href={`/u/${p.handle}`} data-testid="top-creator" className="flex min-h-14 items-center gap-3 rounded-field px-1 py-1.5 active:bg-sunken lg:h-full lg:rounded-card lg:bg-surface lg:px-4 lg:py-3 lg:shadow-1 lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[inset_0_0_0_1px_var(--line-2)]">
-                <span className={clsx("nums w-6 shrink-0 text-center font-display text-[24px] leading-none lg:w-8 lg:text-[2rem] lg:text-ink-2", i === 0 ? "text-volt" : "text-ink-2")}>{i + 1}</span>
+                <span className={clsx("nums w-6 shrink-0 text-center font-display text-[24px] leading-none lg:w-8 lg:text-[2rem] lg:text-ink-2", i === 0 ? "text-rank-1" : "text-ink-2")}>{i + 1}</span>
                 <Avatar name={p.display_name} avatar={p.avatar} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1 text-label"><span className="truncate">{p.display_name}</span>{p.verified ? <VerifiedTick /> : null}</span>
                   <span className="block truncate text-caption text-ink-2">@{p.handle} &middot; {plural(Number(p.entries), "entry", "entries")}{Number(p.remixes) > 0 ? ` · ${plural(Number(p.remixes), "remix", "remixes")}` : ""}</span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end">
-                  <span className="nums font-mono text-[13px] font-bold text-volt lg:text-ink">{formatCount(Number(p.votes), { compact: true })}</span>
+                  <span className="nums font-mono text-[13px] font-bold text-ink">{formatCount(Number(p.votes), { compact: true })}</span>
                   <span className="text-micro uppercase text-ink-2">votes</span>
                 </span>
-                {Number(p.wins) > 0 ? <span aria-label={`${p.wins} wins`} className="flex shrink-0 items-center gap-0.5 text-volt"><Trophy size={14} aria-hidden /><span className="nums font-mono text-[12px]">{p.wins}</span></span> : null}
+                {Number(p.wins) > 0 ? <span aria-label={`${p.wins} wins`} className="flex shrink-0 items-center gap-0.5 text-win"><Trophy size={14} aria-hidden /><span className="nums font-mono text-[12px]">{p.wins}</span></span> : null}
               </Link>
             </li>
           ))}
@@ -148,7 +148,7 @@ export function DiscoverScreen() {
         <span className="sr-only">Search accounts and Drops</span>
         <Search size={20} strokeWidth={1.75} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" />
         <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} data-testid="search-input" enterKeyHint="search" autoComplete="off" aria-label="Search accounts and Drops" placeholder="Search accounts and Drops"
-          className="h-14 w-full rounded-field bg-sunken pl-12 pr-4 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-volt focus:outline-none" />
+          className="h-14 w-full rounded-field bg-sunken pl-12 pr-4 text-body shadow-[inset_0_0_0_1px_var(--line)] focus:shadow-ring-focus focus:outline-none" />
       </label>
 
       {searching ? (

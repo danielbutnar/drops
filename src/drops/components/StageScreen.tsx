@@ -205,7 +205,7 @@ function Indicators({ state, mode, fresh, label, demoConcept }: { state: DropSta
     <div className="flex shrink-0 items-center justify-end gap-3">
       {demoConcept ? <StageChip testId="demo-concept" quiet>Demo concept</StageChip> : null}
       {state.is_live_real ? (
-        <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 rounded-pill bg-seal" />Real people</StageChip>
+        <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 rounded-pill bg-ink-2" />Real people</StageChip>
       ) : (
         <StageChip testId="source-badge" source="demo" quiet><FlaskConical size={28} strokeWidth={1.75} aria-hidden />Demo data</StageChip>
       )}
@@ -365,7 +365,8 @@ export function StageScreen({ dropId }: { dropId: string }) {
         </button>
       </header>
       {hint && !fullscreen ? (
-        <p data-testid="stage-fullscreen-hint" role="status" className={clsx(T.micro, "absolute right-[4vh] top-[calc(4vh+76px)] z-30 rounded-pill bg-surface px-5 py-3 text-ink shadow-2")}>
+        // In the page's bottom padding, small and left: nothing else lives there, so it never covers the title or the controls.
+        <p data-testid="stage-fullscreen-hint" role="status" className="pointer-events-none absolute bottom-[max(2px,calc(2vh-9px))] left-[4vh] text-[16px] leading-[18px] text-ink-2">
           Press <kbd className="font-mono">F</kbd> for full screen
         </p>
       ) : null}
@@ -438,7 +439,7 @@ function Lobby({ state, live, status, inFinal, total, remixes, join, race, track
         <div className="flex max-w-full shrink-0 flex-col items-center gap-[0.6vh] rounded-field bg-art-chip px-6 py-[1.2vh] text-center">
           {join.code ? (
             <p data-testid="stage-url" data-url={join.url} className="text-[max(28px,3.3vh)] font-semibold leading-tight [overflow-wrap:anywhere]">
-              {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-volt">{join.code}</span>
+              {join.host}<wbr />/j/<span data-testid="stage-code" className="font-mono text-action">{join.code}</span>
             </p>
           ) : (
             <p data-testid="stage-url" data-url={join.url} className="font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{join.url.replace(/^https?:\/\//, "")}</p>
