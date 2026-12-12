@@ -201,8 +201,10 @@ function FitZoom({ children, min = 0.5, align = "start" }: { children: ReactNode
     if (!o || !i) return;
     const fit = () => {
       i.style.zoom = "1";
+      // Both boxes as drawn (getBoundingClientRect), so the ratio stays right when the card scales its rows (useFitCard).
       const r = i.getBoundingClientRect();
-      const z = Math.min(1, o.clientHeight / Math.max(r.height, 1), o.clientWidth / Math.max(r.width, 1));
+      const b = o.getBoundingClientRect();
+      const z = Math.min(1, b.height / Math.max(r.height, 1), b.width / Math.max(r.width, 1));
       i.style.zoom = String(Math.max(z, min));
       i.style.visibility = z < min ? "hidden" : "";
       o.dataset.zoom = z < min ? "hidden" : z.toFixed(2);
@@ -346,8 +348,7 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
         <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps} />
         <Deal drop={drop} state={status.state} className={DEAL_SHORT} />
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* A long status ("MADE REAL · sung by the South Stand at minute 80") wraps inside the column, never under the rail. */}
-          <StatusChip status={status} className="h-auto! min-h-[30px] max-w-full whitespace-normal! py-1" />
+          <StatusChip status={status} />
           {aside ?? <FansIn count={drop.participants_count} ended={over} />}
           {drop.is_live_real && !isDemoData(drop) ? <RealPeopleChip className="pointer-events-auto" /> : null}
         </div>
