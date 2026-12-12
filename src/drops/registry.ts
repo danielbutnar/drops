@@ -5,9 +5,11 @@
 import type { Drop } from "@/lib/types";
 import type { RegisteredDropType } from "@/drops/types/types";
 import choice from "@/drops/types/choice";
+import line from "@/drops/types/line";
 
 const TYPES: RegisteredDropType[] = [
   choice,
+  line,
 ];
 
 /** Every registered type, lowest tier first. Safe when empty. */
