@@ -1,0 +1,397 @@
+// Applies every migration and the minimal seed to an in-process Postgres (PGlite) with a stub of
+process.on("unhandledRejection", (e) => { console.error("ERROR:", e?.message ?? e, e?.where ?? ""); process.exit(1); });
+// Supabase's auth schema and roles, then drives the RPCs the way the app does:
+// `set role authenticated` + request.jwt.claims, so GRANTs and RLS are really exercised.
+//
+//   pnpm db:test
+//
+// It proves the SQL, the rules and the permissions. It does not prove Supabase Auth or Realtime.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const db = new PGlite({ extensions: { pgcrypto } });
+
+let passed = 0;
+const failures = [];
+function ok(cond, label) {
+  if (cond) passed += 1;
+  else failures.push(label);
+  console.log(`${cond ? "  ok  " : "  FAIL"} ${label}`);
+}
+function eq(actual, expected, label) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  ok(a === e, a === e ? label : `${label} (expected ${e}, got ${a})`);
+}
+
+// --- Supabase stub: roles, auth schema, permissive default privileges (the worst case) ---------
+await db.exec(`
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema auth;
+  create schema extensions;
+  create extension pgcrypto with schema extensions;
+  create table auth.users (
+    instance_id uuid, id uuid primary key, aud text, role text, email text unique,
+    encrypted_password text, email_confirmed_at timestamptz, raw_app_meta_data jsonb,
+    raw_user_meta_data jsonb, created_at timestamptz, updated_at timestamptz,
+    confirmation_token text, email_change text, email_change_token_new text, recovery_token text
+  );
+  create table auth.identities (
+    id uuid primary key, user_id uuid references auth.users (id) on delete cascade,
+    provider_id text, identity_data jsonb, provider text, last_sign_in_at timestamptz,
+    created_at timestamptz, updated_at timestamptz
+  );
+  create function auth.uid() returns uuid language sql stable as $$
+    select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
+  $$;
+  grant usage on schema public, auth to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+`);
+
+const migrationsDir = path.join(root, "supabase", "migrations");
+const migrations = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+for (const file of migrations) {
+  const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
+  try {
+    await db.exec(sql);
+  } catch (e) {
+    const pos = Number(e?.position ?? 0);
+    console.error(`FAILED : ${e?.message}`);
+    if (pos > 0) console.error(`near: ${JSON.stringify(sql.slice(Math.max(0, pos - 200), pos + 100))}`);
+    process.exit(1);
+  }
+  console.log(`applied ${file}`);
+}
+await db.exec(fs.readFileSync(path.join(root, "supabase", "seed", "minimal.sql"), "utf8"));
+await db.exec(fs.readFileSync(path.join(root, "supabase", "seed", "minimal.sql"), "utf8"));
+console.log("loaded supabase/seed/minimal.sql twice (idempotent)\n");
+
+// --- helpers -----------------------------------------------------------------------------------
+async function q(sql, params = []) {
+  return (await db.query(sql, params)).rows;
+}
+async function one(sql, params = []) {
+  return (await q(sql, params))[0];
+}
+/** Runs fn as a signed-in user (role authenticated) or as anon when userId is null. */
+async function as(userId, fn) {
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [
+    userId ? JSON.stringify({ sub: userId, role: "authenticated" }) : "",
+  ]);
+  await db.exec(`set role ${userId ? "authenticated" : "anon"}`);
+  try {
+    return await fn();
+  } finally {
+    await db.exec("reset role");
+    await db.query(`select set_config('request.jwt.claims', '', false)`);
+  }
+}
+/** Calls a public RPC with named args; returns the single value. */
+async function rpc(userId, name, args = {}) {
+  const keys = Object.keys(args);
+  const list = keys.map((k, i) => `${k} => $${i + 1}`).join(", ");
+  const params = keys.map((k) => {
+    const v = args[k];
+    return v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : v;
+  });
+  return as(userId, async () => (await one(`select public.${name}(${list}) as r`, params)).r);
+}
+async function fails(promise, code, label) {
+  try {
+    await promise;
+    ok(false, `${label} (expected ${code}, but it succeeded)`);
+  } catch (e) {
+    const msg = String(e?.message ?? e);
+    ok(msg.includes(code), msg.includes(code) ? label : `${label} (expected ${code}, got "${msg}")`);
+  }
+}
+let userSeq = 0;
+async function mkUser(handle, kind = "fan", extra = {}) {
+  userSeq += 1;
+  const id = `aaaa0000-0000-4000-8000-${String(userSeq).padStart(12, "0")}`;
+  await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${handle}@t.local`]);
+  await db.query(
+    `insert into public.profiles (id, handle, display_name, kind, city, country_code, consent_insights)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [id, handle, handle, kind, extra.city ?? null, extra.cc ?? null, extra.consent ?? false],
+  );
+  return id;
+}
+const T = { p_terms_accepted: true };
+const entry = (uid, dropId, payload, parent = null) =>
+  rpc(uid, "create_entry", { p_drop_id: dropId, p_payload: payload, p_parent_id: parent, ...T });
+/** Composite-returning RPCs come back as a tuple string in PGlite; re-read the row instead. */
+const dropRow = (id) => one(`select * from public.drops where id = $1`, [id]);
+async function newEntry(uid, dropId, payload, parent = null) {
+  await entry(uid, dropId, payload, parent);
+  return one(
+    `select * from public.entries where drop_id = $1 and author_id = $2 order by created_at desc, generation desc limit 1`,
+    [dropId, uid],
+  );
+}
+async function openDrop(uid, rules, type = "choice") {
+  await rpc(uid, "open_drop", {
+    p_type: type, p_title: `Drop ${Math.random().toString(36).slice(2, 8)}`, p_brief: "Pick one.",
+    p_config: { options: ["A", "B"] }, p_rules: rules,
+  });
+  return one(`select * from public.drops where owner_id = $1 order by created_at desc limit 1`, [uid]);
+}
+
+// --- 0. structure ------------------------------------------------------------------------------
+console.log("structure");
+const noRls = await q(
+  `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`,
+);
+eq(noRls.map((r) => r.relname), [], "every public table has RLS enabled");
+const seedDrop = await dropRow("5eed0000-0000-4000-8000-0000000000d1");
+eq([seedDrop.entries_count, seedDrop.remixes_count, seedDrop.participants_count], [3, 1, 2],
+  "minimal seed: 3 entries, 1 remix, 2 participants after recount");
+const seedRemix = await one(`select generation, root_id, parent_id from public.entries where id = '5eed0000-0000-4000-8000-0000000000e3'`);
+eq([seedRemix.generation, seedRemix.root_id === seedRemix.parent_id], [1, true], "minimal seed: remix is generation 1 under its root");
+
+const owner = await mkUser("brand_owner", "brand");
+const artist = await mkUser("artist_owner", "artist");
+const F = [];
+for (let i = 1; i <= 9; i += 1) {
+  F.push(await mkUser(`fan_${i}`, "fan", i === 5 ? { city: "Iasi", cc: "RO", consent: true } : { city: "Cluj", cc: "RO" }));
+}
+const [f1, f2, f3, f4, f5, f6, f7, f8, f9] = F;
+
+// --- 1. permissions ----------------------------------------------------------------------------
+console.log("\npermissions");
+const crowd = await openDrop(owner, {
+  vote_threshold: 2,
+  rewards: [
+    { label: "Prize", kind: "cash", amount: 1000, shared_along_chain: true },
+    { label: "Two tickets", kind: "tickets", shared_along_chain: false },
+  ],
+  credit: "Called by @handle",
+});
+eq([crowd.status, crowd.rules.decision, crowd.phase], ["live", "crowd", "open"], "open_drop: live, crowd by default for a brand");
+ok((await one(`select count(*)::int as n from public.drop_tallies where drop_id = $1`, [crowd.id])).n === 1, "open_drop creates the tally row");
+await fails(rpc(null, "cast_vote", { p_entry_id: "5eed0000-0000-4000-8000-0000000000e1" }), "permission denied", "anon cannot call cast_vote");
+await fails(rpc(null, "open_drop", { p_type: "choice", p_title: "x", p_brief: "y" }), "permission denied", "anon cannot call open_drop");
+await fails(rpc(f1, "recount_counters", {}), "permission denied", "users cannot call recount_counters");
+await fails(as(null, () => q(`select * from public.votes`)), "permission denied", "anon cannot read votes");
+await fails(as(f1, () => q(`select * from public.blocked_terms`)), "permission denied", "users cannot read blocked_terms");
+await fails(as(f1, () => q(`insert into public.entries (drop_id, author_id) values ($1, $2)`, [crowd.id, f1])), "permission denied", "users cannot insert entries directly");
+await fails(as(f1, () => q(`update public.drops set status = 'closed' where id = $1`, [crowd.id])), "permission denied", "users cannot update drops directly");
+await fails(as(f1, () => q(`update public.profiles set verified = true where id = $1`, [f1])), "permission denied", "users cannot set verified on their profile");
+await fails(as(f1, () => q(`update public.profiles set followers_count = 999 where id = $1`, [f1])), "permission denied", "users cannot edit their counters");
+await as(f1, () => q(`update public.profiles set bio = 'hello' where id = $1`, [f1]));
+eq((await one(`select bio from public.profiles where id = $1`, [f1])).bio, "hello", "users can edit their own bio");
+await as(f1, () => q(`update public.profiles set bio = 'hacked' where id = $1`, [f2]));
+eq((await one(`select bio from public.profiles where id = $1`, [f2])).bio, "", "users cannot edit someone else's profile (RLS)");
+ok((await as(null, () => q(`select id from public.drops where id = $1`, [crowd.id]))).length === 1, "anon can read a live Drop");
+ok((await as(null, () => one(`select public.get_drop_state($1) as r`, [crowd.id]))).r.title === crowd.title, "anon can read get_drop_state");
+
+// --- 2. entries, remix chain, votes ------------------------------------------------------------
+console.log("\nentries, remixes, votes (crowd)");
+await fails(rpc(f1, "create_entry", { p_drop_id: crowd.id, p_payload: { option: "A" } }), "terms_required", "create_entry needs the terms ticked");
+const e1 = await newEntry(f1, crowd.id, { option: "A" });
+eq([e1.generation, e1.root_id === e1.id, e1.parent_id], [0, true, null], "root entry: generation 0, root_id = id");
+await fails(entry(f2, crowd.id, { option: "A" }, e1.id), "remix_identical", "a remix must differ from its parent");
+const e2 = await newEntry(f2, crowd.id, { option: "A", why: "louder" }, e1.id);
+const e3 = await newEntry(f3, crowd.id, { option: "A", why: "louder, with strings" }, e2.id);
+const e4 = await newEntry(f4, crowd.id, { option: "A", why: "louder, with strings and a choir" }, e3.id);
+eq([e2.generation, e3.generation, e4.generation], [1, 2, 3], "remix generations 1, 2, 3");
+eq([e2.root_id, e3.root_id, e4.root_id], [e1.id, e1.id, e1.id], "root_id inherited down the chain");
+eq((await one(`select count(*)::int as n from public.notifications where user_id = $1 and kind = 'remix' and actor_id = $2`, [f1, f2])).n, 1, "parent author notified of the remix");
+eq((await one(`select remixes_count from public.entries where id = $1`, [e1.id])).remixes_count, 1, "parent remixes_count bumped");
+
+await fails(rpc(f1, "cast_vote", { p_entry_id: e1.id }), "own_entry", "no voting on your own entry");
+const v1 = await rpc(f5, "cast_vote", { p_entry_id: e4.id, p_ref_entry_id: e4.id });
+eq([v1.voted, v1.entry_votes, v1.votes_left, v1.tally.votes_count], [true, 1, 2, 1], "cast_vote returns entry votes, votes left and the tally");
+const v1again = await rpc(f5, "cast_vote", { p_entry_id: e4.id });
+eq([v1again.voted, v1again.votes_left], [true, 2], "double tap is idempotent");
+await rpc(f5, "cast_vote", { p_entry_id: e1.id });
+await rpc(f5, "cast_vote", { p_entry_id: e2.id });
+await fails(rpc(f5, "cast_vote", { p_entry_id: e3.id }), "no_votes_left", "votes_per_user (3) enforced");
+const un = await rpc(f5, "unvote", { p_entry_id: e1.id });
+eq([un.voted, un.votes_left, un.entry_votes], [false, 1, 0], "unvote gives the vote back");
+await rpc(f6, "cast_vote", { p_entry_id: e4.id });
+const voteRow = await one(`select city, country_code, ref_entry_id from public.votes where voter_id = $1 and entry_id = $2`, [f5, e4.id]);
+eq([voteRow.city, voteRow.country_code, voteRow.ref_entry_id], ["Iasi", "RO", e4.id], "vote stores city (with consent) and the ref entry");
+const voteRow6 = await one(`select city, country_code from public.votes where voter_id = $1`, [f6]);
+eq([voteRow6.city, voteRow6.country_code], [null, null], "no city on a vote without consent");
+eq((await as(f6, () => q(`select id from public.votes`))).length, 1, "a user reads only their own votes (RLS)");
+eq((await as(owner, () => q(`select id from public.votes where drop_id = $1`, [crowd.id]))).length, 0, "the Drop owner cannot read individual votes");
+const tally = await as(null, () => one(`select public.get_drop_tally($1) as r`, [crowd.id]));
+eq([tally.r.votes_count, tally.r.entry_votes[e4.id], tally.r.entries_count, tally.r.participants_count], [3, 2, 4, 6], "tally: 3 votes, 2 on the leader, 4 entries, 6 participants");
+
+// --- 3. social ---------------------------------------------------------------------------------
+console.log("\nlikes, follows, comments, onboarding");
+const l1 = await rpc(f5, "toggle_like", { p_target_kind: "entry", p_target_id: e4.id });
+const l2 = await rpc(f5, "toggle_like", { p_target_kind: "entry", p_target_id: e4.id });
+const l3 = await rpc(f5, "toggle_like", { p_target_kind: "entry", p_target_id: e4.id });
+eq([l1.liked, l1.likes_count, l2.liked, l2.likes_count, l3.likes_count], [true, 1, false, 0, 1], "toggle_like flips and counts");
+eq((await one(`select count(*)::int as n from public.notifications where user_id = $1 and kind = 'like'`, [f4])).n, 1, "one like notification despite re-liking");
+const fo = await rpc(f5, "toggle_follow", { p_followee_id: owner });
+eq([fo.following, fo.followers_count], [true, 1], "toggle_follow follows and counts");
+await fails(rpc(f5, "toggle_follow", { p_followee_id: f5 }), "invalid_input", "cannot follow yourself");
+await rpc(f5, "add_comment", { p_target_kind: "entry", p_target_id: e4.id, p_body: "This one." });
+eq((await one(`select comments_count from public.entries where id = $1`, [e4.id])).comments_count, 1, "add_comment bumps comments_count");
+await db.exec(`insert into public.blocked_terms (term) values ('badword')`);
+await rpc(f5, "add_comment", { p_target_kind: "entry", p_target_id: e4.id, p_body: "what a BadWord" });
+const held = await one(`select status from public.comments where body = 'what a BadWord'`);
+eq([held.status, (await one(`select comments_count from public.entries where id = $1`, [e4.id])).comments_count], ["pending", 1], "blocklisted comment is held and not counted");
+eq((await as(f6, () => q(`select id from public.comments where target_id = $1`, [e4.id]))).length, 1, "held comment is invisible to others");
+const ob = await rpc(f9, "complete_onboarding", { p_interests: ["music", "brands"], p_city: "Timisoara", p_country_code: "ro", p_consent_insights: true });
+const f9p = await one(`select city, country_code, consent_insights, following_count, onboarded_at is not null as done from public.profiles where id = $1`, [f9]);
+eq([ob.followed, f9p.city, f9p.country_code, f9p.consent_insights, f9p.following_count, f9p.done], [2, "Timisoara", "RO", true, 2, true], "complete_onboarding saves city/consent and auto-follows (test accounts excluded)");
+await as(f5, () => q(`insert into public.shares (user_id, entry_id, kind) values ($1, $2, 'link')`, [f5, e4.id]));
+await fails(as(f5, () => q(`insert into public.shares (user_id, entry_id, kind) values ($1, $2, 'link')`, [f6, e4.id])), "row-level security", "a share cannot be attributed to someone else");
+ok((await one(`select ref_code from public.shares where user_id = $1`, [f5])).ref_code.length === 10, "share gets a ref_code");
+
+// --- 4. close (crowd) + made real + credits ------------------------------------------------------
+console.log("\nclose (crowd), made real, credit split");
+await fails(rpc(f1, "close_drop", { p_drop_id: crowd.id }), "not_owner", "only the owner closes");
+await fails(rpc(owner, "mark_made_real", { p_drop_id: crowd.id, p_proof: { kind: "release", text: "Out now" } }), "invalid_state", "made real needs a closed Drop with a winner");
+await fails(rpc(owner, "start_final", { p_drop_id: crowd.id }), "invalid_state", "start_final only for live_final Drops");
+await rpc(owner, "close_drop", { p_drop_id: crowd.id });
+let d = await dropRow(crowd.id);
+eq([d.status, d.winner_entry_id, d.result.decided_by], ["closed", e4.id, "open_votes"], "crowd: most votes wins when the threshold is reached");
+eq((await one(`select count(*)::int as n from public.notifications where user_id = $1 and kind = 'winner'`, [f4])).n, 1, "winner notified");
+await fails(rpc(f7, "cast_vote", { p_entry_id: e1.id }), "drop_not_live", "no votes after close");
+await fails(entry(f7, crowd.id, { option: "B" }), "drop_not_live", "no entries after close");
+await fails(rpc(f1, "mark_made_real", { p_drop_id: crowd.id, p_proof: { kind: "release", text: "Out now" } }), "not_owner", "only the owner marks made real");
+await fails(rpc(owner, "mark_made_real", { p_drop_id: crowd.id, p_proof: { kind: "magic", text: "Out now" } }), "invalid_input", "proof kind validated");
+await rpc(owner, "mark_made_real", { p_drop_id: crowd.id, p_proof: { kind: "release", text: "Played as the encore", url: "https://example.com/proof" } });
+d = await dropRow(crowd.id);
+eq([d.status, d.made_real.kind, typeof d.made_real.at], ["made_real", "release", "string"], "made real stores the proof");
+const credits = await q(`select e.generation, c.role, c.share_pct::float8 as share, c.rewards from public.credits c join public.entries e on e.id = c.entry_id where c.drop_id = $1 order by e.generation desc`, [crowd.id]);
+eq(credits.map((c) => [c.generation, c.role, c.share]), [[3, "winner", 50], [2, "chain", 12.5], [1, "chain", 12.5], [0, "chain", 25]], "split: winner 50, root 25, the middle shares 25");
+eq(credits.reduce((s, c) => s + c.share, 0), 100, "shares sum to 100");
+eq(credits.map((c) => c.rewards.map((r) => `${r.kind}:${r.amount ?? "-"}`).join("|")), ["cash:500|tickets:-", "cash:125", "cash:125", "cash:250"], "shared cash splits by share; tickets go to the winner only");
+eq((await one(`select count(*)::int as n from public.notifications where drop_id = $1 and kind = 'made_real'`, [crowd.id])).n, 6, "every participant (4 authors + 2 voters) gets the made-real notification");
+eq((await one(`select count(*)::int as n from public.notifications where drop_id = $1 and kind = 'credit'`, [crowd.id])).n, 4, "each chain author gets a credit notification");
+await fails(rpc(owner, "mark_made_real", { p_drop_id: crowd.id, p_proof: { kind: "release", text: "Again" } }), "invalid_state", "made real happens once");
+eq(await rpc(f5, "mark_notifications_seen", { p_ids: null }) >= 1, true, "mark_notifications_seen marks own notifications");
+eq((await as(null, () => one(`select public.get_drop_state($1) as r`, [crowd.id]))).r.got_it, 1, "state: one phone got the made-real notification");
+eq(await rpc(f5, "mark_notifications_read", {}) >= 1, true, "mark_notifications_read marks own notifications");
+eq((await as(f6, () => q(`select id from public.notifications`))).every((n) => n), true, "notifications readable by their owner");
+eq((await as(f6, () => q(`select id from public.notifications where user_id <> $1`, [f6]))).length, 0, "nobody reads another user's notifications");
+
+// two generations = 50/50, single = 100, threshold not reached = no winner
+const two = await openDrop(owner, { vote_threshold: 1 });
+const t1 = await newEntry(f1, two.id, { option: "A" });
+const t2 = await newEntry(f2, two.id, { option: "B" }, t1.id);
+await rpc(f3, "cast_vote", { p_entry_id: t2.id });
+await rpc(owner, "close_drop", { p_drop_id: two.id });
+await rpc(owner, "mark_made_real", { p_drop_id: two.id, p_proof: { kind: "announcement", text: "Announced" } });
+eq((await q(`select share_pct::float8 as s from public.credits where drop_id = $1 order by role desc`, [two.id])).map((r) => r.s), [50, 50], "two generations: 50 / 50");
+const solo = await openDrop(owner, { vote_threshold: 1 });
+const s1 = await newEntry(f1, solo.id, { option: "A" });
+await rpc(f3, "cast_vote", { p_entry_id: s1.id });
+await rpc(owner, "close_drop", { p_drop_id: solo.id });
+await rpc(owner, "mark_made_real", { p_drop_id: solo.id, p_proof: { kind: "announcement", text: "Announced" } });
+eq((await q(`select share_pct::float8 as s from public.credits where drop_id = $1`, [solo.id])).map((r) => r.s), [100], "no ancestors: 100");
+const quiet = await openDrop(owner, { vote_threshold: 5 });
+const q1 = await newEntry(f1, quiet.id, { option: "A" });
+await rpc(f3, "cast_vote", { p_entry_id: q1.id });
+await rpc(owner, "close_drop", { p_drop_id: quiet.id });
+d = await dropRow(quiet.id);
+eq([d.status, d.winner_entry_id, d.result.reason], ["closed", null, "threshold_not_reached"], "below vote_threshold: closed with no winner, and it says why");
+
+// --- 5. artist_pick ------------------------------------------------------------------------------
+console.log("\nartist_pick");
+const pick = await openDrop(artist, { shortlist_size: 2 });
+eq(pick.rules.decision, "artist_pick", "artist-owned Drops default to artist_pick");
+const p1 = await newEntry(f1, pick.id, { option: "A" });
+const p2 = await newEntry(f2, pick.id, { option: "B" });
+const p3 = await newEntry(f3, pick.id, { option: "C" });
+await rpc(f5, "cast_vote", { p_entry_id: p2.id });
+await rpc(f6, "cast_vote", { p_entry_id: p2.id });
+await rpc(f7, "cast_vote", { p_entry_id: p1.id });
+await rpc(artist, "close_drop", { p_drop_id: pick.id });
+d = await dropRow(pick.id);
+eq([d.status, d.shortlist], ["finalists", [p2.id, p1.id]], "first close shortlists the top 2 by votes");
+await fails(rpc(f8, "cast_vote", { p_entry_id: p1.id }), "drop_not_live", "no open votes while the artist is picking");
+await fails(rpc(artist, "close_drop", { p_drop_id: pick.id, p_winner_entry_id: p3.id }), "not_finalist", "the artist can only pick from the shortlist");
+await rpc(artist, "close_drop", { p_drop_id: pick.id, p_winner_entry_id: p1.id });
+d = await dropRow(pick.id);
+eq([d.status, d.winner_entry_id, d.result.decided_by], ["closed", p1.id, "artist"], "the artist's pick wins, even with fewer votes");
+
+// --- 6. live_final -------------------------------------------------------------------------------
+console.log("\nlive_final");
+async function finalDrop(minVotes) {
+  const fd = await openDrop(owner, { decision: "live_final", final_min_votes: minVotes });
+  const a = await newEntry(f1, fd.id, { option: "A" });
+  const b = await newEntry(f2, fd.id, { option: "B" });
+  const c = await newEntry(f3, fd.id, { option: "C" });
+  const dd = await newEntry(f4, fd.id, { option: "D" });
+  await rpc(f5, "cast_vote", { p_entry_id: a.id });
+  await rpc(f6, "cast_vote", { p_entry_id: a.id });
+  await rpc(f7, "cast_vote", { p_entry_id: b.id });
+  await rpc(f8, "cast_vote", { p_entry_id: c.id });
+  return { fd, a, b, c, dd };
+}
+{
+  const { fd, a, b, c, dd } = await finalDrop(3);
+  eq(fd.final_min_votes, 3, "final_min_votes taken from the rules");
+  await fails(rpc(f5, "cast_vote", { p_entry_id: a.id, p_phase: "final" }), "drop_not_live", "no final votes before the final starts");
+  await fails(rpc(f1, "start_final", { p_drop_id: fd.id }), "not_owner", "only the owner starts the final");
+  await rpc(owner, "start_final", { p_drop_id: fd.id });
+  d = await dropRow(fd.id);
+  eq([d.status, d.phase, d.shortlist, d.final_started_at !== null], ["finalists", "final", [a.id, b.id, c.id], true], "start_final: top 3 by open votes, ties to the earlier entry");
+  await fails(entry(f9, fd.id, { option: "E" }), "drop_not_live", "entries lock in the final");
+  await fails(rpc(f9, "cast_vote", { p_entry_id: a.id }), "drop_not_live", "open votes lock in the final");
+  await rpc(f5, "cast_vote", { p_entry_id: b.id, p_phase: "final" });
+  await fails(rpc(f5, "cast_vote", { p_entry_id: a.id, p_phase: "final" }), "no_votes_left", "one final vote per account");
+  await fails(rpc(f7, "cast_vote", { p_entry_id: dd.id, p_phase: "final" }), "not_finalist", "final votes only on the shortlist");
+  await fails(rpc(f2, "cast_vote", { p_entry_id: b.id, p_phase: "final" }), "own_entry", "finalists cannot vote for themselves");
+  await rpc(f6, "cast_vote", { p_entry_id: b.id, p_phase: "final" });
+  const fv = await rpc(f1, "cast_vote", { p_entry_id: c.id, p_phase: "final" });
+  eq([fv.entry_votes, fv.tally.final_votes_count, fv.tally.result], [null, 3, null], "final vote returns the total only, never the split");
+  const st = (await as(null, () => one(`select public.get_drop_state($1) as r`, [fd.id]))).r;
+  eq([st.phase, st.final_votes_count, st.result, st.shortlist_entries.length, "entry_votes" in st], ["final", 3, null, 3, false], "public state during the final: total and ballot, no split");
+  eq((await one(`select votes_count from public.entries where id = $1`, [b.id])).votes_count, 1, "final votes do not touch the open-phase counts");
+  await rpc(owner, "close_drop", { p_drop_id: fd.id });
+  d = await dropRow(fd.id);
+  eq([d.status, d.winner_entry_id, d.result.decided_by, d.result.split[b.id], d.result.split[c.id], d.result.split[a.id]], ["closed", b.id, "final_votes", 2, 1, 0], "final: most final votes wins; the split is revealed at close");
+}
+{
+  const { fd, a, c } = await finalDrop(3);
+  await rpc(owner, "start_final", { p_drop_id: fd.id });
+  await rpc(f5, "cast_vote", { p_entry_id: c.id, p_phase: "final" });
+  await rpc(owner, "close_drop", { p_drop_id: fd.id });
+  d = await dropRow(fd.id);
+  eq([d.winner_entry_id, d.result.decided_by, d.result.reason, d.result.final_votes], [a.id, "open_votes", "final_below_min_votes", 1], "final below final_min_votes: the open-phase leader wins and the result says why");
+}
+{
+  const { fd, a, b } = await finalDrop(2);
+  await rpc(owner, "start_final", { p_drop_id: fd.id });
+  await rpc(f5, "cast_vote", { p_entry_id: b.id, p_phase: "final" });
+  await rpc(f6, "cast_vote", { p_entry_id: a.id, p_phase: "final" });
+  await rpc(owner, "close_drop", { p_drop_id: fd.id });
+  d = await dropRow(fd.id);
+  eq([d.winner_entry_id, d.result.decided_by], [a.id, "final_votes"], "final tie: more open-phase votes wins");
+}
+
+// --- 7. recount is a fixed point -------------------------------------------------------------------
+console.log("\nrecount");
+const snap = () => q(`select id, entries_count, remixes_count, votes_count, final_votes_count, participants_count, likes_count, comments_count from public.drops order by id`);
+const snapE = () => q(`select id, votes_count, likes_count, comments_count, remixes_count from public.entries order by id`);
+const snapP = () => q(`select id, followers_count, following_count from public.profiles order by id`);
+const snapT = () => q(`select drop_id, status, phase, votes_count, final_votes_count, entries_count, participants_count, entry_votes, winner_entry_id from public.drop_tallies order by drop_id`);
+const before = [await snap(), await snapE(), await snapP(), await snapT()];
+await db.exec(`select public.recount_counters()`);
+const after = [await snap(), await snapE(), await snapP(), await snapT()];
+eq(after[0], before[0], "recount_counters leaves Drop counters unchanged (RPC counters were exact)");
+eq(after[1], before[1], "recount_counters leaves entry counters unchanged");
+eq(after[2], before[2], "recount_counters leaves follow counters unchanged");
+eq(after[3], before[3], "recount_counters leaves tallies unchanged");
+
+console.log(`\n${passed} passed, ${failures.length} failed`);
+if (failures.length > 0) {
+  for (const f of failures) console.log(`  FAILED: ${f}`);
+  process.exit(1);
+}
