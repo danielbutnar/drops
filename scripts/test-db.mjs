@@ -632,6 +632,36 @@ console.log("\nowner approval");
   await fails(rpc(af, "hide_entry", { p_entry_id: aiHeld.id, p_hidden: true }), "not_owner", "approval: only the Drop's owner");
 }
 
+// --- 12. the AI budget keeps room for moderation -------------------------------------------------
+console.log("\nAI budget");
+{
+  const spender = await mkUser("ai_spender");
+  const poster = await mkUser("ai_poster");
+  /** ai_reserve as the server calls it: the service role. */
+  async function reserve(uid, feature) {
+    await db.exec("set role service_role");
+    try {
+      return (await one(`select public.ai_reserve($1, $2, 'claude-haiku-5-5', 0.01) as r`, [uid, feature])).r;
+    } finally {
+      await db.exec("reset role");
+    }
+  }
+  await fails(rpc(spender, "ai_reserve", { p_user_id: spender, p_feature: "spark", p_model: "m", p_reserve_usd: 0.01 }), "permission denied", "ai_reserve: not callable by users");
+  eq((await reserve(spender, "spark")).ok, true, "ai_reserve: spark is served while the day is young");
+  // Someone spends $15 of today's $20 on Spark (rows as the server writes them).
+  await q(`insert into public.ai_calls (user_id, feature, model, status, cost_usd) select $1, 'spark', 'claude-sonnet-5-5', 'done', 0.5 from generate_series(1, 30)`, [spender]);
+  eq((await reserve(poster, "spark")).reason, "day_cap", "ai_reserve: spark stops $5 short of the day cap");
+  eq((await reserve(poster, "draft")).reason, "day_cap", "ai_reserve: drafts stop there too");
+  eq((await reserve(poster, "moderation")).ok, true, "ai_reserve: moderation still runs in the $5 kept for it");
+  // Earlier days: the event total reaches $56 of $60 (today is quiet again).
+  await q(`insert into public.ai_calls (user_id, feature, model, status, cost_usd, created_at) select $1, 'spark', 'claude-sonnet-5-5', 'done', 1, now() - interval '3 days' from generate_series(1, 56)`, [spender]);
+  await q(`delete from public.ai_calls where user_id = $1 and created_at > now() - interval '1 day'`, [spender]);
+  await q(`delete from public.ai_calls where user_id = $1 and status = 'reserved'`, [poster]);
+  eq((await reserve(poster, "spark")).reason, "event_cap", "ai_reserve: spark stops $5 short of the event cap");
+  eq((await reserve(poster, "moderation")).ok, true, "ai_reserve: moderation still runs near the event cap");
+  await q(`delete from public.ai_calls where user_id in ($1, $2)`, [spender, poster]);
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {
   for (const f of failures) console.log(`  FAILED: ${f}`);
