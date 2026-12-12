@@ -117,13 +117,17 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
   };
   return (
     <div className="relative" style={{ width: size, height: size }}>
-      <div {...artProps(drop)} className="art -rotate-2 overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
-        <span className="absolute left-3 top-3 rounded-tag bg-ink px-2 py-1 font-display text-[15px] leading-4 tracking-[0.04em] text-paper">{typeLabel(drop.type)}</span>
+      {/* A flow column: the label row on top (the rank chip wraps under the label when both don't fit
+          side by side), the printed slot at the bottom; only the ENDED ribbon is laid over the art. */}
+      <div {...artProps(drop)} className="art relative flex -rotate-2 flex-col overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
+        <div className="flex flex-wrap items-start gap-1.5 px-3 pt-3">
+          <span className="rounded-tag bg-ink px-2 py-1 font-display text-[15px] leading-4 tracking-[0.04em] text-paper">{typeLabel(drop.type)}</span>
+          {lead && !real && !ended && hours === null ? (
+            <span className="ml-auto rounded-tag bg-art-chip px-1.5 py-1 font-mono text-[11px] leading-4">#1 of {formatCount(drop.entries_count, { compact: true })}</span>
+          ) : null}
+        </div>
         {ended ? <EndedRibbon className="right-[-52px] top-[14px] scale-75" /> : null}
-        {lead && !real && !ended && hours === null ? (
-          <span className="absolute right-3 top-3 rounded-tag bg-art-chip px-1.5 py-1 font-mono text-[11px] leading-4">#1 of {formatCount(drop.entries_count, { compact: true })}</span>
-        ) : null}
-        <div className="scrim-b absolute inset-x-0 bottom-0 rounded-b-card px-3 pb-3 pt-12">
+        <div className="scrim-b mt-auto rounded-b-card px-3 pb-3 pt-8">
           {/* Printed on the sleeve; the card says the same in its owner row and status chip. */}
           <p aria-hidden className="break-words text-micro uppercase opacity-90">{drop.owner.display_name} &middot; {real ? "made real" : ended ? "ended" : drop.status === "live" ? "open now" : statusLabel(drop, now)}</p>
           <div className={clsx("mt-1.5 px-3 pb-2 pt-1.5", real ? "rounded-well shadow-[inset_0_0_0_1.5px_var(--win)]" : "slot-on-art")}>
