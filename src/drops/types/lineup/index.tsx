@@ -55,7 +55,7 @@ export default defineDropType<LineupConfig, LineupEntry>({
 
   entrySchema,
   emptyEntry: (drop) => ({ artist: "", artist_account: null, artist_account_handle: null, reason: "", poster: posterFor(drop.id, drop.config.poster_styles) }),
-  entryText: (payload) => (payload.poster.headline ? `${payload.artist}: ${payload.poster.headline}` : payload.artist),
+  entryText: (payload) => payload.artist,
   termsContext: () => "line-up announcements and posters",
 
   Create,
