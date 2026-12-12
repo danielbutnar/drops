@@ -39,37 +39,43 @@ export function Preview({ drop, payload, author }: EntryViewProps<SongConfig, So
   const total = 150 + (hash(title) % 90);
   const at = playing ? k.progress * total * 0.12 + 42 : 42;
   const demo = isDemoConcept(drop);
+  // A size container: portrait boxes (tiles, the Full card) stack cover over player; landscape
+  // boxes (the create sheet's h-56 preview, the winner box) put the cover beside the player.
   return (
-    <div className="art @container h-full min-h-40 w-full rounded-[inherit]" style={coverVars(payload.cover)}>
-      <div className="absolute inset-x-[12%] top-[7%] aspect-square overflow-hidden rounded-card shadow-art @max-[220px]:inset-0 @max-[220px]:top-0 @max-[220px]:rounded-none">
-        <CoverArt cover={payload.cover} title={title} artist={artist} className="h-full w-full" />
-      </div>
-      <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 @max-[220px]:hidden">
-        <span className="rounded-pill bg-art-chip px-2.5 py-1 text-micro uppercase text-cream">{playing ? "Now playing" : "Fan title"}</span>
-        {demo ? <span className="rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span> : null}
-      </div>
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 scrim-b px-4 pb-3 pt-10 @max-[220px]:hidden">
-        <div className="flex items-end justify-between gap-3">
+    <div className="art h-full min-h-40 w-full rounded-[inherit] [container-type:size]" style={coverVars(payload.cover)}>
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[58%] scrim-b @max-[220px]:hidden [@container(orientation:landscape)]:h-full" />
+      <div className="relative flex h-full flex-col gap-2 p-3 pt-[7cqh] @max-[220px]:hidden [@container(orientation:landscape)]:flex-row [@container(orientation:landscape)]:gap-3 [@container(orientation:landscape)]:pt-3">
+        <div className="relative mx-auto aspect-square w-[72%] shrink-0 overflow-hidden rounded-card shadow-art [@container(orientation:landscape)]:mx-0 [@container(orientation:landscape)]:h-full [@container(orientation:landscape)]:w-auto">
+          <CoverArt cover={payload.cover} title={title} artist={artist} className="h-full w-full" />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col justify-end gap-1.5 px-1 [text-shadow:0_1px_10px_var(--paper)]">
+          <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 [text-shadow:none] [@container(orientation:landscape)]:static [@container(orientation:landscape)]:mb-auto [@container(orientation:landscape)]:flex-wrap [@container(orientation:landscape)]:justify-start">
+            <span className="rounded-pill bg-art-chip px-2.5 py-1 text-micro uppercase text-cream">{playing ? "Now playing" : "Fan title"}</span>
+            {demo ? <span className="rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span> : null}
+          </div>
           <div className="min-w-0">
-            <p className={clsx("truncate font-display text-[1.625rem] leading-7 text-cream @min-[320px]:text-display-m", title === "" && "text-cream/60")}>{title || "Your title here"}</p>
+            <p className={clsx("truncate font-display text-[1.625rem] leading-7 text-cream @min-[320px]:text-display-m [@container(orientation:landscape)]:line-clamp-3 [@container(orientation:landscape)]:whitespace-normal [@container(orientation:landscape)]:text-[1.5rem] [@container(orientation:landscape)]:leading-6", title === "" && "text-cream/60")}>{title || "Your title here"}</p>
             <p className="truncate text-chip text-cream/80">{artist || "Single"}{author ? ` · named by @${author.handle}` : ""}</p>
           </div>
-        </div>
-        <div aria-hidden className="flex flex-col gap-1">
-          <span className="relative h-1 overflow-hidden rounded-pill bg-cream/25">
-            <span className="absolute inset-y-0 left-0 rounded-pill bg-cream transition-[width] duration-[120ms]" style={{ width: `${Math.min(100, (at / total) * 100)}%` }} />
-          </span>
-          <span className="flex justify-between font-mono text-[0.6875rem] leading-3 text-cream/80"><span>{fmt(at)}</span><span>-{fmt(total - at)}</span></span>
-        </div>
-        <div aria-hidden className="flex items-center justify-center gap-7 text-cream @max-[300px]:hidden">
-          <SkipBack size={20} strokeWidth={2} fill="currentColor" />
-          <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-cream text-paper">
-            {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="translate-x-[1px]" />}
-          </span>
-          <SkipForward size={20} strokeWidth={2} fill="currentColor" />
+          <div aria-hidden className="flex flex-col gap-1">
+            <span className="relative h-1 overflow-hidden rounded-pill bg-cream/25">
+              <span className="absolute inset-y-0 left-0 rounded-pill bg-cream transition-[width] duration-[120ms]" style={{ width: `${Math.min(100, (at / total) * 100)}%` }} />
+            </span>
+            <span className="flex justify-between font-mono text-[0.6875rem] leading-3 text-cream/80"><span>{fmt(at)}</span><span>-{fmt(total - at)}</span></span>
+          </div>
+          <div aria-hidden className="flex items-center justify-center gap-7 text-cream @max-[300px]:hidden [@container(orientation:landscape)]:hidden">
+            <SkipBack size={20} strokeWidth={2} fill="currentColor" />
+            <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-cream text-paper">
+              {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="translate-x-[1px]" />}
+            </span>
+            <SkipForward size={20} strokeWidth={2} fill="currentColor" />
+          </div>
         </div>
       </div>
-      <p className="absolute inset-x-0 bottom-0 hidden bg-art-chip px-2 py-1.5 font-display text-[1rem] leading-4 text-cream @max-[220px]:block">{title || "Your title"}</p>
+      <div className="absolute inset-0 hidden @max-[220px]:block">
+        <CoverArt cover={payload.cover} title={title} artist={artist} className="h-full w-full" />
+        <p className="absolute inset-x-0 bottom-0 bg-art-chip px-2 py-1.5 font-display text-[1rem] leading-4 text-cream">{title || "Your title"}</p>
+      </div>
     </div>
   );
 }
@@ -109,13 +115,13 @@ export function RealView({ drop, payload, chain }: RealViewProps<SongConfig, Son
         <div className="relative mx-auto aspect-square w-[78%] overflow-hidden rounded-card shadow-art">
           <CoverArt cover={payload.cover} title={payload.title} artist={drop.config.artist} className="h-full w-full" />
         </div>
-        {demo ? null : <div className="absolute bottom-3 right-3 rounded-pill bg-paper p-1"><Stamp size={80} /></div>}
+        {demo ? null : <div className="absolute right-2 top-2 rounded-pill bg-paper p-1"><Stamp size={72} /></div>}
       </div>
       <div className="flex flex-col gap-3 p-4">
         <span className="text-micro uppercase text-volt">{demo ? "Demo concept" : drop.made_real?.kind === "release" || !drop.made_real ? "Out now" : "Made real"}</span>
         <div>
           <p className="font-display text-display-m">{payload.title}</p>
-          <p className="text-body text-ink-2">{drop.config.artist || "Single"}{year ? ` · Single · ${year}` : " · Single"}</p>
+          <p className="text-body text-ink-2">{[drop.config.artist, "Single", year].filter(Boolean).join(" · ")}</p>
         </div>
         <p className="text-body">{demo ? "The fans' pick for a demo concept. No release is claimed." : proofText(drop) ?? label}</p>
         <CreditList chain={chain} by="title by" />

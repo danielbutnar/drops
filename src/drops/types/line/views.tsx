@@ -257,6 +257,7 @@ export function Full(props: EntryViewProps<LineConfig, LineEntry>) {
             ~{n} SYL{rhyme && (rhyme.kind === "perfect" || rhyme.kind === "near") ? ` · RHYMES „${drop.config.rhyme_target.toUpperCase()}”` : ""} · {audio ? Math.round(audio.bpm) : drop.config.bpm} BPM
           </span>
           {audio ? <span className="w-full text-caption text-ink-2">Instrumental: {audio.title}{audio.artist ? ` by ${audio.artist}` : ""} (official audio)</span> : null}
+          {drop.config.concept_note ? <span className="w-full text-caption text-ink-2">{drop.config.concept_note}</span> : null}
         </div>
       )}
       {payload.note ? <p className="text-quote text-ink-2">&ldquo;{payload.note}&rdquo;</p> : null}
