@@ -8,7 +8,7 @@ import qrcode from "qrcode-generator";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { unlockAudio } from "@/clip/audioUnlock";
 import { artOwnerSlug } from "@/clip/engine/look";
-import { creditLines, isDemoConcept } from "@/clip/engine/plan";
+import { clipAudio, creditLines, isDemoConcept } from "@/clip/engine/plan";
 import { formatCount } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
@@ -163,6 +163,17 @@ export function StageScreen({ dropId }: { dropId: string }) {
     const id = window.setTimeout(() => setConfirming(null), 12_000);
     return () => window.clearTimeout(id);
   }, [confirming]);
+
+  // Warm the winner clip while the room votes: its code and the Drop's track (the largest
+  // download) load in the background, so the reveal after Close starts at once.
+  const trackPath = clipAudio(drop.data?.config as Record<string, unknown> | undefined)?.path ?? null;
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      void import("@/clip/StageClip");
+      if (trackPath) void import("@/clip/track").then(({ loadTrack }) => loadTrack(trackPath));
+    }, 2500);
+    return () => window.clearTimeout(id);
+  }, [trackPath]);
 
   // Remixes and the demo-concept mark come from the Drop row; it changes slowly.
   const refetchDrop = drop.refetch;
