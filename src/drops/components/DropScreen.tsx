@@ -38,6 +38,7 @@ import { useSession } from "@/lib/auth/session";
 import { useDropTally } from "@/lib/realtime/useDropTally";
 import { useRoomCounts } from "@/lib/api/roomVote";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
+import { resultNote } from "@/lib/resultNote";
 import { goBack } from "@/components/auth/back";
 
 const PROOF_LABELS: Record<ProofKind, string> = {
@@ -547,7 +548,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
             ) : null}
             {winner && !concept ? <p data-testid="result-promised-by" className="text-caption text-ink-2">{promiseLine(drop.owner.handle)}</p> : null}
             {winner ? <div className="flex"><ClipButton entryId={winner.id} label="Winner clip" winner /></div> : null}
-            {drop.result_note ? <p data-testid="drop-result-note" className="text-body text-ink-2">{drop.result_note}</p> : null}
+            {resultNote(drop.result, drop.result_note) ? <p data-testid="drop-result-note" className="text-body text-ink-2">{resultNote(drop.result, drop.result_note)}</p> : null}
             {status === "made_real" ? (
               <div data-testid={participant.data ? "celebration" : "made-real-note"} className="flex flex-col items-center gap-2 rounded-card bg-surface p-5 text-center shadow-[inset_0_0_0_1.5px_var(--line-2)]">
                 <Stamp size={96} animate className="text-cream!" />
