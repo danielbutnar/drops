@@ -32,7 +32,7 @@ export function AccountStrip() {
   // tabs on Home, search, then the account controls. The logo is ink: colour is state only.
   return (
     <div data-slot="account-strip" className="flex h-[52px] items-center justify-between gap-3 px-gutter lg:sticky lg:top-0 lg:z-40 lg:h-(--top) lg:justify-start lg:gap-4 lg:bg-paper/80 lg:px-(--gutter) lg:backdrop-blur-[14px]">
-      <Link href="/" aria-label="Drops, home" className="flex items-center gap-1.5 font-display text-title leading-none lg:hidden">
+      <Link href="/" aria-label="Drops, home" className="flex items-center gap-1.5 font-wordmark text-[1.5rem] leading-none lg:hidden">
         <Droplet size={20} strokeWidth={2} fill="currentColor" aria-hidden />
         <span data-slot="wordmark-text">Drops</span>
       </Link>

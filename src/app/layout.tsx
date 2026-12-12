@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Big_Shoulders, Caveat, Inter, JetBrains_Mono } from "next/font/google";
+import { Big_Shoulders, Caveat, Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
 import { Providers } from "@/app/providers";
 import "./globals.css";
 
@@ -7,6 +7,7 @@ import "./globals.css";
 // large sizes get the Display cut; the old variable names (--font-anton, --font-fraunces,
 // --font-instrument) are aliased in globals.css so existing code keeps working.
 const display = Big_Shoulders({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-big-shoulders", display: "swap" });
+const serif = Instrument_Serif({ weight: "400", style: ["normal", "italic"], subsets: ["latin", "latin-ext"], variable: "--font-instrument-serif", display: "swap" });
 const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
 const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-jetbrains-mono", display: "swap", preload: false });
 const caveat = Caveat({ weight: "700", subsets: ["latin"], variable: "--font-caveat", display: "swap", preload: false });
@@ -32,7 +33,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${inter.variable} ${mono.variable} ${caveat.variable}`}>
+    <html lang="en" className={`${display.variable} ${serif.variable} ${inter.variable} ${mono.variable} ${caveat.variable}`}>
       <body className="min-h-dvh">
         <Providers>{children}</Providers>
       </body>

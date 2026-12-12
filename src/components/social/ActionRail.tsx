@@ -5,10 +5,12 @@ import { Droplet, GitFork, Heart, Info, MessageCircle, Share2 } from "lucide-rea
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { formatCount } from "@/components/ui/Bits";
+import { isEntriesLocked } from "@/drops/clarity";
 import { useToast } from "@/components/ui/Toast";
 import { useMyVotes, useVote } from "@/lib/api/drops";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor, LikeTarget } from "@/lib/types";
+import { useNow } from "@/lib/useNow";
 import { useLikeState, type LikeState } from "@/components/social/likes";
 import { shareLink } from "@/components/social/social-utils";
 
@@ -73,7 +75,8 @@ export function CommentDisc({ count, onOpen }: { count: number; onOpen: () => vo
 }
 
 export function RemixDisc({ drop, entry }: { drop: DropWithOwner; entry: EntryWithAuthor | null }) {
-  const open = !!entry && drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && drop.entries_lock_at === null;
+  const now = useNow(60_000);
+  const open = !!entry && drop.status === "live" && drop.phase === "open" && drop.rules.remix_allowed && !isEntriesLocked(drop.entries_lock_at, now);
   const href = entry ? (open ? `/d/${drop.id}?remix=${entry.id}` : `/e/${entry.id}`) : `/d/${drop.id}`;
   return (
     <div className="flex flex-col items-center">

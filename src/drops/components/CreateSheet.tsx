@@ -2,17 +2,17 @@
 
 import { QUALITY_COPY, qualityBar } from "@/drops/quality";
 import clsx from "clsx";
-import { Check, Coffee, CornerLeftUp, MessageSquareQuote, PenLine, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, Coffee, Loader2, Sparkles, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { parseEntry } from "@/drops/registry";
-import { ChecksPanel } from "@/drops/components/Checks";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
 import { fillHandle } from "@/drops/components/credit";
 import { buildTerms } from "@/drops/rules";
 import { askSpark, type SparkResult } from "@/drops/spark";
+import { AiTag, Checklist } from "@/drops/types/shared/ui";
 import type { RegisteredDropType } from "@/drops/types/types";
 import { useCreateEntry } from "@/lib/api/drops";
 import { useSession } from "@/lib/auth/session";
@@ -61,6 +61,20 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   const [aiAssisted, setAiAssisted] = useState(() => saved?.aiAssisted ?? false);
   // Spark never overwrites the fan's own words for good: their draft stays one tap away.
   const [ownDraft, setOwnDraft] = useState<{ draft: Record<string, unknown>; ai: boolean } | null>(null);
+  const tryIdea = (payload: Record<string, unknown>) => {
+    if (ownDraft === null) setOwnDraft({ draft, ai: aiAssisted });
+    setDraft(payload);
+    setAiAssisted(true);
+    // Back to the editor, where the idea is now the draft to rework.
+    requestAnimationFrame(() => (document.querySelector('[data-testid="create-sheet"] [data-testid="line-input"]')
+      ?? document.querySelector('[data-testid="create-sheet"] [data-testid="create-preview"]'))?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  };
+  const backToMine = () => {
+    if (!ownDraft) return;
+    setDraft(ownDraft.draft);
+    setAiAssisted(ownDraft.ai);
+    setOwnDraft(null);
+  };
   const [spark, setSpark] = useState<{ loading: boolean; result: SparkResult | null }>(() => ({ loading: false, result: saved?.spark ?? null }));
   const [askDiscard, setAskDiscard] = useState(false);
   const started = JSON.stringify(draft) !== JSON.stringify(start);
@@ -112,98 +126,111 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     );
   };
 
+  // Studio types (a 3D object): the stage is pinned above the editor, wide from 1024 px.
+  const studio = type.studio === true;
+  const preview = (
+    <div data-testid="create-preview" className={clsx(studio ? "h-[clamp(200px,36dvh,380px)] lg:h-full lg:rounded-card" : clsx(type.createPreviewClass ?? "h-56", "rounded-card"), "overflow-hidden")}>
+      <type.Preview drop={drop} payload={draft} author={profile} live />
+    </div>
+  );
+  const first = feedback.checks.find((c) => !c.ok);
+  const creditLine = (
+    <p className="flex items-start gap-2 text-caption text-ink-2">
+      <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-valid" />
+      <span>Rules accepted. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{credit}&rdquo;</span></span>
+    </p>
+  );
+
   return (
     <Sheet tall testId="create-sheet" onClose={requestClose}
-      title={parent ? `Remix @${parent.author.handle}` : type.label}
-      caption={`${drop.owner.display_name} · ${drop.title}`}
-      footer={
-        <div className="flex flex-col gap-3">
-          <p className="flex items-start gap-2 text-caption text-ink-2">
-            <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-valid" />
-            <span>Rules accepted. Credit if it wins: <span className="font-semibold text-ink">&ldquo;{credit}&rdquo;</span></span>
+      title={parent ? `Remix @${parent.author.handle}` : studio ? drop.title : type.label}
+      caption={studio ? `${type.label} · ${drop.owner.display_name}` : `${drop.owner.display_name} · ${drop.title}`}
+      hero={studio ? preview : undefined} wide={studio}
+      footer={studio ? (
+        <div className="flex items-center gap-3">
+          <p aria-live="polite" data-testid="create-status" className="flex min-w-0 flex-1 items-center gap-2 text-[0.875rem] leading-5">
+            {!first ? <span className="grid size-[18px] shrink-0 place-items-center rounded-pill bg-ok text-paper"><Check size={12} strokeWidth={3} aria-hidden /></span>
+              : first.warn ? <AlertTriangle size={18} className="shrink-0 text-warn" aria-hidden />
+              : <span aria-hidden className="size-[18px] shrink-0 rounded-pill border-[1.5px] border-dashed border-ink-3" />}
+            <span className="min-w-0 truncate font-semibold text-ink">{first ? (first.short ?? first.hint) : `${feedback.checks.length} of ${feedback.checks.length} checks pass`}</span>
           </p>
+          <Button loading={create.isPending} disabled={!ready || !termsAccepted} onClick={onPost} data-testid="create-submit" className="shrink-0">Post {type.noun}</Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {creditLine}
           <Button block loading={create.isPending} disabled={!ready || !termsAccepted} onClick={onPost} data-testid="create-submit">
             Post {type.noun}
           </Button>
         </div>
-      }>
+      )}>
       <div className="flex flex-col gap-4">
-        <div data-testid="create-preview" className={clsx(type.createPreviewClass ?? "h-56", "overflow-hidden rounded-card")}>
-          <type.Preview drop={drop} payload={draft} author={profile} live />
-        </div>
+        {studio ? null : preview}
 
         <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} />
 
-        <ChecksPanel checks={feedback.checks} started={started} />
+        <Checklist checks={feedback.checks} />
+        {studio ? creditLine : null}
 
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Button variant="secondary" size="sm" loading={spark.loading} onClick={onSpark} icon={<Sparkles size={16} aria-hidden />} data-testid="spark-button">
-              {spark.result?.ok ? "Spark again" : "Spark an idea"}
-            </Button>
-            <span className="text-caption text-ink-2">Stuck? Get starting points, then make them yours.</span>
-          </div>
+          {/* Spark: a quiet row, not a button that competes with Post. */}
+          <button type="button" data-testid="spark-button" disabled={spark.loading} onClick={onSpark}
+            className="flex min-h-12 w-full items-center gap-2.5 rounded-field bg-paper px-3.5 text-left shadow-1 transition-colors hover:bg-sunken disabled:opacity-70">
+            {spark.loading ? <Loader2 size={16} aria-hidden className="shrink-0 animate-spin text-ai" /> : <Sparkles size={16} aria-hidden className="shrink-0 text-ai" />}
+            <span className="min-w-0 flex-1 text-[0.9375rem] font-semibold">{spark.result?.ok ? "Ask Spark again" : "Stuck? Ask Spark for 3 ideas"}</span>
+            <AiTag>AI</AiTag>
+          </button>
           {spark.result ? (
-            <div data-testid="spark-result" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
+            <div data-testid="spark-result" className="overflow-hidden rounded-card bg-paper shadow-1">
               {spark.result.ok ? (
                 <>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="flex items-center gap-2 text-micro uppercase text-ink-2">
-                      Starting points
-                      <span className="inline-flex items-center gap-1 rounded-pill bg-ai-soft px-1.5 py-0.5 text-[0.6875rem] font-bold leading-4 text-ai"><Sparkles size={12} aria-hidden /> AI</span>
-                    </span>
-                    <span className="text-caption text-ink-3">Edit before you post</span>
+                  <div className="flex items-center gap-2 px-3.5 pb-2 pt-3">
+                    <Sparkles size={14} aria-hidden className="text-ai" />
+                    <span className="text-micro uppercase text-ink-2">Spark ideas</span>
+                    <span className="ml-auto"><AiTag>AI-assisted if used</AiTag></span>
                   </div>
-                  <ol className="flex flex-col gap-2">
-                    {spark.result.ideas.map((idea, i) => {
-                      const payload = parseEntry(type, idea.payload);
-                      const inDraft = payload !== null && JSON.stringify(payload) === JSON.stringify(draft);
-                      return (
-                        <li key={idea.text} data-testid="spark-idea" data-in-draft={inDraft || undefined}
-                          className={clsx("flex flex-col gap-2 rounded-field bg-surface p-3", inDraft ? "shadow-[inset_0_0_0_1.5px_var(--ink-3)]" : "shadow-[inset_0_0_0_1px_var(--line)]")}>
-                          <span className="flex items-start gap-2.5">
-                            <span aria-hidden className="nums mt-0.5 font-mono text-mono text-ink-3">{String(i + 1).padStart(2, "0")}</span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block break-words font-serif text-quote">{idea.text}</span>
-                              {idea.note ? <span className="mt-0.5 block text-caption text-ink-2">{idea.note}</span> : null}
-                            </span>
-                          </span>
-                          {payload ? (
-                            inDraft ? (
-                              <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 self-end">
-                                <span className="flex items-center gap-1.5 text-caption text-ink-2"><PenLine size={14} aria-hidden /> In your draft: now make it yours</span>
-                                {ownDraft ? (
-                                  <Button size="sm" variant="secondary" data-testid="spark-back"
-                                    onClick={() => { setDraft(ownDraft.draft); setAiAssisted(ownDraft.ai); setOwnDraft(null); }}>Back to my draft</Button>
-                                ) : null}
-                              </span>
-                            ) : (
-                              <Button size="sm" className="self-end" icon={<CornerLeftUp size={16} aria-hidden />}
-                                onClick={() => {
-                                  // Keep the fan's own draft (not an earlier idea) to go back to.
-                                  if (started && ownDraft === null) setOwnDraft({ draft, ai: aiAssisted });
-                                  setDraft(payload); setAiAssisted(true);
-                                  // Back to the maker, where the idea is now the draft to rework.
-                                  document.querySelector('[data-testid="create-sheet"] [data-testid="create-preview"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
-                                }}>Start from this</Button>
-                            )
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ol>
                   {spark.result.critique ? (
-                    <div data-testid="spark-critique" className="flex items-start gap-2.5 rounded-field bg-sunken p-3">
-                      <MessageSquareQuote size={18} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
-                      <div className="min-w-0">
-                        <p className="text-micro uppercase text-ink-2">On your draft</p>
-                        <p className="text-body">{spark.result.critique}</p>
-                      </div>
+                    <div data-testid="spark-critique" className="border-t border-line px-3.5 py-3 shadow-[inset_2px_0_0_var(--ai)]">
+                      <p className="text-micro uppercase text-ai">On your draft</p>
+                      <p className="mt-1 text-body text-ink">{spark.result.critique}</p>
                     </div>
                   ) : null}
+                  {spark.result.ideas.map((idea) => {
+                    const payload = parseEntry(type, idea.payload);
+                    // The AI is held to the fan's rules: each idea is scored by the type's own checks.
+                    const scored = payload ? type.feedback(payload, drop, { others: otherPayloads, parent: parentPayload }) : null;
+                    const passing = scored ? scored.checks.filter((c) => c.ok).length : 0;
+                    const inDraft = payload !== null && JSON.stringify(payload) === JSON.stringify(draft);
+                    return (
+                      <div key={idea.text} data-testid="spark-idea" data-in-draft={inDraft || undefined}
+                        className="flex items-start gap-3 border-t border-line px-3.5 py-3 shadow-[inset_2px_0_0_var(--ai)]">
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-[1rem] font-semibold leading-6 text-ink">{idea.text}</p>
+                          {idea.note ? <p className="mt-0.5 text-caption text-ink-2">{idea.note}</p> : null}
+                          {scored ? (
+                            <p data-testid="spark-idea-checks" className={clsx("nums mt-1 font-mono text-mono", passing === scored.checks.length ? "text-ok" : "text-ink-3")}>
+                              {passing}/{scored.checks.length} CHECKS
+                            </p>
+                          ) : null}
+                        </div>
+                        {payload ? (
+                          inDraft
+                            ? <span className="shrink-0 self-center font-mono text-mono text-ink-3">IN YOUR DRAFT</span>
+                            : <Button size="sm" variant="secondary" className="shrink-0" data-testid="spark-try" onClick={() => tryIdea(payload)}>Try</Button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                  {ownDraft ? (
+                    <button type="button" data-testid="spark-back" onClick={backToMine}
+                      className="flex min-h-11 w-full items-center gap-2 border-t border-line px-3.5 text-[0.875rem] font-semibold text-ink-2 hover:text-ink">
+                      <Undo2 size={16} aria-hidden /> Back to my draft
+                    </button>
+                  ) : null}
+                  <p className="border-t border-line px-3.5 py-2.5 text-caption text-ink-3">Try puts it in your draft to edit. Posting it tags your entry AI-assisted.</p>
                 </>
               ) : (
-                <p className="flex items-start gap-2 text-body text-ink-2" data-testid="spark-resting">
+                <p className="flex items-start gap-2 px-3.5 py-3 text-body text-ink-2" data-testid="spark-resting">
                   <Coffee size={18} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0" />
                   {spark.result.reason === "busy"
                     ? "Spark needs a breather. Try again in a minute; you can keep creating."
