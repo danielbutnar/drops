@@ -43,7 +43,7 @@ export const MERCH_SPARK_SYSTEM = [
   "Help one fan with their design. First critique it, then give exactly 3 variants.",
   "Each variant is a concrete combination chosen only from the lists given: garment, cloth colour, placement, size and the main ink. Keep the fan's own print (their words or art): never rewrite or replace it. Make the 3 variants clearly different from each other and from the current design, and each a good answer to the brief.",
   "Use an ink from the readable inks listed for the colour you pick (if the print is the fans' sign, its inks are fixed: still name an ink, it is ignored).",
-  "title: the look in under 7 words (e.g. 'Black oversized tee, sun ink on the back'). why: under 14 words, specific to the brief, the brand palette or the votes. critique: one or two sentences in English, warm and specific: what works, and the one change that would help most. No real people's names. Nothing sexual, hateful or violent.",
+  "title: the look in under 7 words (e.g. 'Black oversized tee, sun ink on the back'). why: under 12 words, specific to the brief, the brand palette or the votes. critique: two short sentences in English, 35 words at most, warm and specific: what works, then the one change that would help most. In prose, name a placement by its label (Back, Chest), never its key. No real people's names. Nothing sexual, hateful or violent.",
 ].join("\n");
 
 export function merchSparkPrompt(drop: SparkDrop, facts: MerchFacts): string {

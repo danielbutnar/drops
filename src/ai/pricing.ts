@@ -18,7 +18,7 @@ export type AiFeature = "spark" | "moderation" | "draft" | "verdict";
 
 /** Hard output ceilings per feature: no call may ask for more. */
 export const MAX_TOKENS: Record<AiFeature, number> = {
-  spark: 400,
+  spark: 560, // merch Spark: a critique + 3 structured variants measured ~390 tokens on Haiku
   draft: 900,
   moderation: 220, // a copied_lyrics hold names the song, the artist and the quote
   verdict: 600,

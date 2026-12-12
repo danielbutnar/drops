@@ -425,7 +425,13 @@ export function rulesFallback(input: RecoInput): { critique: string; variants: S
   else parts.push(`All ${checks.length} checks pass.`);
   if (input.design.print.kind !== "design_entry") {
     const read = readability(input.design.print, input.design.color.hex);
-    if (Number.isFinite(read)) parts.push(`Your ink reads ${ratio1(read)} on ${input.design.color.name}${read >= 4.5 ? ", sharp" : read >= READABLE ? ", just enough" : ""}.`);
+    const on = input.design.color.name;
+    // Lettering is what the Readable check measures; for art, say how its palest colour carries.
+    if (!Number.isFinite(read)) { /* nothing to measure */ } else if (input.design.print.kind === "text") {
+      parts.push(read >= 4.5 ? `Your ink reads ${ratio1(read)} on ${on}, sharp.` : read >= READABLE ? `Your ink reads ${ratio1(read)} on ${on}: just enough.` : `Your ink reads only ${ratio1(read)} on ${on}.`);
+    } else {
+      parts.push(read >= KEEP ? `The art’s colours read at least ${ratio1(read)} on ${on}.` : `The art’s palest colour reads only ${ratio1(read)} on ${on}: a cloth with more contrast makes it carry further.`);
+    }
   }
   if (fit && shape.kind === "text" && fit.letter !== null) parts.push(`On the ${AREA_LABEL[input.design.placement[0]].toLowerCase()} it prints ${cm(fit.w)} cm wide with letters ${cm(fit.letter)} cm tall.`);
   const variants: Suggestion[] = [];

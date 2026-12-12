@@ -228,16 +228,16 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
           </header>
 
           {saved ? (
-            <div data-testid="merch-reco-trying" className="flex items-center gap-2 border-t border-line bg-sunken/60 px-3.5 py-1.5">
-              <p className="min-w-0 flex-1 truncate text-caption text-ink-2" title={tried?.title}>
+            <div data-testid="merch-reco-trying" className="flex flex-wrap items-center gap-x-2 border-t border-line bg-sunken/60 px-3.5 py-1.5">
+              <p className="min-w-0 basis-full truncate pt-1.5 text-caption text-ink-2 sm:basis-0 sm:flex-1 sm:pt-0" title={tried?.title}>
                 {tried ? <>Trying: <span className="font-semibold text-ink">{tried.title}</span></> : "Edited from a suggestion"}
               </p>
               <button type="button" data-testid="merch-reco-see" onClick={seeIt}
-                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-pill px-2 text-chip text-ink-2 hover:text-ink">
+                className="-ml-2 inline-flex h-11 shrink-0 items-center gap-1 rounded-pill px-2 text-chip text-ink-2 hover:text-ink sm:ml-0">
                 <ArrowUp size={14} aria-hidden /> See it
               </button>
               <button type="button" data-testid="merch-reco-back" onClick={backToMine}
-                className="-mr-1.5 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-pill px-2.5 text-chip text-ink hover:bg-raised">
+                className="-mr-1.5 ml-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-pill px-2.5 text-chip text-ink hover:bg-raised sm:ml-0">
                 <Undo2 size={15} aria-hidden /> Back to my design
               </button>
             </div>
