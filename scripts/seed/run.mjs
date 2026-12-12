@@ -11,6 +11,8 @@
 //   --seed=N            random seed (default 20261215: passes every check with the model-v2
 //                       content of 12 Dec 18:50; on a failed check the next seeds are tried)
 //   --attempts=N        how many seeds to try before giving up (default 4)
+//   --no-logos          skip uploading the fictional owners' logos (scripts/seed/logos.mjs); they need
+//                       NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SECRET_KEY of DATABASE_URL's project
 //   SEED_NOW=<iso>      the moment live Drops are measured from (default: now)
 //   SEED_MIN_CLOSE=<iso> no live Drop closes before this (default 2026-12-14T11:00:00Z, 13:00 on
 //                       14 Dec in Bucharest: demo concepts stay OPEN past 14 Dec 12:00, §3.6)
@@ -27,6 +29,7 @@ import { applyPatches } from "./patches.mjs";
 import { buildPlan, SEED_PREFIX } from "./plan.mjs";
 import { runChecks } from "./checks.mjs";
 import { pruneStale } from "./prune.mjs";
+import { uploadLogos } from "./logos.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = Object.fromEntries(
@@ -121,6 +124,12 @@ async function load(sql, plan) {
   const entryIds = plan.entries.map((e) => e.id);
   const userIds = people.map((p) => p.id);
   const like = `${SEED_PREFIX}%`;
+  // 0. fictional owners' logos (scripts/seed/logos.mjs): uploaded and read back before any DB write
+  const logos = args["no-logos"] ? new Map() : await uploadLogos(plan.accounts, {
+    databaseUrl: url,
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || readEnvLocal("NEXT_PUBLIC_SUPABASE_URL"),
+    secretKey: process.env.SUPABASE_SECRET_KEY || readEnvLocal("SUPABASE_SECRET_KEY"),
+  });
 
   const tx = sql; // autocommit: every statement below is its own transaction
   {
@@ -179,7 +188,8 @@ async function load(sql, plan) {
     const profileRows = people.map((p) => ({
       id: p.id, handle: p.handle, display_name: p.display_name, kind: p.kind, bio: p.bio,
       // §6.7: owners get the designed mark (palette + monogram + ring), as migration 2026121215207 marks them
-      avatar: p.kind !== "fan" && Array.isArray(p.avatar?.palette) ? { ...p.avatar, mark: true } : p.avatar,
+      avatar: logos.has(p.id) ? { ...p.avatar, mark: true, photo: logos.get(p.id) }
+        : p.kind !== "fan" && Array.isArray(p.avatar?.palette) ? { ...p.avatar, mark: true } : p.avatar,
       accent_color: p.accent_color, city: p.city, country_code: p.country_code, lat: p.lat, lng: p.lng,
       // §6.7: only @drops (run by us) has the tick
       verified: p.handle === "drops", demo_note: p.demo_note, official_links: p.official_links, consent_insights: p.consent_insights,
@@ -200,7 +210,7 @@ async function load(sql, plan) {
       [JSON.stringify(profileRows.map((r) => ({ id: r.id, handle: r.handle })))]);
     // an owner-uploaded photo (avatar.photo) survives a reseed, like a video cover (aa21527)
     const setProfile = (c) => c === "avatar"
-      ? "avatar = case when public.profiles.avatar ? 'photo' then excluded.avatar || jsonb_build_object('photo', public.profiles.avatar -> 'photo') else excluded.avatar end"
+      ? "avatar = case when excluded.avatar ? 'photo' or not (coalesce(public.profiles.avatar, '{}'::jsonb) ? 'photo') then excluded.avatar else excluded.avatar || jsonb_build_object('photo', public.profiles.avatar -> 'photo') end"
       : `${c} = excluded.${c}`;
     await insertRows(t, "public.profiles", profileCols, profileRows,
       `on conflict (id) do update set ${profileCols.slice(1).map(([c]) => setProfile(c)).join(", ")}`);
@@ -342,6 +352,7 @@ async function load(sql, plan) {
       where id::text like ${like} and made_real is not null and made_real->>'text' like '%{%'`;
     console.log(`  recount_counters: ${n} Drops`);
   }
+  return logos;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -362,6 +373,7 @@ try {
   const baseSeed = Number(args.seed ?? 20261215);
   const attempts = args.dry || args.checks ? 1 : Number(args.attempts ?? 4);
   let failed = 0;
+  let logoKeys;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const randomSeed = baseSeed + attempt;
     const plan = buildPlan(content, { now, minCloseAt, enabledTypes, randomSeed, reservedHandles: reserved });
@@ -370,11 +382,13 @@ try {
     if (args.dry) break;
     if (!args.checks) {
       const t0 = Date.now();
-      await load(sql, plan);
+      logoKeys = await load(sql, plan);
       console.log(`loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     }
     const loaded = new Set(plan.drops.map((d) => d.local));
+    const accountsById = new Map(plan.accounts.map((a) => [a.id, a.handle]));
     const results = await runChecks(sql, {
+      logoHandles: logoKeys ? [...logoKeys.keys()].map((id) => accountsById.get(id)) : undefined,
       segments: plan.segments,
       loadedDrops: loaded,
       contentDrops: content.drops,

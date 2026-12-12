@@ -329,5 +329,17 @@ export async function runChecks(sql, ctx) {
     add("x24", "one sponsored Drop: fictional brand, fictional owner", ok, rows.map((r) => `${r.title} · Presented by @${r.brand}`).join("; ") || "none");
   }
 
+  // x25 fictional owners wear their logo: avatar.photo = <own id>/<handle>-<hash>.webp; fans and demo concepts don't get one from the seed
+  {
+    const rows = await sql`select handle, kind, demo_note, avatar->>'photo' as photo, id::text as id from public.profiles
+      where id::text like ${like} and kind <> 'fan' and demo_note is null`;
+    const want = new Set(ctx.logoHandles ?? []);
+    const bad = rows.filter((r) => want.has(r.handle) !== (typeof r.photo === "string" && r.photo.startsWith(`${r.id}/${r.handle}-`) && r.photo.endsWith(".webp")));
+    const missing = [...want].filter((h) => !rows.some((r) => r.handle === h));
+    if (!want.size) skip("x25", "fictional owners' logos", "no logos planned (--no-logos or none on disk)");
+    else add("x25", "fictional owners wear their logo as avatar.photo (own-id folder)", bad.length === 0 && missing.length === 0,
+      bad.length || missing.length ? `wrong: ${bad.map((r) => r.handle).join(", ")}; missing: ${missing.join(", ")}` : `${want.size} logos`);
+  }
+
   return out;
 }
