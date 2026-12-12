@@ -120,7 +120,7 @@ function phaseLabel(status: string, inFinal: boolean, demoConcept: boolean): str
 
 function Indicators({ state, mode, fresh, label, demoConcept }: { state: DropState; mode: TallyMode; fresh: boolean; label: string; demoConcept: boolean }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3">
+    <div className="flex shrink-0 items-center justify-end gap-3">
       {demoConcept ? <StageChip testId="demo-concept" quiet>Demo concept</StageChip> : null}
       {state.is_live_real ? (
         <StageChip testId="source-badge" source="live"><span aria-hidden className="size-3.5 animate-live rounded-pill bg-seal" />Live &middot; real people</StageChip>
@@ -239,7 +239,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
     <div data-testid="stage-page" data-status={status} data-phase={live.phase} data-type={state.type} data-owner={artOwnerSlug(state.owner?.handle)}
       className="relative flex h-dvh min-h-[600px] flex-col gap-[3vh] overflow-hidden bg-paper p-[4vh] text-ink">
       <header className="flex items-center justify-between gap-6">
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
           <Droplet aria-hidden className="size-12 shrink-0 fill-current" strokeWidth={1.5} />
           <span className="font-serif text-[56px] leading-none">Drops</span>
           {state.owner ? <span className={clsx(T.body, "shrink-0 text-ink-2")}>{state.owner.display_name} asks</span> : null}
