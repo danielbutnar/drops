@@ -146,7 +146,7 @@ export function InsightsScreen() {
                 </section>
                 <p className="text-caption text-ink-2">
                   {live
-                    ? "Live · real people: every number comes from real accounts."
+                    ? "Real people: every number comes from real people."
                     : "Demo data: these numbers were planted for the HACKSTAGE demo and describe no real audience."}
                   {" "}Aggregates only; individual votes are never shown. Cities and audiences appear with at least {data.k} consenting voters.
                   {data.scope?.demo_note ? ` ${data.scope.demo_note}.` : ""}

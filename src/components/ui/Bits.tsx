@@ -68,8 +68,8 @@ export function Chip({ tone = "neutral", icon, children, className, testId }: { 
 export function SourceBadge({ live }: { live: boolean }) {
   return live ? (
     <span data-testid="source-badge" data-source="live" className="inline-flex h-[30px] items-center gap-2 rounded-pill bg-surface px-3 text-chip shadow-[inset_0_0_0_1.5px_var(--line)]">
-      <span aria-hidden className="h-2 w-2 animate-live rounded-pill bg-seal" />
-      Live &middot; real people
+      <span aria-hidden className="h-2 w-2 rounded-pill bg-seal" />
+      Real people
     </span>
   ) : (
     <span data-testid="source-badge" data-source="demo" className="inline-flex h-[30px] items-center gap-1.5 rounded-pill bg-sunken px-3 text-chip text-ink-2">
