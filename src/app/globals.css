@@ -474,6 +474,12 @@ body {
   [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="wordmark-text"] {
     display: none;
   }
+  [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="demo-pill"] {
+    color: var(--cream);
+    background-color: var(--glass);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
   [data-slot="app-column"]:has([data-testid="feed"]) [data-slot="login-pill"] {
     height: 36px;
     padding-inline: 14px;
