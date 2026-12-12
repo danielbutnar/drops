@@ -117,7 +117,8 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
 
   const row = (entry: { id: string; text: string; handle: string; votes: number | null; mineEntry: boolean }, phase: RoomPhase) => {
     const pressed = mine[phase] === entry.id;
-    const disabled = vote.isPending || entry.mineEntry || (mine[phase] !== null && !pressed);
+    // A vote still in flight from the open round never blocks the final.
+    const disabled = (vote.isPending && vote.variables?.phase === phase) || entry.mineEntry || (mine[phase] !== null && !pressed);
     return (
       <li key={entry.id} data-testid="live-entry" data-entry-id={entry.id}>
         <button type="button" data-testid={phase === "final" ? "final-vote" : "vote-button"} aria-pressed={pressed} disabled={disabled} onClick={() => cast(entry.id, phase)}
@@ -136,9 +137,12 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   };
 
   return (
-    <div className="flex min-h-dvh flex-col" data-testid="live-page" data-status={status} data-phase={state.phase} data-type={state.type}>
+    // Phone: one column. Laptop (lg): the Drop and its total stay on the left, the ballot on the
+    // right (two columns of rows from xl), the footer right under it (desktop audit #16).
+    <div className="flex min-h-dvh flex-col lg:grid lg:min-h-0 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-8" data-testid="live-page" data-status={status} data-phase={state.phase} data-type={state.type}>
+      <div className="lg:sticky lg:top-8 lg:flex lg:flex-col lg:gap-4">
       {/* One flat type-gradient band: no grain, no images, no blur (DESIGN §8 /live). */}
-      <header className="relative bg-[linear-gradient(160deg,var(--art-a),var(--art-b))] text-cream">
+      <header className="relative bg-[linear-gradient(160deg,var(--art-a),var(--art-b))] text-cream lg:overflow-hidden lg:rounded-card">
         <div className="flex min-h-[120px] flex-col justify-between gap-3 px-gutter pb-3 pt-3 scrim-b">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1 font-serif text-heading"><Droplet size={20} strokeWidth={1.75} className="fill-current" aria-hidden />Drops</span>
@@ -162,12 +166,13 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col gap-4 px-gutter pb-8 pt-4">
-
-        <p className="flex items-baseline gap-2">
+        <p className="flex items-baseline gap-2 px-gutter pt-4 lg:px-0 lg:pt-0">
           <span key={total} data-testid="live-total" className="nums animate-tick font-serif text-kpi">{formatCount(total)}</span>
           <span className="text-body text-ink-2">{inFinal ? "final votes · split hidden until close" : total === 1 ? "vote" : "votes"} &middot; {formatCount(state.participants_count)} in</span>
         </p>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-4 px-gutter pb-8 pt-4 lg:px-0 lg:pt-0">
 
         {celebrating ? (
           <section data-testid="celebration" className="relative flex flex-col items-center gap-3 overflow-hidden rounded-card bg-paper px-2 py-6 text-center">
@@ -234,14 +239,14 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
             {ballot.length === 0 ? (
               <EmptyState title="No entries yet. Be the first." action={<LinkButton href={`/d/${dropId}`} variant="secondary" size="sm">Enter the Drop</LinkButton>} />
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-2 xl:grid xl:grid-cols-2">
                 {ballot.map((e) => row({ id: e.id, text: entryText(state.type, e.payload), handle: e.author_handle, votes: e.votes_count, mineEntry: !!profile && profile.handle === e.author_handle }, "open"))}
               </ul>
             )}
           </section>
         )}
 
-        <footer className="mt-auto flex flex-col items-center gap-2 pt-4 text-center">
+        <footer className="mt-auto flex flex-col items-center gap-2 pt-4 text-center lg:mt-0">
           {inOpen ? <Link href={`/d/${dropId}`} className="flex h-11 items-center text-chip underline">Write your own entry</Link> : null}
           <p className="text-caption text-ink-2">Numbers refresh every second or two.</p>
         </footer>
