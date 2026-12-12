@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { CommentMenu } from "@/components/social/ContentMenu";
 import { Avatar, timeAgo } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -56,6 +57,7 @@ export function Comments({ kind, targetId, emptyBody }: { kind: CommentTarget; t
                 </p>
                 <p className="break-words text-body">{comment.body}</p>
               </div>
+              <CommentMenu comment={comment} kind={kind} targetId={targetId} />
             </li>
           ))}
         </ul>

@@ -29,6 +29,7 @@ import { ensureAccount, rememberArrival } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import { useDropTally } from "@/lib/realtime/useDropTally";
 import { PROOF_KINDS, type DropWithOwner, type EntryWithAuthor, type ProofKind } from "@/lib/types";
+import { goBack } from "@/components/auth/back";
 
 const PROOF_LABELS: Record<ProofKind, string> = {
   release: "Released", booking: "Booked", filming: "Filmed", install: "Installed", on_sale: "On sale", announcement: "Announced",
@@ -356,8 +357,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
     status === "live" ? (rules.decision === "live_final" ? "final" : "close") : status === "finalists" ? (inFinal ? "close" : null) : status === "closed" && drop.winner_entry_id ? "real" : null;
 
   return (
-    <article className="pb-28" data-type={drop.type} data-testid="drop-page" data-status={status}>
-      <header className="art relative flex min-h-[340px] flex-col justify-between">
+    <article className="pb-28 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:px-6 lg:pb-10 lg:pt-2 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-8" data-type={drop.type} data-testid="drop-page" data-status={status}>
+      <header className="art relative flex min-h-[340px] flex-col justify-between lg:col-start-1 lg:row-start-1 lg:rounded-card">
         <svg aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[46%] w-full" viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
           <defs>
             <linearGradient id="drop-sun" x1="0" y1="0" x2="0" y2="1">
@@ -369,7 +370,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           {[0, 1, 2, 3, 4].map((i) => <rect key={i} x="0" y={37 + i * 3.1} width="100" height={0.5 + i * 0.5} fill="var(--art-a)" />)}
         </svg>
         <div className="relative flex items-center justify-between px-gutter pt-2">
-          <button type="button" onClick={() => router.back()} aria-label="Back" className="glass flex h-11 w-11 items-center justify-center rounded-pill text-cream">
+          <button type="button" onClick={() => goBack(router, "/")} aria-label="Back" className="glass flex h-11 w-11 items-center justify-center rounded-pill text-cream">
             <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
           </button>
           <button type="button" aria-label="Share this Drop" className="glass flex h-11 w-11 items-center justify-center rounded-pill text-cream"
@@ -400,8 +401,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
         </div>
       </header>
 
-      <div className="relative -mt-6 flex flex-col gap-4 rounded-t-sheet bg-paper px-gutter pt-5">
-        <section className="flex flex-wrap items-center justify-between gap-3" aria-label="Status">
+      <div className="relative -mt-6 flex flex-col gap-4 rounded-t-sheet bg-paper px-gutter pt-5 lg:contents lg:[&>*+*]:mt-5">
+        <section className="flex flex-wrap items-center justify-between gap-3 lg:col-start-2 lg:row-start-1 lg:flex-col lg:flex-nowrap lg:items-stretch lg:rounded-card lg:p-5 lg:shadow-1" aria-label="Status">
           {status === "live" && !expired ? <Countdown closesAt={drop.closes_at} /> : (
             <Chip>{expired ? "Closed · results soon" : status === "finalists" ? (inFinal ? "Final vote · one vote each" : "Finalists · the owner is picking") : status === "made_real" ? "Made real" : "Closed"}</Chip>
           )}
@@ -554,7 +555,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
         ) : null}
       </div>
 
-      <StickyBar>
+      <StickyBar side>
         {type === undefined ? (
           <p className="flex min-h-11 items-center justify-center text-center text-chip text-ink-2" data-testid="drop-closed-note">This kind of Drop isn&rsquo;t open in this version.</p>
         ) : openVoting ? (

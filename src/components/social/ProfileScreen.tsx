@@ -1,12 +1,14 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowLeft, Check, Info, Share2 } from "lucide-react";
+import { ArrowLeft, Check, Info, Menu, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AccountFooter, SecureBanner, SecureRow } from "@/components/auth/AccountNotices";
+import { goBack } from "@/components/auth/back";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
+import { BlockedNotice, ProfileMenu } from "@/components/social/ContentMenu";
 import { typeLabel } from "@/components/social/FeedCards";
 import { artProps, isDemoConcept, shareLink } from "@/components/social/social-utils";
 import { Avatar, UnderlineTabs, VerifiedTick, formatCount } from "@/components/ui/Bits";
@@ -21,7 +23,7 @@ import { useDrops } from "@/lib/api/drops";
 import { formatPct } from "@/lib/api/feed";
 import { useAuthorEntries, useFollowList, useMoments, useUpdateProfile, type EntryWithDrop, type Moment } from "@/lib/api/profile";
 import { useIsFollowing, useProfile, useToggleFollow } from "@/lib/api/social";
-import { logOut } from "@/lib/auth/actions";
+import { useMyBlocks } from "@/lib/api/social2";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, Profile } from "@/lib/types";
 
@@ -222,6 +224,8 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const [editing, setEditing] = useState(false);
 
   const following = useIsFollowing(profile?.id);
+  const blocks = useMyBlocks();
+  const blocked = !!profile && (blocks.data ?? []).includes(profile.id);
   const toggleFollow = useToggleFollow();
   const [followOverride, setFollowOverride] = useState<{ following: boolean; followers: number } | null>(null);
   const moments = useMoments(profile?.id, resolved);
@@ -250,7 +254,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
 
   const madeCount = moments.data?.length ?? null;
   const ownedDrops = (owned.data ?? []).filter((d) => d.owner_id === profile.id);
-  const defaultTab: Tab = (madeCount ?? 0) > 0 ? "made-real" : isHost && ownedDrops.length > 0 ? "drops" : "made-real";
+  const defaultTab: Tab = (madeCount ?? 0) > 0 ? "made-real" : isHost && ownedDrops.length > 0 ? "drops" : "created";
   const active: Tab = tab ?? defaultTab;
   const isFollowing = followOverride?.following ?? following.data ?? false;
   const followers = followOverride?.followers ?? profile.followers_count;
@@ -268,15 +272,6 @@ export function ProfileScreen({ handle }: { handle: string }) {
     if (outcome === "copied") toast("Link copied.");
     if (outcome === "failed") toast("Couldn't share from this browser. Copy the address bar instead.");
   };
-  const onLogout = async () => {
-    try {
-      await logOut();
-      toast("Logged out.");
-      router.push("/");
-    } catch (e) {
-      toastError(e);
-    }
-  };
 
   const tabs: { value: Tab; label: string; testId: string }[] = [
     { value: "made-real", label: madeCount ? `Made real ${madeCount}` : "Made real", testId: "profile-tab-made-real" },
@@ -289,13 +284,25 @@ export function ProfileScreen({ handle }: { handle: string }) {
   return (
     <div className="flex flex-col gap-4 pb-6" data-testid="profile-page">
       <div className="flex items-center gap-2 px-gutter pt-2">
-        <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface shadow-1">
-          <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
-        </button>
+        {/* Your own profile is a tab root (no Back, settings behind ≡); others' go back in-app or home. */}
+        {isSelf ? null : (
+          <button type="button" onClick={() => goBack(router, "/")} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface shadow-1">
+            <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
+          </button>
+        )}
         <p data-testid="profile-handle" className="min-w-0 flex-1 truncate font-display text-title normal-case">@{profile.handle}</p>
-        <button type="button" onClick={() => void onShare()} aria-label="Share profile" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface shadow-1">
-          <Share2 size={20} strokeWidth={1.75} aria-hidden />
-        </button>
+        {isSelf ? (
+          <Link href="/settings" aria-label="Settings" data-testid="settings-open" className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink">
+            <Menu size={24} strokeWidth={1.75} aria-hidden />
+          </Link>
+        ) : (
+          <>
+            {session.userId !== null ? <ProfileMenu person={profile} /> : null}
+            <button type="button" onClick={() => void onShare()} aria-label="Share profile" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface shadow-1">
+              <Share2 size={20} strokeWidth={1.75} aria-hidden />
+            </button>
+          </>
+        )}
       </div>
 
       {isSelf ? <SecureBanner profileId={profile.id} className="mx-gutter" /> : null}
@@ -320,7 +327,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="flex min-w-0 items-center gap-1.5 font-serif text-title"><span className="truncate">{profile.display_name}</span>{profile.verified ? <VerifiedTick /> : null}</h1>
+          <h1 className="flex min-w-0 items-center gap-1.5 font-serif text-title normal-case"><span className="truncate">{profile.display_name}</span>{profile.verified ? <VerifiedTick /> : null}</h1>
           <Tag>{profile.kind}</Tag>
           {isDemoConcept(profile) ? <Tag>demo concept</Tag> : null}
         </div>
@@ -333,14 +340,12 @@ export function ProfileScreen({ handle }: { handle: string }) {
         <div className="flex flex-wrap gap-2">
           {isSelf ? (
             <>
-              <Button variant="secondary" size="sm" onClick={() => setEditing(true)} data-testid="edit-profile-open">Edit profile</Button>
-              <Button variant="secondary" size="sm" onClick={() => void onShare()}>Share my moments</Button>
-              {isHost ? <LinkButton href="/insights" variant="secondary" size="sm">Insights</LinkButton> : null}
-              <LinkButton href="/open" variant="secondary" size="sm">Open a Drop</LinkButton>
-              <Button variant="tertiary" size="sm" onClick={() => void onLogout()} data-testid="logout">Log out</Button>
+              {/* Instagram: two buttons. Insights, Open a Drop and Log out live in /settings. */}
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)} data-testid="edit-profile-open" className="flex-1">Edit profile</Button>
+              <Button variant="secondary" size="sm" onClick={() => void onShare()} data-testid="share-profile" className="flex-1">Share profile</Button>
               <AccountFooter profileId={profile.id} className="w-full pt-1" />
             </>
-          ) : (
+          ) : blocked ? null : (
             <Button size="sm" variant={isFollowing ? "secondary" : "primary"} aria-pressed={isFollowing} onClick={onFollow} data-testid="follow-button"
               icon={isFollowing ? <Check size={16} strokeWidth={2.5} aria-hidden /> : undefined} className="min-w-36">
               {isFollowing ? "Following" : "Follow"}
@@ -349,6 +354,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         </div>
       </header>
 
+      {!isSelf ? <BlockedNotice person={profile} /> : null}
       <UnderlineTabs label="Profile sections" value={active} onChange={setTab} options={tabs} />
 
       <div className="px-gutter">

@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { trackPath } from "@/components/auth/back";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
@@ -145,6 +146,7 @@ export function JoinSheetProvider({ children }: { children: ReactNode }) {
 
   // Went to sign up / log in from the sheet, then came back without an account: cancel.
   const onPath = useCallback((pathname: string) => {
+    trackPath();
     if (!pending.current?.away || isAuthPath(pathname)) return;
     void getSupabase().auth.getSession().then(({ data }) => {
       if (!pending.current?.away) return;

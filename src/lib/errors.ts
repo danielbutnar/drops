@@ -38,6 +38,8 @@ const MESSAGES: Record<string, string> = {
   signup_failed: "We couldn't create the account. Try again.",
   delete_failed: "We couldn't delete the account. Try again.",
   confirm_mismatch: "Type your username exactly to confirm.",
+  wrong_current_password: "That's not your current password.",
+  update_failed: "We couldn't save that. Try again.",
   rate_limited: "Too many tries. Wait a few seconds and try again.",
   not_configured: "Drops can't reach its backend right now.",
   network: "You're offline or the connection dropped. Try again.",
