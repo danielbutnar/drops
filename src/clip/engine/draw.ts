@@ -75,15 +75,21 @@ function wrapWords(ctx: Ctx, words: string[], maxWidth: number): string[][] {
 
 type Fit = { size: number; lines: string[][] };
 
-/** Largest size from `sizes` that fits `maxLines`; the smallest otherwise (with an ellipsis). */
+/**
+ * Largest size from `sizes` that fits `maxLines`. Display sizes keep stepping down past the
+ * smallest before a word is ever cut; only then the last line ends in an ellipsis.
+ */
 function fit(ctx: Ctx, text: string, f: Font, sizes: number[], maxWidth: number, maxLines: number): Fit {
   const words = text.split(/\s+/).filter(Boolean);
-  for (const size of sizes) {
+  const smallest = sizes[sizes.length - 1];
+  // Display type steps further down (never below ~44 px on the 1080 canvas); body text keeps its floor.
+  const steps = [...sizes, ...(smallest >= 64 ? [0.88, 0.77, 0.66].map((k) => Math.round(smallest * k)) : [])];
+  for (const size of steps) {
     ctx.font = font(f, size);
     const lines = wrapWords(ctx, words, maxWidth);
     if (lines.length <= maxLines && lines.every((l) => ctx.measureText(l.join(" ")).width <= maxWidth)) return { size, lines };
   }
-  const size = sizes[sizes.length - 1];
+  const size = steps[steps.length - 1];
   ctx.font = font(f, size);
   const lines = wrapWords(ctx, words, maxWidth);
   if (lines.length > maxLines) {
