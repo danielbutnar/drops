@@ -26,9 +26,9 @@ export async function runChecks(sql, ctx) {
 
   // x01 total votes
   {
-    const [{ n }] = await sql`select count(*)::int as n from ${seedVotes} v`;
+    const [{ n }] = await sql`select count(*)::int as n from ${seedVotes} v where v.phase = 'open'`;
     const target = ctx.totalPlannedVotes;
-    add("x01", `total votes (target ${target} ± 1%)`, Math.abs(n - target) <= target * 0.01, `${n}`);
+    add("x01", `total open-round votes (target ${target} ± 1%)`, Math.abs(n - target) <= target * 0.01, `${n}`);
   }
 
   // x02 ≤ 3 per voter per Drop, ≤ 1 per entry, never own entry or own chain
@@ -298,6 +298,35 @@ export async function runChecks(sql, ctx) {
       and demo_note not like '%with the organisers'' permission%'`;
     add("x22", "only @drops is verified; every demo note says 'with the organisers' permission'", ticks.length === 0 && notes.length === 0,
       `ticks: ${ticks.map((r) => r.handle).join(", ") || "none"}; notes without permission: ${notes.map((r) => r.handle).join(", ") || "none"}`);
+  }
+
+  // x23 §3.2: the FINAL VOTE example is in its live final (top 3 by open votes, final votes in), fictional owner
+  {
+    const finals = ctx.contentDrops.filter((d) => d.final).map((d) => d.id).filter(has);
+    const bad = [];
+    for (const local of finals) {
+      const [d] = await sql`select d.status, d.phase, d.final_shortlist, d.final_votes_count, d.final_closes_at, p.demo_note
+        from public.drops d join public.profiles p on p.id = d.owner_id where d.id = ${D(local)}`;
+      const top = await sql`select e.id from public.entries e where e.drop_id = ${D(local)} and e.status = 'published'
+        order by e.votes_count desc, e.created_at asc limit 3`;
+      const want = ctx.contentDrops.find((x) => x.id === local).final.votes;
+      const okTop = top.length === d.final_shortlist.length && top.every((r) => d.final_shortlist.includes(r.id));
+      if (d.status !== "finalists" || d.phase !== "final" || !okTop || d.final_votes_count !== want || d.final_closes_at || d.demo_note) {
+        bad.push(`${local} (${d.status}/${d.phase}, top3 ${okTop}, final votes ${d.final_votes_count}/${want})`);
+      }
+    }
+    if (!finals.length) skip("x23", "FINAL VOTE example", "none loaded");
+    else add("x23", "FINAL VOTE example: live final, top 3 by open votes, final votes in, fictional owner", bad.length === 0, bad.length ? bad.join("; ") : `${finals.length} ok`);
+  }
+
+  // x24 row 28 / §4.4: exactly one sponsored seeded Drop, a fictional brand on a fictional owner's Drop
+  {
+    const rows = await sql`select d.title, d.config->'sponsor'->>'handle' as brand, p.demo_note as owner_note, b.demo_note as brand_note, b.kind
+      from public.drops d join public.profiles p on p.id = d.owner_id
+      left join public.profiles b on b.handle = d.config->'sponsor'->>'handle'
+      where d.id::text like ${like} and d.config ? 'sponsor'`;
+    const ok = rows.length === 1 && !rows[0].owner_note && !rows[0].brand_note && rows[0].kind === "brand";
+    add("x24", "one sponsored Drop: fictional brand, fictional owner", ok, rows.map((r) => `${r.title} · Presented by @${r.brand}`).join("; ") || "none");
   }
 
   return out;

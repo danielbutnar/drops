@@ -294,6 +294,37 @@ async function load(sql, plan) {
       })));
     console.log(`  comments ${plan.comments.length} · follows ${plan.follows.length} · likes ${plan.likes.length} · shares ${plan.shares.length} · votes ${plan.votes.length} · credits ${plan.credits.length} · notifications ${plan.notifications.length}`);
 
+    // 8a. FINAL VOTE examples (content drop.final; §3.2): start the live final the way start_final
+    //     does, then one final vote per account from seeded fans who took no part in the open round.
+    //     Never on a demo concept (§3.6). Idempotent: step 1 deletes seed votes, step 5 resets the phase.
+    for (const d of plan.drops.filter((x) => x.src.final)) {
+      const f = d.src.final;
+      if (d.owner.demo_note) throw new Error(`${d.local}: a demo concept never reaches FINAL (§3.6)`);
+      const startedAt = new Date(now - f.started_minutes_ago * 60e3);
+      const top = await tx`select e.id from public.entries e
+        left join public.votes v on v.entry_id = e.id and v.phase = 'open'
+        where e.drop_id = ${d.id} and e.status = 'published'
+        group by e.id, e.created_at order by count(v.voter_id) desc, e.created_at asc limit ${d.src.rules.shortlist_size ?? 3}`;
+      const shortlist = top.map((r) => r.id);
+      await tx`update public.drops set status = 'finalists', phase = 'final', final_shortlist = ${shortlist}::uuid[],
+        final_started_at = ${startedAt}, final_closes_at = null where id = ${d.id}`;
+      const [s1, s2] = [f.split[0], f.split[0] + f.split[1]];
+      await tx`insert into public.votes (drop_id, entry_id, voter_id, phase, city, country_code, created_at)
+        select ${d.id}::uuid,
+               (${shortlist}::uuid[])[case when r.k < ${s1} then 1 when r.k < ${s2} or ${shortlist.length} < 3 then 2 else 3 end],
+               r.id, 'final', case when r.consent_insights then r.city end, case when r.consent_insights then r.country_code end,
+               ${startedAt}::timestamptz + r.k2 * (now() - ${startedAt}::timestamptz)
+        from (select p.id, p.city, p.country_code, p.consent_insights,
+                     (row_number() over (order by md5(p.id::text || ${d.id}::text)) - 1)::float8 / ${f.votes} as k,
+                     ('x' || substr(md5(p.id::text || 'final'), 1, 8))::bit(32)::bigint::float8 / 4294967296.0 as k2
+              from public.profiles p
+              where p.id::text like ${like} and p.kind = 'fan'
+                and not exists (select 1 from public.votes v where v.drop_id = ${d.id} and v.voter_id = p.id)
+                and not exists (select 1 from public.entries e where e.drop_id = ${d.id} and e.author_id = p.id)
+              order by md5(p.id::text || ${d.id}::text) limit ${f.votes}) r`;
+      console.log(`  final vote live: ${d.src.title} (${shortlist.length} finalists, ${f.votes} final votes)`);
+    }
+
     // 8. counters, then the proof texts that quote them: one Drop per transaction (recount_counters()
     //    with no argument is one statement over every Drop and profile, minutes of locks)
     for (const id of dropIds) await tx`select public.recount_counters(${id}::uuid)`;
