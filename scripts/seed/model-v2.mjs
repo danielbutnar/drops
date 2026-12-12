@@ -172,6 +172,8 @@ export function applyModelV2(input) {
       return r;
     });
   }
+  addSponsoredDrop(c);
+  addFinalVoteExample(c);
   for (const d of c.drops) {
     for (const r of d.rules?.rewards ?? []) if (/royalt|%/i.test(r.label)) throw new Error(`model v2: share-like reward on ${d.id}: ${r.label}`);
     for (const s of [d.title, d.brief, ...(d.rules?.rewards ?? []).map((r) => r.label)]) {
@@ -179,4 +181,81 @@ export function applyModelV2(input) {
     }
   }
   return c;
+}
+
+// Row 28 / §4.4: one seeded sponsored Drop. A fictional brand (VÂRTEJ) funds a fictional artist's
+// Drop (Nora Vânt): "Presented by VÂRTEJ" under the owner row. Shape for the UI:
+//   drops.config.sponsor = { handle, display_name, label, funds }   drops.cover.presented_by = display_name
+function addSponsoredDrop(c) {
+  const d = c.drops.find((x) => x.id === "drop_nora_verse2");
+  const brand = c.accounts.find((a) => a.id === "acc_vartej");
+  if (!d || !brand || brand.demo_note || c.accounts.find((a) => a.id === d.owner)?.demo_note) throw new Error("model v2: the sponsored Drop needs a fictional owner and a fictional brand");
+  d.config.sponsor = {
+    handle: brand.handle, display_name: brand.display_name, label: `Presented by ${brand.display_name}`,
+    funds: "the €400 buyout and the tee run",
+  };
+  d.cover = { ...d.cover, presented_by: brand.display_name };
+  d.brief = `${d.brief} Presented by ${brand.display_name}: the winning line is also printed on their winter tee.`;
+  d.rules.rewards = [...d.rules.rewards, { label: "Your line printed on VÂRTEJ's winter tee", kind: "merch", shared_along_chain: false }];
+  d.tags = [...new Set([...(d.tags ?? []), "sponsored"])];
+}
+
+// §3.2 / §12 row 5: one FINAL VOTE example on a fictional owner (§3.6: never a demo concept). It loads
+// as a live live_final Drop; the loader then starts its final (scripts/seed/run.mjs, step 8a): status
+// finalists, phase final, the top 3 by open votes, final_started_at = now − started_minutes_ago, and
+// `votes` one-per-account final votes from seeded fans who took no part in the open round.
+function addFinalVoteExample(c) {
+  if (c.drops.some((d) => d.id === "drop_comedian_encore")) return;
+  const D = "drop_comedian_encore";
+  c.drops.push({
+    id: D, owner: "acc_anamaria", type: "line", status: "live", demo_data: true, demo_concept: false,
+    title: "Write Mum's last line for tonight's show",
+    brief: "Tonight in Cluj I close with a new bit about Mum. The setup is below; you write her answer. The room votes the final live, from the stage, and I say the winner's line at the end.",
+    timing: { opened_hours_ago: 30, closes_in_hours: 8 },
+    cover: { style: "spotlight", palette: ["#111111", "#FF3D7F", "#F7F5F0"], motif: "microphone" },
+    config: {
+      mode: "script", production: "Stand-up special „Sec” (tour preview, Cluj)", scene: "Encore. House lights half up.",
+      character: "Mama",
+      cue: { character: "Ana-Maria", line: "I-am zis mamei că m-am apucat de stand-up. Că oamenii plătesc bilet ca să râdă de viața mea. Și ea a zis:" },
+      language: "ro", max_words: 14,
+    },
+    rules: {
+      votes_per_user: 3, vote_threshold: 1, decision: "live_final", shortlist_size: 3, final_min_votes: 5,
+      allowed: "Mum's answer, up to 14 words. Funny, warm, no insults.",
+      remix_allowed: true, max_entries_per_user: 3,
+      rewards: [
+        { label: "Your line in tonight's encore, your name on the screen", kind: "credit", shared_along_chain: true },
+        { label: "Two seats at the Bucharest show", kind: "tickets", amount: 2, shared_along_chain: false },
+      ],
+      credit: "Punchline by @handle", commission_pct: null, promo_clip: true,
+      license_context: "tonight's encore, the special „Sec” and its promotion",
+    },
+    winner_entry_id: null, finalist_entry_ids: [], made_real: null,
+    final: { started_minutes_ago: 25, votes: 312, split: [0.41, 0.34, 0.25] },
+    tags: ["comedy", "stand-up", "live-final"],
+  });
+  const line = (id, author, at, text, delivery, caption, parent = null) => ({
+    id, drop: D, author, parent, root: parent ?? id, generation: parent ? 1 : 0, at_hours_after_open: at,
+    payload: { line: text, delivery }, caption,
+  });
+  c.entries.push(
+    line("e_ce_1", "acc_teo_b", 1, "Și eu de ce n-am primit bilet? Eu am fost acolo.", "offended", "Mama vrea drepturi de autor."),
+    line("e_ce_2", "acc_cristina_v", 3, "Bine, dar măcar spune-le că ai mâncat.", "worried", "Se întoarce mereu la mâncare."),
+    line("e_ce_3", "acc_vlad_o", 4, "Atunci să-mi dai și mie jumătate. Eu am scris primii treizeci de ani.", "flat", "Contabilitate de mamă."),
+    line("e_ce_4", "acc_raluca_i", 6, "Spune-le și de vecina, că pe ea n-o știe nimeni.", "conspiratorial", "Vecina merită și ea un minut."),
+    line("e_ce_5", "acc_ana_b", 9, "Jumătate din bilete și locul din față. Eu te-am crescut, nu publicul.", "firm", "Remix: mama negociază mai bine.", "e_ce_3"),
+    line("e_ce_6", "acc_daria_n", 11, "Ia-ți o geacă, că la râs se face curent.", "worried", "Geaca e obligatorie în orice situație."),
+    line("e_ce_7", "acc_paul_f", 14, "Și eu care credeam că te faci doctoriță.", "disappointed", "Clasic."),
+    line("e_ce_8", "acc_alexia_g", 17, "Atunci vin și eu. Dar stau în spate, să nu mă vadă lumea.", "whispering", "Mama incognito."),
+  );
+  c.comments.push(
+    { id: "c611", target: D, author_gen: { city: "Cluj-Napoca" }, body: "Sunt în sală. Votăm de pe telefon, e nebunie.", lang: "ro", at_hours_after_open: 29 },
+    { id: "c612", target: "e_ce_5", author_gen: { city: "Cluj-Napoca" }, body: "„Eu te-am crescut, nu publicul.” Mama mea, cuvânt cu cuvânt.", lang: "ro", at_hours_after_open: 20 },
+  );
+  c.vote_plan.drops[D] = {
+    votes: 900,
+    segment_mix: { RO: 0.8, MD: 0.05, diaspora: 0.12, global: 0.03 },
+    city_boost: { "Cluj-Napoca": 2 },
+    entry_shares: { e_ce_3: 27, e_ce_5: 19, e_ce_1: 16, e_ce_8: 12, e_ce_2: 9, e_ce_4: 7, e_ce_6: 6, e_ce_7: 4 },
+  };
 }
