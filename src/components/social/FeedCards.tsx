@@ -5,7 +5,7 @@ import { Droplet, GitFork, PenLine, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CommentDisc, LikeDisc, Rail, ShareDisc, VoteCta } from "@/components/social/ActionRail";
-import { ASK_FIT, ASK_FIT_COMPACT, Ask, SLOT_FIT, fitStyle, useFit, type FitStep } from "@/components/social/drop-card";
+import { ASK_FIT, ASK_FIT_COMPACT, Ask, PresentedBy, SLOT_FIT, fitStyle, useFit, type FitStep } from "@/components/social/drop-card";
 import { CtaButton, Deal, EndedRibbon, FansIn, OwnerRow, StatusChip } from "@/drops/components/Clarity";
 import { dropStatus, type DropStatusInfo } from "@/drops/clarity";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
@@ -298,6 +298,7 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
     <>
       <div data-testid="ask-block" data-state={status.state} className="flex flex-col gap-2.5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2">
         <OwnerRow profile={drop.owner} verb={over ? "asked:" : "asks:"} demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
+        <PresentedBy drop={drop} className="-mt-1 pl-1 text-cream/80" />
         <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps} />
         <Deal drop={drop} state={status.state} className={DEAL_SHORT} />
         <div className="flex flex-wrap items-center gap-2.5">
@@ -427,6 +428,7 @@ function EntryContext({ drop, now }: { drop: DropWithOwner; now: number | null }
   return (
     <div data-testid="entry-context" className="flex flex-col gap-1.5">
       <OwnerRow profile={drop.owner} size={40} verb="asks:" demo={isDemoConcept(drop.owner)} className="pointer-events-auto self-start" />
+      <PresentedBy drop={drop} className="pl-1 text-cream/80" />
       <Ask title={drop.title} href={`/d/${drop.id}`} lang={langOf(drop.title)} steps={steps === ASK_FIT_TINY ? ASK_FIT_TINY : ASK_FIT_COMPACT} as="h3" />
       <div className="flex flex-wrap items-center gap-2"><StatusChip status={status} /></div>
     </div>
