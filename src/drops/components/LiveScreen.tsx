@@ -163,7 +163,7 @@ export function LiveScreen({ dropId }: { dropId: string }) {
               <Stamp size={160} animate />
             </div>
             <h2 className="font-serif text-display [text-wrap:balance]">{"You helped make this. It's real now."}</h2>
-            {state.winner ? <p className="font-serif text-display-m text-ink-2 [text-wrap:balance]">{entryText(state.type, state.winner.payload)}</p> : null}
+            {state.winner ? <p className="font-serif text-display-m leading-[1.08] text-ink-2 [text-wrap:balance]">{entryText(state.type, state.winner.payload)}</p> : null}
             <p className="animate-write font-hand text-hand text-seal">we did that</p>
             <p data-testid="room-count" className="animate-rise text-label" style={{ animationDelay: "1100ms" }}>
               {others > 0 ? `you + ${formatCount(others)} ${others === 1 ? "person" : "people"} in this room` : "you, in this room"}
@@ -184,7 +184,7 @@ export function LiveScreen({ dropId }: { dropId: string }) {
           <section data-testid="made-real-note" className="flex flex-col items-center gap-3 rounded-card bg-surface p-6 text-center shadow-1">
             <Stamp size={96} animate />
             <h2 className="font-serif text-display [text-wrap:balance]">The fans made this. It&rsquo;s real now.</h2>
-            {state.winner ? <p className="font-serif text-display-m text-ink-2">{entryText(state.type, state.winner.payload)}</p> : null}
+            {state.winner ? <p className="font-serif text-display-m leading-[1.08] text-ink-2">{entryText(state.type, state.winner.payload)}</p> : null}
             {state.made_real?.text ? <p className="text-body">{state.made_real.text}</p> : null}
             <LinkButton href={`/d/${dropId}`} variant="secondary" size="sm">See the credits</LinkButton>
           </section>
@@ -193,7 +193,7 @@ export function LiveScreen({ dropId }: { dropId: string }) {
             <span className="text-micro uppercase text-ink-2">{state.winner ? (demoConcept ? "The fans' pick" : "The winner") : "Closed"}</span>
             {state.winner ? (
               <>
-                <h2 className="font-serif text-display [text-wrap:balance]">{entryText(state.type, state.winner.payload)}</h2>
+                <h2 className="font-serif text-display leading-[1.08] [text-wrap:balance]">{entryText(state.type, state.winner.payload)}</h2>
                 <p className="text-body text-ink-2">by @{state.winner.author_handle}</p>
               </>
             ) : <h2 className="font-serif text-title">No winner this time</h2>}

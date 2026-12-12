@@ -59,13 +59,14 @@ function QrCode({ value, label }: { value: string; label: string }) {
 }
 
 // Stage type scale (DESIGN §8 /stage: nothing under 28 px; display 96, total 220), shrinking
-// with the height so 1280×720 projectors get the same composition.
+// with the height so 1280×720 projectors get the same composition. Multi-line Display keeps
+// leading >= 1 so Romanian diacritics (Ș Ț Ă Â Î) never collide between lines.
 const T = {
   micro: "text-[28px] leading-none",
   body: "text-[max(28px,3.3vh)] leading-[1.2]",
   title: "text-[max(36px,5.9vh)] leading-[0.95]",
-  display: "text-[clamp(56px,8.9vh,96px)] leading-[0.92]",
-  winner: "text-[clamp(60px,9.6vh,104px)] leading-[0.92]",
+  display: "text-[clamp(56px,8.9vh,96px)] leading-[1.02]",
+  winner: "text-[clamp(60px,9.6vh,104px)] leading-[1.06]",
   total: "text-[clamp(140px,20.4vh,220px)] leading-[0.78]",
   hand: "text-[clamp(80px,11vh,120px)] leading-none",
 };
