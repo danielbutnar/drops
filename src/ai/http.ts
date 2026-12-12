@@ -5,9 +5,10 @@ import { getServerClaims } from "@/lib/supabase/server";
 import { takeToken } from "@/lib/server/rate-limit";
 
 /** Calm, product-voice messages for every AI failure (the product keeps working). */
-export const RESTING: Record<"spark" | "draft", string> = {
+export const RESTING: Record<"spark" | "draft" | "mood", string> = {
   spark: "Spark is resting — you can keep creating.",
   draft: "The drafting helper is resting — pick a type below and fill it in yourself.",
+  mood: "The AI is resting, so this is a quick match on each option's tags, not AI.",
 };
 
 export function json(body: Record<string, unknown>, status = 200): Response {
