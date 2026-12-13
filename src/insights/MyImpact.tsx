@@ -57,13 +57,13 @@ export function MyImpact() {
     <section data-testid="my-impact" aria-label="My impact" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
       <header>
         <p className="text-micro uppercase text-ink-2">My impact{profile ? ` · @${profile.handle}` : ""}</p>
-        <h2 className="font-display text-title">What you shaped</h2>
+        <h2 className="font-sans font-semibold tracking-tight text-title">What you shaped</h2>
       </header>
       <dl className="grid grid-cols-2 gap-3">
         {stats.map((s) => (
           <div key={s.label} className="flex flex-col gap-0.5 rounded-field bg-sunken p-3">
             <dt className="text-caption text-ink-2">{s.label}</dt>
-            <dd className="nums font-display text-numeral">{formatCount(s.value)}</dd>
+            <dd className="nums font-sans font-bold tabular-nums text-numeral">{formatCount(s.value)}</dd>
             <dd className="text-caption text-ink-2">{s.sub}</dd>
           </div>
         ))}

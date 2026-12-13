@@ -40,7 +40,7 @@ export function TopContributors({ filters }: { filters: InsightFilters }) {
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-micro uppercase text-ink-2">Superfans</p>
-          <h2 id="top-contributors-title" className="font-display text-title">Your top contributors</h2>
+          <h2 id="top-contributors-title" className="font-sans font-semibold tracking-tight text-title">Your top contributors</h2>
         </div>
       </header>
       <p className="text-caption text-ink-2">
@@ -102,7 +102,7 @@ export function ReleaseVerdict({ drop, picked, only }: { drop: ScopeDrop; picked
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-micro uppercase text-ink-2">Release decision</p>
-          <h2 id="release-verdict-title" className="font-display text-title">Worth releasing?</h2>
+          <h2 id="release-verdict-title" className="font-sans font-semibold tracking-tight text-title">Worth releasing?</h2>
         </div>
       </header>
       <div className="flex flex-wrap items-center gap-2">
@@ -116,7 +116,7 @@ export function ReleaseVerdict({ drop, picked, only }: { drop: ScopeDrop; picked
         <ErrorState error={q.error} message="The release read could not load." onRetry={() => void q.refetch()} />
       ) : (
         <>
-          <p data-testid="verdict-word" className={clsx("inline-flex h-12 items-center gap-2 self-start rounded-pill px-4 font-display text-title", tone.className)}>
+          <p data-testid="verdict-word" className={clsx("inline-flex h-12 items-center gap-2 self-start rounded-pill px-4 font-sans font-semibold tracking-tight text-title", tone.className)}>
             <tone.Icon size={22} strokeWidth={2} aria-hidden />
             {v.verdict}
           </p>
@@ -158,7 +158,7 @@ export function Takeaway({ drop }: { drop: ScopeDrop }) {
     <section data-testid="insights-takeaway" aria-labelledby="takeaway-title" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
       <div>
         <p className="text-micro uppercase text-ink-2">Take it with you</p>
-        <h2 id="takeaway-title" className="font-display text-title">Credits, rights and the next one</h2>
+        <h2 id="takeaway-title" className="font-sans font-semibold tracking-tight text-title">Credits, rights and the next one</h2>
       </div>
       <CreditsDownload drop={drop} />
       <div className="flex flex-col gap-2 border-t border-line pt-3">

@@ -25,7 +25,7 @@ export function Card({ eyebrow, title, children, className, aside, testId }: {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {eyebrow ? <p className="text-micro uppercase text-ink-2">{eyebrow}</p> : null}
-          <h2 className="font-display text-title [text-wrap:balance]">{title}</h2>
+          <h2 className="font-sans font-semibold tracking-tight text-title [text-wrap:balance]">{title}</h2>
         </div>
         {aside ? <div className="shrink-0">{aside}</div> : null}
       </div>
@@ -99,7 +99,7 @@ export const PulseKpis = memo(function PulseKpis({ pulse, window, owner }: { pul
         <div key={t.key} data-testid="insights-kpi" className="flex min-w-0 flex-col gap-1 rounded-card bg-surface p-3 shadow-1 lg:p-4">
           <dt className="truncate text-caption text-ink-2">{t.label}</dt>
           <dd className="flex items-end justify-between gap-2">
-            <span className="nums font-serif text-[1.875rem] leading-none lg:text-kpi">{formatCount(t.w.cur)}</span>
+            <span className="nums font-sans font-bold tabular-nums tracking-tight text-[1.875rem] leading-none lg:text-kpi">{formatCount(t.w.cur)}</span>
             {t.spark ? <span className="hidden sm:block"><Spark values={t.spark} /></span> : null}
           </dd>
           <dd className="flex flex-col gap-0.5">
@@ -642,8 +642,8 @@ function DecisionCard({ d }: { d: Decision }) {
       {d.answer ? (
         <>
           {d.href ? (
-            <Link href={d.href} className="line-clamp-2 font-display text-[1.375rem] leading-tight hover:underline [text-wrap:balance] lg:text-title">{d.answer}</Link>
-          ) : <p className="line-clamp-2 font-display text-[1.375rem] leading-tight [text-wrap:balance] lg:text-title">{d.answer}</p>}
+            <Link href={d.href} className="line-clamp-2 font-sans font-bold tracking-tight text-[1.375rem] leading-tight hover:underline [text-wrap:balance] lg:text-title">{d.answer}</Link>
+          ) : <p className="line-clamp-2 font-sans font-bold tracking-tight text-[1.375rem] leading-tight [text-wrap:balance] lg:text-title">{d.answer}</p>}
           {d.action ? <p className="text-label text-ink"><span aria-hidden className="mr-1">→</span>{d.action}</p> : null}
           <div className="text-caption text-ink-2">{d.evidence}</div>
           {d.foot ? <div className="mt-auto text-caption text-ink-2">{d.foot}</div> : null}
@@ -752,8 +752,8 @@ export function decisions(pulse: Pulse, overview: Overview): Decision[] {
   return out;
 }
 
-export function ExecutiveSummary({ pulse, overview, scopeName, window, demo, children }: {
-  pulse: Pulse; overview: Overview; scopeName: string; window: TimeWindow; demo: boolean; children?: ReactNode;
+export function ExecutiveSummary({ pulse, overview, scopeName, window, demo, children, actions }: {
+  pulse: Pulse; overview: Overview; scopeName: string; window: TimeWindow; demo: boolean; children?: ReactNode; actions?: ReactNode;
 }) {
   const ds = useMemo(() => decisions(pulse, overview), [pulse, overview]);
   const lines = usePulseHeadlines(pulse, window);
@@ -767,7 +767,10 @@ export function ExecutiveSummary({ pulse, overview, scopeName, window, demo, chi
           </div>
           {lines[0] ? <p className="text-body text-ink [text-wrap:pretty]">{lines[0]}</p> : null}
         </div>
-        <ExportBar pulse={pulse} overview={overview} scopeName={scopeName} />
+        <div className="flex flex-wrap items-center gap-2">
+          {actions}
+          <ExportBar pulse={pulse} overview={overview} scopeName={scopeName} />
+        </div>
       </div>
       {children}
       <div className="-mx-gutter flex snap-x snap-mandatory gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 lg:gap-4">
