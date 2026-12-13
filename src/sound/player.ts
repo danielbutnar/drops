@@ -103,10 +103,13 @@ function install() {
     // Storage blocked.
   }
   if (armed) {
-    const wake = () => {
+    const wake = (e: Event) => {
       window.removeEventListener("pointerdown", wake, true);
       window.removeEventListener("keydown", wake, true);
-      if (!state.on) turnSoundOn();
+      // A sound control handles its own tap; a muted feed stays muted.
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest("[data-sound-control]") || state.muted || state.on) return;
+      turnSoundOn();
     };
     window.addEventListener("pointerdown", wake, true);
     window.addEventListener("keydown", wake, true);

@@ -69,7 +69,7 @@ export function CardSound({ drop, mode = "feed", className, cardId }: { drop: Ca
   return (
     <div ref={ref} data-testid="card-sound" data-sound-kind={playable.kind} data-playing={playing || undefined}
       className={clsx("pointer-events-none flex min-w-0 items-center gap-2", className)}>
-      <button type="button" data-testid="sound-toggle" aria-label={label} aria-pressed={sound.on && !sound.muted}
+      <button type="button" data-testid="sound-toggle" data-sound-control aria-label={label} aria-pressed={sound.on && !sound.muted}
         onClick={(e) => {
           e.stopPropagation();
           if (saver) allowRemote(playable.key);
