@@ -47,3 +47,11 @@ export function EntryReal(props: Props & { chain: ChainLink<Record<string, unkno
   if (!r) return <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><FallbackArt {...props} /></div>;
   return <r.type.RealView drop={r.drop} payload={r.payload} author={props.author} chain={props.chain} />;
 }
+
+/** The type's Board for the Drop page (the whole Drop's standings), if the type has one. */
+export function DropBoard({ drop }: { drop: Drop }) {
+  const type = getDropType(drop.type);
+  const config = type ? parseConfig(type, drop.config) : null;
+  if (!type?.Board || !config) return null;
+  return <type.Board drop={{ ...drop, config }} />;
+}

@@ -37,6 +37,20 @@ function textField(record: Record<string, unknown> | null, field: string | null)
 
 const SKIP_KEY = /(_account|_link|_url|_note|^_|official|_check)/i;
 
+/** A named item with the owner's own facts about it (a lineup act: tags, set, home, real or fictional), so the model
+ * leans on what the owner supplied rather than on what it believes about a real artist. */
+function describeItem(item: Record<string, unknown>): string {
+  const name = String(item.name ?? item.label ?? "");
+  if (name === "") return "";
+  const facts = [
+    Array.isArray(item.tags) ? item.tags.filter((t) => typeof t === "string").join(", ") : "",
+    typeof item.set === "string" ? item.set : "",
+    typeof item.home === "string" ? item.home : "",
+    item.fictional === true ? "fictional act" : item.fictional === false ? "real roster artist" : "",
+  ].filter((f) => f !== "");
+  return facts.length ? `${name} (${facts.join("; ")})` : name;
+}
+
 /** The type settings worth showing Claude, flattened to "key: value" lines. */
 function configLines(config: Record<string, unknown>): string[] {
   const lines: string[] = [];
@@ -48,7 +62,7 @@ function configLines(config: Record<string, unknown>): string[] {
     } else if (Array.isArray(value)) {
       const items = value
         .map((item) => (typeof item === "string" || typeof item === "number" ? String(item)
-          : item && typeof item === "object" ? String((item as Record<string, unknown>).name ?? (item as Record<string, unknown>).label ?? "") : ""))
+          : item && typeof item === "object" ? describeItem(item as Record<string, unknown>) : ""))
         .filter((item) => item !== "")
         .slice(0, 12)
         .map((item) => redact(item, 120));
@@ -66,6 +80,10 @@ const TYPE_GUIDE: Record<string, { ask: string; critique: string }> = {
   song_title: {
     ask: "Each suggestion is a song title (respect the maximum number of words if given) that fits the mood tags and the story in the brief. Not the title of a well-known existing song.",
     critique: "Say whether the fan's title fits the mood tags and the story, and one way to make it sharper or more memorable. If there is no draft, say what a strong title here does.",
+  },
+  lineup: {
+    ask: "Each suggestion is the fan's REASON for their pick (the draft's artist; if none, pick one act from the candidates): one line, 40 to 180 characters, in the brief's language. Tie the act to this exact slot: name the day or the hour, or one of the slot's wants (the 'wants' setting), or what the act's set would do at that moment. Never invent facts about the act (no awards, streams, chart positions, past bookings, or claims about real people).",
+    critique: "Say whether the fan's reason names something specific to this slot (the day, the hour, a slot want) and to the act, and one way to make it more concrete. If there is no draft, say what a strong reason here does.",
   },
 };
 const GENERIC_GUIDE = {

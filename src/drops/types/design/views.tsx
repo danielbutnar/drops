@@ -5,9 +5,9 @@ import clsx from "clsx";
 import { Stamp } from "@/components/ui/Stamp";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
 import { CreditList, FullPanel, STAMP_ZONE } from "@/drops/types/shared/ui";
-import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
+import type { EntryViewProps, RealViewProps, ShowcaseProps } from "@/drops/types/types";
 import { GLOBE_PATTERN } from "./globe";
-import { realLabel, type DesignConfig, type DesignEntry } from "./model";
+import { designFor, lookEntry, PINK_GLOBE, realLabel, type DesignConfig, type DesignEntry } from "./model";
 import { GlobeAtNight, SignAtDusk, SignPoster, Wristband } from "./sign";
 import { DesignStage } from "./stage";
 
@@ -79,11 +79,12 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
     <div className="flex flex-col gap-3">
       {/* The entry page: the one live 3D view on it, at night, switching on once. */}
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
-        <DesignStage drop={drop} design={payload} name={payload.name.trim()} mode="view" className="h-full w-full" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-4 pt-10">
-          <p className="truncate font-sans text-display-m font-semibold normal-case tracking-[-0.01em] text-cream">{payload.name.trim() ? `„${payload.name.trim()}”` : "Your design"}</p>
-          {author ? <p className="truncate text-caption text-cream/80">designed by @{author.handle}</p> : null}
-        </div>
+        <DesignStage drop={drop} design={payload} name={payload.name.trim()} mode="view" className="h-full w-full">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-4 pt-10">
+            <p className="truncate font-sans text-display-m font-semibold normal-case tracking-[-0.01em] text-cream">{payload.name.trim() ? `„${payload.name.trim()}”` : "Your design"}</p>
+            {author ? <p className="truncate text-caption text-cream/80">designed by @{author.handle}</p> : null}
+          </div>
+        </DesignStage>
       </div>
       <FullPanel>
       <div className="grid grid-cols-2 gap-3">
@@ -126,3 +127,32 @@ export function RealView({ drop, payload, chain }: RealViewProps<DesignConfig, D
     </div>
   );
 }
+
+/**
+ * The Drop page's showcase: the object itself in 3D at night, wearing the leading design (the
+ * winner once decided; the globe's own look before the first entry). Drag to look round.
+ */
+export function Showcase({ drop, lead, still }: ShowcaseProps<DesignConfig, DesignEntry>) {
+  const design = lead?.payload ?? (drop.config.model === "globe" ? lookEntry(PINK_GLOBE) : designFor(drop.id));
+  const name = lead?.payload.name.trim() ?? "";
+  const caption = (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-3 pt-10">
+      <p className="text-micro uppercase text-cream/80">{lead ? (lead.winner ? "The winner" : "Leading now") : "Be the first to design it"}</p>
+      {lead ? (
+        <p className="truncate text-[1.0625rem] font-semibold leading-6 text-cream">
+          {name ? `„${name}”` : "Untitled"}{lead.author ? <span className="font-normal text-cream/80"> · @{lead.author.handle}</span> : null}
+        </p>
+      ) : null}
+    </div>
+  );
+  return (
+    <section data-testid="drop-showcase" aria-label={`${drop.config.object.split(",")[0]} in 3D`} className="relative aspect-[4/3] w-full overflow-hidden rounded-card shadow-art lg:aspect-[16/10]">
+      {still ? (
+        <div className="absolute inset-0"><Flat drop={drop} payload={design} className="h-full w-full" />{caption}</div>
+      ) : (
+        <DesignStage drop={drop} design={design} name={name} mode="view" className="h-full w-full">{caption}</DesignStage>
+      )}
+    </section>
+  );
+}
+

@@ -7,7 +7,7 @@
  */
 import clsx from "clsx";
 import { Lock } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LOOK } from "@/drops/types/shared/stage3d";
 import { MODELS, type DesignConfig, type DesignEntry } from "./model";
 import { mountDesign, type DesignView } from "./mount";
@@ -17,13 +17,15 @@ import { studio, useStudio } from "./studio";
 
 const GLASS = "bg-glass backdrop-blur-md";
 
-export function DesignStage({ drop, design, name, mode = "studio", className }: {
+export function DesignStage({ drop, design, name, mode = "studio", className, children }: {
   drop: { config: DesignConfig };
   design: DesignEntry;
   /** The fan's name for the design, on the plaque. */
   name?: string;
   mode?: "studio" | "view";
   className?: string;
+  /** Captions laid over the stage (they never take the pointer). */
+  children?: ReactNode;
 }) {
   const { config } = drop;
   const model = config.model;
@@ -36,8 +38,7 @@ export function DesignStage({ drop, design, name, mode = "studio", className }: 
   const [touched, setTouched] = useState(false);
   const [calls, setCalls] = useState<number | null>(null);
   const s = useStudio();
-  const studioRef = useRef(s);
-  useEffect(() => { designRef.current = design; nameRef.current = name ?? ""; studioRef.current = s; });
+  useEffect(() => { designRef.current = design; nameRef.current = name ?? ""; });
 
   useEffect(() => {
     if (mode === "studio") studio.reset();
@@ -67,14 +68,14 @@ export function DesignStage({ drop, design, name, mode = "studio", className }: 
   const sig = JSON.stringify(design);
   useEffect(() => { view.current?.setDesign(designRef.current); }, [sig, state]);
   useEffect(() => { view.current?.setName(name ?? ""); }, [name, state]);
-  useEffect(() => { if (mode === "studio") view.current?.shot(s.shot); }, [s.shot, s.seq, mode]);
+  useEffect(() => { if (mode === "studio") view.current?.shot(s.shot); }, [s.shot, s.shotSeq, mode]);
   useEffect(() => { if (mode === "studio") view.current?.setTime(s.time); }, [s.time, mode]);
   // A note fades after 2.4 s.
   useEffect(() => {
     if (!s.note) return;
     const t = window.setTimeout(() => { if (studio.get().note === s.note) studio.set({ note: null }); }, 2400);
     return () => window.clearTimeout(t);
-  }, [s.note, s.seq]);
+  }, [s.note, s.noteSeq]);
 
   const live = state === "3d";
   const viewTime = useViewTime(mode, view);
@@ -83,9 +84,11 @@ export function DesignStage({ drop, design, name, mode = "studio", className }: 
   const Flat = model === "globe" ? GlobeAtNight : SignAtDusk;
 
   return (
-    <div ref={box} data-testid="design-3d" data-mode={state} data-calls={calls ?? undefined}
+    <div data-testid="design-3d" data-mode={state} data-calls={calls ?? undefined}
       className={clsx("relative isolate h-full w-full touch-none select-none overflow-hidden bg-paper", live && "cursor-grab active:cursor-grabbing", className)}>
-      {!live ? <Flat design={design} text={text} aspect={config.locked.aspect} className="absolute inset-0 -z-10" /> : null}
+      {!live ? <Flat design={design} text={text} aspect={config.locked.aspect} className="absolute inset-0" /> : null}
+      {/* The canvas layer: mountDesign puts its canvas here, under every overlay. */}
+      <div ref={box} className="absolute inset-0" />
       {mode === "studio" ? (
         <span data-testid="design-lock" className={clsx("absolute left-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-pill px-3 text-[0.8125rem] font-semibold text-cream shadow-[inset_0_0_0_1px_var(--line-2)]", GLASS)}>
           <Lock size={14} aria-hidden />{text} stays<span className="hidden sm:inline"> · {MODELS[model].lock}</span>
@@ -120,6 +123,7 @@ export function DesignStage({ drop, design, name, mode = "studio", className }: 
           </span>
         </>
       ) : null}
+      {children}
     </div>
   );
 }

@@ -201,9 +201,9 @@ export function planClip(source: ClipSource, kind: ClipKind, link: { origin: str
   // A demo concept never claims a release: no "made real" wording in any scene.
   if (demoConcept) {
     for (const scene of scenes) {
-      if (scene.label && /made real|it's real|out now|released/i.test(scene.label)) scene.label = "Picked by the fans";
-      if (scene.text && /made real|it's real|out now|released/i.test(scene.text)) scene.text = "The fans picked it";
-      if (scene.lines) scene.lines = scene.lines.filter((l) => !/made real|it's real|out now|released/i.test(l));
+      if (scene.label && /made real|it's real|out now|released|\bbook(ed|ing)?\b/i.test(scene.label)) scene.label = "Picked by the fans";
+      if (scene.text && /made real|it's real|out now|released|\bbook(ed|ing)?\b/i.test(scene.text)) scene.text = "The fans picked it";
+      if (scene.lines) scene.lines = scene.lines.filter((l) => !/made real|it's real|out now|released|\bbook(ed|ing)?\b/i.test(l));
     }
   }
   // The end card holds a little longer so the link can be read.

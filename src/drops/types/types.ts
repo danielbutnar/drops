@@ -95,6 +95,15 @@ export type CreateProps<Config, Payload> = {
   assist?: { tryIdea: (payload: Payload) => void; back: (() => void) | null };
 };
 
+/** The Drop page's showcase: the Drop and its leading entry (validated), if any. */
+export type ShowcaseProps<Config, Payload> = {
+  drop: Drop<Config>;
+  /** The winner once decided, else the entry leading the votes; null before the first entry. */
+  lead: { id: string; payload: Payload; author: ProfileLite | null; winner: boolean } | null;
+  /** Another live view is open over the page (the create sheet): show the still picture instead. */
+  still?: boolean;
+};
+
 export type EntryViewProps<Config, Payload> = {
   drop: Drop<Config>;
   /** A validated payload (the engine runs entrySchema before rendering). */
@@ -156,12 +165,22 @@ export interface DropTypeDef<Config, Payload> {
   createPreviewClass?: string;
   /** Studio layout: the live preview is pinned above the editor on phones and fills the left of a wide sheet from lg; one-row footer. */
   studio?: boolean;
+  /**
+   * Shown once on the Drop page, first under the ask: the type's one real-time view (the design
+   * type's object in 3D, wearing the leading entry). Optional; the Drop page never shows two.
+   */
+  Showcase?: ComponentType<ShowcaseProps<Config, Payload>>;
   /** The type brings its own AI helper inside Create (song_title's title ideas): the sheet hides Spark. */
   ownAi?: boolean;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */
   RealView: ComponentType<RealViewProps<Config, Payload>>;
+  /**
+   * Optional: one view of the whole Drop's standings for the Drop page (lineup: the fans' lineup
+   * as a typeset poster of the leading picks). Rendered above the entries once there are entries.
+   */
+  Board?: ComponentType<{ drop: Drop<Config> }>;
 
   /** Draft for a remix of an entry. Default behaviour is a copy; reset what should change. */
   remix: (payload: Payload) => Payload;

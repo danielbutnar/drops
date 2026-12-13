@@ -9,6 +9,7 @@ import {
   PROFILE_LITE, toDrop, toEntry, type DropWithOwner, type EntryWithAuthor, type ProfileLite,
 } from "@/lib/types";
 import { withRoom } from "@/lib/api/roomTotals";
+import { RETIRED_TYPES } from "@/drops/registry";
 
 /**
  * Slice 2 (social) reads: the ranked home feed, Discover shelves, the remix tree. Writes reuse
@@ -167,7 +168,8 @@ export function useDropTypesInUse() {
     queryFn: async (): Promise<string[]> => {
       const { data, error } = await getSupabase().from("drops").select("type").in("status", ["live", "finalists", "made_real"]).limit(500);
       if (error) throw error;
-      return [...new Set((data ?? []).map((row) => row.type))];
+      // A retired type (no new Drops of it) gets no chip, even while one of its Drops is still up.
+      return [...new Set((data ?? []).map((row) => row.type))].filter((type) => !RETIRED_TYPES.has(type));
     },
   });
 }

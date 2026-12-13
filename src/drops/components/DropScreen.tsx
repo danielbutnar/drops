@@ -25,7 +25,8 @@ import { TrackPlay } from "@/drops/components/TrackPlay";
 import { Countdown } from "@/drops/components/Countdown";
 import { CreateSheet } from "@/drops/components/CreateSheet";
 import { RulesScreen, hasAcceptedRules, rememberRules } from "@/drops/components/RulesScreen";
-import { EntryPreview, EntryReal } from "@/drops/components/EntryRender";
+import { DropBoard, EntryPreview, EntryReal } from "@/drops/components/EntryRender";
+import { DropShowcase } from "@/drops/components/DropShowcase";
 import { DropCoverVideo } from "@/drops/video/CoverVideo";
 import { CoverButton } from "@/drops/video/CoverSheet";
 import { videoCoverOf } from "@/drops/video/model";
@@ -249,12 +250,13 @@ function RewardsCard({ drop, onReadAll, credit, creditSub, handle }: {
   );
 }
 
-export function MadeRealSheet({ dropId, onClose }: { dropId: string; onClose: () => void }) {
+/** `defaultUrl`: a proof link to start from (the stage offers the winner's page, which anyone can open). */
+export function MadeRealSheet({ dropId, onClose, defaultUrl = "" }: { dropId: string; onClose: () => void; defaultUrl?: string }) {
   const owner = useOwnerAction(dropId);
   const { toast, toastError } = useToast();
   const [kind, setKind] = useState<ProofKind>("release");
   const [text, setText] = useState("");
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(defaultUrl);
   const urlOk = url.trim() === "" || /^https?:\/\/\S+$/.test(url.trim());
   const [checking, setChecking] = useState(false);
   const [held, setHeld] = useState(false);
@@ -580,6 +582,11 @@ export function DropScreen({ dropId }: { dropId: string }) {
       </header>
 
       <div data-slot="drop-flow" className="relative -mt-6 flex flex-col gap-4 rounded-t-sheet bg-paper px-gutter pt-5 lg:contents lg:[&>*+*]:mt-5">
+        {/* A type's one live view (the design type's object in 3D, wearing the lead): still while the create sheet is open. */}
+        {typed?.type.Showcase && !coverVideo ? (
+          <DropShowcase type={typed.type} drop={{ ...drop, ...typed.drop }} lead={winner ?? ladderEntries[0] ?? null} winner={winner !== null}
+            still={Boolean(sheetReady && canEnter && rulesAccepted)} />
+        ) : null}
         {/* 3. What do you make?  4. What does the winner get?  5. Is it open? Then how it works, in three steps. */}
         <section data-testid="drop-status" aria-label="Status" className="flex flex-col gap-3 lg:contents">
           {type ? <Deal drop={drop} state={clarity.state} promise={concept ? null : { handle: drop.owner.handle }} funding className="bg-surface!" /> : null}
@@ -720,6 +727,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
             </ul>
           </section>
         ) : null}
+
+        {type !== undefined && entriesN > 0 ? <DropBoard drop={drop} /> : null}
 
         <section id="entries" aria-label="Entries" className="flex scroll-mt-20 flex-col gap-3">
           <div className="flex items-end justify-between">
