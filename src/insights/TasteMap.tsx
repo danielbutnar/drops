@@ -289,7 +289,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
               <Maximize2 size={15} aria-hidden />+{offMap} {offMap === 1 ? "city" : "cities"} off-map
             </button>
           ) : null}
-          <p className={clsx("pointer-events-none absolute bottom-1.5 right-2.5 text-[10px] text-ink-3", peek && "hidden @[880px]:block")}>Natural Earth</p>
+          <p className={clsx("pointer-events-none absolute bottom-1.5 right-2.5 rounded-sm bg-surface/80 px-1 text-[10px] text-ink-3", peek && "hidden @[880px]:block")}>Natural Earth</p>
           <p role="status" className={clsx(css.hint, "absolute left-1/2 top-14 -translate-x-1/2 whitespace-nowrap rounded-field bg-raised px-3 py-2 text-caption text-ink")} data-on={hint ? "" : undefined}>{hint ?? ""}</p>
           {map.isError && !data ? (
             <div className="absolute inset-x-0 bottom-16 flex justify-center">
