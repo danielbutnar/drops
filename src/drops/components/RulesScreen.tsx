@@ -157,7 +157,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
               <ul className="flex flex-col gap-2">
                 {rules.rewards.map((r, i) => (
                   <li key={i} className="flex items-start justify-between gap-3">
-                    <span className="text-body">{fillHandle(r.label, viewerHandle)}{r.amount && !r.label.toLowerCase().includes(r.amount.toLowerCase()) ? ` (${r.amount})` : ""}</span>
+                    <span className="text-body">{fillHandle(r.label, viewerHandle)}{r.amount && !r.label.toLowerCase().includes(String(r.amount).toLowerCase()) ? ` (${r.amount})` : ""}</span>
                     <span className="mt-0.5 shrink-0 rounded-tag px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase leading-4 text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]">{r.shared_along_chain ? "Chain" : "Winner"}</span>
                   </li>
                 ))}
