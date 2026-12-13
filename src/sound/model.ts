@@ -52,7 +52,10 @@ export type Playable =
   | { kind: "beat"; key: string; mood: MoodId; bpm: number; seed: number; credit: string }
   | { kind: "file"; key: string; url: string; startS: number; credit: string; remote: true };
 
-type SoundDrop = { id: string; owner_id: string; config?: unknown; owner?: { display_name?: string | null; handle?: string | null } | null };
+type SoundDrop = {
+  id: string; owner_id: string; config?: unknown; type?: string; title?: string; brief?: string; cover?: unknown;
+  owner?: { display_name?: string | null; handle?: string | null } | null;
+};
 
 export function hashSeed(text: string): number {
   let h = 2166136261;
@@ -102,6 +105,12 @@ export function playableOf(drop: SoundDrop): Playable | null {
   const track = audioSchema.safeParse((drop.config as { audio?: unknown } | null | undefined)?.audio);
   if (track.success) {
     return { kind: "file", key: `track:${track.data.path}`, url: mediaUrl(track.data.path), startS: track.data.start_s, credit: [track.data.title, track.data.artist].filter(Boolean).join(" · ") || "Official audio", remote: true };
+  }
+  // Never chosen (a Drop opened before sound existed, or by a script): the beat the wizard would
+  // suggest for it. An owner who picked "No sound" (null) never gets one.
+  if (sound === undefined && drop.type) {
+    const mood = suggestMood({ type: drop.type, title: drop.title, brief: drop.brief, palette: (drop.cover as { palette?: unknown } | null | undefined)?.palette });
+    return { kind: "beat", key: `beat:${mood}:${moodOf(mood).bpm}:${drop.id}`, mood, bpm: moodOf(mood).bpm, seed: hashSeed(drop.id), credit: beatCredit(mood) };
   }
   return null;
 }
