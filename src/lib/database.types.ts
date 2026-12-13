@@ -32,6 +32,7 @@ type ProfileRow = {
   verified: boolean;
   demo_note: string | null;
   official_links: Json;
+  socials: Json;
   consent_insights: boolean;
   is_test: boolean;
   is_guest: boolean;

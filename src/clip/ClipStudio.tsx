@@ -7,6 +7,7 @@ import { drawFrame, CLIP_H, CLIP_W } from "@/clip/engine/draw";
 import { exportCapability, exportClip, type ClipFile } from "@/clip/engine/export";
 import { prepareLook, type ClipLook } from "@/clip/engine/look";
 import { clipEntryText, planClip, randomRefCode, type ClipPlan, type ClipSource } from "@/clip/engine/plan";
+import { ShareBody } from "@/share/ShareSheet";
 import { saveFile, shareFile, shareLink, shareOrigin, type ShareTarget } from "@/clip/share";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/States";
@@ -87,6 +88,7 @@ function StudioReady({ source }: { source: ClipSource }) {
   const [capability, setCapability] = useState<"mp4" | "webm" | "none" | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [moreShare, setMoreShare] = useState(false);
   const [method, setMethod] = useState<ClipFile["method"] | null>(null);
   const shared = useRef(false);
   const [still, setStill] = useState<File | null>(null);
@@ -201,6 +203,15 @@ function StudioReady({ source }: { source: ClipSource }) {
         <button type="button" disabled={!still} onClick={saveStill} className="mx-auto flex h-11 items-center gap-2 text-chip text-ink-2 underline">
           <ImageDown size={16} strokeWidth={1.75} aria-hidden /> Share the PNG card instead
         </button>
+      ) : null}
+      {/* More ways: WhatsApp, Telegram, X, Facebook, the story card; links tagged utm_source=share. */}
+      <Button variant="tertiary" size="sm" block data-testid="clip-more-share" aria-expanded={moreShare} onClick={() => setMoreShare((v) => !v)}>
+        {moreShare ? "Hide other ways to share" : "More ways to share"}
+      </Button>
+      {moreShare ? (
+        <ShareBody path={`/e/${source.entry.id}`} text={kind === "winner_clip" ? `"${text}" is real now. Made by the fans on Drops.` : `Vote for mine: "${text}" in "${source.drop.title}" on Drops.`}
+          shareTitle={source.drop.title} kind="entry_link" dropId={source.drop.id} entryId={source.entry.id}
+          storyPath={`/e/${source.entry.id}/story-image`} file={file} />
       ) : null}
     </div>
   );

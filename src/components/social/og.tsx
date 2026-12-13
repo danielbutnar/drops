@@ -62,7 +62,7 @@ export function ogClient() {
  * Big Shoulders 900 from Google Fonts, subset to the characters on the card (only the set of
  * characters is sent, never the text). Falls back to the built-in font if the fetch fails.
  */
-async function displayFont(text: string): Promise<ArrayBuffer | null> {
+export async function displayFont(text: string): Promise<ArrayBuffer | null> {
   try {
     const chars = [...new Set(text.toUpperCase() + text)].sort().join("");
     const css = await (await fetch(`https://fonts.googleapis.com/css2?family=Big+Shoulders:wght@900&text=${encodeURIComponent(chars)}`, { signal: AbortSignal.timeout(2500) })).text();
@@ -75,7 +75,7 @@ async function displayFont(text: string): Promise<ArrayBuffer | null> {
   }
 }
 
-function Stamp({ size }: { size: number }) {
+export function Stamp({ size }: { size: number }) {
   return (
     <div style={{ display: "flex", width: size, height: size, borderRadius: size, background: PAPER, alignItems: "center", justifyContent: "center", transform: "rotate(-12deg)" }}>
       <div style={{ display: "flex", flexDirection: "column", width: size - 16, height: size - 16, borderRadius: size, border: `6px solid ${WIN}`, alignItems: "center", justifyContent: "center", color: WIN }}>

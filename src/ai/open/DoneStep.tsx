@@ -7,6 +7,7 @@
 import { Copy, ExternalLink, MonitorPlay, Share2 } from "lucide-react";
 import Link from "next/link";
 import qrcode from "qrcode-generator";
+import { openShare } from "@/share/open";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { buttonClass } from "@/components/ui/Button";
 import { ErrorState, ScreenSkeleton } from "@/components/ui/States";
@@ -49,6 +50,7 @@ export function DoneStep({ dropId }: { dropId: string }) {
   const url = `${origin}/d/${drop.id}`;
   const copy = () => void navigator.clipboard?.writeText(url).then(() => toast("Link copied."), () => toast("Copy the link from the box."));
   const share = () => {
+    if (openShare({ title: "Share your Drop", path: `/d/${drop.id}`, text: `${drop.title} · on Drops`, shareTitle: drop.title, kind: "drop_link", dropId: drop.id, storyPath: `/d/${drop.id}/story-image` })) return;
     if (handheld() && navigator.share) void navigator.share({ title: drop.title, text: `${drop.title} · on Drops`, url }).catch(() => {});
     else copy();
   };

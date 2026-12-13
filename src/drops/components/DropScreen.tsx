@@ -37,6 +37,7 @@ import {
   useDrop, useDropCredits, useDropEntries, useEntry, useIsParticipant, useMyVotes, useOwnerAction, useVote, type EntrySort,
 } from "@/lib/api/drops";
 import { rememberArrival } from "@/lib/auth/actions";
+import { openShare } from "@/share/open";
 import { isDemoConcept } from "@/drops/types/shared/credits";
 import { useSession } from "@/lib/auth/session";
 import { useDropTally } from "@/lib/realtime/useDropTally";
@@ -458,6 +459,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   // "Vote on the entries" opens Top entries; it never casts a vote (§3.4).
   const toTopEntries = () => { setSort("top"); toSection("entries"); };
   const shareDrop = () => {
+    if (openShare({ title: "Share this Drop", path: `/d/${drop.id}`, text: `${drop.title} · on Drops`, shareTitle: drop.title, kind: "drop_link", dropId: drop.id, storyPath: `/d/${drop.id}/story-image` })) return;
     const url = typeof window !== "undefined" ? window.location.href.split("?")[0] : "";
     if (navigator.share) void navigator.share({ title: drop.title, url }).catch(() => {});
     else void navigator.clipboard?.writeText(url).then(() => toast("Link copied."), () => {});
@@ -515,6 +517,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const startFinalConfirm: OwnerConfirm = { title: "Start the final?", body: `Entries and open voting close now. The top ${rules.shortlist_size} go to a final: one vote each, the split hidden until you close.`, label: "Start the final", danger: false, action: { kind: "start_final" }, done: "The final is on." };
   const shareWinner = () => {
     if (!winner || typeof window === "undefined") return;
+    if (openShare({ title: "Share the winner", path: `/e/${winner.id}`, text: `The winner of "${drop.title}" is real now · on Drops`, shareTitle: `${drop.title}: the winner`, kind: "entry_link", dropId: drop.id, entryId: winner.id, storyPath: `/e/${winner.id}/story-image` })) return;
     const url = `${window.location.origin}/e/${winner.id}`;
     if (navigator.share) void navigator.share({ title: `${drop.title}: the winner`, url }).catch(() => {});
     else void navigator.clipboard?.writeText(url).then(() => toast("Winner link copied."), () => {});

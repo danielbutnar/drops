@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { DropWithOwner, ProfileLite } from "@/lib/types";
+import { openShare, storyPathFor } from "@/share/open";
 
 /** `data-owner` palette key (globals.css) for the partner accounts that have one. */
 export function ownerPalette(owner: Pick<ProfileLite, "handle"> | null | undefined): string | undefined {
@@ -102,6 +103,15 @@ export async function shareLink(input: {
   entryId?: string | null;
   kind?: "entry_clip" | "winner_clip";
 }): Promise<ShareOutcome> {
+  // The Share sheet (native share with the story card, WhatsApp, X, copy link...) when it is mounted.
+  const entryPath = input.path.startsWith("/e/");
+  const opened = openShare({
+    title: input.path.startsWith("/u/") ? "Share this profile" : entryPath ? "Share this entry" : "Share this Drop",
+    path: input.path, text: input.text, shareTitle: input.title,
+    kind: input.path.startsWith("/u/") ? null : input.kind ?? (entryPath ? "entry_link" : "drop_link"),
+    dropId: input.dropId ?? null, entryId: input.entryId ?? null, storyPath: storyPathFor(input.path),
+  });
+  if (opened) return "shared";
   // The OS share panel only on touch devices; a laptop copies the link (DESKTOP_AUDIT #14).
   const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function" && isTouchDevice();
   let url = `${window.location.origin}${input.path}`;

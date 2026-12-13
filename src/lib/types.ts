@@ -4,6 +4,7 @@
  */
 import type { Json, Tables } from "@/lib/database.types";
 import { parseRules, type DropRules, type Reward } from "@/drops/rules";
+import { readSocials, type Socials } from "@/share/socials";
 
 export type { Json } from "@/lib/database.types";
 export type { DropRules, Reward, Decision, RewardKind } from "@/drops/rules";
@@ -46,10 +47,12 @@ export type DropResult = {
 export type AvatarParams = { seed?: string; url?: string; [key: string]: Json | undefined };
 export type OfficialLink = { label: string; url: string };
 
-export type Profile = Omit<Tables<"profiles">, "kind" | "avatar" | "official_links"> & {
+export type Profile = Omit<Tables<"profiles">, "kind" | "avatar" | "official_links" | "socials"> & {
   kind: ProfileKind;
   avatar: AvatarParams;
   official_links: OfficialLink[];
+  /** Links to their other platforms (handles only; nothing is connected). */
+  socials: Socials;
 };
 
 /** The columns every card needs about a person. Use PROFILE_LITE in selects. */
@@ -100,8 +103,8 @@ export type Credit = Omit<Tables<"credits">, "role" | "rewards"> & {
 };
 export type CreditWithUser = Credit & { user: ProfileLite };
 
-export type ShareKind = "entry_clip" | "winner_clip" | "helped_card";
-export type ShareChannel = "web_share" | "link" | "png" | "download";
+export type ShareKind = "entry_clip" | "winner_clip" | "helped_card" | "drop_link" | "entry_link";
+export type ShareChannel = "web_share" | "link" | "png" | "download" | "whatsapp" | "x" | "facebook" | "telegram" | "story_image";
 export type Share = Omit<Tables<"shares">, "kind" | "channel"> & { kind: ShareKind; channel: ShareChannel };
 
 /** One coalesced snapshot per Drop: broadcast on `drop:<id>` and returned by get_drop_tally. */
@@ -209,6 +212,7 @@ export function toProfile(row: Tables<"profiles">): Profile {
     kind: (PROFILE_KINDS as readonly string[]).includes(row.kind) ? (row.kind as ProfileKind) : "fan",
     avatar: asObject(row.avatar) as AvatarParams,
     official_links: Array.isArray(row.official_links) ? (row.official_links as OfficialLink[]) : [],
+    socials: readSocials(row.socials),
   };
 }
 
