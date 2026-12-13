@@ -145,6 +145,9 @@ test("rules fits are integers 0..100 that spread, and every why is one short lin
   }
   const strong = M.rankByRules(CODRU, M.moodByKey("eerie"))[0];
   assert.match(strong.why, /right on eerie/);
+  assert.match(strong.why, /^Silence, ice: /, "the rules why leads with the option's own tags");
+  const whys = M.rankByRules(NYE, M.moodByKey("nostalgic")).map((r) => r.why);
+  assert.equal(new Set(whys).size, whys.length, "no two options get the same rules why");
 });
 
 test("a mood named in an option's own words nudges it up, never past 100", () => {
@@ -181,6 +184,8 @@ test("rules result: library moods rank, unknown typed moods are not guessed", ()
   assert.equal(r.ranking.length, 5);
   assert.equal(r.reason, "disabled");
   assert.match(r.read, /^Tense: /);
+  assert.equal(typeof r.none_fits, "boolean");
+  assert.equal(M.rulesResult([{ id: "a", label: "Option A" }, { id: "b", label: "Option B" }], "tense", "x").none_fits, true, "neutral options do not fit tense");
   const u = M.rulesResult(CODRU, "like a Tuesday", "resting");
   assert.equal(u.understood, false);
   assert.deepEqual(u.ranking, []);
@@ -212,7 +217,7 @@ test("the prompt carries the Drop, every option's details and the mood; no ident
 });
 
 test("the system prompt asks for grounding, calibration and the fan's own decision", () => {
-  for (const must of ["EVERY option", "Ground each 'why'", "Never invent", "0-100", "no two options share a score", "never tell them what to pick", "'understood' to false"]) {
+  for (const must of ["EVERY option", "Ground each 'why'", "Add no setting", "reuse at least one", "0-100", "at most 12 words", "never reuse their words", "No filler", "no two options share a score", "never tell them what to pick", "'understood' to false", "If no option reaches 60", "not a new act"]) {
     assert.ok(P.MOOD_SYSTEM.includes(must), `system prompt says: ${must}`);
   }
 });
@@ -222,7 +227,8 @@ test("the schema only allows the Drop's own option ids", () => {
   assert.deepEqual(schema.properties.ranking.items.properties.id.enum, ["o1", "o2"]);
   assert.equal(schema.additionalProperties, false);
   assert.equal(schema.properties.ranking.items.additionalProperties, false);
-  assert.deepEqual(schema.required, ["understood", "read", "ranking"]);
+  assert.deepEqual(schema.required, ["understood", "read", "ranking", "alternative"]);
+  assert.deepEqual(schema.properties.alternative, { type: "string" });
 });
 
 const IDS = ["o1", "o2", "o3"];
@@ -235,6 +241,18 @@ test("parse: a full answer is sorted best first and cleaned", () => {
   assert.equal(r.ranking[0].why, "Wolves closing in on every heartbeat.");
   assert.equal(r.read, "Tense: dread that builds.");
   assert.equal(r.understood, true);
+  assert.equal(r.noneFits, false);
+  assert.equal(r.alternative, "", "an alternative only when nothing fits");
+});
+
+test("parse: nothing reaches 60 → noneFits with the model's direction; decided by the fits", () => {
+  const r = P.parseMood({ understood: true, read: "x", ranking: [row("o1", 55), row("o2", 30), row("o3", 12)], alternative: "an option with a crowd moment, not a solo one" }, IDS);
+  assert.equal(r.noneFits, true);
+  assert.equal(r.alternative, "An option with a crowd moment, not a solo one.".replace(/\.$/, ""));
+  const fits = P.parseMood({ understood: true, read: "x", ranking: [row("o1", 61), row("o2", 30), row("o3", 12)], alternative: "ignored" }, IDS);
+  assert.equal(fits.noneFits, false);
+  assert.equal(fits.alternative, "");
+  assert.equal(P.FITS_MOOD, 60);
 });
 
 test("parse: fits clamp to 0..100; equal fits keep the model's order", () => {
@@ -268,9 +286,12 @@ test("parse: not a mood → understood false and no read", () => {
 });
 
 test("parse: a long why is cut back to whole words", () => {
-  const long = "The bell swings on its own in an empty church, and the dust hanging in the light makes the silence feel watched by something old";
+  const long = "The bell swings on its own in an empty church, and the dust hanging in the light makes the silence feel watched by something old and patient and cold";
   const r = P.parseMood({ understood: true, read: "x", ranking: [row("o1", 50, long), row("o2", 40), row("o3", 30)] }, IDS);
-  assert.ok(r.ranking[0].why.length <= 111, r.ranking[0].why);
+  assert.ok(r.ranking[0].why.length <= 141, r.ranking[0].why);
+  assert.ok(r.ranking[0].why.endsWith("…"), "a cut why says it was cut");
+  const usual = "Wolves closing in with every heartbeat build suspense step by step.";
+  assert.equal(P.parseMood({ understood: true, read: "x", ranking: [row("o1", 50, usual), row("o2", 40), row("o3", 30)] }, IDS).ranking[0].why, usual, "a why of the asked length is never cut");
   assert.ok(!/\s\S{1,2}$/.test(r.ranking[0].why.replace(/…$/, "")) || r.ranking[0].why.endsWith("…"));
 });
 

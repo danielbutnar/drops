@@ -64,6 +64,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   const [saved] = useState(() => readDraft(storeKey));
   const [draft, setDraft] = useState<Record<string, unknown>>(() => saved?.draft ?? start);
   const [aiAssisted, setAiAssisted] = useState(() => saved?.aiAssisted ?? false);
+  const [termsOpen, setTermsOpen] = useState(false);
   // Spark never overwrites the fan's own words for good: their draft stays one tap away.
   const [ownDraft, setOwnDraft] = useState<{ draft: Record<string, unknown>; ai: boolean } | null>(null);
   const tryIdea = (payload: Record<string, unknown>) => {
@@ -154,7 +155,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     <Sheet tall testId="create-sheet" onClose={requestClose}
       title={parent ? `Remix @${parent.author.handle}` : studio ? drop.title : type.label}
       caption={studio ? `${type.label} · ${drop.owner.display_name}` : `${drop.owner.display_name} · ${drop.title}`}
-      hero={preview} wide heroInBody={!studio}
+      hero={preview} wide heroInBody={!studio} heroAfter={!studio && Boolean(type.previewAfter)}
       footer={studio ? (
         <div className="flex items-center gap-3">
           <p aria-live="polite" data-testid="create-status" className="flex min-w-0 flex-1 items-center gap-2 text-[0.875rem] leading-5">
@@ -174,12 +175,13 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
         </div>
       )}>
       <div className="flex flex-col gap-4">
-        <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} />
+        <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload}
+          assist={{ tryIdea, back: ownDraft ? backToMine : null }} onAiAssist={() => setAiAssisted(true)} />
 
         <Checklist checks={feedback.checks} />
         {studio ? creditLine : null}
 
-        <div className="flex flex-col gap-3">
+        {type.ownAi || type.spark === false ? null : <div className="flex flex-col gap-3">
           {/* Spark: a quiet row, not a button that competes with Post. */}
           <button type="button" data-testid="spark-button" disabled={spark.loading} onClick={onSpark}
             className="flex min-h-12 w-full items-center gap-2.5 rounded-field bg-paper px-3.5 text-left shadow-1 transition-colors hover:bg-sunken disabled:opacity-70">
@@ -248,12 +250,13 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
               )}
             </div>
           ) : null}
-        </div>
+        </div>}
 
         {qualityBar(drop.config) !== "open" ? <p data-testid="create-quality-bar" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{QUALITY_COPY[qualityBar(drop.config)].rule}.</p> : null}
-        <details className="rounded-field bg-sunken px-4 py-3">
+        {/* The terms render only while open: a closed <details> still lays its text out (content-visibility), under the line below. */}
+        <details className="rounded-field bg-sunken px-4 py-3" onToggle={(e) => setTermsOpen(e.currentTarget.open)}>
           <summary className="cursor-pointer text-chip">Read the terms</summary>
-          <p data-testid="drop-terms-text" className="mt-2 text-caption text-ink-2">{terms}</p>
+          {termsOpen ? <p data-testid="drop-terms-text" className="mt-2 text-caption text-ink-2">{terms}</p> : null}
         </details>
 
         <p className="text-caption text-ink-2">
