@@ -1,8 +1,8 @@
 /**
  * Browser side of moderation before publish. Call it after ensureAccount() and right before the
- * publishing RPC; it never throws and never blocks for long. On "hold" the server has already
- * told the database, so the RPC stores the entry or comment as 'pending' and the UI shows its
- * calm "held for a quick check" message. For Drop text and bios the caller decides (see
+ * publishing RPC; it never throws and never blocks for long. assertChecked() turns every "hold"
+ * into a FitError: nothing is created and the sheet keeps the text with a reason and a tip.
+ * For Drop text and bios the caller decides (see
  * OpenDropScreen: a held Drop is saved as a draft).
  */
 import { fitMessage } from "@/ai/fit";
@@ -11,24 +11,54 @@ import { AppError } from "@/lib/errors";
 export type PrecheckKind = "entry" | "comment" | "bio" | "drop";
 export type PrecheckResult = { verdict: "ok" | "hold" | "busy" | "unchecked"; category: string | null; message?: string };
 
-/** An entry that doesn't fit the Drop: nothing is published, the sheet keeps the text to fix. */
+/**
+ * A post the check holds (off the brief, spam, abuse...): nothing is published, the sheet keeps
+ * the text to fix and shows `friendly`, a reason and a tip.
+ */
 export class FitError extends Error {
   readonly friendly: string;
-  constructor(message: string) {
+  readonly category: string;
+  constructor(message: string, category = "off_brief") {
     super("off_brief");
     this.name = "FitError";
     this.friendly = message;
+    this.category = category;
   }
 }
 
+/** What the author reads when the check holds their post, per category: a reason, then a tip. */
+const HOLD_MESSAGES: Record<string, string> = {
+  spam: "This reads like an ad or a promo, so it wasn't posted. Try: drop the links, handles, numbers or offers and keep it about the Drop.",
+  junk: "This doesn't read as a real post yet, so it wasn't posted. Try: write a few words that answer the Drop.",
+  hate: "This targets people for who they are, so it wasn't posted. Try: say what you love about the Drop instead.",
+  harassment: "This comes across as an attack on someone, so it wasn't posted. Try: keep it about the work, not the person.",
+  abuse: "This comes across as an attack on someone, so it wasn't posted. Try: keep it about the work, not the person.",
+  real_person_insult: "This insults a real person, so it wasn't posted. Try: keep it playful and about the work.",
+  copied_lyrics: "This looks like lyrics from a published song, so it wasn't posted. Try: write your own words.",
+  sexual: "This is too explicit for Drops, so it wasn't posted. Try: keep it something everyone in the room can see.",
+  nudity: "This is too explicit for Drops, so it wasn't posted. Try: keep it something everyone in the room can see.",
+  violence: "This talks up violence, so it wasn't posted. Try: keep it about the Drop.",
+  weapons: "This shows or talks up weapons, so it wasn't posted. Try: keep it about the Drop.",
+  self_harm: "We can't post this. If you're going through something, please talk to someone you trust. Try: keep this post about the Drop.",
+  drugs: "This is about drugs, so it wasn't posted. Try: keep it about the Drop.",
+};
+const HOLD_DEFAULT = "This didn't pass our quick check, so it wasn't posted. Try: rewrite it so it's clearly about the Drop.";
+
+export function holdMessage(category: string | null): string {
+  return HOLD_MESSAGES[category ?? ""] ?? HOLD_DEFAULT;
+}
+
 /**
- * Entries and comments never publish unchecked: "busy" (the author's AI caps) and "unchecked"
+ * Entries and comments never publish unchecked or held: "busy" (the author's AI caps) and "unchecked"
  * (the check itself could not be reached) stop the publish with a message; the draft stays.
  */
 export function assertChecked(check: PrecheckResult): void {
   if (check.verdict === "busy") throw new AppError("posting_fast");
   if (check.verdict === "unchecked") throw new AppError("check_unavailable");
-  if (check.verdict === "hold" && check.category === "off_brief") throw new FitError(check.message ?? "This doesn't fit the Drop. Make it about what the owner asked.");
+  if (check.verdict !== "hold") return;
+  // Every hold blocks the same friendly way: nothing is created, the text stays to fix.
+  if (check.category === "off_brief") throw new FitError(check.message ?? "This doesn't fit the Drop. Make it about what the owner asked.");
+  throw new FitError(holdMessage(check.category), check.category ?? "hold");
 }
 
 const HEX = /^#[0-9a-f]{3,8}$/i;

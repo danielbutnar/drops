@@ -222,10 +222,10 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
             <p data-testid="room-count" className="animate-rise text-label" style={{ animationDelay: "1100ms" }}>
               {others > 0 ? `you + ${formatCount(others)} ${others === 1 ? "other" : "others"} voted` : "you voted"}
             </p>
-            {state.made_real?.text ? <p className="text-body text-ink-2">{state.made_real.text}</p> : null}
+            {state.made_real?.text ? <p className="text-body text-ink-2">{creditText(state.made_real.text, state.voters_count)}</p> : null}
             <div className="mt-2 flex w-full flex-col gap-2">
               {state.winner ? (
-                <HelpedCardButton winnerId={state.winner.id} dropId={dropId} status={state.status} participants={state.participants_count} madeRealText={state.made_real?.text ?? null} />
+                <HelpedCardButton winnerId={state.winner.id} dropId={dropId} status={state.status} participants={state.participants_count} madeRealText={creditText(state.made_real?.text, state.voters_count)} />
               ) : null}
               {isGuest ? (
                 <Button block variant="secondary" data-testid="celebration-secure" onClick={() => sheet.open("secure")}>Secure account</Button>
@@ -237,7 +237,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
             <Stamp size={96} animate />
             <h2 className="font-serif text-display [text-wrap:balance]">The fans made this. It&rsquo;s real now.</h2>
             {state.winner ? <p className="font-serif text-display-m leading-[1.08] text-ink-2">{entryText(state.type, state.winner.payload)}</p> : null}
-            {state.made_real?.text ? <p className="text-body">{state.made_real.text}</p> : null}
+            {state.made_real?.text ? <p className="text-body">{creditText(state.made_real.text, state.voters_count)}</p> : null}
             <Credits state={state} />
           </section>
         ) : status === "closed" || status === "made_real" ? (
@@ -302,6 +302,17 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
       </div>
     </div>
   );
+}
+
+/**
+ * The stored credit sentence was written with the people count of its day ("…from 695 fans");
+ * the page counts voters live. One source on the page: the sentence's fan count becomes the live
+ * voters_count the rest of /live shows.
+ */
+function creditText(text: string | null | undefined, voters: number | null | undefined): string | null {
+  if (!text) return null;
+  if (!voters) return text;
+  return text.replace(/\b\d[\d,.]*(\s+)(fans|people|voters)\b/g, (_m, space: string, noun: string) => `${voters.toLocaleString("en-US")}${space}${voters === 1 ? (noun === "people" ? "person" : noun.replace(/s$/, "")) : noun}`);
 }
 
 /** The credits, right on /live (no hop into the app: the room stays on this light page). */

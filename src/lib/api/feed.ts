@@ -1,11 +1,11 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useSession } from "@/lib/auth/session";
 import type { Tables } from "@/lib/database.types";
 import { qk } from "@/lib/query/keys";
-import { getSupabase } from "@/lib/supabase/browser";
+import { getPublicSupabase, getSupabase } from "@/lib/supabase/browser";
 import {
   PROFILE_LITE, toDrop, toEntry, type DropWithOwner, type EntryWithAuthor, type ProfileLite,
 } from "@/lib/types";
@@ -196,19 +196,23 @@ const ENTRY_WITH_DROP = `*, author:profiles!entries_author_id_fkey!inner(${PROFI
 
 /** Drops of one type (or all), people-in first; live and finalists before the rest. */
 export function useTrendingDrops(type: string | null) {
+  const queryClient = useQueryClient();
+  const queryKey = qk.drops(`trending:${type ?? "all"}`);
   return useQuery({
-    queryKey: qk.drops(`trending:${type ?? "all"}`),
+    queryKey,
     staleTime: 60_000,
     queryFn: async (): Promise<DropWithOwner[]> => {
-      warmRoom();
-      // Every state, so Discover can show "Open now", "Final vote" and "Ended · see the winners".
-      let query = getSupabase().from("drops").select(DROP_SELECT).in("status", ["live", "finalists", "closed", "made_real"]).eq("owner.is_test", false);
+      // Public rows from the session-free client (no wait on auth start-up); the tiles show as
+      // soon as they arrive and the room's device votes are filled in afterwards.
+      let query = getPublicSupabase().from("drops").select(DROP_SELECT).in("status", ["live", "finalists", "closed", "made_real"]).eq("owner.is_test", false);
       if (type) query = query.eq("type", type);
       const { data, error } = await query.order("participants_count", { ascending: false }).limit(36);
       if (error) throw error;
       const rows = (data ?? []).map((row) => dropOf(row as unknown as RawDrop));
       const rank = (d: DropWithOwner) => (d.status === "made_real" ? 1 : 0);
-      return withRoom(rows.sort((a, b) => rank(a) - rank(b)));
+      const sorted = rows.sort((a, b) => rank(a) - rank(b));
+      void withRoom(structuredClone(sorted)).then((filled) => queryClient.setQueryData(queryKey, filled));
+      return sorted;
     },
   });
 }

@@ -10,14 +10,10 @@ import { SITE_URL } from "@/lib/env";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { ShareChannel, ShareKind } from "@/lib/types";
 
-/**
- * Where shared links point: this origin, except on a laptop's localhost (phones cannot reach
- * it), where NEXT_PUBLIC_SITE_URL is used when set.
- */
+/** Where shared links point: in the browser always this origin (the build the sharer is on). */
 export function shareOrigin(): string {
   if (typeof window === "undefined") return SITE_URL;
-  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
-  return local && SITE_URL !== "" ? SITE_URL : window.location.origin;
+  return window.location.origin;
 }
 
 export type ShareTarget = { kind: ShareKind; dropId: string; entryId: string | null; userId: string | null };

@@ -8,6 +8,7 @@ import { ImageResponse } from "next/og";
 import qrcode from "qrcode-generator";
 import { Stamp, artOf, clip, compact, displayFont, labelOf, ogClient, payloadText } from "@/components/social/og";
 import { SITE_URL } from "@/lib/env";
+import { requestOrigin } from "@/lib/server/origin";
 import { PALETTE, TYPE_ART, type Art } from "@/lib/palette";
 
 export const STORY_SIZE = { width: 1080, height: 1920 };
@@ -102,7 +103,7 @@ export function storyFallback(): Promise<ImageResponse> {
 }
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const siteOrigin = (request: Request) => SITE_URL || new URL(request.url).origin;
+const siteOrigin = (request: Request) => requestOrigin(request);
 const qrUrl = (origin: string, path: string) => `${origin}${path}?utm_source=share&utm_medium=story_card`;
 
 type OwnerRow = { handle: string; display_name: string; demo_note: string | null } | null;

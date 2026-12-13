@@ -23,7 +23,6 @@ import { entryText } from "@/drops/registry";
 import { useClipSource } from "@/lib/api/clip";
 import { useDrop, useOwnerAction } from "@/lib/api/drops";
 import { useSession } from "@/lib/auth/session";
-import { SITE_URL } from "@/lib/env";
 import { useDropState } from "@/lib/realtime/useDropState";
 import { useDropTally, type TallyMode } from "@/lib/realtime/useDropTally";
 import type { DropState } from "@/lib/types";
@@ -34,13 +33,9 @@ const StageClip = dynamic(() => import("@/clip/StageClip"), { ssr: false, loadin
 
 const noopSubscribe = () => () => {};
 
-/**
- * The origin phones should open: wherever the stage itself is open, except on a laptop's
- * localhost (phones cannot reach it), where NEXT_PUBLIC_SITE_URL is used when set.
- */
+/** The origin phones should open: always wherever the stage itself is open. */
 function clientOrigin(): string {
-  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
-  return local && SITE_URL !== "" ? SITE_URL : window.location.origin;
+  return window.location.origin;
 }
 function useOrigin(): string {
   return useSyncExternalStore(noopSubscribe, clientOrigin, () => "");

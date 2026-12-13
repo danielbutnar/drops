@@ -5,6 +5,7 @@ import { qk } from "@/lib/query/keys";
 import type { DropState } from "@/lib/types";
 
 const POLL_MS = 1500;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Polls the public, edge-cached state of a Drop (GET /api/drops/[id]/state, s-maxage=1). This
@@ -14,10 +15,12 @@ const POLL_MS = 1500;
  * polling (a feed card that is off screen).
  */
 export function useDropState(dropId: string, options: { intervalMs?: number; origin?: boolean; enabled?: boolean } = {}) {
+  // Not a saved Drop yet (the /open live preview passes "preview"): nothing to poll, no 404s.
+  const real = UUID.test(dropId);
   const origin = options.origin === true;
   const query = useQuery({
     queryKey: qk.dropState(dropId),
-    enabled: options.enabled ?? true,
+    enabled: real && (options.enabled ?? true),
     refetchInterval: options.intervalMs ?? POLL_MS,
     refetchIntervalInBackground: false,
     staleTime: 0,

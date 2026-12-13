@@ -200,6 +200,28 @@ export function withSuggestion(deal: Deal, s: DropSuggestion<Record<string, unkn
   };
 }
 
+/** Human words for the settings' codes, for anything the helper writes that a brand reads. */
+const PLAIN: Record<string, string> = {
+  crowd: "fans decide", artist_pick: "you pick the winner", live_final: "a live final vote",
+  made_real: "made real", finalists: "final vote", votes_per_user: "votes per fan", vote_threshold: "minimum votes",
+  open_hours: "how long it stays open", shortlist_size: "shortlist size", names_real_people: "names real people",
+  owner_terms: "owner terms", shared_along_chain: "shared along the remix chain",
+};
+
+/**
+ * The helper's "why" note in plain words: any setting code it slipped in (artist_pick, the type's
+ * key, votes_per_user...) becomes its label; any other snake_case word (not an @handle) loses its underscores.
+ */
+export function plainNote(text: string, type?: { key: string; label: string }): string {
+  return text
+    .replace(/(?<![@\w])[`'"]?\b([a-z]+(?:_[a-z0-9]+)+|crowd)\b[`'"]?/g, (match, word: string) => {
+      if (word === "crowd" && match === word) return match; // the plain word, not the code
+      if (type && word === type.key) return `"${type.label}"`;
+      if (word in PLAIN) return PLAIN[word];
+      return word.includes("_") ? word.replace(/_/g, " ") : match;
+    });
+}
+
 /** The one-sentence helper's draft, as the wizard's form. */
 export function dealFromDraft(type: RegisteredDropType, draft: DropDraft, now: number): Deal {
   // The AI's settings must pass the type's own schema; otherwise its keys fill in the
@@ -215,7 +237,7 @@ export function dealFromDraft(type: RegisteredDropType, draft: DropDraft, now: n
     config, cover: { kind: "post" }, closesAt: hoursFrom(now, hours),
     votes: snapVotes(draft.votes_per_user), decision: draft.decision, threshold: String(draft.vote_threshold), allowed: draft.allowed,
     rewards: draft.rewards.map((r) => ({ id: newId(), label: r.label, kind: r.kind as DraftRewardKind, amount: r.amount ?? "", shared: r.shared_along_chain })),
-    credit: draft.credit || DEFAULT_RULES.credit, remix: true, ownerTerms: false, aiNote: draft.why || null, aiDrafted: true, unofficial: draft.names_real_people,
+    credit: draft.credit || DEFAULT_RULES.credit, remix: true, ownerTerms: false, aiNote: draft.why ? plainNote(draft.why, type) : null, aiDrafted: true, unofficial: draft.names_real_people,
   };
 }
 
