@@ -487,6 +487,10 @@ export function drawGarment(ctx: CanvasRenderingContext2D, entry: MerchEntry, si
   // Knit texture over cloth and print, so the ink sits in the fabric.
   const n = ctx.createPattern(noiseCanvas(), "repeat");
   if (n) {
+    // One grain per canvas pixel at any scale (a 2048 px texture or a phone tile), never blocky.
+    const m = ctx.getTransform();
+    const k = Math.hypot(m.a, m.b) || 1;
+    n.setTransform(new DOMMatrix().scale(1 / k));
     ctx.globalAlpha = 0.07;
     ctx.globalCompositeOperation = "overlay";
     ctx.fillStyle = n;

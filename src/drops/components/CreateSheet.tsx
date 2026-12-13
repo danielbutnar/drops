@@ -130,7 +130,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   // Studio types (a 3D object): the stage is pinned above the editor, wide from 1024 px.
   const studio = type.studio === true;
   const preview = (
-    <div data-testid="create-preview" className={clsx(studio ? "h-[clamp(200px,36dvh,380px)] lg:h-full lg:rounded-card" : clsx(type.createPreviewClass ?? "h-56", "rounded-card"), "overflow-hidden")}>
+    <div data-testid="create-preview" className={clsx(studio ? clsx(type.createPreviewClass ?? "h-[clamp(200px,36dvh,380px)]", "lg:h-full lg:rounded-card") : clsx(type.createPreviewClass ?? "h-56", "rounded-card"), "overflow-hidden")}>
       <type.Preview drop={drop} payload={draft} author={profile} live />
     </div>
   );
