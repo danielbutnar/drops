@@ -59,7 +59,10 @@ export function checkRomanian(input: string): RoCheck {
   if (commas !== title) { fixes.push("ș and ț with a comma below"); title = commas; }
 
   const tokens = [...title.matchAll(WORD)].map((m) => fold(m[0]));
-  const romanian = /[ăâîșț]/i.test(title) || catalogueLang(title) === "ro"
+  // Words like "in" and "sa" are English or Spanish too: the language is read without them, so
+  // "Wade In" stays English while "Inapoi in oras" is Romanian.
+  const unambiguous = title.replace(WORD, (w) => (ONLY_IN_ROMANIAN.has(fold(w)) ? " " : w));
+  const romanian = /[ăâîșț]/i.test(title) || catalogueLang(unambiguous) === "ro"
     || tokens.some((t) => ROMANIAN_MARKERS.has(t) || (NOUNS[t] !== undefined && !SHARED_WORDS.has(t)) || DETERMINERS.has(t));
   if (!romanian) return { title, fixes };
 

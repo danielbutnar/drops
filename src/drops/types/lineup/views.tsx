@@ -2,6 +2,8 @@
 
 /** How a `lineup` pick looks: the festival poster, and the booking card once real. */
 import clsx from "clsx";
+import { useState } from "react";
+import { Segmented } from "@/components/ui/Bits";
 import { Stamp } from "@/components/ui/Stamp";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
 import { CreditList, FullPanel } from "@/drops/types/shared/ui";
@@ -10,25 +12,58 @@ import { squash } from "@/drops/types/shared/text";
 import type { Drop } from "@/lib/types";
 import { ActImage, signalTiles } from "./acts";
 import { LineupPoster } from "./board";
-import { bookedLabel, findCandidate, type LineupConfig, type LineupEntry } from "./model";
+import { bookedLabel, findCandidate, slotParts, type LineupConfig, type LineupEntry } from "./model";
 import { PosterArt } from "./poster";
+import { OnSite } from "./site";
+import { useLineupView } from "./view";
 import { actSignals, bareAct, leadingActs, useLineupSignals } from "./signals";
 
-export function Preview({ drop, payload, author, stamped }: EntryViewProps<LineupConfig, LineupEntry>) {
+/** The create sheet's hero (live) shows the chosen view; every other Preview is the 2D poster, never a WebGL context. */
+function LivePreview(props: EntryViewProps<LineupConfig, LineupEntry>) {
+  const { view } = useLineupView();
+  const { drop, payload } = props;
+  if (view !== "poster" && payload.artist.trim() !== "") {
+    return <OnSite config={drop.config} artist={payload.artist} poster={payload.poster} object={view} demo={isDemoConcept(drop)} className="h-full min-h-40 w-full" />;
+  }
+  return <PosterArt config={drop.config} poster={payload.poster} artist={payload.artist} author={props.author?.handle} demo={isDemoConcept(drop)} stamped
+    className="h-full min-h-40 w-full rounded-[inherit]" />;
+}
+
+export function Preview(props: EntryViewProps<LineupConfig, LineupEntry>) {
+  const { drop, payload, author, stamped, live } = props;
+  if (live) return <LivePreview {...props} />;
   return (
     <PosterArt config={drop.config} poster={payload.poster} artist={payload.artist} author={author?.handle} demo={isDemoConcept(drop)} stamped={stamped}
       className="h-full min-h-40 w-full rounded-[inherit]" />
   );
 }
 
+/** One serif sentence for the posted moment: "Sunday, 01:30. ZORMAR on the Beach Stage." */
+function PickSentence({ config, artist, real }: { config: LineupConfig; artist: string; real: boolean }) {
+  const { day, time } = slotParts(config.slot);
+  const start = time.split(/[–-]/)[0];
+  return (
+    <p data-testid="lineup-sentence" className={clsx("text-real", real ? "text-win" : "text-ink")}>
+      {[day, start].filter(Boolean).join(", ")}{day || start ? ". " : ""}<em>{artist}</em> on the {config.stage || "stage"}.
+    </p>
+  );
+}
+
 export function Full(props: EntryViewProps<LineupConfig, LineupEntry>) {
   const { drop, payload } = props;
   const config = drop.config;
+  // The posted moment opens on the globe powering on with the pick; the poster is one tap away.
+  const [view, setView] = useState<"globe" | "poster">("globe");
   return (
     <div className="flex flex-col gap-3">
+      <Segmented label="See it" value={view} onChange={setView}
+        options={[{ value: "globe", label: "On the globe", testId: "lineup-full-globe" }, { value: "poster", label: "Poster", testId: "lineup-full-poster" }]} />
       <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
-        <Preview {...props} />
+        {view === "globe"
+          ? <OnSite config={config} artist={payload.artist} poster={payload.poster} object="globe" demo={isDemoConcept(drop)} className="h-full w-full" />
+          : <Preview {...props} />}
       </div>
+      <PickSentence config={config} artist={payload.artist} real={!!drop.made_real && !isDemoConcept(drop)} />
       <FullPanel>
         <p className="font-mono text-mono uppercase text-ink-2">{[config.stage, config.slot].filter(Boolean).join(" · ")}</p>
         {payload.reason ? <p className="text-quote">&ldquo;{payload.reason}&rdquo;</p> : null}
@@ -76,6 +111,10 @@ export function RealView({ drop, payload, chain }: RealViewProps<LineupConfig, L
   const head = acts.find((a) => squash(a.name) === squash(payload.artist)) ?? bareAct(payload.artist, findCandidate(config, payload.artist));
   return (
     <div data-testid="lineup-real" className="flex flex-col gap-3">
+      <div className="aspect-[4/3] w-full overflow-hidden rounded-card shadow-art">
+        <OnSite config={config} artist={payload.artist} poster={payload.poster} object="globe" demo={demo} className="h-full w-full" />
+      </div>
+      <PickSentence config={config} artist={payload.artist} real={!demo} />
       <LineupPoster config={config} acts={acts.some((a) => a === head) ? acts : [head, ...acts]} headliner={head} state={demo ? "concept" : "booked"}
         totalVotes={signals.data?.total_votes ?? 0} demo={signals.data?.demo ?? demo} />
       <div className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
