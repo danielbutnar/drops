@@ -136,7 +136,7 @@ function Cards({ onDone }: { onDone: () => void }) {
     },
     {
       title: "You create and vote",
-      body: `Answer with your own entry, remix someone else's, and spend ${data.vote?.rules.votes_per_user ?? 3} votes on the ones you love.`,
+      body: `Answer with your own entry, remix someone else's, and spend ${data.vote ? `your ${data.vote.rules.votes_per_user} votes` : "your votes"} on the ones you love.`,
       visual: <VoteVisual data={data} />,
     },
     {

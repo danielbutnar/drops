@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef } from "react";
 import { artProps } from "@/components/social/social-utils";
 import { Avatar } from "@/components/ui/Bits";
 import { Stamp } from "@/components/ui/Stamp";
-import { ENDED_ART, EndedRibbon, KindBadge, StatusChip } from "@/drops/components/Clarity";
+import { Deal, ENDED_ART, EndedRibbon, KindBadge, StatusChip } from "@/drops/components/Clarity";
 import { dropStatus } from "@/drops/clarity";
 import { getDropType } from "@/drops/registry";
 import type { DropWithOwner } from "@/lib/types";
@@ -117,19 +117,23 @@ export function DropTile({ drop, now, testId = "drop-tile", className }: {
     <Link href={`/d/${drop.id}`} data-testid={testId} data-kind="drop" data-drop-type={drop.type} data-state={status.state}
       className={clsx("flex flex-col overflow-hidden rounded-card bg-surface shadow-1", className)}>
       <span className="relative block h-[104px] overflow-hidden">
-        <span {...artProps(drop)} className={clsx("art absolute inset-0", status.state === "ended" && ENDED_ART)} />
+        {/* A logo sits centred under the chip row: never under the type chip or the stamp (social bar S6). */}
+        <span {...artProps(drop)} className={clsx("art absolute inset-0 [--art-logo-inset:32%_28%_6%_28%]", status.state === "ended" && ENDED_ART)} />
         <span className="absolute left-2 top-2 rounded-tag bg-ink px-1.5 py-0.5 font-sans text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-paper">{getDropType(drop.type)?.label ?? "Drop"}</span>
         {status.state === "ended" ? <EndedRibbon className="right-[-52px] top-[14px] scale-75" /> : null}
         {status.state === "made_real" ? <span className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-pill bg-paper"><Stamp size={36} /></span> : null}
       </span>
       <span className="flex flex-1 flex-col gap-2 p-2.5">
+        {/* The owner's full name: it wraps to a second line before anything is cut (social bar S6). */}
         <span className="flex min-w-0 items-center gap-1.5">
           <Avatar name={drop.owner.display_name} avatar={drop.owner.avatar} size={24} />
-          <span className="truncate text-[12px] font-semibold">{drop.owner.display_name}</span>
+          <span data-testid="tile-owner" className="line-clamp-2 min-w-0 text-[12px] font-semibold leading-[15px] [overflow-wrap:anywhere]">{drop.owner.display_name}</span>
           <KindBadge kind={drop.owner.kind} />
         </span>
         <PresentedBy drop={drop} className="-mt-1 text-ink-2" />
         <span ref={ref} data-testid="card-ask" className="font-display uppercase [text-wrap:balance]" style={fitStyle(TILE_FIT)}>{drop.title}</span>
+        {/* You make / Winner gets: the five answers on every Drop card, size M included (S6). */}
+        <Deal drop={drop} state={status.state} className="bg-sunken! px-2! py-0! shadow-none! [&>div]:gap-2! [&>div]:py-1.5! [&_.font-semibold]:text-[0.75rem]! [&_.font-semibold]:leading-4! [&_svg]:size-4" />
         <span className="mt-auto flex"><StatusChip status={status} className="h-[26px] px-2.5 text-[11px]" /></span>
       </span>
     </Link>
