@@ -298,7 +298,10 @@ export function useCreateEntry(dropId: string) {
       return toEntry(data);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.drop(dropId) });
+      // Only what a new entry changes: the Drop's entry lists (every sort) and the Drop row itself.
+      // The tally moves by broadcast; votes, credits and state are untouched.
+      void queryClient.invalidateQueries({ queryKey: [...qk.drop(dropId), "entries"] });
+      void queryClient.invalidateQueries({ queryKey: qk.drop(dropId), exact: true });
     },
   });
 }
@@ -349,7 +352,10 @@ export function useOwnerAction(dropId: string) {
       if (error) throw error;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.drop(dropId) });
+      // The Drop row, its entry lists (hide, close) and its tally (status, phase); not the rest of the family.
+      void queryClient.invalidateQueries({ queryKey: [...qk.drop(dropId), "entries"] });
+      void queryClient.invalidateQueries({ queryKey: qk.drop(dropId), exact: true });
+      void queryClient.invalidateQueries({ queryKey: qk.dropTally(dropId) });
       void queryClient.invalidateQueries({ queryKey: ["drops"] });
     },
   });

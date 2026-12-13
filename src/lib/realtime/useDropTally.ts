@@ -10,7 +10,7 @@ import type { DropTally } from "@/lib/types";
 export type TallyMode = "live" | "polling" | "connecting";
 
 const POLL_FAST_MS = 1500; // channel down: the fallback the architecture promises (1-2 s)
-const POLL_RECONCILE_MS = 5000; // channel up: catches the trailing update the 2/s throttle skipped
+const POLL_RECONCILE_MS = 20_000; // channel up: catches the trailing update the 2/s throttle skipped
 
 function newer(next: DropTally, current: DropTally | undefined): boolean {
   return !current || next.version >= current.version;

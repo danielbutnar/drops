@@ -1,5 +1,6 @@
 "use client";
 
+import { memo, useMemo } from "react";
 import { getDropType, parseConfig, parseEntry, entryText } from "@/drops/registry";
 import type { ChainLink } from "@/drops/types/types";
 import type { Drop, Entry, ProfileLite } from "@/lib/types";
@@ -27,12 +28,15 @@ function resolve(drop: Drop, payload: unknown) {
   return type && config && parsed ? { type, drop: { ...drop, config }, payload: parsed } : null;
 }
 
-/** The type's Preview for any entry, with a safe fallback. Fills its container. */
-export function EntryPreview(props: Props) {
-  const r = resolve(props.drop, props.entry.payload);
+/**
+ * The type's Preview for any entry, with a safe fallback. Fills its container. Memoized, and the
+ * parse is too: lists (the leaderboard, feeds) re-render on every tally tick, the art doesn't.
+ */
+export const EntryPreview = memo(function EntryPreview(props: Props) {
+  const r = useMemo(() => resolve(props.drop, props.entry.payload), [props.drop, props.entry.payload]);
   if (!r) return <FallbackArt {...props} />;
   return <r.type.Preview drop={r.drop} payload={r.payload} author={props.author} stamped={stampedOf(props.drop, props.entry)} />;
-}
+});
 
 /** The type's Full render (entry page). */
 export function EntryFull(props: Props) {
