@@ -62,7 +62,9 @@ export function useFit<T extends HTMLElement>(steps: readonly FitStep[], text: s
     let width = el.clientWidth;
     const ro = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit(); } });
     ro.observe(el);
-    void document.fonts?.ready.then(fit);
+    // Refit when the fonts land, unless they already have: then the fit above used them and a second
+    // pass (a forced layout per card) would land on the same result.
+    if (document.fonts && document.fonts.status !== "loaded") void document.fonts.ready.then(fit);
     return () => ro.disconnect();
   }, [steps, text]);
   return ref;

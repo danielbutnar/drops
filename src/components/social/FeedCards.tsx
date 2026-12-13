@@ -225,7 +225,9 @@ function FitZoom({ children, min = 0.5, align = "start" }: { children: ReactNode
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(o);
-    void document.fonts?.ready.then(fit);
+    // Refit when the fonts land, unless they already have: then the fit above used them and a second
+    // pass (a forced layout per card) would land on the same result.
+    if (document.fonts && document.fonts.status !== "loaded") void document.fonts.ready.then(fit);
     return () => ro.disconnect();
   }, [min]);
   return (
@@ -325,7 +327,9 @@ function useFitCard() {
     fit();
     const ro = new ResizeObserver(fit);
     for (const el of [scroller, info, top, rail]) if (el) ro.observe(el);
-    void document.fonts?.ready.then(fit);
+    // Refit when the fonts land, unless they already have: then the fit above used them and a second
+    // pass (a forced layout per card) would land on the same result.
+    if (document.fonts && document.fonts.status !== "loaded") void document.fonts.ready.then(fit);
     return () => ro.disconnect();
   }, []);
   return ref;
