@@ -876,3 +876,8 @@ body {
     display: none;
   }
 }
+
+/* Screen-reader-only text is absolutely positioned at its static spot. Inside a horizontal scroller with no
+   positioned ancestor it escapes the scroller's clip and widens the whole page (Insights on phones: 820px).
+   Pin it to its containing block's origin so it can never extend the layout. */
+.sr-only { left: 0; top: 0; }
