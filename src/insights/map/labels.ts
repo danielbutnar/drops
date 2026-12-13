@@ -37,7 +37,7 @@ export function placeLabels(o: {
   const placed: Box[] = controlBoxes(size, o.peek);
   const inside = (b: Box) => b.x0 >= 4 && b.y0 >= 4 && b.x1 <= size.w - 4 && b.y1 <= size.h - 4;
   const scr = o.pins.map((p) => { const [x, y] = toScreen(p.x, p.y, cam, size); return { p, x, y }; });
-  const circles = scr.map(({ p, x, y }) => ({ key: p.key, x, y, b: { x0: x - p.r - 2, y0: y - p.r - 2, x1: x + p.r + 2, y1: y + p.r + 2 } }));
+  const circles = scr.map(({ p, x, y }) => ({ key: p.key, x, y, r: p.r, b: { x0: x - p.r - 2, y0: y - p.r - 2, x1: x + p.r + 2, y1: y + p.r + 2 } }));
 
   // order: the selected city, the 3 biggest, the focused act's cities, then the rest by fans
   const byFans = [...scr].sort((a, b) => b.p.fans - a.p.fans);
@@ -65,8 +65,9 @@ export function placeLabels(o: {
       for (const [bx, by, anchor] of tries) {
         const b = { x0: bx, y0: by, x1: bx + w, y1: by + h };
         if (!inside(b) || placed.some((q) => overlaps(q, b)) || circles.some((c) => overlaps(c.b, b))) continue;
-        const own = distTo(b, x, y);
-        if (circles.some((c) => c.key !== p.key && distTo(b, c.x, c.y) < own)) continue;
+        // a label must read as its own pin's: every other circle's edge stays at least 4 px further away than its own
+        const own = distTo(b, x, y) - p.r;
+        if (circles.some((c) => c.key !== p.key && distTo(b, c.x, c.y) - c.r < own + 4)) continue;
         placed.push(b);
         const ax = anchor === "start" ? b.x0 + 1 : anchor === "end" ? b.x1 - 1 : (b.x0 + b.x1) / 2;
         const [mxp, myp] = toMap(ax, b.y0 + 11.5, cam, size);
