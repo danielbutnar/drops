@@ -23,6 +23,7 @@ import { entryText } from "@/drops/registry";
 import { useOwnerAction } from "@/lib/api/drops";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { DropWithOwner } from "@/lib/types";
+import { RunSound } from "@/sound/RunSound";
 
 type Props = {
   drop: DropWithOwner;
@@ -80,6 +81,8 @@ export function RunPanel({ drop, clarity, counts, onStep, onLock, pending, extra
       ) : null}
 
       {drop.status === "live" || drop.status === "draft" ? <QualitySwitch drop={drop} /> : null}
+
+      <RunSound drop={drop} />
 
       <HeldQueue drop={drop} />
 

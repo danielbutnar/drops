@@ -63,11 +63,10 @@ function NightRuler({ time, stage, pick }: { time: string; stage: string; pick: 
       <div className="relative h-7 rounded-tag bg-sunken shadow-[inset_0_0_0_1px_var(--line)]">
         {hours.slice(1, -1).map((m) => <span key={m} aria-hidden className="absolute inset-y-0 w-px bg-line" style={{ left: x(m) }} />)}
         {/* Dashed until there is a pick (a to-do); then the block carries the act. */}
-        <span data-testid="lineup-ruler-block" data-picked={pick ? "" : undefined}
+        <span data-testid="lineup-ruler-block" data-picked={pick ? "" : undefined} title={pick || "Your pick"}
           className={clsx("absolute inset-y-0.5 flex min-w-0 items-center overflow-hidden rounded-[4px] px-1.5",
             pick ? "bg-volt-30 shadow-[inset_0_0_0_1.5px_var(--focus)]" : "border-[1.5px] border-dashed border-ink-3 bg-transparent")}
           style={{ left: x(start), width: `calc(${x(end)} - ${x(start)})` }}>
-          <span className="truncate text-[0.625rem] font-bold uppercase leading-none tracking-[0.04em] text-ink">{pick || "Your pick"}</span>
         </span>
       </div>
       <div aria-hidden className="relative h-3">
@@ -173,11 +172,6 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
           {signals.isError ? "Fan numbers are unavailable right now; the owner's facts still show. " : ""}
           Tap an act to pick it. Tap <span className="font-semibold text-ink">Vs</span> on two acts to see them side by side.
         </p>
-        {signals.data?.demo ? (
-          <p data-testid="lineup-demo-note" className="rounded-field bg-sunken px-3.5 py-2.5 text-caption text-ink-2">
-            <b className="font-semibold text-ink">Demo concept, demo data.</b> {festival} has not promised this slot to anyone. The numbers are fans&rsquo; activity on Drops, seeded for the demo; no streaming or chart data.
-          </p>
-        ) : null}
         <div ref={compareRef} className="scroll-mt-4">
           {pair.length === 2 ? (
             <ComparePanel acts={[pair[0], pair[1]]} config={config} festival={festival} picked={value.artist}

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "check:security": "node scripts/check-security.mjs",
+    "test": "node --import ./scripts/test-hooks.mjs --test \"src/**/*.test.ts\"",
     "db:test": "node scripts/test-db.mjs",
     "test:titles": "node scripts/test-titles.mjs",
     "db:migrate": "node scripts/db.mjs migrate",

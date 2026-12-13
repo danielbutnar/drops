@@ -48,7 +48,7 @@ export type ChainNode = { id: string; generation: number; payload: Record<string
 export type CreditLine = { handle: string; role: "winner" | "chain"; share_pct: number; generation: number };
 
 export type FeedItem =
-  | { kind: "drop"; key: string; drop: DropWithOwner; lead: EntryWithAuthor | null }
+  | { kind: "drop"; key: string; drop: DropWithOwner; lead: EntryWithAuthor | null; room?: DropWithOwner }
   | { kind: "moment"; key: string; drop: DropWithOwner; lead: EntryWithAuthor | null; credits: CreditLine[]; tookPart: boolean }
   | { kind: "entry"; key: string; drop: DropWithOwner; entry: EntryWithAuthor; parentAuthor: ProfileLite | null }
   | { kind: "chain"; key: string; drop: DropWithOwner; entry: EntryWithAuthor; ancestors: ChainNode[] };
@@ -70,6 +70,35 @@ const PAGE_SIZE = 4;
  */
 const PATTERN: FeedItem["kind"][] = ["drop", "drop", "moment", "entry", "drop", "chain", "moment", "entry", "drop", "entry"];
 
+/** The Room Drop leads Home only with this many real entries (social bar S1). */
+export const ROOM_LEAD_MIN = 5;
+/** The tonight's-room Drop: the official account's live-real Drop, open now (get_feed boosts it). */
+export function isRoomDrop(drop: DropWithOwner): boolean {
+  return drop.is_live_real && drop.owner.handle === "drops" && (drop.status === "live" || drop.status === "finalists");
+}
+// The 3D formats lead when the Room Drop cannot: a tee, a hoodie, a sign.
+const LEAD_TYPES = ["merch", "design"];
+
+/**
+ * Card 1 of For you (social bar S1): never a retired format, and the Room Drop only once it has
+ * ROOM_LEAD_MIN entries. Until then the best open 3D-design Drop leads and carries a slim row that
+ * points at the room (`room`); the Room Drop itself moves to the third Drop card.
+ */
+function pickLead(drops: Extract<FeedItem, { kind: "drop" }>[]): Extract<FeedItem, { kind: "drop" }>[] {
+  const first = drops[0];
+  if (!first) return drops;
+  const retired = (d: Extract<FeedItem, { kind: "drop" }>) => RETIRED_TYPES.has(d.drop.type);
+  const room = drops.find((d) => isRoomDrop(d.drop) && !retired(d));
+  if (room && room.drop.entries_count >= ROOM_LEAD_MIN) return [room, ...drops.filter((d) => d !== room)];
+  if (!retired(first) && !isRoomDrop(first.drop)) return drops;
+  const lead = drops.find((d) => d !== room && !retired(d) && !isRoomDrop(d.drop) && d.drop.status === "live" && LEAD_TYPES.includes(d.drop.type))
+    ?? drops.find((d) => d !== room && !retired(d) && !isRoomDrop(d.drop));
+  if (!lead) return drops;
+  // Retired formats go last (the old Room Drop stays reachable until its replacement opens).
+  const others = drops.filter((d) => d !== lead && d !== room).sort((a, b) => Number(retired(a)) - Number(retired(b)));
+  return [{ ...lead, room: room?.drop }, ...others.slice(0, 1), ...(room ? [room] : []), ...others.slice(1)];
+}
+
 function interleave(page: RawPage, coldStart = false): FeedItem[] {
   const queues: Record<FeedItem["kind"], FeedItem[]> = {
     drop: page.drops.map((r) => ({ kind: "drop", key: `drop:${r.drop.id}`, drop: dropOf(r.drop), lead: r.lead ? entryOf(r.lead) : null })),
@@ -80,6 +109,7 @@ function interleave(page: RawPage, coldStart = false): FeedItem[] {
     entry: page.entries.map((r) => ({ kind: "entry", key: `entry:${r.entry.id}`, drop: dropOf(r.drop), entry: entryOf(r.entry), parentAuthor: r.parent_author })),
     chain: page.chains.map((r) => ({ kind: "chain", key: `chain:${r.entry.id}`, drop: dropOf(r.drop), entry: entryOf(r.entry), ancestors: r.ancestors ?? [] })),
   };
+  if (coldStart) queues.drop = pickLead(queues.drop as Extract<FeedItem, { kind: "drop" }>[]);
   // Cold start, card 4: the top entry of card 2's Drop (only while that Drop is open).
   const second = queues.drop[1];
   if (coldStart && second?.kind === "drop" && second.lead && second.drop.status === "live" && second.lead.status === "published") {

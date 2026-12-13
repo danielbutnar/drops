@@ -21,6 +21,9 @@ import { DropCoverVideo, useVisibleVideoCover } from "@/drops/video/CoverVideo";
 import { creditSplit, formatPct, type FeedItem } from "@/lib/api/feed";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
+import { useSession } from "@/lib/auth/session";
+import { SoundDisc } from "@/components/social/SoundDisc";
+import { CardSoundScope, CardSoundSlot } from "@/sound/CardSound";
 
 export type OpenComments = (target: { kind: "entry" | "drop"; id: string; title: string; ownerId?: string | null; authorId?: string | null }) => void;
 
@@ -44,7 +47,7 @@ export function typeLabel(type: string): string {
  * The MADE REAL stamp lands once per moment per device (DESIGN §7): the first time the card is
  * 60% on screen; afterwards it simply sits there.
  */
-function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T | null>, boolean] {
+function useStampMoment<T extends Element>(dropId: string, handle: string | null = null): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T | null>(null);
   const [animate, setAnimate] = useState(false);
   useEffect(() => {
@@ -53,7 +56,8 @@ function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T |
     const io = new IntersectionObserver(([e]) => {
       if (!e?.isIntersecting) return;
       io.disconnect();
-      const key = `drops.stamped.${dropId}`;
+      // Credited people get the stamp once more, for themselves (QUICK_WINS #6).
+      const key = handle ? `drops.stamped.${dropId}.${handle}` : `drops.stamped.${dropId}`;
       try {
         if (window.localStorage.getItem(key)) return;
         window.localStorage.setItem(key, "1");
@@ -65,7 +69,7 @@ function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T |
     }, { threshold: 0.6 });
     io.observe(el);
     return () => io.disconnect();
-  }, [dropId]);
+  }, [dropId, handle]);
   return [ref, animate];
 }
 
@@ -272,8 +276,10 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div aria-hidden className="scrim-b pointer-events-none relative z-0 col-span-2 row-start-3 -mt-16 lg:rounded-b-card" />
       <DeadlineBar drop={item.drop} />
-      {children}
-      <div data-rail className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}</div>
+      <CardSoundScope drop={item.drop} showsVideo={media != null}>
+        {children}
+        <div data-rail className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}<SoundDisc item={item} /></div>
+      </CardSoundScope>
       {bursts.layer}
     </article>
     </CardLiveScope>
@@ -333,6 +339,7 @@ function Info({ children }: { children: ReactNode }) {
   return (
     <div data-fit="info" className="pointer-events-none relative z-10 col-start-1 row-start-3 flex min-w-0 animate-rise flex-col gap-2.5 pb-4 pl-4 pr-3 pt-2 lg:pr-5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2 max-lg:[@container(max-height:712px)]:pb-3 lg:[@container(max-height:660px)]:pb-3 max-lg:[@container(max-height:592px)]:pt-1 lg:[@container(max-height:540px)]:pt-1">
       {children}
+      <CardSoundSlot />
     </div>
   );
 }
@@ -369,6 +376,21 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
   );
 }
 
+/**
+ * Social bar S1: while tonight's Room Drop has fewer than ROOM_LEAD_MIN entries it does not lead
+ * Home; this slim row above the lead points at it, with its real count.
+ */
+export function RoomRow({ room, className }: { room: DropWithOwner; className?: string }) {
+  const n = room.entries_count;
+  return (
+    <Link href={`/d/${room.id}`} data-testid="room-row" data-drop-id={room.id}
+      className={clsx("pointer-events-auto flex min-h-9 max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-2 pr-3 text-[12px] font-semibold text-cream", className)}>
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-pill bg-cream" />
+      <span className="min-w-0">Tonight&rsquo;s real Drop &middot; Real people &middot; <span className="nums font-mono">{formatCount(n)}</span> {n === 1 ? "entry" : "entries"}</span>
+    </Link>
+  );
+}
+
 function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "drop" }>; onComments: OpenComments }) {
   const now = useNow(30_000);
   const { drop, lead } = item;
@@ -388,6 +410,7 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         </Rail>
       )}>
       <TopRows>
+        {item.room ? <RoomRow room={item.room} /> : null}
         {/* The kind and the lead in one row above the art: the middle of the card is the card itself
             (a tap there opens the Drop), never a link to somewhere else. */}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -426,7 +449,12 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
   const now = useNow(60_000);
   const { drop, lead, tookPart } = item;
   const like = useLikeState("drop", drop.id, drop.likes_count);
-  const [ref, animate] = useStampMoment<HTMLDivElement>(drop.id);
+  // QUICK_WINS #6: the signed-in person's own credit rows on this result (real rows from get_feed).
+  const { profile: me } = useSession();
+  const mine = me ? item.credits.filter((c) => c.handle === me.handle) : [];
+  const myShare = mine.reduce((sum, c) => sum + c.share_pct, 0);
+  const iWon = mine.some((c) => c.role === "winner");
+  const [ref, animate] = useStampMoment<HTMLDivElement>(drop.id, mine.length > 0 && me ? me.handle : null);
   const status = dropStatus(drop, now, { winnerHandle: lead?.author.handle });
   const others = Math.max(drop.participants_count - (tookPart ? 1 : 0), 0);
   const href = lead ? `/e/${lead.id}` : `/d/${drop.id}`;
@@ -448,7 +476,13 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
               Demo scenario<span className="sr-only">: {demoScenario(drop)}</span>
             </span>
           ) : null}
-          {lead ? (
+          {me && mine.length > 0 ? (
+            <span data-testid="in-credits" data-share={myShare} className="flex max-w-full items-center gap-2 self-start rounded-pill bg-win py-1 pl-1 pr-3 text-[12px] font-semibold text-win-ink">
+              <Avatar name={me.display_name || me.handle} avatar={me.avatar} size={24} />
+              <span className="min-w-0">{iWon ? "You won this" : "You\u2019re in the credits"} &middot; <span className="nums font-mono">{formatPct(myShare)}</span></span>
+            </span>
+          ) : null}
+          {lead && !(iWon && mine.length > 0) ? (
             <Link href={`/e/${lead.id}`} data-testid="drop-winner" className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
               <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
               <span className="min-w-0 break-all">@{lead.author.handle}</span>
@@ -508,9 +542,24 @@ function EntryContext({ drop, now }: { drop: DropWithOwner; now: number | null }
   );
 }
 
+/**
+ * The entry's vote count on the card. After this fan votes (or takes it back) it shows the
+ * server's real count for the entry and the changed digits roll (QUICK_WINS #2); before that, the
+ * feed's own number, still.
+ */
+function EntryVotes({ votes, fallback, className }: { votes: number | null; fallback: number; className?: string }) {
+  const value = votes ?? fallback;
+  return (
+    <span data-testid="entry-votes" data-value={value} className={clsx("nums shrink-0 font-mono", className)}>
+      {votes === null ? formatCount(fallback, { compact: true }) : <RollingNumber value={votes} />} {value === 1 ? "vote" : "votes"}
+    </span>
+  );
+}
+
 function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "entry" }>; onComments: OpenComments }) {
   const now = useNow(60_000);
   const { drop, entry, parentAuthor } = item;
+  const [votes, setVotes] = useState<number | null>(null);
   const text = entryText(drop.type, entry.payload);
   const like = useLikeState("entry", entry.id, entry.likes_count);
   return (
@@ -528,7 +577,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         <p data-testid="entry-byline" className="flex min-w-0 items-center gap-2 pt-1 text-[13px] font-semibold">
           <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={28} />
           <span className="min-w-0 break-words">@{entry.author.handle}&rsquo;s {nounOf(drop.type)}{parentAuthor ? <span className="font-medium text-ink-2"> &middot; remix of @{parentAuthor.handle}</span> : null}</span>
-          <span className="nums shrink-0 font-mono text-cream">{formatCount(entry.votes_count, { compact: true })} votes</span>
+          <EntryVotes votes={votes} fallback={entry.votes_count} className="text-cream" />
         </p>
         <FitZoom min={0.45}>
           <Link href={`/e/${entry.id}`} aria-label={text} data-dbltap
@@ -539,7 +588,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       </TopRows>
       <Info>
         {entry.caption ? <p lang={langOf(entry.caption)} className={clsx("break-words text-body", TINY_HIDDEN)}>{entry.caption}</p> : null}
-        <VoteCta drop={drop} entry={entry} />
+        <VoteCta drop={drop} entry={entry} onVoted={setVotes} />
         <RemixLink drop={drop} entry={entry} />
       </Info>
     </CardFrame>
@@ -556,6 +605,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
   const text = entryText(drop.type, entry.payload);
   const authors = new Set(nodes.map((n) => n.author.id)).size;
   const like = useLikeState("entry", entry.id, entry.likes_count);
+  const [votes, setVotes] = useState<number | null>(null);
   return (
     <CardFrame item={item} variant="chain" href={`/e/${entry.id}`} label={`Remix chain: ${text}`} poster="Remix" like={like}
       rail={(
@@ -568,7 +618,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       <TopRows>
         <CardHeader kind="chain" />
         <EntryContext drop={drop} now={now} />
-        <p data-testid="entry-byline" className={clsx("pt-1 text-[13px] font-semibold", TINY_HIDDEN)}>{authors} fans built this {nounOf(drop.type)} together, each on the one before</p>
+        <p data-testid="entry-byline" className={clsx("pt-1 text-[13px] font-semibold", TINY_HIDDEN)}>{authors} fans built this {nounOf(drop.type)} together, each on the one before &middot; <EntryVotes votes={votes} fallback={entry.votes_count} /></p>
         <FitZoom min={0.7}>
             <Link href={`/e/${entry.id}`} data-dbltap className="pointer-events-auto m-1.5 block w-[300px] rounded-card bg-art-chip p-3 shadow-art ring-[3px] ring-cream">
               <p className="text-micro uppercase">Remix chain &middot; {nodes.length} generations</p>
@@ -597,7 +647,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         </FitZoom>
       </TopRows>
       <Info>
-        <VoteCta drop={drop} entry={entry} />
+        <VoteCta drop={drop} entry={entry} onVoted={setVotes} />
         <RemixLink drop={drop} entry={entry} />
       </Info>
     </CardFrame>

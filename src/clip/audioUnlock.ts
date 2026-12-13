@@ -77,7 +77,8 @@ export function unlockAudio(): AudioContext | null {
       if (!Ctor) return null;
       shared = new Ctor({ latencyHint: "playback" });
     }
-    if (shared.state === "suspended") void shared.resume();
+    // "suspended", or Safari's "interrupted" after another app or tab took the audio.
+    if (shared.state !== "running") void shared.resume();
     // A silent one-sample buffer, started inside the gesture, unlocks iOS output.
     const buffer = shared.createBuffer(1, 1, shared.sampleRate);
     const source = shared.createBufferSource();

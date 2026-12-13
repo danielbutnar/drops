@@ -174,7 +174,7 @@ export function ConfigEditor({ value, onChange }: ConfigEditorProps<SongConfig>)
           <button type="button" onClick={addTag} className="inline-flex h-12 items-center gap-1.5 rounded-pill bg-sunken px-4 text-chip"><Plus size={16} aria-hidden /> Add</button>
         </div>
       </div>
-      <FieldLabel label="A lyric snippet fans can see (optional, your own words)">
+      <FieldLabel label="A few words about the song fans can see (optional, your own)">
         <textarea value={snippet} rows={2} onChange={(e) => set({ lyric_snippet: toLines(e.target.value) })} className={clsx(fieldClass, "resize-none py-3 text-body")} />
       </FieldLabel>
       <FieldLabel label="Official link (optional)">

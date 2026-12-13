@@ -7,6 +7,7 @@ import { drawFrame, CLIP_H, CLIP_W } from "@/clip/engine/draw";
 import { exportCapability, exportClip, type ClipFile } from "@/clip/engine/export";
 import { prepareLook, type ClipLook } from "@/clip/engine/look";
 import { clipEntryText, planClip, randomRefCode, type ClipPlan, type ClipSource } from "@/clip/engine/plan";
+import { ShareBody } from "@/share/ShareSheet";
 import { saveFile, shareFile, shareLink, shareOrigin, type ShareTarget } from "@/clip/share";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/States";
@@ -46,14 +47,14 @@ export function usePlanAndLook(source: ClipSource | null, kind: ClipKind | null,
   return { plan, look: look && look.key === lookKey ? look.look : null };
 }
 
-/** A PNG still of the entry scene (the card offered next to every clip). */
+/** A PNG still of the result scene: the entry itself (the card offered next to every clip). */
 async function stillPng(plan: ClipPlan, look: ClipLook): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = CLIP_W;
   canvas.height = CLIP_H;
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("canvas_unavailable");
-  const entry = plan.scenes.find((s) => s.kind === "entry") ?? plan.scenes[0];
+  const entry = plan.scenes.find((s) => s.story === "result") ?? plan.scenes.find((s) => s.kind === "entry") ?? plan.scenes[0];
   drawFrame(ctx, plan, look, entry.startMs + entry.durationMs * 0.8);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("png_failed"))), "image/png"));
 }
@@ -87,6 +88,7 @@ function StudioReady({ source }: { source: ClipSource }) {
   const [capability, setCapability] = useState<"mp4" | "webm" | "none" | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [moreShare, setMoreShare] = useState(false);
   const [method, setMethod] = useState<ClipFile["method"] | null>(null);
   const shared = useRef(false);
   const [still, setStill] = useState<File | null>(null);
@@ -201,6 +203,15 @@ function StudioReady({ source }: { source: ClipSource }) {
         <button type="button" disabled={!still} onClick={saveStill} className="mx-auto flex h-11 items-center gap-2 text-chip text-ink-2 underline">
           <ImageDown size={16} strokeWidth={1.75} aria-hidden /> Share the PNG card instead
         </button>
+      ) : null}
+      {/* More ways: WhatsApp, Telegram, X, Facebook, the story card; links tagged utm_source=share. */}
+      <Button variant="tertiary" size="sm" block data-testid="clip-more-share" aria-expanded={moreShare} onClick={() => setMoreShare((v) => !v)}>
+        {moreShare ? "Hide other ways to share" : "More ways to share"}
+      </Button>
+      {moreShare ? (
+        <ShareBody path={`/e/${source.entry.id}`} text={kind === "winner_clip" ? `"${text}" is real now. Made by the fans on Drops.` : `Vote for mine: "${text}" in "${source.drop.title}" on Drops.`}
+          shareTitle={source.drop.title} kind="entry_link" dropId={source.drop.id} entryId={source.entry.id}
+          storyPath={`/e/${source.entry.id}/story-image`} file={file} />
       ) : null}
     </div>
   );

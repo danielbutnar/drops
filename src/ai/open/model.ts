@@ -120,9 +120,9 @@ export const REWARD_CHIPS: { kind: DraftRewardKind; chip: string; label: Record<
 ];
 
 export const CREDIT_OPTIONS: Record<Audience, string[]> = {
-  artist: ["Credited as @handle", "Additional lyric by @handle", "Title by @handle"],
+  artist: ["Credited as @handle", "Title by @handle", "Designed by @handle"],
   event: ["Credited as @handle", "Picked by @handle and the crowd", "Name on the poster: @handle"],
-  club: ["Credited as @handle", "Written by @handle and the stands", "Name on the banner: @handle"],
+  club: ["Credited as @handle", "Designed by @handle and the stands", "Name on the banner: @handle"],
   brand: ["Credited as @handle", "Created by @handle with our fans", "Idea by @handle"],
   fan: ["Credited as @handle", "Made by @handle", "Idea by @handle"],
 };

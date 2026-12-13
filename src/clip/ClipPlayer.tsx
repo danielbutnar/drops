@@ -128,7 +128,7 @@ export function ClipPlayer({ plan, look, loop = true, autoSound = false, spaceKe
       const ctx = canvas.getContext("2d", { alpha: false });
       if (ctx) {
         ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-        const entry = plan.scenes.find((s) => s.kind === "entry") ?? plan.scenes[0];
+        const entry = plan.scenes.find((s) => s.story === "result") ?? plan.scenes.find((s) => s.kind === "entry") ?? plan.scenes[0];
         drawFrame(ctx, plan, look, entry.startMs + entry.durationMs * 0.6);
       }
     }

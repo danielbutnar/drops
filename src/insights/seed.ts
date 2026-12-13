@@ -50,6 +50,7 @@ export async function insightsSeed(sp: Params): Promise<QuerySeed[]> {
     { key: insightsKey.overview(f), fn: "insights_overview", args },
     { key: insightsKey.map(f), fn: "insights_taste_map", args: { ...args, p_country: null } },
     { key: insightsKey.cards(f), fn: "insights_cards", args, pick: (d) => (d as { cards?: unknown }).cards },
+    { key: insightsKey.pulse(f), fn: "insights_pulse", args },
     ...(owner ? [{ key: insightsKey.contributors(f), fn: "insights_contributors", args }] : []),
   ];
   let timer: ReturnType<typeof setTimeout> | undefined;

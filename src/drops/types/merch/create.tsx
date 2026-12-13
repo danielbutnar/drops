@@ -9,16 +9,17 @@ import { Dices } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FieldLabel, fieldClass } from "@/drops/types/shared/ui";
 import type { ConfigEditorProps, CreateProps } from "@/drops/types/types";
+import type { DropWithOwner } from "@/lib/types";
 import { drawPrintThumb, ensureFonts } from "./garment";
-import { useSourceDesigns, type DesignSource } from "./source";
+import { useDesignSource, useSourceDesigns, type DesignSource } from "./source";
 import { paintCanvas } from "@/drops/types/design/face";
 import { ensureStudioFonts } from "@/drops/types/design/fonts";
+import { INKS, SIGN_COLORS, inksFor } from "./inks";
 import { AREAS, AREA_LABEL, DEFAULT_COLORS, GARMENTS, PATTERNS, isDark, type Area, type Garment, type MerchConfig, type MerchEntry, type MerchPrint } from "./model";
+import { RecommendPanel } from "./RecommendPanel";
 import { garmentLabel } from "./views";
 
-/** Print inks (no green or lime, DESIGN §10.2). */
-export const INKS = ["#111111", "#F7F5F0", "#FF6B3D", "#1F6F8B", "#FFD166", "#FF2E7E", "#E8D8B8", "#3B1C4A"] as const;
-const SIGN_COLORS = ["#1F6F8B", "#FF6B3D", "#FFD166"];
+export { INKS, inksFor };
 const KIND_LABEL: Record<MerchPrint["kind"], string> = { text: "Lettering", pattern: "Poster art", design_entry: "A fan design" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -52,9 +53,6 @@ function SourceDesigns({ dropId, first, value, onPick }: { dropId: string; first
     </>
   );
 }
-
-/** Inks that read on this cloth: light on dark, dark on light. */
-export const inksFor = (cloth: string) => (isDark(cloth) ? ["#F7F5F0", "#FFD166", "#FF6B3D"] : ["#111111", "#FF6B3D", "#1F6F8B"]);
 
 function Row({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -130,7 +128,7 @@ export function shuffleDesign(config: MerchConfig, n: number, current: MerchEntr
   return { garment, color, print, placement: [area as Area], scale: 0.75 };
 }
 
-export function Create({ drop, value, onChange }: CreateProps<MerchConfig, MerchEntry>) {
+export function Create({ drop, value, onChange, parent, ai }: CreateProps<MerchConfig, MerchEntry>) {
   const config = drop.config;
   const [shuffles, setShuffles] = useState(0);
   const set = (patch: Partial<MerchEntry>) => onChange({ ...value, ...patch });
@@ -143,6 +141,20 @@ export function Create({ drop, value, onChange }: CreateProps<MerchConfig, Merch
     change({ ...v, print: { ...v.print, design_entry_ref: src.id, design_entry_label: src.label } });
   }, []);
   const sources = config.design_entry_sources.filter((id) => UUID.test(id)).slice(0, 2);
+  // "Wear it" from a design entry (?design=<entry id>): that design goes on the garment, once.
+  const [wear] = useState(() => {
+    if (typeof window === "undefined" || !config.print_kinds.includes("design_entry")) return null;
+    const id = new URLSearchParams(window.location.search).get("design");
+    return id && UUID.test(id) ? id : null;
+  });
+  const worn = useDesignSource(wear);
+  const wore = useRef(false);
+  useEffect(() => {
+    if (!worn || wore.current) return;
+    wore.current = true;
+    const { value: v, onChange: change } = latest.current;
+    change({ ...v, print: { ...v.print, kind: "design_entry", design_entry_ref: worn.id, design_entry_label: worn.label, colors: SIGN_COLORS } });
+  }, [worn]);
   const kinds = (["text", "pattern", "design_entry"] as const).filter((k) => config.print_kinds.includes(k));
   const areas = config.print_areas.filter((a) => value.garment !== "tank top" || !a.startsWith("sleeve"));
   const lines = value.print.lines.length ? value.print.lines : [""];
@@ -259,6 +271,9 @@ export function Create({ drop, value, onChange }: CreateProps<MerchConfig, Merch
             onChange={(e) => set({ scale: Number(e.target.value) / 100 })} className="h-11 accent-[var(--volt)]" />
         </label>
       </Row>
+
+      <RecommendPanel drop={drop} design={value} parent={parent} ai={ai} brand={(drop as Partial<DropWithOwner<MerchConfig>>).owner?.display_name ?? null}
+        onApply={(patch) => onChange({ ...value, ...patch })} />
     </div>
   );
 }

@@ -177,7 +177,8 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
       )}>
       <div className="flex flex-col gap-4">
 <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload}
-          assist={{ tryIdea, back: ownDraft ? backToMine : null }} onAiAssist={() => setAiAssisted(true)} />
+          assist={{ tryIdea, back: ownDraft ? backToMine : null }} onAiAssist={() => setAiAssisted(true)}
+          ai={{ assisted: aiAssisted, set: setAiAssisted }} />
 
         <Checklist checks={feedback.checks} />
         {studio ? creditLine : null}
