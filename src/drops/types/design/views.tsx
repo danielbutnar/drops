@@ -6,6 +6,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
 import { CreditList, FullPanel, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps, ShowcaseProps } from "@/drops/types/types";
+import { WearIt } from "./wear";
 import { GLOBE_PATTERN } from "./globe";
 import { designFor, lookEntry, PINK_GLOBE, realLabel, type DesignConfig, type DesignEntry } from "./model";
 import { GlobeAtNight, SignAtDusk, SignPoster, Wristband } from "./sign";
@@ -73,7 +74,7 @@ function Specs({ payload, globe }: { payload: DesignEntry; globe: boolean }) {
 }
 
 export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
-  const { drop, payload, author } = props;
+  const { drop, payload, author, entryId } = props;
   const { text, aspect } = drop.config.locked;
   return (
     <div className="flex flex-col gap-3">
@@ -101,6 +102,7 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
         <p className="text-quote text-ink-2">&ldquo;{[payload.lettering.cut, payload.animation.effect].filter(Boolean).join("; ")}&rdquo;</p>
       ) : null}
       <Specs payload={payload} globe={drop.config.model === "globe"} />
+      {entryId ? <WearIt dropId={drop.id} entryId={entryId} /> : null}
       </FullPanel>
     </div>
   );
@@ -146,12 +148,14 @@ export function Showcase({ drop, lead, still }: ShowcaseProps<DesignConfig, Desi
     </div>
   );
   return (
-    <section data-testid="drop-showcase" aria-label={`${drop.config.object.split(",")[0]} in 3D`} className="relative aspect-[4/3] w-full overflow-hidden rounded-card shadow-art lg:aspect-[16/10]">
-      {still ? (
-        <div className="absolute inset-0"><Flat drop={drop} payload={design} className="h-full w-full" />{caption}</div>
-      ) : (
-        <DesignStage drop={drop} design={design} name={name} mode="view" className="h-full w-full">{caption}</DesignStage>
-      )}
+    <section data-testid="drop-showcase" aria-label={`${drop.config.object.split(",")[0]} in 3D`} className="flex flex-col gap-2">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-card shadow-art lg:aspect-[16/10]">
+        {still ? (
+          <div className="absolute inset-0"><Flat drop={drop} payload={design} className="h-full w-full" />{caption}</div>
+        ) : (
+          <DesignStage drop={drop} design={design} name={name} mode="view" className="h-full w-full">{caption}</DesignStage>
+        )}
+      </div>
     </section>
   );
 }

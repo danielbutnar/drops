@@ -38,7 +38,7 @@ export function EntryPreview(props: Props) {
 export function EntryFull(props: Props) {
   const r = resolve(props.drop, props.entry.payload);
   if (!r) return <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><FallbackArt {...props} /></div>;
-  return <r.type.Full drop={r.drop} payload={r.payload} author={props.author} stamped={stampedOf(props.drop, props.entry)} />;
+  return <r.type.Full drop={r.drop} payload={r.payload} author={props.author} entryId={props.entry.id} stamped={stampedOf(props.drop, props.entry)} />;
 }
 
 /** The type's RealView for the winner of a Drop that was made real. */

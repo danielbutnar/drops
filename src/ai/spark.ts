@@ -1,8 +1,14 @@
 import "server-only";
 
 import { callClaude, type AiFailure } from "@/ai/client";
+import { MERCH_SPARK_SYSTEM, merchSparkPrompt, merchSparkSchema, parseMerchSpark } from "@/ai/merch-prompt";
 import { MAX_TOKENS, MODELS, type AiModel } from "@/ai/pricing";
 import { SPARK_SYSTEM, mainField, parseSpark, sparkPrompt, sparkSchema, type SparkDrop } from "@/ai/spark-prompt";
+import { inkByName } from "@/drops/types/merch/inks";
+import { AREA_LABEL, configSchema, entrySchema, type MerchConfig, type MerchEntry } from "@/drops/types/merch/model";
+import { KEEP, applyChoice, readability } from "@/drops/types/merch/recommend";
+import { merchFacts } from "@/drops/types/merch/spark-facts";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 /**
  * Spark (SPEC §8): 3 suggestions that fit the brief plus one critique of the fan's draft.
@@ -21,6 +27,7 @@ export async function runSpark(input: {
   draft: Record<string, unknown>;
   parent: Record<string, unknown> | null;
 }): Promise<{ ok: true; ideas: SparkIdeaResponse[]; critique: string; model: AiModel } | { ok: false; reason: AiFailure }> {
+  if (input.drop.type === "merch") return runMerchSpark(input);
   const model = MODEL_BY_TYPE[input.drop.type] ?? MODELS.haiku;
   const result = await callClaude({
     feature: "spark",
@@ -46,4 +53,61 @@ export async function runSpark(input: {
   // current create sheet shows it; `note: "critique"` lets the sheet style it apart.
   if (result.data.critique) ideas.push({ text: result.data.critique, note: "critique" });
   return { ok: true, ideas, critique: result.data.critique, model };
+}
+
+/** Vote shares across the Drop's published entries (public counts), and their payloads for the Fresh check. */
+async function roomOf(dropId: string | undefined): Promise<{ others: MerchEntry[]; shares: string[] }> {
+  if (!dropId) return { others: [], shares: [] };
+  const { data } = await getSupabaseAdmin().from("entries").select("payload, votes_count")
+    .eq("drop_id", dropId).eq("status", "published").order("votes_count", { ascending: false }).limit(60);
+  const rows = (data ?? []).flatMap((row) => {
+    const parsed = entrySchema.safeParse(row.payload);
+    return parsed.success ? [{ payload: parsed.data, votes: row.votes_count }] : [];
+  });
+  const total = rows.reduce((n, r) => n + r.votes, 0);
+  if (total === 0) return { others: rows.map((r) => r.payload), shares: [] };
+  const line = (label: string, keyOf: (p: MerchEntry) => string) => {
+    const by = new Map<string, number>();
+    for (const r of rows) by.set(keyOf(r.payload), (by.get(keyOf(r.payload)) ?? 0) + r.votes);
+    return `${label} ${[...by].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${Math.round((n / total) * 100)}%`).join(", ")}`;
+  };
+  return {
+    others: rows.map((r) => r.payload),
+    shares: [line("cloth:", (p) => p.color.name), line("placement:", (p) => AREA_LABEL[p.placement[0]] ?? p.placement[0]), line("garment:", (p) => p.garment), `${total} votes in all`],
+  };
+}
+
+/**
+ * Spark for merch: a critique of the fan's design and 3 variants the model picks from the owner's
+ * lists. Each variant is built on the fan's own print (applyChoice); a choice outside the range is
+ * dropped, never "fixed", so every variant shown is what the model said.
+ */
+async function runMerchSpark(input: Parameters<typeof runSpark>[0]): ReturnType<typeof runSpark> {
+  const config: MerchConfig = configSchema.parse(input.drop.config);
+  const draft = entrySchema.safeParse(input.draft);
+  if (!draft.success) return { ok: false, reason: "invalid_output" };
+  const design = draft.data;
+  const parent = input.parent ? entrySchema.safeParse(input.parent) : null;
+  const palette = input.drop.palette ?? [];
+  const room = await roomOf(input.drop.id).catch(() => ({ others: [] as MerchEntry[], shares: [] as string[] }));
+  const facts = merchFacts({ config, design, palette, others: room.others, parent: parent?.success ? parent.data : null, shares: room.shares });
+  const result = await callClaude({
+    feature: "spark",
+    model: MODELS.haiku,
+    userId: input.userId,
+    system: MERCH_SPARK_SYSTEM,
+    prompt: merchSparkPrompt(input.drop, facts),
+    maxTokens: MAX_TOKENS.spark,
+    schema: merchSparkSchema(facts),
+    parse: parseMerchSpark(facts),
+    timeoutMs: 20_000,
+  });
+  if (!result.ok) return { ok: false, reason: result.reason };
+  const ideas: SparkIdeaResponse[] = result.data.variants.flatMap((v) => {
+    const entry = applyChoice(design, config, v, inkByName(v.ink), palette);
+    return entry && readability(entry.print, entry.color.hex) >= KEEP ? [{ text: v.title, note: v.why, payload: entry as unknown as Record<string, unknown> }] : [];
+  });
+  if (ideas.length === 0) return { ok: false, reason: "invalid_output" };
+  if (result.data.critique) ideas.push({ text: result.data.critique, note: "critique" });
+  return { ok: true, ideas, critique: result.data.critique, model: MODELS.haiku };
 }

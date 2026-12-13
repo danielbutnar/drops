@@ -11,8 +11,26 @@ import type { Drop, Entry } from "@/lib/types";
 const text = (max: number) => z.string().trim().max(max);
 const HEX = /^#[0-9a-f]{6}$/i;
 
-export const POSTER_STYLES = ["sunset-gradient", "riso", "brutalist", "chrome-y2k", "halftone"] as const;
+/** Every style key an entry may carry: the three Gallery Night prints, then the old seeded keys (still valid). */
+export const POSTER_STYLES = ["night", "paper", "dusk", "sunset-gradient", "riso", "brutalist", "chrome-y2k", "halftone"] as const;
 export const POSTER_TYPES = ["condensed", "grotesk", "serif", "mono", "chrome", "script"] as const;
+/** The three prints a fan chooses from (BUILD_SPEC step 2): the lineup's deep teal, a paper riso, the festival's dusk. */
+export const PRINTS = ["night", "paper", "dusk"] as const;
+export type Print = (typeof PRINTS)[number];
+/** The lettering a fan chooses from: Instrument Serif, Inter grotesk, JetBrains Mono. */
+export const LETTERINGS = ["serif", "grotesk", "mono"] as const;
+export function printOf(style: string): Print {
+  if (style === "paper" || style === "riso" || style === "halftone") return "paper";
+  if (style === "dusk" || style === "sunset-gradient") return "dusk";
+  return "night";
+}
+/** Each print's fixed inks [ground 1, ground 2, accent, ink] (+ dusk's foot). Palette tokens only: no red, orange or neon. */
+export const PRINT_INKS: Record<Print, { bg1: string; bg2: string; bg3?: string; accent: string; ink: string }> = {
+  night: { bg1: "#04201F", bg2: "#1F5C58", accent: "#8ED1C6", ink: "#F4F1EA" },
+  paper: { bg1: "#ECE6D8", bg2: "#DCD3C1", accent: "#1F5C58", ink: "#0E0E10" },
+  dusk: { bg1: "#1A0F2E", bg2: "#6B2E5A", bg3: "#9E4F63", accent: "#F2C6D2", ink: "#F4F1EA" },
+};
+const printPalette = (p: Print) => { const k = PRINT_INKS[p]; return [k.bg1, k.bg2, k.accent, k.ink]; };
 
 /** An image already in the app: a photo in the public "avatars" bucket ("<user id>/<file>.webp"). */
 export const IMAGE_PATH = /^[0-9a-f-]{36}\/[\w.-]+\.(webp|jpe?g|png)$/i;
@@ -68,17 +86,7 @@ export const configSchema = z.object({
 });
 export type LineupConfig = z.infer<typeof configSchema>;
 
-/** Default inks per poster style: [paper/base, ink 1, ink 2]. No green or lime. */
-export const STYLE_PALETTES: Record<(typeof POSTER_STYLES)[number], [string, string, string][]> = {
-  "sunset-gradient": [["#FF6B3D", "#FF3D7F", "#2B1B5A"], ["#FFB224", "#FF2E7E", "#2A0B5E"], ["#FFE45C", "#FF7A1F", "#5A1E8C"]],
-  riso: [["#F4EBDD", "#FF3D7F", "#2E6BFF"], ["#F4EBDD", "#FF7A1F", "#5A1E8C"], ["#FFE9F2", "#FF2E7E", "#140B2E"]],
-  brutalist: [["#0A0A0A", "#FF6B3D", "#EDEDED"], ["#EDEDED", "#0A0A0A", "#FF2E7E"], ["#0A0A0A", "#FFE45C", "#EDEDED"]],
-  "chrome-y2k": [["#111111", "#C0C0C0", "#00E5FF"], ["#140B2E", "#D8D8E0", "#FF5FB4"], ["#06123A", "#C0C0C0", "#FFB224"]],
-  halftone: [["#FFD23F", "#111111", "#FF3D7F"], ["#FF3D7F", "#111111", "#FFE45C"], ["#2E6BFF", "#0A0A0A", "#FFB224"]],
-};
-export const TYPE_FOR_STYLE: Record<(typeof POSTER_STYLES)[number], (typeof POSTER_TYPES)[number]> = {
-  "sunset-gradient": "condensed", riso: "serif", brutalist: "grotesk", "chrome-y2k": "chrome", halftone: "mono",
-};
+export const TYPE_FOR_STYLE: Record<Print, (typeof LETTERINGS)[number]> = { night: "grotesk", paper: "serif", dusk: "serif" };
 
 export const posterSchema = z.object({
   style: text(40).catch("sunset-gradient").default("sunset-gradient"),
@@ -88,15 +96,10 @@ export const posterSchema = z.object({
 });
 export type Poster = z.infer<typeof posterSchema>;
 
-export function styleKey(style: string): (typeof POSTER_STYLES)[number] {
-  return (POSTER_STYLES as readonly string[]).includes(style) ? (style as (typeof POSTER_STYLES)[number]) : "sunset-gradient";
-}
-
-export function posterFor(seed: string, styles: readonly string[] = POSTER_STYLES, salt = 0): Poster {
-  const h = hash(`${seed}#${salt}`);
-  const style = styleKey(styles[h % styles.length] ?? "sunset-gradient");
-  const palettes = STYLE_PALETTES[style];
-  return { style, palette: [...palettes[(h >>> 5) % palettes.length]], headline: "", type: TYPE_FOR_STYLE[style] };
+/** A fresh poster: the print follows the seed (stable per act), its inks are the print's own. */
+export function posterFor(seed: string, salt = 0): Poster {
+  const print = PRINTS[hash(`${seed}#${salt}`) % PRINTS.length];
+  return { style: print, palette: printPalette(print), headline: "", type: TYPE_FOR_STYLE[print] };
 }
 
 /** Fills a missing or partial poster (Spark ideas send only the pick and the reason). */
@@ -108,7 +111,7 @@ function repair(raw: unknown): unknown {
   if (!p) return { ...entry, poster: base };
   const ok = Array.isArray(p.palette) && p.palette.length >= 2 && p.palette.every((c) => typeof c === "string" && HEX.test(c));
   const style = typeof p.style === "string" ? p.style : base.style;
-  return { ...entry, poster: { ...base, ...p, style, palette: ok ? p.palette : [...STYLE_PALETTES[styleKey(style)][0]] } };
+  return { ...entry, poster: { ...base, ...p, style, palette: ok ? p.palette : printPalette(printOf(style)) } };
 }
 
 export const REASON_MAX = 200;
@@ -140,10 +143,6 @@ export function slotParts(slot: string): { day: string; date: string; time: stri
   return { day, date, time, label: parts.slice(1).join(", ") };
 }
 
-/** The acts under the pick, in the poster's descending rows. */
-export function supportingActs(config: LineupConfig, pick: string, n = 10): string[] {
-  return config.candidates.map((c) => c.name).filter((name) => squash(name) !== squash(pick)).slice(0, n);
-}
 
 
 export function feedback(payload: LineupEntry, drop: Drop<LineupConfig>, { others, parent }: FeedbackContext<LineupEntry>): FeedbackResult {
@@ -155,6 +154,7 @@ export function feedback(payload: LineupEntry, drop: Drop<LineupConfig>, { other
     label: "Pick",
     ok: inPool,
     hint: artist === "" ? `Pick one act for ${config.slot || "the slot"}` : inPool ? `${artist} for ${config.stage || "the stage"}` : "Pick from the pool",
+    short: "Pick who closes it",
   });
   const reason = payload.reason.trim();
   const len = reason.length;
@@ -162,19 +162,22 @@ export function feedback(payload: LineupEntry, drop: Drop<LineupConfig>, { other
     label: "Reason",
     ok: len >= 20 && len <= REASON_MAX,
     hint: len === 0 ? "Say why, in one line" : len < 20 ? "Say a bit more: why them, why then?" : len > REASON_MAX ? `${len} / ${REASON_MAX}: trim it` : `${len} / ${REASON_MAX} characters`,
+    short: len === 0 ? "Say why, in one line" : len < 20 ? "Say a bit more" : "Trim it to 200",
+    warn: len > REASON_MAX,
   });
   // Specific: the reason ties the act to this slot (the owner's words for the act or the slot, the day or the hour).
   const c = findCandidate(config, artist);
   const { day, time, label } = slotParts(config.slot);
-  const hooks = [...config.wants, ...(c?.tags ?? []), c?.set, day, label.split(" ")[0], config.stage, ...time.split(/[–-]/)]
+  const hooks = [...config.wants, ...(c?.tags ?? []), c?.set, c?.home, day, label.split(" ")[0], config.stage, ...time.split(/[–-]/)]
     .filter((h): h is string => typeof h === "string" && squash(h).length >= 3);
   const folded = squash(reason);
   const named = hooks.filter((h) => folded.includes(squash(h)));
-  const suggest = [...new Set([...config.wants, day].filter((h): h is string => !!h))].slice(0, 3).join(", ");
+  const suggest = [...new Set([...config.wants, day, c?.home].filter((h): h is string => !!h))].slice(0, 3).join(", ");
   checks.push({
     label: "Specific",
     ok: named.length > 0,
     hint: reason === "" ? `Tie it to the slot${suggest ? `: ${suggest}` : ""}` : named.length ? `Names ${[...new Set(named.map((n) => n.toLowerCase()))].slice(0, 2).join(" and ")}` : `Say what fits${suggest ? `: ${suggest}` : " the slot"}`,
+    short: "Tie it to the slot",
   });
   const pool = parent && !others.some((o) => JSON.stringify(o) === JSON.stringify(parent)) ? [...others, parent] : others;
   const samePick = pool.filter((o) => squash(o.artist) === squash(artist)).length;
@@ -183,10 +186,12 @@ export function feedback(payload: LineupEntry, drop: Drop<LineupConfig>, { other
     label: "Yours",
     ok: !sameReason && reason !== "",
     hint: sameReason ? "Someone gave this exact reason" : samePick > 0 ? `${samePick} other${samePick === 1 ? "" : "s"} picked ${artist}: your reason makes it yours` : artist ? `First to pick ${artist}` : "Your pick, your reason",
+    short: "Make the reason yours",
+    warn: !!sameReason,
   });
   if (parent) {
     const ok = differs(parent, payload);
-    checks.push({ label: "Remix", ok, hint: ok ? "Your own take on the pick" : "Change the act, the reason or the poster" });
+    checks.push({ label: "Remix", ok, hint: ok ? "Your own take on the pick" : "Change the act, the reason or the poster", short: "Change the act, reason or poster" });
   }
   return { score: Math.round((checks.filter((c) => c.ok).length / checks.length) * 100), checks };
 }
@@ -205,7 +210,7 @@ export function bookedLabel(drop: Drop<LineupConfig>, artist: string): string {
 export function clip(drop: Drop<LineupConfig>, entry: Entry<LineupEntry>, chain: ChainLink<LineupEntry>[], kind: ClipKind): ClipScene[] {
   const config = drop.config;
   const p = entry.payload;
-  const data = { renderer: "lineup-poster", poster: p.poster, artist: p.artist, festival: config.festival, stage: config.stage, slot: config.slot, acts: supportingActs(config, p.artist, 8) };
+  const data = { renderer: "lineup-poster", poster: p.poster, artist: p.artist, festival: config.festival, stage: config.stage, slot: config.slot, acts: [] as string[] };
   if (kind === "helped_card") {
     return [{ kind: "stat", durationMs: 4000, label: isDemoConcept(drop) ? "I helped pick this · fans' vote" : "I helped book this", text: p.artist, lines: [config.festival, config.stage].filter(Boolean), data }];
   }

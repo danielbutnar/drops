@@ -3,10 +3,10 @@
 /** The type's showcase on the Drop page (its one real-time view), fed the leading entry. */
 import { parseEntry } from "@/drops/registry";
 import type { RegisteredDropType } from "@/drops/types/types";
-import type { Drop, EntryWithAuthor } from "@/lib/types";
+import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 
 export function DropShowcase({ type, drop, lead, winner, still }: {
-  type: RegisteredDropType; drop: Drop; lead: EntryWithAuthor | null; winner: boolean; still: boolean;
+  type: RegisteredDropType; drop: DropWithOwner; lead: EntryWithAuthor | null; winner: boolean; still: boolean;
 }) {
   const Showcase = type.Showcase;
   if (!Showcase) return null;

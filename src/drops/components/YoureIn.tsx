@@ -6,11 +6,14 @@
  * the others. While the safety check runs, it says only you see it.
  */
 import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 
-export function YoureIn({ entryId, held, reviewBy = null, stake, when, votesLeft, onVote, onClose }: {
+export function YoureIn({ entryId, held, reviewBy = null, stake, when, votesLeft, onVote, onClose, reminder }: {
+  /** "Remind me when it ends" (a slot, so this sheet does not know about reminders). */
+  reminder?: ReactNode;
   entryId: string;
   /** Quality bar "curated": the owner's handle; the hold is their review, not the safety check. */
   reviewBy?: string | null;
@@ -42,6 +45,7 @@ export function YoureIn({ entryId, held, reviewBy = null, stake, when, votesLeft
           </span>
         </p>
         {held ? null : <p className="text-caption text-ink-2">We&rsquo;ll tell you here when it moves. Votes that come through your clip&rsquo;s link count.</p>}
+        {reminder}
       </div>
     </Sheet>
   );

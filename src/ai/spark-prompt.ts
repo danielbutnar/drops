@@ -13,6 +13,10 @@ export type SparkDrop = {
   brief: string;
   allowed: string;
   config: Record<string, unknown>;
+  /** The Drop's id (merch reads the Drop's public vote counts). */
+  id?: string;
+  /** The artist's palette from the Drop's cover, hex. */
+  palette?: string[];
 };
 
 export type SparkInput = { drop: SparkDrop; draft: Record<string, unknown>; parent: Record<string, unknown> | null };
@@ -82,7 +86,7 @@ const TYPE_GUIDE: Record<string, { ask: string; critique: string }> = {
     critique: "Say whether the fan's title fits the mood tags and the story, and one way to make it sharper or more memorable. If there is no draft, say what a strong title here does.",
   },
   lineup: {
-    ask: "Each suggestion is the fan's REASON for their pick (the draft's artist; if none, pick one act from the candidates): one line, 40 to 180 characters, in the brief's language. Tie the act to this exact slot: name the day or the hour, or one of the slot's wants (the 'wants' setting), or what the act's set would do at that moment. Never invent facts about the act (no awards, streams, chart positions, past bookings, or claims about real people).",
+    ask: "Each suggestion is the fan's REASON for the act the fan picked (named under 'The fan's pick'): one line, 40 to 180 characters, in the brief's language. Every suggestion is about that one act: never name, suggest or compare another act from the pool, and never treat an act's name as a song title. Tie the act to this exact slot: name the day or the hour, or one of the slot's wants (the 'wants' setting), or what the act's set could feel like at that moment. Use only the owner's labels given for the act (tags; set; home) and the slot details: no song or album titles, awards, streams, chart positions, past bookings, biography, or claims about real people. Write wishes and moods (\"should\", \"could\"), not facts. If no act is picked yet, write reasons that work for any act and name none.",
     critique: "Say whether the fan's reason names something specific to this slot (the day, the hour, a slot want) and to the act, and one way to make it more concrete. If there is no draft, say what a strong reason here does.",
   },
 };
@@ -97,6 +101,16 @@ export const SPARK_SYSTEM = [
   "Rules: write in the Drop's language (Romanian with correct diacritics, or English, as the Drop says; if unsure, match the brief). Original words only: never quote or adapt lyrics or titles of existing songs. No real people's names unless the Drop itself names them. Nothing sexual, hateful, violent or insulting.",
   "Each suggestion text is the entry itself, ready to post: no quotation marks, no numbering, no explanation inside it. 'why' is under 12 words. The critique is one or two sentences, warm and specific, in English.",
 ].join("\n");
+
+/** Lineup: the act the fan picked, with the owner's own labels for it; the suggestions are reasons for it alone. */
+function pickLines(drop: SparkDrop, draft: Record<string, unknown> | null | undefined): string[] {
+  if (drop.type !== "lineup") return [];
+  const artist = typeof draft?.artist === "string" ? draft.artist.trim() : "";
+  if (artist === "") return ["The fan's pick: (none yet)"];
+  const pool = Array.isArray(drop.config.candidates) ? drop.config.candidates as Record<string, unknown>[] : [];
+  const c = pool.find((x) => typeof x?.name === "string" && x.name.trim().toLowerCase() === artist.toLowerCase());
+  return [`The fan's pick: ${redact(c ? describeItem(c) : artist, 160)}`];
+}
 
 export function sparkPrompt(input: SparkInput): string {
   const { drop } = input;
@@ -116,6 +130,7 @@ export function sparkPrompt(input: SparkInput): string {
     `Critique: ${guide.critique}`,
     "",
     parentText ? `The fan is remixing this entry (suggestions must clearly differ from it): ${parentText}` : "",
+    ...pickLines(drop, input.draft),
     `The fan's current draft: ${draftText || "(empty)"}`,
   ].filter((line, index, all) => line !== "" || (index > 0 && all[index - 1] !== "")).join("\n");
 }

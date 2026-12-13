@@ -10,6 +10,7 @@ import { HeaderAvatar } from "@/components/auth/HeaderAvatar";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
 import { SourceBadge, formatCount } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
@@ -21,7 +22,7 @@ import { useSession } from "@/lib/auth/session";
 import { qk } from "@/lib/query/keys";
 import { useDropState } from "@/lib/realtime/useDropState";
 import { getSupabase } from "@/lib/supabase/browser";
-import type { DropState } from "@/lib/types";
+import type { DropState, StateEntry } from "@/lib/types";
 import { resultNote } from "@/lib/resultNote";
 
 // The card renderer loads only when there is something to celebrate: /live stays light.
@@ -61,6 +62,17 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   useEffect(() => {
     rememberArrival(`drop:${dropId}`);
   }, [dropId]);
+
+  // "You moved it": the pick's count before this phone's vote; once the count shown is higher, this
+  // phone's own counted vote is in it, so the row says so once (never for anyone else's votes).
+  const [votedFrom, setVotedFrom] = useState<{ entryId: string; votes: number } | null>(null);
+  const pickVotes = votedFrom ? state?.entries?.find((e) => e.id === votedFrom.entryId)?.votes_count ?? null : null;
+  const moved = votedFrom && pickVotes !== null && pickVotes > votedFrom.votes ? votedFrom.entryId : null;
+  useEffect(() => {
+    if (!moved) return;
+    const id = window.setTimeout(() => setVotedFrom(null), 2400);
+    return () => window.clearTimeout(id);
+  }, [moved]);
 
   // Real artists' Drops are a demo concept: never shown as made real (DESIGN rule 8).
   // The Drop's official track, credited here; phones stay silent (the stage speakers carry it).
@@ -115,12 +127,18 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   const voters = state.voters_count ?? null;
   const others = Math.max((voters ?? 0) - 1, 0);
   const ballot = state.entries ?? [];
+  // The stage's wall shows the newest handles (StageScreen JoinedWall); the first dozen always fit.
+  const onScreen = !!profile?.handle && (state.joined ?? []).slice(0, 12).includes(profile.handle);
 
   // One tap, one vote: no account, no join step. The first vote of the phase stands.
   const cast = (entryId: string, phase: RoomPhase) => {
     if (mine[phase] !== null) return;
+    const before = phase === "open" ? raceOf(ballot, entryId) : null;
     vote.mutate({ entryId, phase }, {
       onSuccess: (result) => {
+        if (result.counted && before) setVotedFrom({ entryId, votes: before.votes });
+        // Read the race at once rather than at the next 1.5 s poll: the vote shows where it landed.
+        if (result.counted) void refetch();
         navigator.vibrate?.(10);
         toast(!result.counted ? "You already voted." : phase === "final" ? "Final vote counted." : "Vote counted.");
       },
@@ -139,8 +157,12 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
           <span className="min-w-0 flex-1">
             <span className="block font-serif text-quote font-semibold">{entry.text}</span>
             <span className="block text-caption text-ink-2">@{entry.handle}{entry.mineEntry ? " · yours" : pressed ? " · your vote" : ""}</span>
+            {pressed && phase === "open" ? <RaceLine race={raceOf(ballot, entry.id)} /> : null}
+            {pressed && moved === entry.id ? (
+              <span data-testid="live-moved" className="mt-1 inline-block animate-rise rounded-pill bg-action px-2 py-0.5 text-caption font-semibold text-action-ink">+1 · you moved it</span>
+            ) : null}
           </span>
-          {entry.votes !== null ? <span data-testid="vote-count" className="nums font-mono text-label text-ink-2">{formatCount(entry.votes)}</span> : null}
+          {entry.votes !== null ? <RollingNumber value={entry.votes} testId="vote-count" className="nums font-mono text-label text-ink-2" /> : null}
           <span className={clsx("flex size-11 shrink-0 items-center justify-center rounded-pill", pressed ? "animate-vote bg-action text-action-ink" : entry.mineEntry ? "bg-sunken text-ink-3" : "text-ink shadow-[inset_0_0_0_2px_var(--ink-3)]")}>
             {pressed ? <Check size={22} strokeWidth={2.5} aria-hidden /> : <Droplet size={22} strokeWidth={1.75} aria-hidden />}
           </span>
@@ -246,7 +268,10 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
         ) : (
           <section aria-label="Vote" className="flex flex-col gap-3">
             <div className="flex items-end justify-between gap-2">
-              <h2 className="font-serif text-title">{mine.open ? "Your vote is in" : "Tap your favourite"}</h2>
+              <span className="flex flex-col">
+                <h2 className="font-serif text-title">{mine.open ? "Your vote is in" : "Tap your favourite"}</h2>
+                {mine.open && onScreen ? <span data-testid="live-on-screen" className="text-caption font-semibold">You&rsquo;re on the screen</span> : null}
+              </span>
               <span data-testid="votes-left" className="nums shrink-0 rounded-pill bg-sunken px-3 py-1 text-chip">{mine.open ? "Voted" : "1 vote, no sign-up"}</span>
             </div>
             {ballot.length === 0 ? (
@@ -287,5 +312,30 @@ function Credits({ state }: { state: DropState }) {
       <li className="font-semibold">by @{state.winner.author_handle}</li>
       {state.voters_count ? <li className="text-ink-2">voted by {formatCount(state.voters_count)} {state.voters_count === 1 ? "person" : "people"}</li> : null}
     </ul>
+  );
+}
+
+/** Where an entry stands, from the same counts the stage shows (account and room votes). */
+function raceOf(entries: StateEntry[], entryId: string) {
+  const me = entries.find((e) => e.id === entryId);
+  if (!me) return null;
+  const votes = me.votes_count ?? 0;
+  const others = entries.filter((e) => e.id !== entryId).map((e) => e.votes_count ?? 0);
+  const rank = others.filter((v) => v > votes).length + 1;
+  const best = Math.max(0, ...others);
+  return { rank, votes, tied: others.includes(votes), gap: rank === 1 ? votes - best : best - votes };
+}
+
+/** "#2 · 12 behind #1" or "#1 · leads by 4": the pick's race, rolling with the real counts. */
+function RaceLine({ race }: { race: ReturnType<typeof raceOf> }) {
+  if (!race) return null;
+  return (
+    <span data-testid="live-race" data-rank={race.rank} data-gap={race.gap} className="nums block text-caption font-semibold text-ink">
+      {race.rank === 1 && race.gap === 0 ? "Tied for #1" : (
+        <>
+          #{race.rank}{race.tied ? " (tied)" : ""} · {race.rank === 1 ? "leads by " : ""}<RollingNumber value={race.gap} className="align-baseline" />{race.rank === 1 ? "" : " behind #1"}
+        </>
+      )}
+    </span>
   );
 }

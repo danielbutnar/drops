@@ -36,6 +36,8 @@ import {
   useDrop, useDropCredits, useDropEntries, useEntry, useIsParticipant, useMyVotes, useOwnerAction, useVote, type EntrySort,
 } from "@/lib/api/drops";
 import { rememberArrival } from "@/lib/auth/actions";
+import { RemindMe } from "@/share/RemindMe";
+import { openShare } from "@/share/open";
 import { isDemoConcept } from "@/drops/types/shared/credits";
 import { useSession } from "@/lib/auth/session";
 import { useDropTally } from "@/lib/realtime/useDropTally";
@@ -249,8 +251,22 @@ function RewardsCard({ drop, onReadAll, credit, creditSub, handle }: {
   );
 }
 
+/**
+ * An example of a true sentence, per Drop type: a hint in the empty field, never a value, so
+ * nothing is sent that the owner did not write. Only a line Drop talks about a verse.
+ */
+const PROOF_EXAMPLES: Record<string, string> = {
+  line: "Recorded for the album: the fans' line is in verse 2.",
+  song_title: "The fans named the single: it's out Friday under their title.",
+  choice: "We played the room's pick live tonight.",
+  design: "The fans' design is printed on the tour shirt.",
+  lineup: "The fans' lineup is Saturday's setlist.",
+  merch: "The fans' pick is in the merch shop from today.",
+};
+const proofExample = (type?: string) => (type && PROOF_EXAMPLES[type]) || "Say what happened in the world, in one sentence.";
+
 /** `defaultUrl`: a proof link to start from (the stage offers the winner's page, which anyone can open). */
-export function MadeRealSheet({ dropId, onClose, defaultUrl = "" }: { dropId: string; onClose: () => void; defaultUrl?: string }) {
+export function MadeRealSheet({ dropId, type, onClose, defaultUrl = "" }: { dropId: string; type?: string; onClose: () => void; defaultUrl?: string }) {
   const owner = useOwnerAction(dropId);
   const { toast, toastError } = useToast();
   const [kind, setKind] = useState<ProofKind>("release");
@@ -284,7 +300,7 @@ export function MadeRealSheet({ dropId, onClose, defaultUrl = "" }: { dropId: st
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-caption text-ink-2">In one sentence</span>
-          <textarea rows={3} maxLength={400} value={text} onChange={(e) => setText(e.target.value)} data-testid="made-real-text" className={clsx(field, "resize-none py-3")} />
+          <textarea rows={3} maxLength={400} value={text} onChange={(e) => setText(e.target.value)} placeholder={proofExample(type)} data-testid="made-real-text" className={clsx(field, "resize-none py-3 placeholder:text-ink-3")} />
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-caption text-ink-2">Link to the proof (optional)</span>
@@ -444,8 +460,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
     ? { ...baseStatus, state: "draft", label: "Coming in a later version", tone: "grey", cta: "", ctaTone: "outline", canEnter: false, pulse: false }
     : baseStatus;
   const over = clarity.state === "ended" || clarity.state === "made_real";
-  // A demo concept (a real name, with the organisers' permission): its rewards read "(concept)",
-  // never "Promised by" (PRODUCT_MODEL §3.6).
+  // A demo concept (a real name, with the organisers' permission): one DEMO CONCEPT tag, and its
+  // rewards never read "Promised by" (PRODUCT_MODEL §3.6).
   const concept = isDemoConcept(drop);
   const sponsor = sponsorOf(drop.config);
   // Accounts that took part + room phones that voted without an account (one number with the stage).
@@ -457,6 +473,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   // "Vote on the entries" opens Top entries; it never casts a vote (§3.4).
   const toTopEntries = () => { setSort("top"); toSection("entries"); };
   const shareDrop = () => {
+    if (openShare({ title: "Share this Drop", path: `/d/${drop.id}`, text: `${drop.title} · on Drops`, shareTitle: drop.title, kind: "drop_link", dropId: drop.id, storyPath: `/d/${drop.id}/story-image` })) return;
     const url = typeof window !== "undefined" ? window.location.href.split("?")[0] : "";
     if (navigator.share) void navigator.share({ title: drop.title, url }).catch(() => {});
     else void navigator.clipboard?.writeText(url).then(() => toast("Link copied."), () => {});
@@ -514,6 +531,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const startFinalConfirm: OwnerConfirm = { title: "Start the final?", body: `Entries and open voting close now. The top ${rules.shortlist_size} go to a final: one vote each, the split hidden until you close.`, label: "Start the final", danger: false, action: { kind: "start_final" }, done: "The final is on." };
   const shareWinner = () => {
     if (!winner || typeof window === "undefined") return;
+    if (openShare({ title: "Share the winner", path: `/e/${winner.id}`, text: `The winner of "${drop.title}" is real now · on Drops`, shareTitle: `${drop.title}: the winner`, kind: "entry_link", dropId: drop.id, entryId: winner.id, storyPath: `/e/${winner.id}/story-image` })) return;
     const url = `${window.location.origin}/e/${winner.id}`;
     if (navigator.share) void navigator.share({ title: `${drop.title}: the winner`, url }).catch(() => {});
     else void navigator.clipboard?.writeText(url).then(() => toast("Winner link copied."), () => {});
@@ -585,7 +603,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
       <div data-slot="drop-flow" className="relative -mt-6 flex flex-col gap-4 rounded-t-sheet bg-paper px-gutter pt-5 lg:contents lg:[&>*+*]:mt-5">
         {/* A type's one live view (the design type's object in 3D, wearing the lead): still while the create sheet is open. */}
         {typed?.type.Showcase && !coverVideo ? (
-          <DropShowcase type={typed.type} drop={{ ...drop, ...typed.drop }} lead={winner ?? ladderEntries[0] ?? null} winner={winner !== null}
+          <DropShowcase type={typed.type} drop={{ ...drop, ...typed.drop, owner: drop.owner }} lead={winner ?? ladderEntries[0] ?? null} winner={winner !== null}
             still={Boolean(sheetReady && canEnter && rulesAccepted)} />
         ) : null}
         {/* 3. What do you make?  4. What does the winner get?  5. Is it open? Then how it works, in three steps. */}
@@ -632,6 +650,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
             <span aria-hidden>·</span>
             <button type="button" onClick={() => setRulesOpen(true)} data-testid="drop-rules-link" className="inline-flex min-h-8 items-center underline">Rules and terms</button>
           </div>
+          {status === "live" || status === "finalists" ? <RemindMe drop={drop} /> : null}
         </section>
 
         {/* The owner's controls sit right under the ask, never below the entries (DESKTOP_AUDIT row 15). */}
@@ -811,7 +830,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
       ) : null}
       {posted ? (
         <YoureIn entryId={posted.id} held={posted.status !== "published"} reviewBy={qualityBar(drop.config) === "curated" ? drop.owner.handle : null} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
-          onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} />
+          onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} reminder={<RemindMe drop={drop} />} />
       ) : null}
       {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (
         <RulesScreen drop={drop} typeLabel={type?.label ?? "Drop"} verb={type?.verb} termsContext={termsContext} viewerHandle={isOwner ? "winner" : profile?.handle}
@@ -819,7 +838,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           mode={sheetReady && canEnter && !rulesAccepted ? "accept" : "read"} onAccept={onAcceptRules}
           onClose={() => { setRulesOpen(false); if (sheetReady && canEnter && !rulesAccepted) closeCreate(); }} />
       ) : null}
-      {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => setMakingReal(false)} /> : null}
+      {makingReal ? <MadeRealSheet dropId={dropId} type={drop.type} onClose={() => setMakingReal(false)} /> : null}
       {confirm ? (
         <ConfirmDialog title={confirm.title} body={confirm.body} confirmLabel={confirm.label} danger={confirm.danger} loading={owner.isPending}
           onConfirm={() => ownerDo(confirm)} onCancel={() => setConfirm(null)} testId="owner-confirm" />

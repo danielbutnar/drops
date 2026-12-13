@@ -1,11 +1,13 @@
 /**
- * Turns a Drop, an entry and its remix chain into a timed list of scenes. The type supplies its
- * scenes through `clip()` (SPEC §6); the engine guarantees the rest: the entry's own render, a
- * credit roll for winners and remixes, and an end card with the link. Unknown types and seeded
- * payloads that do not validate still get a clip from the default scenes.
+ * Turns a Drop, an entry, its remix chain and the Drop's other entries into a timed story
+ * (one model for every type; the type only supplies how its object is drawn):
+ *   the ask → the field of real entries → the entry evolving through its remix chain (one object,
+ *   changing in place, its authors on a timeline) → the vote (real counts) → the result (made
+ *   real only when it is) → the credits with the link.
+ * Every number is a row's number; a beat whose data does not exist is left out, never invented.
  */
 import { getDropType, parseEntry, typedDrop } from "@/drops/registry";
-import type { ChainLink, ClipKind, ClipScene } from "@/drops/types/types";
+import type { ClipKind, ClipScene } from "@/drops/types/types";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { beatMs, hashSeed } from "@/clip/engine/audio";
 
@@ -14,6 +16,8 @@ export type ClipSource = {
   entry: EntryWithAuthor;
   /** Remix ancestors, root first, without the entry itself. */
   ancestors: EntryWithAuthor[];
+  /** The Drop's published entries, most votes first (useDropEntries "top"); the story's field. */
+  field?: EntryWithAuthor[];
   /** Credit share in percent per author id, once made real. */
   shares?: Record<string, number>;
 };
@@ -38,7 +42,29 @@ export function clipAudio(config: Record<string, unknown> | null | undefined): C
   };
 }
 
-export type PlannedScene = ClipScene & { startMs: number };
+/** The beats of the story: the ask → the field → the chain → the vote → the result → the credits. */
+export type StoryKind = "hook" | "field" | "link" | "race" | "result" | "end";
+
+export type PlannedScene = ClipScene & {
+  startMs: number;
+  story?: StoryKind;
+  /** The chain link a `link` scene shows (index into plan.chain). */
+  link?: number;
+};
+
+/** One entry as the story draws it: real rows only (payload parsed through the type when it validates). */
+export type StoryEntry = {
+  id: string;
+  handle: string;
+  payload: Record<string, unknown>;
+  /** The entry as one line (its title, line, pick, design name). */
+  text: string;
+  /** The fan's own words on the entry, e.g. what the remix changed. */
+  caption: string;
+  /** entries.votes_count (room votes included), as the row says. */
+  votes: number;
+  generation: number;
+};
 
 export type ClipPlan = {
   kind: ClipKind;
@@ -51,6 +77,7 @@ export type ClipPlan = {
   ownerHandle: string;
   ownerName: string;
   dropTitle: string;
+  /** drops.config through the type's schema when it validates (defaults filled), else as stored. */
   config: Record<string, unknown>;
   payload: Record<string, unknown>;
   authorHandle: string;
@@ -65,6 +92,20 @@ export type ClipPlan = {
   madeReal: boolean;
   /** A real-world account run by us for the demo (owner.demo_note): marked, never claims a release. */
   demoConcept: boolean;
+  /** The remix chain, root first, ending with the clip's entry (one link when it is an original). */
+  chain: StoryEntry[];
+  /** The Drop's published entries, most votes first (the field the entry stood in). */
+  field: StoryEntry[];
+  /** drops.entries_count (or the field when it is larger). */
+  entriesCount: number;
+  /** drops.participants_count. */
+  participants: number;
+  /** The entry's place by votes in the field (1 = most votes); null when unknown or nobody voted. */
+  rank: number | null;
+  /** What one entry is called ("title", "design", "pick"). */
+  noun: string;
+  /** The result scene's words: the made-real proof, "The fans' pick", or the ask for votes. */
+  resultLine: string;
 };
 
 const TEXT_KEYS = ["line", "title", "option", "option_label", "artist", "name", "text", "headline"] as const;
@@ -100,6 +141,7 @@ export function isDemoConcept(drop: DropWithOwner): boolean {
   return typeof drop.owner?.demo_note === "string" && drop.owner.demo_note.trim() !== "";
 }
 
+/** "title by @c · remixed from @b · originally @a", winner first. */
 export function creditLines(source: ClipSource): string[] {
   const chain = [...source.ancestors, source.entry];
   const noun = nounFor(source.drop.type);
@@ -113,53 +155,34 @@ export function creditLines(source: ClipSource): string[] {
   return lines;
 }
 
-function statLine(drop: DropWithOwner): string | null {
-  const people = drop.participants_count ?? 0;
-  const votes = drop.votes_count ?? 0;
-  if (people <= 0 && votes <= 0) return null;
-  const peopleText = `shaped by ${people.toLocaleString("en-US")} ${people === 1 ? "person" : "people"}`;
-  return votes > 0 ? `${peopleText} · ${votes.toLocaleString("en-US")} ${votes === 1 ? "vote" : "votes"}` : peopleText;
-}
-
-function defaultScenes(source: ClipSource, kind: ClipKind): ClipScene[] {
-  const { drop } = source;
-  const text = clipEntryText(drop.type, source.entry.payload);
-  return [
-    { kind: "title", durationMs: 2400, label: `${drop.owner?.display_name ?? "Drops"} asks`, text: drop.title },
-    { kind: "entry", durationMs: 4200, label: `Fan ${nounFor(drop.type)}`, text },
-    kind === "winner_clip"
-      ? { kind: "credits", durationMs: 3400, label: "Made by the fans", lines: creditLines(source) }
-      : { kind: "cta", durationMs: 2800, text: "Vote for mine", lines: [drop.title] },
-  ];
-}
-
-function typeScenes(source: ClipSource, kind: ClipKind): ClipScene[] | null {
-  const typed = typedDrop(source.drop);
-  if (!typed) return null;
-  const payload = parseEntry(typed.type, source.entry.payload);
-  if (!payload) return null;
-  const all = [...source.ancestors, source.entry];
-  const chain: ChainLink<Record<string, unknown>>[] = all.map((entry, index) => ({
-    entry: { ...entry, payload: parseEntry(typed.type, entry.payload) ?? entry.payload },
-    author: entry.author,
-    role: index === all.length - 1 ? "winner" : "chain",
-    sharePct: source.shares?.[entry.author_id] ?? null,
-  }));
-  try {
-    const scenes = typed.type.clip(typed.drop, { ...source.entry, payload }, chain, kind);
-    return Array.isArray(scenes) && scenes.length > 0 ? scenes : null;
-  } catch {
-    return null;
-  }
-}
-
-const clampMs = (ms: number) => Math.min(Math.max(Number.isFinite(ms) ? ms : 3000, 1400), 6500);
-
 export function randomRefCode(): string {
   const bytes = new Uint8Array(10);
   crypto.getRandomValues(bytes);
   const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+
+const count = (value: unknown) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+};
+
+/** The chain links a clip has room for: the root, then the last ones (the winner always). */
+export const MAX_LINKS = 4;
+export function shownLinks(length: number): number[] {
+  if (length <= MAX_LINKS) return Array.from({ length }, (_, i) => i);
+  return [0, ...Array.from({ length: MAX_LINKS - 1 }, (_, i) => length - (MAX_LINKS - 1) + i)];
+}
+
+/** What the result scene may say: only an owner-confirmed made-real Drop claims it happened. */
+function resultLine(drop: DropWithOwner, kind: ClipKind, madeReal: boolean, demoConcept: boolean): string {
+  if (kind !== "winner_clip") return "Vote for mine";
+  if (madeReal) {
+    const proof = drop.made_real as { real_view?: unknown } | null;
+    const view = str(proof?.real_view);
+    return view !== "" ? view : "Made real";
+  }
+  return demoConcept ? "Demo concept · the fans' pick" : "The fans' pick";
 }
 
 /**
@@ -170,63 +193,84 @@ export function randomRefCode(): string {
 export function planClip(source: ClipSource, kind: ClipKind, link: { origin: string; refCode: string; path?: string }): ClipPlan {
   const { drop, entry } = source;
   const demoConcept = isDemoConcept(drop);
-  const scenes = (typeScenes(source, kind) ?? defaultScenes(source, kind)).map((scene) => ({ ...scene, durationMs: clampMs(scene.durationMs) }));
+  const madeReal = drop.status === "made_real" && !demoConcept;
+  const typed = typedDrop(drop);
+  const type = typed?.type;
+  const toStory = (row: EntryWithAuthor): StoryEntry => {
+    const parsed = parseEntry(type, row.payload);
+    const payload = parsed ?? (row.payload as Record<string, unknown>) ?? {};
+    return {
+      id: row.id,
+      handle: row.author?.handle ?? "a fan",
+      payload,
+      text: clipEntryText(drop.type, payload),
+      caption: str(row.caption),
+      votes: count(row.votes_count),
+      generation: count(row.generation),
+    };
+  };
 
-  // The entry's own render always appears.
-  if (!scenes.some((s) => s.kind === "entry")) {
-    scenes.splice(Math.min(1, scenes.length), 0, { kind: "entry", durationMs: 4200, label: `Fan ${nounFor(drop.type)}`, text: clipEntryText(drop.type, entry.payload) });
-  }
-  // Winners and remixes carry the credit roll, with the honest people count.
-  const needsCredits = kind === "winner_clip" || source.ancestors.length > 0;
-  let credits = scenes.find((s) => s.kind === "credits");
-  if (!credits && needsCredits) {
-    credits = { kind: "credits", durationMs: 3400, label: kind === "winner_clip" ? "Made by the fans" : "The remix chain", lines: creditLines(source) };
-    const ctaIndex = scenes.findIndex((s) => s.kind === "cta");
-    scenes.splice(ctaIndex === -1 ? scenes.length : ctaIndex, 0, credits);
-  }
-  if (credits) {
-    const stat = statLine(drop);
-    const lines = (credits.lines ?? []).filter((l) => l.trim() !== "");
-    credits.lines = stat && !lines.includes(stat) ? [...lines, stat] : lines.length > 0 ? lines : creditLines(source);
-    credits.durationMs = Math.max(credits.durationMs, 1200 + credits.lines.length * 550);
-  }
-  // Always end on the Drops end card with the link.
-  const last = scenes[scenes.length - 1];
-  const winnerLine = drop.status === "made_real" && !demoConcept ? "It's real now" : "The fans picked it";
-  if (last.kind !== "cta") {
-    scenes.push({ kind: "cta", durationMs: 2800, text: kind === "winner_clip" ? winnerLine : "Vote for mine", lines: [drop.title] });
-  } else if (!last.text || (demoConcept && /real/i.test(last.text))) {
-    last.text = kind === "winner_clip" ? winnerLine : "Vote for mine";
-  }
-  // A demo concept never claims a release: no "made real" wording in any scene.
-  if (demoConcept) {
-    for (const scene of scenes) {
-      if (scene.label && /made real|it's real|out now|released|\bbook(ed|ing)?\b/i.test(scene.label)) scene.label = "Picked by the fans";
-      if (scene.text && /made real|it's real|out now|released|\bbook(ed|ing)?\b/i.test(scene.text)) scene.text = "The fans picked it";
-      if (scene.lines) scene.lines = scene.lines.filter((l) => !/made real|it's real|out now|released|\bbook(ed|ing)?\b/i.test(l));
-    }
-  }
-  // The end card holds a little longer so the link can be read.
-  scenes[scenes.length - 1].durationMs = Math.max(scenes[scenes.length - 1].durationMs, 2800);
+  const chain = [...source.ancestors, entry].map(toStory);
+  const self = chain[chain.length - 1];
+  // The field: published rows, most votes first; the clip's own entry always stands in it.
+  const rows = (source.field ?? []).filter((row) => row.drop_id === drop.id && row.status === "published");
+  const field = rows.map(toStory);
+  if (!field.some((e) => e.id === self.id)) field.push(self);
+  field.sort((a, b) => b.votes - a.votes);
+  const anyVotes = field.some((e) => e.votes > 0);
+  const rank = anyVotes && self.votes > 0 ? field.filter((e) => e.votes > self.votes).length + 1 : null;
+  const entriesCount = Math.max(count(drop.entries_count), field.length);
+  const noun = nounFor(drop.type);
+  const ownerName = drop.owner?.display_name ?? "Drops";
 
-  // Cap the clip at ~15 s by trimming the longest scenes.
+  // The story. Durations are targets; every scene is then snapped to whole beats.
+  const scenes: (ClipScene & { story: StoryKind; link?: number })[] = [];
+  scenes.push({ kind: "title", story: "hook", durationMs: 2000, label: `${ownerName} asked the fans`, text: drop.title });
+  if (field.length >= 2) {
+    scenes.push({ kind: "stat", story: "field", durationMs: 2100, label: `${entriesCount.toLocaleString("en-US")} ${entriesCount === 1 ? noun : `${noun}s`} came in`, text: drop.title });
+  }
+  const links = chain.length >= 2 ? shownLinks(chain.length) : [];
+  for (const i of links) {
+    scenes.push({ kind: "entry", story: "link", link: i, durationMs: links.length > 3 ? 1500 : 1750, label: i === 0 ? "It started with" : `Remix by @${chain[i].handle}`, text: chain[i].text });
+  }
+  const racers = field.filter((e) => e.votes > 0);
+  if (kind === "winner_clip" && racers.length >= 2) {
+    scenes.push({ kind: "stat", story: "race", durationMs: 2100, label: "The crowd voted", text: drop.title });
+  }
+  scenes.push({ kind: "entry", story: "result", durationMs: links.length > 0 ? 2300 : 3000, label: kind === "winner_clip" ? "The winner" : "My entry", text: self.text });
+  scenes.push({ kind: "cta", story: "end", durationMs: 3000, text: kind === "winner_clip" ? (madeReal ? "Made by the fans" : "Picked by the fans") : "Vote for mine", lines: [drop.title] });
+
+  // Cap at ~15 s (snapping to beats can add a little): take time from the scene with the most to
+  // spare above its floor; the credits keep enough time to read the link.
+  const FLOOR: Record<StoryKind, number> = { hook: 1700, field: 1700, link: 1100, race: 1800, result: 2000, end: 2700 };
   let total = scenes.reduce((sum, s) => sum + s.durationMs, 0);
-  while (total > 15000) {
-    const longest = scenes.reduce((a, b) => (b.durationMs > a.durationMs ? b : a));
-    longest.durationMs -= 250;
-    total -= 250;
+  while (total > 14200) {
+    const target = scenes.reduce((a, b) => (b.durationMs - FLOOR[b.story] > a.durationMs - FLOOR[a.story] ? b : a));
+    const spare = Math.min(100, target.durationMs - FLOOR[target.story]);
+    if (spare <= 0) break;
+    target.durationMs -= spare;
+    total -= spare;
   }
 
   // Beat-synced cuts: every scene lasts a whole number of beats, so each cut lands on the beat.
-  const config = (drop.config ?? {}) as Record<string, unknown>;
+  const config = (typed?.drop.config ?? drop.config ?? {}) as Record<string, unknown>;
   const audio = clipAudio(config);
   const bpmValue = Number(config.bpm);
   const bpm = audio ? audio.bpm : Number.isFinite(bpmValue) && bpmValue >= 50 && bpmValue <= 200 ? bpmValue : 100 + (hashSeed(drop.id) % 24);
   const beat = beatMs(bpm);
-  for (const scene of scenes) scene.durationMs = Math.max(4, Math.round(scene.durationMs / beat)) * beat;
+  // Never fewer than 2 beats a scene.
+  for (const scene of scenes) scene.durationMs = Math.max(2, Math.round(scene.durationMs / beat)) * beat;
+  // Snapping can push past 15 s: give back whole beats where there is the most to spare.
+  let snapped = scenes.reduce((sum, s) => sum + s.durationMs, 0);
+  while (snapped > 15000) {
+    const target = scenes.reduce((a, b) => (b.durationMs - FLOOR[b.story] > a.durationMs - FLOOR[a.story] ? b : a));
+    if (target.durationMs - beat < Math.max(2 * beat, FLOOR[target.story])) break;
+    target.durationMs -= beat;
+    snapped -= beat;
+  }
 
   let cursor = 0;
-  const planned = scenes.map((scene) => {
+  const planned: PlannedScene[] = scenes.map((scene) => {
     const withStart = { ...scene, startMs: cursor };
     cursor += scene.durationMs;
     return withStart;
@@ -242,16 +286,23 @@ export function planClip(source: ClipSource, kind: ClipKind, link: { origin: str
     seed: hashSeed(`${drop.id}:${entry.id}`),
     dropType: drop.type,
     ownerHandle: drop.owner?.handle ?? "",
-    ownerName: drop.owner?.display_name ?? "Drops",
+    ownerName,
     dropTitle: drop.title,
     config,
-    payload: entry.payload,
+    payload: self.payload,
     authorHandle: entry.author?.handle ?? "",
     link: `${host}${link.path ?? `/r/${link.refCode}`}`,
     linkUrl: `${link.origin}${link.path ?? `/r/${link.refCode}`}`,
     isLiveReal: drop.is_live_real === true,
     audio,
-    madeReal: drop.status === "made_real" && !demoConcept,
+    madeReal,
     demoConcept,
+    chain,
+    field,
+    entriesCount,
+    participants: count(drop.participants_count),
+    rank,
+    noun,
+    resultLine: resultLine(drop, kind, madeReal, demoConcept),
   };
 }

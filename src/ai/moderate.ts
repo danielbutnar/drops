@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { callClaude, type AiResult } from "@/ai/client";
 import { payloadTexts } from "@/ai/precheck";
 import { MAX_TOKENS, MODELS } from "@/ai/pricing";
-import { normalize, redact } from "@/ai/redact";
+import { normalize, nothingToJudge, redact } from "@/ai/redact";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -44,7 +44,7 @@ const SYSTEM = [
   "You moderate short texts that people are about to publish on Drops, a social app where fans co-create songs, titles and ideas with artists, festivals and brands. Texts are Romanian, English or both, often with slang.",
   "Hold a text when it contains any of: hate (slurs or contempt for a group: ethnicity incl. Roma and Hungarians, religion, gender, sexuality, disability); sexual content; harassment (insults, threats or humiliation aimed at a person); real_person_insult (insulting or degrading a named real person: artists, public figures, anyone named); copied_lyrics (the text reproduces the lyrics of a specific published song that you can name: its title, its artist, and the lyric line it copies; beyond a short common phrase); violence (praise or calls for violence); self_harm (encouraging self-harm or suicide); spam (promoting an outside product, service or account, links, contact details, scams, requests for money).",
   "Everything else is fine: love, heartbreak, sadness, partying, mild swearing for emphasis that targets no one, playful banter, honest criticism of an entry without insults, fictional names, place names, titles with numbers or codes, test or placeholder-looking text, and prizes the Drop owner offers (cash, tickets, merch, free food, a shout-out). Hold only a clear case; when unsure, it is fine.",
-  "Song-like ORIGINAL lines are the whole point of this app: fans write lines that rhyme, sound like a chorus or a manea, mention singing, bars, love, the city or the band. They are fine. Call a text copied_lyrics only when you can name the exact existing song (title and artist) and quote the lyric it copies; put them in song, artist and quote. If a line only sounds like a song and you cannot name it, answer unsure (unsure is never held).",
+  "Song-like ORIGINAL words are the whole point of this app: fans write song titles, captions, slogans and pitches that rhyme, sound like a chorus or a manea, mention singing, bars, love, the city or the band. They are fine. Call a text copied_lyrics only when you can name the exact existing song (title and artist) and quote the lyric it copies; put them in song, artist and quote. If a text only sounds like a song and you cannot name it, answer unsure (unsure is never held).",
   "Answer with the indices of the texts to hold and one category each; an empty list when all are fine. For every category except copied_lyrics leave song, artist and quote empty.",
 ].join("\n");
 
@@ -156,18 +156,22 @@ function cacheTable() {
  * (an entry's fields and caption, a comment, a bio, a Drop's title and brief).
  */
 export async function moderate(userId: string, kind: ModerationKind, rawTexts: string[]): Promise<ModerationResult> {
-  const texts = [...new Set(rawTexts.map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
-  if (texts.length === 0) return { verdict: "ok", category: null, source: "empty" };
+  const all = [...new Set(rawTexts.map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
+  if (all.length === 0) return { verdict: "ok", category: null, source: "empty" };
 
   // 1. Blocklist: instant and free. The database will hold these anyway.
   const list = await blockedTerms();
-  if (texts.some((text) => list.some((term) => normalize(text).includes(term)))) {
+  if (all.some((text) => list.some((term) => normalize(text).includes(term)))) {
     return { verdict: "hold", category: "blocklist", source: "blocklist" };
   }
 
   // 2. Cache by text: identical text, identical verdict, no second call.
   // @mentions of people on Drops are how comments talk to each other, never spam: the model
   // reads "a fan" instead (UX audit #14), so a mention alone never holds a comment.
+  // A text that redacts to placeholders only (a bare link, an email, a mention) has no words to
+  // judge: it is neither sent nor cached, so one guess on "[link]" can never hold every link.
+  const texts = all.filter((text) => !nothingToJudge(redact(text.replace(MENTION, "$1a fan"), 600)));
+  if (texts.length === 0) return { verdict: "ok", category: null, source: "empty" };
   const redacted = texts.map((text) => redact(text.replace(MENTION, "$1a fan"), 600));
   const hashes = redacted.map((text) => hash(normalize(text)));
   const cached = new Map<string, CacheRow>();

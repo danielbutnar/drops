@@ -114,7 +114,7 @@ const DROPS = [
     },
     rules: {
       decision: "crowd", votes_per_user: 3, max_entries_per_user: 3, remix_allowed: true, vote_threshold: 300, promo_clip: true, commission_pct: 10,
-      credit: "Designed by @handle", allowed: "Use the allowed colours, fonts and print areas. No other brands, logos or song lyrics.",
+      credit: "Designed by @handle", allowed: "Use the allowed colours, fonts and print areas. No other brands or logos, and nothing copied from someone else.",
       rewards: [{ kind: "credit", label: "Credit + the Moment: designer credit on the tour merch page", shared_along_chain: true }],
       license_context: "the tour tee and its promotion",
     },
@@ -222,7 +222,7 @@ const DROPS = [
     },
     rules: {
       decision: "crowd", votes_per_user: 3, max_entries_per_user: 3, remix_allowed: true, vote_threshold: 300, promo_clip: true, commission_pct: 10,
-      credit: "Designed by @handle", allowed: "Use the allowed colours, fonts and print areas. No other brands, logos or song lyrics.",
+      credit: "Designed by @handle", allowed: "Use the allowed colours, fonts and print areas. No other brands or logos, and nothing copied from someone else.",
       rewards: [{ kind: "credit", label: "Credit + the Moment: designer credit on the merch page", shared_along_chain: true }],
       license_context: "the winter hoodie and its promotion",
     },

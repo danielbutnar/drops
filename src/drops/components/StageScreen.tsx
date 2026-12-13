@@ -11,6 +11,7 @@ import { CLIP_SPACE_EVENT } from "@/clip/ClipPlayer";
 import { artOwnerSlug } from "@/clip/engine/look";
 import { clipAudio, creditLines, isDemoConcept } from "@/clip/engine/plan";
 import { formatCount } from "@/components/ui/Bits";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { Button } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
@@ -93,18 +94,6 @@ export function firstSentenceIfLong(text: string, max = 110): string {
   if (first.length <= max) return first;
   const clause = first.match(/^(.{30,}?)\s*(?::|\s[—–-]\s)/)?.[1];
   return clause && clause.length <= max ? `${clause.replace(/[,;]$/, "")}.` : first;
-}
-
-/** A count whose changed digits roll in (animate-tick), keyed per position. */
-function RollingNumber({ value, className, testId }: { value: number; className?: string; testId?: string }) {
-  const text = formatCount(value);
-  return (
-    <span data-testid={testId} data-value={value} aria-label={text} className={clsx("inline-flex", className)}>
-      {[...text].map((ch, i) => (
-        <span key={`${text.length - i}:${ch}`} aria-hidden className="inline-block animate-tick">{ch}</span>
-      ))}
-    </span>
-  );
 }
 
 /** Full screen (desktop audit #8): the projector laptop shows no browser chrome. */
@@ -404,7 +393,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
         )
       ) : null}
       {makingReal ? (
-        <MadeRealSheet dropId={dropId} onClose={() => { setMakingReal(false); void refetch(); }}
+        <MadeRealSheet dropId={dropId} type={state.type} onClose={() => { setMakingReal(false); void refetch(); }}
           defaultUrl={origin && state.winner ? `${origin}/e/${state.winner.id}` : ""} />
       ) : null}
     </div>
@@ -613,6 +602,18 @@ function Reveal({ state, status, dropId, join, demoConcept, visual }: {
     return () => window.clearTimeout(id);
   }, [status, madeReal]);
 
+  // A visual winner gets its moment as art first, then the winner clip (the app's 9:16 render on
+  // the Drops beat: the one the made-real proof calls the anthem clip) takes the left and plays,
+  // with sound when the owner's Close or Make it real tap unlocked audio. A design keeps its 3D.
+  const clipType = !!visual && visual.typed.type.key !== "design";
+  const [heroDone, setHeroDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!clipType) return;
+    const id = window.setTimeout(() => setHeroDone(status), 6000);
+    return () => window.clearTimeout(id);
+  }, [status, clipType]);
+  const clipPlaying = clipType && heroDone === status;
+
   const credits = source ? creditLines(source) : winner ? [`by @${winner.author_handle}`] : [];
   const voters = state.voters_count ?? 0;
   const votedBy = voters === 1 ? "person" : "people";
@@ -632,14 +633,23 @@ function Reveal({ state, status, dropId, join, demoConcept, visual }: {
     return (
       <main className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,55fr)_minmax(0,45fr)] gap-[5vh]">
         <section aria-label="The winner" className="flex min-h-0 items-center justify-center [container-type:size]">
-          <HeroArt key={winner.id} typed={visual.typed} payload={visual.payload}>
-            {madeReal ? (
-              <div className="absolute right-[3%] top-[3%] aspect-square w-[26%] rounded-pill bg-paper p-[1.2%]">
-                <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-[6px] border-seal opacity-0" />
-                <Stamp size={280} animate className="h-full w-full" />
-              </div>
-            ) : null}
-          </HeroArt>
+          {clipPlaying ? (
+            <div data-testid="stage-winner-clip" className="relative h-full max-h-full animate-rise" style={{ aspectRatio: "9 / 16", maxWidth: "100cqw" }}>
+              {/* The clip carries its own MADE REAL once it is real. */}
+              <StageClip winnerId={winner.id} dropId={dropId} status={status}
+                counts={{ participants_count: state.participants_count, votes_count: state.votes_count + state.final_votes_count }} />
+            </div>
+          ) : (
+            <HeroArt key={winner.id} typed={visual.typed} payload={visual.payload}>
+              {madeReal ? (
+                // Bottom right: a cover's own title (and a design's sky) sit at the top, so the stamp never hides them.
+                <div className="absolute bottom-[3%] right-[3%] aspect-square w-[26%] rounded-pill bg-paper p-[1.2%]">
+                  <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-[6px] border-seal opacity-0" />
+                  <Stamp size={280} animate className="h-full w-full" />
+                </div>
+              ) : null}
+            </HeroArt>
+          )}
         </section>
 
         <section ref={column} data-testid="stage-reveal" data-look="visual" className="flex min-h-0 flex-col justify-center gap-[2.4vh] [&>*]:shrink-0">

@@ -6,20 +6,53 @@
  */
 import clsx from "clsx";
 import { Dices } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FieldLabel, fieldClass } from "@/drops/types/shared/ui";
 import type { ConfigEditorProps, CreateProps } from "@/drops/types/types";
+import type { DropWithOwner } from "@/lib/types";
 import { drawPrintThumb, ensureFonts } from "./garment";
+import { useDesignSource, useSourceDesigns, type DesignSource } from "./source";
+import { paintCanvas } from "@/drops/types/design/face";
+import { ensureStudioFonts } from "@/drops/types/design/fonts";
+import { INKS, SIGN_COLORS, inksFor } from "./inks";
 import { AREAS, AREA_LABEL, DEFAULT_COLORS, GARMENTS, PATTERNS, isDark, type Area, type Garment, type MerchConfig, type MerchEntry, type MerchPrint } from "./model";
+import { RecommendPanel } from "./RecommendPanel";
 import { garmentLabel } from "./views";
 
-/** Print inks (no green or lime, DESIGN §10.2). */
-export const INKS = ["#111111", "#F7F5F0", "#FF6B3D", "#1F6F8B", "#FFD166", "#FF2E7E", "#E8D8B8", "#3B1C4A"] as const;
-const SIGN_COLORS = ["#1F6F8B", "#FF6B3D", "#FFD166"];
-const KIND_LABEL: Record<MerchPrint["kind"], string> = { text: "Lettering", pattern: "Poster art", design_entry: "The NIBIRU sign" };
+export { INKS, inksFor };
+const KIND_LABEL: Record<MerchPrint["kind"], string> = { text: "Lettering", pattern: "Poster art", design_entry: "A fan design" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Inks that read on this cloth: light on dark, dark on light. */
-export const inksFor = (cloth: string) => (isDark(cloth) ? ["#F7F5F0", "#FFD166", "#FF6B3D"] : ["#111111", "#FF6B3D", "#1F6F8B"]);
+/** A real design, painted with the design tool's own face renderer. */
+function DesignThumb({ src, on, onClick }: { src: DesignSource; on: boolean; onClick: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const paint = () => paintCanvas(c, src.design, src.text);
+    paint();
+    void ensureStudioFonts().then(paint);
+  }, [src]);
+  return (
+    <button type="button" role="radio" aria-checked={on} data-testid="merch-design" data-value={src.id} onClick={onClick}
+      className="flex w-40 shrink-0 flex-col gap-1.5 text-left">
+      <canvas ref={ref} aria-hidden className={clsx("block w-full rounded-field", on ? "shadow-[inset_0_0_0_2px_var(--ink)] ring-2 ring-[var(--ink)]" : "")} style={{ aspectRatio: String(src.aspect) }} />
+      <span className={clsx("line-clamp-2 text-caption", on ? "font-semibold text-ink" : "text-ink-2")}>{src.label}</span>
+    </button>
+  );
+}
+
+/** One source Drop's top designs; picks the first when the print has none yet. */
+function SourceDesigns({ dropId, first, value, onPick }: { dropId: string; first: boolean; value: MerchPrint; onPick: (src: DesignSource) => void }) {
+  const { designs } = useSourceDesigns(dropId);
+  const want = first && !value.design_entry_ref ? designs[0] : undefined;
+  useEffect(() => { if (want) onPick(want); }, [want, onPick]);
+  return (
+    <>
+      {designs.map((src) => <DesignThumb key={src.id} src={src} on={value.design_entry_ref === src.id} onClick={() => onPick(src)} />)}
+    </>
+  );
+}
 
 function Row({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -95,11 +128,33 @@ export function shuffleDesign(config: MerchConfig, n: number, current: MerchEntr
   return { garment, color, print, placement: [area as Area], scale: 0.75 };
 }
 
-export function Create({ drop, value, onChange }: CreateProps<MerchConfig, MerchEntry>) {
+export function Create({ drop, value, onChange, parent, ai }: CreateProps<MerchConfig, MerchEntry>) {
   const config = drop.config;
   const [shuffles, setShuffles] = useState(0);
   const set = (patch: Partial<MerchEntry>) => onChange({ ...value, ...patch });
   const setPrint = (patch: Partial<MerchPrint>) => onChange({ ...value, print: { ...value.print, ...patch } });
+  // Picking a real design (also done once by the first source when the print has none yet).
+  const latest = useRef({ value, onChange });
+  useEffect(() => { latest.current = { value, onChange }; });
+  const pickDesign = useCallback((src: DesignSource) => {
+    const { value: v, onChange: change } = latest.current;
+    change({ ...v, print: { ...v.print, design_entry_ref: src.id, design_entry_label: src.label } });
+  }, []);
+  const sources = config.design_entry_sources.filter((id) => UUID.test(id)).slice(0, 2);
+  // "Wear it" from a design entry (?design=<entry id>): that design goes on the garment, once.
+  const [wear] = useState(() => {
+    if (typeof window === "undefined" || !config.print_kinds.includes("design_entry")) return null;
+    const id = new URLSearchParams(window.location.search).get("design");
+    return id && UUID.test(id) ? id : null;
+  });
+  const worn = useDesignSource(wear);
+  const wore = useRef(false);
+  useEffect(() => {
+    if (!worn || wore.current) return;
+    wore.current = true;
+    const { value: v, onChange: change } = latest.current;
+    change({ ...v, print: { ...v.print, kind: "design_entry", design_entry_ref: worn.id, design_entry_label: worn.label, colors: SIGN_COLORS } });
+  }, [worn]);
   const kinds = (["text", "pattern", "design_entry"] as const).filter((k) => config.print_kinds.includes(k));
   const areas = config.print_areas.filter((a) => value.garment !== "tank top" || !a.startsWith("sleeve"));
   const lines = value.print.lines.length ? value.print.lines : [""];
@@ -172,10 +227,16 @@ export function Create({ drop, value, onChange }: CreateProps<MerchConfig, Merch
             {PATTERNS.map((p) => <PatternThumb key={p} entry={value} name={p} on={value.print.pattern === p} onClick={() => setPrint({ pattern: p })} />)}
           </div>
         ) : (
-          <label className="flex min-h-11 items-center gap-3 text-body">
-            <input type="checkbox" checked={value.print.glow_in_dark} data-testid="merch-glow" onChange={(e) => setPrint({ glow_in_dark: e.target.checked })} className="h-5 w-5 accent-[var(--volt)]" />
-            The winning sign from the fans&rsquo; NIBIRU Drop, in glow-in-the-dark ink
-          </label>
+          <div className="flex flex-col gap-3">
+            <div role="radiogroup" aria-label="Fan design" className="-mx-gutter flex gap-3 overflow-x-auto px-gutter pb-1">
+              {sources.map((id, i) => <SourceDesigns key={id} dropId={id} first={i === 0} value={value.print} onPick={pickDesign} />)}
+            </div>
+            {sources.length === 0 ? <p className="text-caption text-ink-2">No design Drop is linked to this merch yet.</p> : null}
+            <label className="flex min-h-11 items-center gap-3 text-body">
+              <input type="checkbox" checked={value.print.glow_in_dark} data-testid="merch-glow" onChange={(e) => setPrint({ glow_in_dark: e.target.checked })} className="h-5 w-5 accent-[var(--ink)]" />
+              Glow-in-the-dark ink
+            </label>
+          </div>
         )}
 
         {value.print.kind !== "design_entry" ? (
@@ -210,6 +271,9 @@ export function Create({ drop, value, onChange }: CreateProps<MerchConfig, Merch
             onChange={(e) => set({ scale: Number(e.target.value) / 100 })} className="h-11 accent-[var(--volt)]" />
         </label>
       </Row>
+
+      <RecommendPanel drop={drop} design={value} parent={parent} ai={ai} brand={(drop as Partial<DropWithOwner<MerchConfig>>).owner?.display_name ?? null}
+        onApply={(patch) => onChange({ ...value, ...patch })} />
     </div>
   );
 }

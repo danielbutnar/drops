@@ -14,9 +14,23 @@ export function times(x: number | null | undefined): string {
   return `${x.toFixed(1)}×`;
 }
 
-const regions = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+/** Short English names for the codes in the data; Intl.DisplayNames only as a lazy fallback (its first call costs ~300 ms at 4× CPU). */
+const COUNTRY_NAME: Record<string, string> = {
+  RO: "Romania", MD: "Moldova", GB: "UK", US: "USA", AE: "UAE", TR: "Türkiye", IT: "Italy", ES: "Spain", DE: "Germany",
+  FR: "France", NL: "Netherlands", BE: "Belgium", IE: "Ireland", AT: "Austria", CH: "Switzerland", GR: "Greece", BG: "Bulgaria",
+  HU: "Hungary", RS: "Serbia", UA: "Ukraine", PL: "Poland", CZ: "Czechia", SK: "Slovakia", PT: "Portugal", DK: "Denmark",
+  SE: "Sweden", NO: "Norway", FI: "Finland", CA: "Canada", MX: "Mexico", BR: "Brazil", AR: "Argentina", AU: "Australia",
+  NZ: "New Zealand", JP: "Japan", KR: "South Korea", CN: "China", IN: "India", IL: "Israel", CY: "Cyprus", MT: "Malta",
+  HR: "Croatia", SI: "Slovenia", BA: "Bosnia", MK: "North Macedonia", AL: "Albania", ME: "Montenegro", LU: "Luxembourg",
+  QA: "Qatar", SA: "Saudi Arabia", EG: "Egypt", MA: "Morocco", ZA: "South Africa", RU: "Russia", BY: "Belarus", LT: "Lithuania",
+  LV: "Latvia", EE: "Estonia", IS: "Iceland",
+};
+let regions: Intl.DisplayNames | null | undefined;
 export function countryName(cc: string): string {
+  const known = COUNTRY_NAME[cc];
+  if (known) return known;
   try {
+    if (regions === undefined) regions = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
     return regions?.of(cc) ?? cc;
   } catch {
     return cc;
@@ -47,16 +61,18 @@ export function langList(langs: string[] | null | undefined): string {
   return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
 }
 
-const opened = new Intl.DateTimeFormat("en-GB", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" });
+// Formatters are created on first use, not when the module loads.
+const lazy = (opts: Intl.DateTimeFormatOptions) => { let f: Intl.DateTimeFormat | null = null; return () => (f ??= new Intl.DateTimeFormat("en-GB", opts)); };
+const opened = lazy({ weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" });
 /** "Sunday 21:05" in Bucharest time. */
 export function openedAt(iso: string): string {
-  return opened.format(new Date(iso)).replace(" at ", " ").replace(",", "");
+  return opened().format(new Date(iso)).replace(" at ", " ").replace(",", "");
 }
 
-const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/Bucharest" });
-const hourFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" });
+const dayFmt = lazy({ day: "numeric", month: "short", timeZone: "Europe/Bucharest" });
+const hourFmt = lazy({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" });
 export function bucketLabel(iso: string, bucketSeconds: number | null): string {
-  return (bucketSeconds ?? 86_400) < 86_400 ? hourFmt.format(new Date(iso)) : dayFmt.format(new Date(iso));
+  return (bucketSeconds ?? 86_400) < 86_400 ? hourFmt().format(new Date(iso)) : dayFmt().format(new Date(iso));
 }
 
 /** Category → chart token (DESIGN §8 fixed order). */

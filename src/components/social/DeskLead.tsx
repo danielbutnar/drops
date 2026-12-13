@@ -17,7 +17,7 @@ import { ArrowLeft, ArrowRight, Heart, MessageCircle, Share2 } from "lucide-reac
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CommentsSheet } from "@/components/social/Comments";
-import { Sleeve, nounOf } from "@/components/social/FeedCards";
+import { RoomRow, Sleeve, nounOf } from "@/components/social/FeedCards";
 import { useDoubleTapCard, useHeartBursts, useLikeState } from "@/components/social/likes";
 import { artProps, shareLink } from "@/components/social/social-utils";
 import { Avatar, formatCount } from "@/components/ui/Bits";
@@ -34,6 +34,7 @@ import { useFeed, type FeedTab } from "@/lib/api/feed";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
+import { CardSound } from "@/sound/CardSound";
 
 type Slide = { key: string; drop: DropWithOwner; lead: EntryWithAuthor | null };
 
@@ -152,6 +153,7 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
         <button type="button" onClick={() => void share()} disabled={sharing} className={PILL}>
           <Share2 size={18} strokeWidth={2} aria-hidden />Share
         </button>
+        <CardSound drop={drop} mode="lead" className="min-w-0 shrink" />
         <span className="ml-auto text-micro uppercase opacity-80 @max-[560px]:hidden">Double-click the art to like</span>
       </div>
       {bursts.layer}
@@ -264,18 +266,24 @@ function DeskLead({ tab }: { tab: FeedTab }) {
     );
   }
 
+  // Social bar S1: a Room Drop under ROOM_LEAD_MIN entries does not lead; a slim row points at it.
+  const head = items[0];
+  const room = head?.kind === "drop" ? head.room : undefined;
   return (
+    <div className="flex flex-col gap-3">
+    {room ? <RoomRow room={room} className="bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)] [&>span:first-child]:bg-ink" /> : null}
     <section aria-roledescription="carousel" aria-label="Drops for you" data-slot="desk-lead" className={LEAD_BOX}>
       <LeadArt key={slide.key} slide={slide} tab={tab} index={index} total={total} onStep={step}
         onComments={() => setComments({ id: slide.drop.id, title: slide.drop.title })} />
       <LeadAnswers slide={slide} />
       {comments ? <CommentsSheet kind="drop" targetId={comments.id} title={comments.title} onClose={() => setComments(null)} /> : null}
     </section>
+    </div>
   );
 }
 
 const STEPS = [
-  { title: "You make it", sub: "A line, a song title, a design, for the artist or brand who asks." },
+  { title: "You make it", sub: "A song title, a design, a tee, for the artist or brand who asks." },
   { title: "Fans vote", sub: "Most votes wins." },
   { title: "The winner gets it", sub: "The prize on the card, made real, with every author credited." },
 ];

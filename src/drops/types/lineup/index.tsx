@@ -56,7 +56,7 @@ export default defineDropType<LineupConfig, LineupEntry>({
   ConfigEditor,
 
   entrySchema,
-  emptyEntry: (drop) => ({ artist: "", artist_account: null, artist_account_handle: null, reason: "", poster: posterFor(drop.id, drop.config.poster_styles) }),
+  emptyEntry: (drop) => ({ artist: "", artist_account: null, artist_account_handle: null, reason: "", poster: { ...posterFor(drop.id), style: "night", palette: ["#04201F", "#1F5C58", "#8ED1C6", "#F4F1EA"], type: "grotesk" } }),
   entryText: (payload) => payload.artist,
   termsContext: () => "line-up announcements and posters",
 
@@ -65,6 +65,8 @@ export default defineDropType<LineupConfig, LineupEntry>({
   Full,
   RealView,
   Board,
+  // The studio sheet: the poster (or the pick on site, in 3D) pinned above the editor; one-row footer.
+  studio: true,
 
   // A remix keeps the pick and the poster; the fan gives their own reason.
   remix: (payload) => ({ ...payload, reason: "", poster: { ...payload.poster, palette: [...payload.poster.palette] } }),

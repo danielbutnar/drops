@@ -2,36 +2,38 @@
 
 /** The `lineup` creator (pick an act, say why, print the poster) and the owner's config editor. */
 import clsx from "clsx";
-import { Dices, Plus, X } from "lucide-react";
-import { Fragment, useRef, useState } from "react";
+import { Plus, X } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Segmented } from "@/components/ui/Bits";
 import { FieldLabel, fieldClass } from "@/drops/types/shared/ui";
 import type { ConfigEditorProps, CreateProps } from "@/drops/types/types";
 import { ActCard, ActDetail, ComparePanel } from "./acts";
-import { POSTER_STYLES, POSTER_TYPES, REASON_MAX, STYLE_PALETTES, TYPE_FOR_STYLE, findCandidate, posterFor, slotFit, slotParts, styleKey, type Candidate, type LineupConfig, type LineupEntry } from "./model";
-import { inks } from "./poster";
+import { LETTERINGS, POSTER_STYLES, PRINT_INKS, PRINTS, REASON_MAX, TYPE_FOR_STYLE, findCandidate, printOf, slotFit, slotParts, type Candidate, type LineupConfig, type LineupEntry } from "./model";
 import { actSignals, useLineupSignals, type ActSignal } from "./signals";
+import { lineupView, useLineupView } from "./view";
 
-const STYLE_LABELS: Record<(typeof POSTER_STYLES)[number], string> = {
-  "sunset-gradient": "Sunset", riso: "Riso", brutalist: "Brutalist", "chrome-y2k": "Chrome Y2K", halftone: "Halftone",
-};
-const TYPE_LABELS: Record<(typeof POSTER_TYPES)[number], string> = {
-  condensed: "Poster", grotesk: "Bold", serif: "Italic", mono: "Mono", chrome: "Chrome", script: "Script",
+const PRINT_LABELS: Record<(typeof PRINTS)[number], string> = { night: "Night", paper: "Paper", dusk: "Dusk" };
+const TYPE_LABELS: Record<(typeof LETTERINGS)[number], string> = { serif: "Serif", grotesk: "Grotesk", mono: "Mono" };
+const swatch = (p: (typeof PRINTS)[number]) => {
+  const k = PRINT_INKS[p];
+  return <span aria-hidden className="size-4 shrink-0 rounded-full shadow-[inset_0_0_0_1px_var(--line-2)]" style={{ background: `linear-gradient(160deg, ${k.bg1}, ${k.bg2} 60%, ${k.accent})` }} />;
 };
 
-function Chips<T extends string>({ label, options, labels, value, onChange, testId }: {
-  label: string; options: readonly T[]; labels: Record<T, string>; value: string; onChange: (v: T) => void; testId?: string;
+/** Pressed chips (the design studio's shot style): never a second bone fill next to Post. */
+function Chips<T extends string>({ label, options, labels, value, onChange, testId, lead }: {
+  label: string; options: readonly T[]; labels: Record<T, string>; value: string; onChange: (v: T) => void; testId?: string; lead?: (o: T) => ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="text-micro uppercase text-ink-2">{label}</span>
-      <div role="radiogroup" aria-label={label} className="-mx-gutter flex gap-2 overflow-x-auto px-gutter pb-1">
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
         {options.map((o) => {
           const on = value === o;
           return (
-            <button key={o} type="button" role="radio" aria-checked={on} data-testid={testId} onClick={() => onChange(o)}
-              className={clsx("h-11 shrink-0 rounded-pill px-4 text-chip transition-colors duration-[180ms]", on ? "bg-ink text-paper" : "bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--line-2)]")}>
-              {labels[o]}
+            <button key={o} type="button" role="radio" aria-checked={on} data-testid={testId} data-value={o} onClick={() => onChange(o)}
+              className={clsx("inline-flex h-11 shrink-0 items-center gap-2 rounded-pill px-4 text-chip transition-colors duration-[180ms]",
+                on ? "bg-raised text-ink shadow-[inset_0_0_0_1.5px_var(--ink)]" : "bg-sunken text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] hover:text-ink")}>
+              {lead?.(o)}{labels[o]}
             </button>
           );
         })}
@@ -46,7 +48,7 @@ type Sort = "votes" | "fit" | "pool";
 const sinceNoon = (hhmm: string) => { const [h, m] = hhmm.split(/[:.]/).map(Number); return (((h + 12) % 24) * 60) + (m || 0); };
 
 /** The night as a Clashfinder-style ruler, with the slot as its block: when it plays, at a glance. */
-function NightRuler({ time, stage }: { time: string; stage: string }) {
+function NightRuler({ time, stage, pick }: { time: string; stage: string; pick: string }) {
   const [a, b] = time.split(/[–-]/);
   if (!a || !b) return null;
   const start = sinceNoon(a);
@@ -60,8 +62,12 @@ function NightRuler({ time, stage }: { time: string; stage: string }) {
     <div data-testid="lineup-ruler" aria-label={`${stage}: the slot runs ${time}`} role="img" className="flex flex-col gap-1 pt-1">
       <div className="relative h-7 rounded-tag bg-sunken shadow-[inset_0_0_0_1px_var(--line)]">
         {hours.slice(1, -1).map((m) => <span key={m} aria-hidden className="absolute inset-y-0 w-px bg-line" style={{ left: x(m) }} />)}
-        <span aria-hidden className="absolute inset-y-0.5 rounded-[4px] bg-volt-30 shadow-[inset_0_0_0_1.5px_var(--focus)]"
-          style={{ left: x(start), width: `calc(${x(end)} - ${x(start)})` }} />
+        {/* Dashed until there is a pick (a to-do); then the block carries the act. */}
+        <span data-testid="lineup-ruler-block" data-picked={pick ? "" : undefined} title={pick || "Your pick"}
+          className={clsx("absolute inset-y-0.5 flex min-w-0 items-center overflow-hidden rounded-[4px] px-1.5",
+            pick ? "bg-volt-30 shadow-[inset_0_0_0_1.5px_var(--focus)]" : "border-[1.5px] border-dashed border-ink-3 bg-transparent")}
+          style={{ left: x(start), width: `calc(${x(end)} - ${x(start)})` }}>
+        </span>
       </div>
       <div aria-hidden className="relative h-3">
         {hours.map((m, i) => (
@@ -75,7 +81,7 @@ function NightRuler({ time, stage }: { time: string; stage: string }) {
 }
 
 /** The slot as a timetable line (Primavera / Clashfinder): day, stage and time in mono caps, the set in display. */
-function SlotBlock({ config }: { config: LineupConfig }) {
+function SlotBlock({ config, pick }: { config: LineupConfig; pick: string }) {
   const { day, date, time, label } = slotParts(config.slot);
   return (
     <section aria-label="The slot" data-testid="lineup-slot" className="flex flex-col gap-2.5 rounded-card bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)]">
@@ -87,7 +93,7 @@ function SlotBlock({ config }: { config: LineupConfig }) {
       </p>
       <h3 className="font-display text-[1.75rem] uppercase leading-[1.05]">{label || config.slot || "The slot"}</h3>
       {config.festival ? <p className="text-caption text-ink-2">{[config.festival, config.location].filter(Boolean).join(" · ")}</p> : null}
-      {time ? <NightRuler time={time} stage={config.stage || "The stage"} /> : null}
+      {time ? <NightRuler time={time} stage={config.stage || "The stage"} pick={pick} /> : null}
       {config.wants.length ? (
         <p className="flex flex-wrap items-center gap-1.5">
           <span className="mr-0.5 text-micro uppercase text-ink-2">The slot wants</span>
@@ -100,7 +106,6 @@ function SlotBlock({ config }: { config: LineupConfig }) {
 
 export function Create({ drop, value, onChange, parent }: CreateProps<LineupConfig, LineupEntry>) {
   const config = drop.config;
-  const [shuffles, setShuffles] = useState(0);
   const [custom, setCustom] = useState(() => (value.artist && !findCandidate(config, value.artist) ? value.artist : ""));
   const [sort, setSort] = useState<Sort>("votes");
   const [compare, setCompare] = useState<string[]>([]);
@@ -123,9 +128,12 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
   const visible = showAll || sorted.length <= FIRST + 1 ? sorted
     : sorted.filter((a, i) => i < FIRST || a.name === value.artist || compare.includes(a.name));
 
+  const view = useLineupView();
+  useEffect(() => { lineupView.reset(); }, []);
   const pick = (name: string) => {
     const c = findCandidate(config, name);
     onChange({ ...value, artist: name, artist_account: c?.account ?? null, artist_account_handle: c?.account_handle ?? null });
+    if (name.trim() !== "") lineupView.firstPick();
   };
   const toggleCompare = (name: string) => {
     const adding = !compare.includes(name);
@@ -133,19 +141,29 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
     setCompare(next);
     if (adding && next.length === 2) requestAnimationFrame(() => compareRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   };
-  const setPoster = (patch: Partial<LineupEntry["poster"]>) => onChange({ ...value, poster: { ...value.poster, ...patch } });
-  const style = styleKey(value.poster.style);
-  const palettes = STYLE_PALETTES[style];
+  // Touching the print, lettering or headline brings the poster back to the hero: it shows what you edit.
+  const setPoster = (patch: Partial<LineupEntry["poster"]>) => { onChange({ ...value, poster: { ...value.poster, ...patch } }); lineupView.auto("poster"); };
+  const print = printOf(value.poster.style);
+  const lettering = (LETTERINGS as readonly string[]).includes(value.poster.type) ? value.poster.type : value.poster.type.startsWith("mono") ? "mono" : value.poster.type.startsWith("serif") || value.poster.type.startsWith("script") ? "serif" : "grotesk";
   const len = value.reason.trim().length;
   const picked = all.find((a) => value.artist !== "" && a.name === value.artist);
 
   return (
     <div className="flex flex-col gap-5">
-      <SlotBlock config={config} />
+      <div className="flex flex-col gap-1.5">
+        <Segmented label="See it" value={view.view} onChange={(v) => lineupView.choose(v)}
+          options={[
+            { value: "poster", label: "Poster", testId: "lineup-view-poster" },
+            { value: "globe", label: "On the globe", testId: "lineup-view-globe", disabled: value.artist.trim() === "" },
+            { value: "sign", label: "On the sign", testId: "lineup-view-sign", disabled: value.artist.trim() === "" },
+          ]} />
+        {value.artist.trim() === "" ? <p className="text-caption text-ink-2">Pick an act to see it on site.</p> : null}
+      </div>
+      <SlotBlock config={config} pick={value.artist.trim()} />
 
-      <section aria-label="Who plays it?" className="flex flex-col gap-3">
+      <section aria-label="Who closes it?" className="flex flex-col gap-3">
         <div className="flex items-end justify-between gap-3">
-          <h3 className="font-display text-title">Who plays it?</h3>
+          <h3 className="font-display text-title">Who closes it?</h3>
           <span className="nums font-mono text-mono text-ink-2">{pool.length} IN THE POOL</span>
         </div>
         <Segmented label="Sort the pool" value={sort} onChange={setSort}
@@ -154,11 +172,6 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
           {signals.isError ? "Fan numbers are unavailable right now; the owner's facts still show. " : ""}
           Tap an act to pick it. Tap <span className="font-semibold text-ink">Vs</span> on two acts to see them side by side.
         </p>
-        {signals.data?.demo ? (
-          <p data-testid="lineup-demo-note" className="rounded-field bg-sunken px-3.5 py-2.5 text-caption text-ink-2">
-            <b className="font-semibold text-ink">Demo concept, demo data.</b> {festival} has not promised this slot to anyone. The numbers are fans&rsquo; activity on Drops, seeded for the demo; no streaming or chart data.
-          </p>
-        ) : null}
         <div ref={compareRef} className="scroll-mt-4">
           {pair.length === 2 ? (
             <ComparePanel acts={[pair[0], pair[1]]} config={config} festival={festival} picked={value.artist}
@@ -196,41 +209,7 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
         ) : config.candidate_rule ? <p className="text-caption text-ink-2">{config.candidate_rule}</p> : null}
       </section>
 
-      <section aria-label="The poster" className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="font-display text-title">Print the poster</h3>
-          <button type="button" data-testid="lineup-shuffle"
-            onClick={() => { const next = shuffles + 1; setShuffles(next); setPoster({ ...posterFor(value.artist || drop.id, config.poster_styles, next), headline: value.poster.headline }); }}
-            className="inline-flex h-11 items-center gap-2 rounded-pill bg-sunken px-4 text-chip shadow-[inset_0_0_0_1px_var(--line-2)] active:scale-[0.97]">
-            <Dices size={18} aria-hidden /> Shuffle
-          </button>
-        </div>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-micro uppercase text-ink-2">Headline (optional)</span>
-          <input value={value.poster.headline} maxLength={48} data-testid="lineup-headline" onChange={(e) => setPoster({ headline: e.target.value })}
-            placeholder={value.artist ? `${value.artist.toUpperCase()} CLOSES IT` : "LAST SET. FIRST LIGHT."}
-            className={clsx(fieldClass, "h-12 text-body uppercase")} />
-        </label>
-        <Chips label="Print" options={config.poster_styles as (typeof POSTER_STYLES)[number][]} labels={STYLE_LABELS} value={style} testId="lineup-style"
-          onChange={(s) => setPoster({ style: s, palette: [...STYLE_PALETTES[s][0]], type: TYPE_FOR_STYLE[s] })} />
-        <div className="flex flex-col gap-2">
-          <span className="text-micro uppercase text-ink-2">Inks</span>
-          <div role="radiogroup" aria-label="Inks" className="flex gap-2.5">
-            {palettes.map((p, i) => {
-              const on = p.join().toLowerCase() === value.poster.palette.join().toLowerCase();
-              const { bg, ink, accent } = inks({ ...value.poster, style, palette: p });
-              return (
-                <button key={i} type="button" role="radio" aria-checked={on} aria-label={`Inks ${i + 1}`} onClick={() => setPoster({ palette: [...p] })}
-                  className={clsx("h-11 w-11 rounded-pill", on ? "shadow-ring-volt" : "shadow-[inset_0_0_0_1px_var(--line-2)]")}
-                  style={{ background: `conic-gradient(from 200deg, ${accent} 0 45%, ${ink} 45% 70%, ${bg} 70% 100%)` }} />
-              );
-            })}
-          </div>
-        </div>
-        <Chips label="Lettering" options={POSTER_TYPES} labels={TYPE_LABELS} value={value.poster.type} onChange={(type) => setPoster({ type })} />
-      </section>
-
-      <section aria-label="Your reason" className="flex flex-col gap-2">
+      <section aria-label="Why them, why then?" className="flex flex-col gap-2">
         <label className="flex flex-col gap-1.5">
           <span className="flex items-center justify-between gap-3">
             <span className="font-display text-title">Why them, why then?</span>
@@ -242,6 +221,19 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
             className={clsx(fieldClass, "resize-none py-3 text-body")} />
         </label>
         <p className="text-caption text-ink-2">The checks right below read it as you type: one line, about this act and this slot, in your own words.</p>
+      </section>
+
+      <section aria-label="The poster (optional)" className="flex flex-col gap-4">
+        <h3 className="font-display text-title">The poster <span className="text-ink-2">(optional)</span></h3>
+        <Chips label="Print" options={PRINTS} labels={PRINT_LABELS} value={print} testId="lineup-style" lead={swatch}
+          onChange={(p) => { const k = PRINT_INKS[p]; setPoster({ style: p, palette: [k.bg1, k.bg2, k.accent, k.ink], type: TYPE_FOR_STYLE[p] }); }} />
+        <Chips label="Lettering" options={LETTERINGS} labels={TYPE_LABELS} value={lettering} testId="lineup-lettering" onChange={(type) => setPoster({ type })} />
+        <label className="flex flex-col gap-1.5">
+          <span className="text-micro uppercase text-ink-2">Headline (optional)</span>
+          <input value={value.poster.headline} maxLength={48} data-testid="lineup-headline" onChange={(e) => setPoster({ headline: e.target.value })}
+            placeholder={value.artist ? `${value.artist} closes it` : "Last set, first light"}
+            className={clsx(fieldClass, "h-12 text-body")} />
+        </label>
       </section>
     </div>
   );

@@ -154,7 +154,9 @@ export function buildScene(e: Engine, opts: {
   } else {
     globe.position.y = CY; scene.add(globe);
     // The letter band: the 5:1 face wrapped round a ring through the globe, centred on the front.
-    const RB = R * 1.2; const BH = 2.6; const arc = Math.min(Math.PI * 1.6, (BH * aspect) / RB);
+    // A long word (HACKSTAGE) keeps the band within ~100° so every letter faces the hero camera:
+    // the band gets lower rather than wrapping further round.
+    const RB = R * 1.2; const MAX_ARC = 1.75; const BH = Math.min(2.6, (MAX_ARC * RB) / aspect); const arc = (BH * aspect) / RB;
     ring = new T.Group();
     const band = new T.Mesh(new T.CylinderGeometry(RB, RB, BH, 96, 1, true, -arc / 2, arc), faceMat);
     ring.add(band);

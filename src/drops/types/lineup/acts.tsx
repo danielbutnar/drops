@@ -10,7 +10,7 @@ import clsx from "clsx";
 import { Check, Columns2, X } from "lucide-react";
 import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { Avatar } from "@/components/ui/Bits";
-import { actKind, slotFit, type LineupConfig } from "./model";
+import { slotFit, type LineupConfig } from "./model";
 import { pct, type ActSignal } from "./signals";
 
 const fmt = (n: number) => n.toLocaleString("en");
@@ -73,10 +73,9 @@ export function ActCard({ act, config, picked, comparing, loading, onPick, onCom
           <ActImage act={act} />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 break-words font-display text-[1.375rem] uppercase leading-[1.1]">{act.name}</span>
+              <span className="min-w-0 truncate font-sans text-[1.0625rem] font-semibold leading-6">{act.name}</span>
               <RankMark rank={loading ? null : act.rank} />
             </span>
-            <span data-testid="lineup-act-kind" className="text-caption text-ink-2">{actKind(c)}</span>
             {facts ? <span className="font-mono text-mono uppercase text-ink-2">{facts}</span> : null}
             {c?.pitch ? <span className="break-words text-[0.8125rem] leading-[1.125rem] text-ink-2">{c.pitch}</span> : null}
           </span>
@@ -159,7 +158,7 @@ export function ActDetail({ act, config, festival, demo }: { act: ActSignal; con
         )}
       </div>
       <p className="border-t border-line pt-2.5 text-[0.6875rem] leading-4 text-ink-3">
-        {demo ? <><b className="font-semibold text-ink-2">Demo data and demo notes.</b> Tags, set and pitch were written by Drops for this concept, not by the acts or {festival}.</> : <>Tags, home and pitch are {festival}&rsquo;s.</>} Numbers are Drops activity only: votes on fans&rsquo; picks, consenting voters&rsquo; cities (10+ per city) and people active on both sides&rsquo; Drops. No streaming or chart data.
+        {demo ? "Demo data. " : ""}Tags, home and pitch are {festival}&rsquo;s. Numbers are Drops activity only: votes on fans&rsquo; picks, consenting voters&rsquo; cities (10+ per city) and people active on both sides&rsquo; Drops. No streaming or chart data.
       </p>
     </section>
   );
@@ -202,8 +201,7 @@ export function ComparePanel({ acts, config, festival, picked, onPick, onClose }
         {[a, b].map((x) => (
           <div key={x.name} className="flex min-w-0 flex-col items-start gap-1.5 border-l border-line px-2.5 py-3">
             <ActImage act={x} size={40} />
-            <span className="w-full break-words font-display text-[1.125rem] uppercase leading-5">{x.name}</span>
-            <span data-testid="lineup-act-kind" className="text-[0.6875rem] leading-4 text-ink-2">{actKind(x.candidate)}</span>
+            <span className="w-full truncate font-sans text-[1rem] font-semibold leading-5" title={x.name}>{x.name}</span>
           </div>
         ))}
         {rows.map((r) => (
