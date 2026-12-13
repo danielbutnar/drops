@@ -1163,7 +1163,7 @@ function fieldScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
       roundRect(ctx, b.x - 8, b.y - 8, b.w + 16, b.h + 16, 28);
       ctx.stroke();
     }
-    const size = cols >= 3 ? 28 : 32;
+    const size = cols >= 3 ? 30 : 32;
     ctx.font = `700 ${size}px ${look.fonts.sans}`;
     ctx.fillStyle = e.id === self.id ? volt : cream;
     let label = wide ? `${e.text} · @${e.handle}` : `@${e.handle}`;
@@ -1216,7 +1216,7 @@ function timeline(ctx: Ctx, plan: ClipPlan, look: ClipLook, current: number, t: 
     ctx.textAlign = "center";
     ctx.fillText(String(link + 1), x, y + (i === at ? 13 : 11));
     let handle = `@${plan.chain[link].handle}`;
-    const size = n > 3 ? 28 : 30;
+    const size = n > 3 ? 30 : 32;
     ctx.font = `${i === at ? 700 : 600} ${size}px ${look.fonts.sans}`;
     const edge = i === 0 || i === n - 1;
     const room = n > 1 ? (edge && n > 2 ? span * 0.75 : span - 16) : TEXT_W;
@@ -1228,7 +1228,7 @@ function timeline(ctx: Ctx, plan: ClipPlan, look: ClipLook, current: number, t: 
     // A jump in the numbers means links were skipped: say how many on the line.
     if (i > 0 && link > links[i - 1] + 1) {
       ctx.fillStyle = withAlpha(cream, 0.8);
-      ctx.font = `700 28px ${look.fonts.sans}`;
+      ctx.font = `700 30px ${look.fonts.sans}`;
       ctx.fillText(`+${link - links[i - 1] - 1}`, x - span / 2, y - 24);
     }
     ctx.textAlign = "left";
@@ -1281,7 +1281,7 @@ function linkScene({ ctx, plan, look, scene, t }: SceneArgs) {
     para(ctx, laid, text, L, y + 40, TEXT_W, withAlpha(cream, 0.9), "left", 1.25);
     ctx.restore();
   }
-  timeline(ctx, plan, look, i, t, 1410);
+  timeline(ctx, plan, look, i, t, 1380);
 }
 
 /** The vote, as the rows counted it: the top entries' bars grow to their real totals. */
@@ -1299,10 +1299,15 @@ function raceScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
   const head = fit(ctx, upper(headText), display, [190, 170, 150, 130], TEXT_W, 1);
   slamLines(ctx, head, display, { x: L, y: 330, maxWidth: TEXT_W, lineHeight: 1, t, startMs: 0, stepMs: step, style: () => ({ color: cream, alpha: 1 }) });
 
-  const rowH = 250;
-  const top = 330 + head.size + 90;
+  let y = 330 + head.size + 90;
+  ctx.font = `500 44px ${look.fonts.mono}`;
+  const countW = Math.max(...racers.map((e) => ctx.measureText(voteText(e.votes)).width));
   racers.forEach((e, i) => {
-    const y = top + i * rowH;
+    const nameW = TEXT_W - countW - 40;
+    const name = fit(ctx, upper(e.text), display, [72, 64, 56, 50], nameW, 2);
+    const extra = (name.lines.length - 1) * name.size;
+    const rowY = y;
+    y += 250 + extra;
     const local = t - 120 - i * 90;
     if (local < 0) return;
     const isSelf = e.id === self.id;
@@ -1311,26 +1316,24 @@ function raceScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
     // The name, and the count in its own column (counts up to the row's total).
     const fill = easeOut(local / 900);
     ctx.font = `500 44px ${look.fonts.mono}`;
-    const countW = ctx.measureText(voteText(e.votes)).width;
     ctx.fillStyle = isSelf ? mark : cream;
     ctx.textAlign = "right";
-    ctx.fillText(voteText(Math.round(e.votes * fill)), L + TEXT_W, y + 56);
+    ctx.fillText(voteText(Math.round(e.votes * fill)), L + TEXT_W, rowY + 56);
     ctx.textAlign = "left";
-    const name = fit(ctx, upper(e.text), display, [76, 66, 58, 50], TEXT_W - countW - 40, 1);
-    para(ctx, name, display, L, y + 64 - name.size * 0.9, TEXT_W - countW - 40, isSelf ? mark : cream, "left", 1);
+    para(ctx, name, display, L, rowY + 64 - name.size * 0.9, nameW, isSelf ? mark : cream, "left", 1);
     ctx.font = `600 30px ${look.fonts.sans}`;
     ctx.fillStyle = withAlpha(cream, 0.8);
-    ctx.fillText(`@${e.handle}`, L, y + 112);
+    ctx.fillText(`@${e.handle}`, L, rowY + 112 + extra);
     ctx.fillStyle = withAlpha(cream, 0.16);
-    roundRect(ctx, L, y + 136, TEXT_W, 56, 28);
+    roundRect(ctx, L, rowY + 136 + extra, TEXT_W, 56, 28);
     ctx.fill();
     ctx.fillStyle = isSelf ? mark : withAlpha(cream, 0.5);
-    roundRect(ctx, L, y + 136, Math.max(56, TEXT_W * (e.votes / maxVotes) * fill), 56, 28);
+    roundRect(ctx, L, rowY + 136 + extra, Math.max(56, TEXT_W * (e.votes / maxVotes) * fill), 56, 28);
     ctx.fill();
     if (isSelf && fill > 0.98 && plan.kind === "winner_clip") {
       ctx.fillStyle = voltInk;
       ctx.font = `800 30px ${look.fonts.sans}`;
-      ctx.fillText("WINNER", L + 24, y + 175);
+      ctx.fillText("WINNER", L + 24, rowY + 175 + extra);
     }
     ctx.restore();
   });
@@ -1346,7 +1349,7 @@ function resultScene({ ctx, plan, look, t }: SceneArgs) {
   const stamped = plan.madeReal && plan.kind === "winner_clip";
   const label = plan.kind === "winner_clip" ? (stamped ? "Made real" : plan.demoConcept ? "Demo concept · the fans' pick" : "The fans' pick") : `My ${plan.noun}`;
   const mark = plan.kind === "winner_clip" ? look.palette.seal : volt;
-  micro(ctx, look, label, L, 300, mark, 36, "left", TEXT_W - (stamped ? 230 : 0));
+  micro(ctx, look, label, L, 300, mark, 36, "left", TEXT_W - (stamped ? 360 : 0));
   const box: Box = wide ? { x: 30, y: 420, w: CLIP_W - 60, h: 360 } : { x: L + 20, y: 340, w: TEXT_W - 40, h: 780 };
   const enter = easeOut(t / 360);
   ctx.save();
@@ -1380,7 +1383,7 @@ function resultScene({ ctx, plan, look, t }: SceneArgs) {
     ctx.fillText(`${rank}${voteText(e.votes)}`, L, Math.min(y + 100, SAFE_BOTTOM));
   }
   if (stamped) {
-    stamp(ctx, look, CLIP_W - 200, 330, 230, t - 360, true);
+    stamp(ctx, look, CLIP_W - 280, 350, 220, t - 360, true);
     flash(ctx, look, t - 800);
   }
 }
@@ -1409,7 +1412,7 @@ function creditsEnd(args: SceneArgs) {
   const people = new Set(plan.chain.map((e) => e.handle)).size;
   const headText = people >= 2 ? `${people} fans. 1 ${plan.noun}.` : `Made by @${plan.chain[plan.chain.length - 1].handle}`;
   const stamped = plan.madeReal;
-  const head = fit(ctx, upper(headText), display, [170, 150, 132, 116, 100], TEXT_W - (stamped ? 220 : 0), 2);
+  const head = fit(ctx, upper(headText), display, [170, 150, 132, 116, 100], TEXT_W - (stamped ? 300 : 0), 2);
   const headH = slamLines(ctx, head, display, { x: L, y: 270, maxWidth: TEXT_W, lineHeight: 0.98, t, startMs: 80, stepMs: step, style: () => ({ color: cream, alpha: 1 }) });
 
   // Winner first, then back up the chain to the original (at most four rows).
@@ -1470,7 +1473,7 @@ function creditsEnd(args: SceneArgs) {
   const scan = fit(ctx, "Scan to make the next one with us", sans, [32, 30, 28], room, 2);
   para(ctx, scan, sans, tx, qy + 136, room, withAlpha(cream, 0.85), "left", 1.2);
   ctx.restore();
-  if (stamped) stamp(ctx, look, CLIP_W - 190, 340, 200, t - 500, true);
+  if (stamped) stamp(ctx, look, CLIP_W - 260, 350, 200, t - 500, true);
 }
 
 /** Draws a story scene; false for scenes from an older plan (drawn by the legacy scenes). */
