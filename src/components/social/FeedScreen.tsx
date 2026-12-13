@@ -135,9 +135,21 @@ export function FeedScreen() {
       cards.forEach((card, i) => card.toggleAttribute("data-active", i === best));
       setActive(best);
     };
-    const land = () => { settle = 0; setMoving(false); if (!raf) raf = requestAnimationFrame(track); };
+    // A wheel/key glide announces its target card up front: the card and its context change together.
+    let targeted = false;
+    const onTarget = (e: Event) => {
+      const el = (e as CustomEvent<HTMLElement>).detail;
+      const cards = Array.from(root.querySelectorAll<HTMLElement>(':scope > [data-testid="feed-card"]'));
+      const i = cards.indexOf(el);
+      if (i < 0) return;
+      targeted = true;
+      cards.forEach((card, j) => card.toggleAttribute("data-active", j === i));
+      setActive(i);
+      setMoving(false);
+    };
+    const land = () => { settle = 0; targeted = false; setMoving(false); if (!raf) raf = requestAnimationFrame(track); };
     const onScroll = () => {
-      setMoving(true);
+      if (!targeted) setMoving(true);
       window.clearTimeout(settle);
       settle = window.setTimeout(land, 140);
     };
@@ -145,10 +157,12 @@ export function FeedScreen() {
     onResize();
     root.addEventListener("scroll", onScroll, { passive: true });
     root.addEventListener("scrollend", land);
+    root.addEventListener("feed:target", onTarget);
     window.addEventListener("resize", onResize);
     return () => {
       root.removeEventListener("scroll", onScroll);
       root.removeEventListener("scrollend", land);
+      root.removeEventListener("feed:target", onTarget);
       window.removeEventListener("resize", onResize);
       window.clearTimeout(settle);
       if (raf) cancelAnimationFrame(raf);

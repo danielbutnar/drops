@@ -74,6 +74,9 @@ export function stepFeed(scroller: HTMLElement, dir: 1 | -1) {
   });
   const next = Math.min(list.length - 1, Math.max(0, current + dir));
   if (next === current) return;
+  // Tell the feed which card is coming now, so the desktop context column changes with the card,
+  // not after it lands (Daniel 13 Dec 09:24: "left and right don't load at the same time").
+  scroller.dispatchEvent(new CustomEvent("feed:target", { detail: list[next] }));
   glide(scroller, Math.min(tops[next], scroller.scrollHeight - scroller.clientHeight));
 }
 
@@ -110,16 +113,20 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
     // a long run may move again" moved a second and third card on its own (Daniel 13 Dec 08:56,
     // "the feed spins out of control and starts automatically skipping"). A new gesture needs the
     // wheel to rest first; it counts from the card already gliding in (stepFeed), never skips one.
+    // Windows precision touchpads pause between the finger part and the inertia part of one flick, so the
+    // quiet gap is 350 ms and a card that just moved holds for 700 ms (Daniel 09:24: one flick, 3-4 cards).
     let lastEvent = -Infinity;
+    let movedAt = -Infinity;
     let moved = false;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || modalOpen()) return;
       e.preventDefault();
       const now = performance.now();
-      if (now - lastEvent > 250) moved = false;
+      if (now - lastEvent > 350 && now - movedAt > 700) moved = false;
       lastEvent = now;
       if (moved || Math.abs(e.deltaY) < 4) return;
       moved = true;
+      movedAt = now;
       stepFeed(scroller, e.deltaY > 0 ? 1 : -1);
     };
 
