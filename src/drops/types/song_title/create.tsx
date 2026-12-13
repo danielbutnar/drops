@@ -1,6 +1,10 @@
 "use client";
 
-/** The `song_title` creator (title + a cover-art designer) and the owner's config editor. */
+/**
+ * The `song_title` creator and the owner's config editor. The fan names the song (title ideas in
+ * the artist's style sit right under the field, ideas.tsx) and designs its cover; the sheet's
+ * preview shows the title live on the single's sleeve, which starts as the Drop's own art.
+ */
 import clsx from "clsx";
 import { Dices, ExternalLink, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -9,7 +13,10 @@ import { words } from "@/drops/types/shared/text";
 import { FieldLabel, PlayButton, Stepper, fieldClass, toLines } from "@/drops/types/shared/ui";
 import type { ConfigEditorProps, CreateProps } from "@/drops/types/types";
 import { roles } from "./cover";
+import { TitleIdeas } from "./ideas";
 import { PALETTES, SHAPES, STYLES, TITLE_MAX_CHARS, TYPE_STYLES, coverFor, detectLang, snippetLines, type Cover, type SongConfig, type SongEntry } from "./model";
+
+const LANG_NAMES: Record<string, string> = { ro: "Romanian", en: "English", es: "Spanish", tr: "Turkish" };
 import { useSongPlayer } from "./views";
 
 const SHAPE_LABELS: Record<(typeof SHAPES)[number], string> = {
@@ -52,7 +59,7 @@ function Swatch({ colors, on, label, onClick }: { colors: string[]; on: boolean;
   );
 }
 
-export function Create({ drop, value, onChange, parent }: CreateProps<SongConfig, SongEntry>) {
+export function Create({ drop, value, onChange, parent, assist }: CreateProps<SongConfig, SongEntry>) {
   const config = drop.config;
   const [shuffles, setShuffles] = useState(0);
   const { playing, toggle } = useSongPlayer(drop, value.title);
@@ -86,6 +93,10 @@ export function Create({ drop, value, onChange, parent }: CreateProps<SongConfig
             onChange={(e) => onChange({ ...value, title: e.target.value, lang: detectLang(e.target.value) })}
             placeholder={parent ? "Rename it your way" : "Name the song"}
             className={clsx(fieldClass, "h-14 text-input shadow-ring-volt")} />
+          <span className="nums flex justify-between font-mono text-mono text-ink-3">
+            <span>{value.title.trim() ? LANG_NAMES[detectLang(value.title)] ?? "Title" : "As it will read on the release"}</span>
+            <span className={clsx(value.title.trim().length > TITLE_MAX_CHARS && "text-warn")}>{value.title.trim().length}/{TITLE_MAX_CHARS}</span>
+          </span>
         </label>
         <div className="flex flex-wrap items-center gap-3">
           <PlayButton playing={playing} onClick={toggle} label={config.audio ? "Hear the track" : "Play it on a beat"} testId="song-play" />
@@ -96,6 +107,8 @@ export function Create({ drop, value, onChange, parent }: CreateProps<SongConfig
           ) : null}
         </div>
       </section>
+
+      <TitleIdeas drop={drop} value={value} onChange={onChange} assist={assist} />
 
       <section aria-label="The cover" className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">

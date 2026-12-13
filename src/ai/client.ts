@@ -45,6 +45,11 @@ export type ClaudeCall<T> = {
   image?: { mediaType: "image/webp" | "image/jpeg" | "image/png"; data: string };
   /** Optional JPEG images sent before the prompt (video moderation frames), base64 without a data: prefix. */
   images?: string[];
+  /**
+   * Streams the answer: called with the text so far on every delta (title ideas paint one by one).
+   * Same guard, same accounting; the result still arrives whole and parsed at the end.
+   */
+  onText?: (textSoFar: string) => void;
 };
 
 /** Input tokens an image costs, pessimistically: (w × h) / 750 for frames ≤ 640 px on the long side. */
@@ -112,26 +117,36 @@ export async function callClaude<T>(call: ClaudeCall<T>): Promise<AiResult<T>> {
   const started = Date.now();
   let message: Anthropic.Message;
   try {
-    message = await anthropic().messages.create(
-      {
-        model: call.model,
-        max_tokens: maxTokens,
-        thinking,
-        output_config: { effort: call.model === "claude-sonnet-5-5" ? "medium" : "low", format: { type: "json_schema", schema: call.schema } },
-        system: call.system,
-        messages: [{
-          role: "user",
-          content: call.image || (call.images && call.images.length > 0)
-            ? [
-              ...(call.image ? [{ type: "image" as const, source: { type: "base64" as const, media_type: call.image.mediaType, data: call.image.data } }] : []),
-              ...(call.images ?? []).map((data): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })),
-              { type: "text", text: call.prompt },
-            ]
-            : call.prompt,
-        }],
-      },
-      { timeout: call.timeoutMs ?? 20_000 },
-    );
+    const params: Anthropic.MessageCreateParamsNonStreaming = {
+      model: call.model,
+      max_tokens: maxTokens,
+      thinking,
+      output_config: { effort: call.model === "claude-sonnet-5-5" ? "medium" : "low", format: { type: "json_schema", schema: call.schema } },
+      system: call.system,
+      messages: [{
+        role: "user",
+        content: call.image || (call.images && call.images.length > 0)
+          ? [
+            ...(call.image ? [{ type: "image" as const, source: { type: "base64" as const, media_type: call.image.mediaType, data: call.image.data } }] : []),
+            ...(call.images ?? []).map((data): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })),
+            { type: "text", text: call.prompt },
+          ]
+          : call.prompt,
+      }],
+    };
+    const options = { timeout: call.timeoutMs ?? 20_000 };
+    if (call.onText) {
+      const onText = call.onText;
+      let soFar = "";
+      const stream = anthropic().messages.stream(params, options);
+      stream.on("text", (delta) => {
+        soFar += delta;
+        try { onText(soFar); } catch { /* a listener's problem never breaks the call */ }
+      });
+      message = await stream.finalMessage();
+    } else {
+      message = await anthropic().messages.create(params, options);
+    }
   } catch (error) {
     const latencyMs = Date.now() - started;
     // An HTTP error status means nothing was generated (not billed). A timeout or a dropped

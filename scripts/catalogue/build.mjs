@@ -4,6 +4,8 @@
 //   supabase/seed/artist_catalogue.sql    an idempotent upsert keyed by profile handle
 //
 //   node scripts/catalogue/build.mjs            (reads Wikipedia: run by hand, not in CI)
+//   node scripts/catalogue/build.mjs --offline  (re-filters the JSON already built and rewrites
+//                                               the SQL, without reading Wikipedia again)
 //   node scripts/db.mjs seed supabase/seed/artist_catalogue.sql
 //
 // Kept: singles as lead and as featured artist, promotional and other singles, other charted
@@ -28,7 +30,13 @@ const ARTISTS = [
   { handle: "minelli", wiki: "en", page: "Minelli_(singer)", kind: "table" },
 ];
 const SKIP_SECTIONS = /music video|guest appearance|songwriting|uncredited|album|soundtrack|filmography/i;
-const COVERS = new Set(["santa baby", "the christmas song", "have yourself a merry little christmas"]);
+// Other people's songs an artist released a version of: never "their" titles (a why citing one
+// would misattribute it). U2's "With or Without You" and the standard "Got You on My Mind" (Alina
+// Eremia, 2012 and 2013), the traditional carol "Astăzi s-a născut Hristos".
+const COVERS = new Set([
+  "santa baby", "the christmas song", "have yourself a merry little christmas",
+  "with or without you", "got you on my mind", "astăzi s-a născut christos", "astăzi s-a născut hristos",
+]);
 
 const unlink = (s) => s
   .replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, "")
@@ -93,8 +101,13 @@ async function get(url) {
 }
 
 const today = new Date().toISOString().slice(0, 10);
-const artists = [];
-for (const a of ARTISTS) {
+const offline = process.argv.includes("--offline");
+const built = offline ? JSON.parse(fs.readFileSync(path.join(root, "supabase/seed/artist_catalogue.json"), "utf8")) : null;
+const artists = offline
+  ? built.artists.map((a) => ({ ...a, titles: a.titles.filter((t) => !COVERS.has(t.title.toLowerCase())) }))
+  : [];
+if (offline) for (const a of artists) console.log(`${a.handle}: ${a.titles.length} titles (offline re-filter)`);
+for (const a of offline ? [] : ARTISTS) {
   const api = `https://${a.wiki}.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=ids|timestamp&format=json&formatversion=2&titles=${encodeURIComponent(a.page)}`;
   const page = (await (await get(api)).json()).query.pages[0];
   const oldid = page.revisions[0].revid;
@@ -123,7 +136,7 @@ for (const a of ARTISTS) {
   console.log(`${a.handle}: ${titles.length} titles from ${page.title} (oldid ${oldid})`);
 }
 
-const json = { note: "Released song titles only (never lyrics), from public discographies. One source per artist, pinned to the revision read.", built_on: today, artists };
+const json = { note: "Released song titles only (never lyrics), from public discographies. One source per artist, pinned to the revision read.", built_on: built?.built_on ?? today, artists };
 fs.writeFileSync(path.join(root, "supabase/seed/artist_catalogue.json"), JSON.stringify(json, null, 1) + "\n");
 
 const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;

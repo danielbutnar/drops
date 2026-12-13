@@ -68,7 +68,7 @@ export default defineDropType<MerchConfig, MerchEntry>({
 
   Create,
   // The create tool hosts Spark itself, inside its suggestions panel (RecommendPanel).
-  ownSpark: true,
+  ownAi: true,
   Preview,
   Full,
   RealView,
