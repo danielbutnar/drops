@@ -76,7 +76,7 @@ export function CardSound({ drop, mode = "feed", className, cardId }: { drop: Ca
           else toggleSound();
         }}
         className={clsx("pointer-events-auto flex h-8 shrink-0 items-center gap-1.5 rounded-pill text-[12px] font-bold leading-none transition-colors",
-          silent || saver ? "bg-cream px-3 text-ink shadow-art" : "w-8 justify-center bg-art-chip text-cream")}>
+          silent || saver ? "bg-cream px-3 text-[#17130f] shadow-art" : "w-8 justify-center bg-art-chip text-cream")}>
         {sound.muted || silent || saver ? <VolumeX aria-hidden className="size-4" strokeWidth={2.25} /> : <Volume2 aria-hidden className="size-4" strokeWidth={2.25} />}
         {silent ? <span>Tap for sound</span> : saver ? <span>Tap to load sound</span> : null}
       </button>

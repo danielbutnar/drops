@@ -142,7 +142,7 @@ export function turnSoundOn() {
   }
   set({ on: true, muted: false });
   if (active?.playable && saveData()) allowedRemote.add(active.playable.key);
-  void sync();
+  void sync().then(() => prepareSound(next));
 }
 
 /** Mute toggle on every card (remembered); turns sound on the first time. */

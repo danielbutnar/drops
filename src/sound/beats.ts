@@ -1,7 +1,7 @@
 /**
  * Drops beats by mood: original loops synthesised with WebAudio oscillators and noise (no samples,
  * no AI music, royalty-free). Same idea and PRNG as the clip's beat (src/clip/engine/audio.ts), with
- * one recipe per mood. A loop is rendered once, offline, into a short buffer (8 bars, mono) whose
+ * one recipe per mood. A loop is rendered once, offline, into a short buffer (4 bars, mono) whose
  * tail is folded onto its head, so it loops without a seam; the feed then plays the buffer, which
  * keeps scrolling light (no live scheduling of hundreds of nodes per card).
  */
@@ -46,10 +46,10 @@ const MINOR_PROGRESSIONS = [[0, -4, 3, -2], [0, 5, -4, -2], [0, -2, -4, -5], [0,
 const MAJOR_PROGRESSIONS = [[0, 7, 9, 5], [0, 5, 9, 7], [0, 9, 5, 7], [5, 7, 0, 0]];
 const midiHz = (note: number) => 440 * 2 ** ((note - 69) / 12);
 
-export const LOOP_BARS = 8;
-const RATE = 32000;
+export const LOOP_BARS = 4;
+const RATE = 24000;
 
-/** One mood's loop, rendered offline: ~16 s at 120 bpm, mono, 32 kHz (about 2 MB in memory). */
+/** One mood's loop, rendered offline: 8 s at 120 bpm, mono, 24 kHz (under 1 MB in memory). */
 export async function renderMoodLoop(mood: MoodId, bpm: number, seed: number): Promise<AudioBuffer> {
   const r = RECIPES[mood] ?? RECIPES.anthem;
   const beat = 60 / Math.max(60, Math.min(180, bpm));
@@ -163,7 +163,7 @@ export async function renderMoodLoop(mood: MoodId, bpm: number, seed: number): P
   for (let b = 0; b < LOOP_BARS + 1; b += 1) {
     const t0 = b * bar;
     if (t0 >= loop + tail - 0.01) break;
-    const root = key + progression[Math.floor(b / 2) % progression.length];
+    const root = key + progression[b % progression.length];
     const at = (s: number) => t0 + s * step + (s % 2 === 1 ? r.swing * step : 0);
     pad(t0, root, bar);
     for (const s of r.kick) kick(at(s));
@@ -181,7 +181,7 @@ export async function renderMoodLoop(mood: MoodId, bpm: number, seed: number): P
       const length = mood === "hype" ? step * 5 : mood === "dreamy" ? step * 7 : step * 1.6;
       tone(at(s), root - 12 + (mood === "hype" ? 0 : 12), length, r.bassWave, mood === "hype" ? 0.5 : 0.28, mood === "afterhours" ? 500 : 900);
     }
-    if (r.arp > 0 && b >= 2) {
+    if (r.arp > 0 && b >= 1) {
       const n = r.arp;
       for (let i = 0; i < n; i += 1) {
         const t = t0 + (i * bar) / n;
