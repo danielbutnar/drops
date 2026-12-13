@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AccountStrip } from "@/components/shell/AccountStrip";
 import { BottomNav } from "@/components/shell/BottomNav";
 import { NotificationListener } from "@/components/shell/NotificationListener";
+import { ScrollToTop } from "@/components/shell/ScrollToTop";
 import { ErrorBoundary } from "@/components/ui/States";
 
 /**
@@ -23,6 +24,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
       <div data-slot="app-column" className="relative flex min-h-dvh w-full max-w-app flex-col bg-paper lg:mx-auto lg:min-w-0">
         <NotificationListener />
+        <ScrollToTop />
         <AccountStrip />
         <main id="main" className="flex-1 pb-[calc(var(--nav-h)+env(safe-area-inset-bottom)+16px)] lg:mx-auto lg:w-full lg:min-w-0">
           <ErrorBoundary>{children}</ErrorBoundary>
