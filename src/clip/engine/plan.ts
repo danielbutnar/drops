@@ -240,13 +240,16 @@ export function planClip(source: ClipSource, kind: ClipKind, link: { origin: str
   scenes.push({ kind: "entry", story: "result", durationMs: links.length > 0 ? 2300 : 3000, label: kind === "winner_clip" ? "The winner" : "My entry", text: self.text });
   scenes.push({ kind: "cta", story: "end", durationMs: 3000, text: kind === "winner_clip" ? (madeReal ? "Made by the fans" : "Picked by the fans") : "Vote for mine", lines: [drop.title] });
 
-  // Cap at ~15 s (snapping to beats can add a little): shorten the chain beats first, then the longest scenes.
+  // Cap at ~15 s (snapping to beats can add a little): take time from the scene with the most to
+  // spare above its floor; the credits keep enough time to read the link.
+  const FLOOR: Record<StoryKind, number> = { hook: 1700, field: 1700, link: 1100, race: 1800, result: 2000, end: 2700 };
   let total = scenes.reduce((sum, s) => sum + s.durationMs, 0);
   while (total > 14200) {
-    const linkScenes = scenes.filter((s) => s.story === "link" && s.durationMs > 1250);
-    const target = linkScenes.length > 0 ? linkScenes[0] : scenes.reduce((a, b) => (b.durationMs > a.durationMs ? b : a));
-    target.durationMs -= 250;
-    total -= 250;
+    const target = scenes.reduce((a, b) => (b.durationMs - FLOOR[b.story] > a.durationMs - FLOOR[a.story] ? b : a));
+    const spare = Math.min(100, target.durationMs - FLOOR[target.story]);
+    if (spare <= 0) break;
+    target.durationMs -= spare;
+    total -= spare;
   }
 
   // Beat-synced cuts: every scene lasts a whole number of beats, so each cut lands on the beat.

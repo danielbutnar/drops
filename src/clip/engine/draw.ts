@@ -1125,7 +1125,12 @@ function fieldScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
   let shown = plan.field.slice(0, max);
   if (!shown.some((e) => e.id === self.id)) shown = [...shown.slice(0, max - 1), self];
 
-  micro(ctx, look, plan.dropTitle, L, 290, withAlpha(cream, 0.85), 32, "left", TEXT_W);
+  // "+ N more" when the Drop got more than the grid shows; the title gives it room.
+  const moreCount = plan.entriesCount - shown.length;
+  const moreText = moreCount > 0 ? `+ ${moreCount.toLocaleString("en-US")} more` : "";
+  ctx.font = `700 34px ${look.fonts.sans}`;
+  const moreW = moreText ? ctx.measureText(moreText).width + 48 : 0;
+  micro(ctx, look, plan.dropTitle, L, 290, withAlpha(cream, 0.85), 32, "left", TEXT_W - (moreW ? moreW + 24 : 0));
   const head = fit(ctx, upper(scene.label ?? ""), display, [120, 104, 92, 80], TEXT_W, 1);
   slamLines(ctx, head, display, { x: L, y: 316, maxWidth: TEXT_W, lineHeight: 1, t, startMs: 0, stepMs: step, style: () => ({ color: cream, alpha: 1 }) });
   const top = 316 + head.size + 50;
@@ -1166,14 +1171,11 @@ function fieldScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
     ctx.fillText(label, b.x, b.y + b.h + size + 10);
     ctx.restore();
   });
-  const more = plan.entriesCount - shown.length;
-  if (more > 0 && t > 160 + shown.length * stagger) {
-    const text = `+ ${more.toLocaleString("en-US")} more`;
+  if (moreText && t > 160 + shown.length * stagger) {
     ctx.font = `700 34px ${look.fonts.sans}`;
-    const w = ctx.measureText(text).width + 48;
-    chip(ctx, L + TEXT_W - w, 236, w, 60, look.palette.artChip);
+    chip(ctx, L + TEXT_W - moreW, 248, moreW, 60, look.palette.artChip);
     ctx.fillStyle = cream;
-    ctx.fillText(text, L + TEXT_W - w + 24, 278);
+    ctx.fillText(moreText, L + TEXT_W - moreW + 24, 290);
   }
 }
 
@@ -1285,6 +1287,7 @@ function linkScene({ ctx, plan, look, scene, t }: SceneArgs) {
 /** The vote, as the rows counted it: the top entries' bars grow to their real totals. */
 function raceScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
   const { cream, volt, voltInk } = look.palette;
+  const mark = plan.kind === "winner_clip" ? look.palette.seal : volt;
   const display: Font = { family: look.fonts.display, weight: 900 };
   const self = plan.chain[plan.chain.length - 1];
   let racers = plan.field.filter((e) => e.votes > 0).slice(0, 3);
@@ -1309,19 +1312,19 @@ function raceScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
     const fill = easeOut(local / 900);
     ctx.font = `500 44px ${look.fonts.mono}`;
     const countW = ctx.measureText(voteText(e.votes)).width;
-    ctx.fillStyle = isSelf ? volt : cream;
+    ctx.fillStyle = isSelf ? mark : cream;
     ctx.textAlign = "right";
     ctx.fillText(voteText(Math.round(e.votes * fill)), L + TEXT_W, y + 56);
     ctx.textAlign = "left";
     const name = fit(ctx, upper(e.text), display, [76, 66, 58, 50], TEXT_W - countW - 40, 1);
-    para(ctx, name, display, L, y + 64 - name.size * 0.9, TEXT_W - countW - 40, isSelf ? volt : cream, "left", 1);
+    para(ctx, name, display, L, y + 64 - name.size * 0.9, TEXT_W - countW - 40, isSelf ? mark : cream, "left", 1);
     ctx.font = `600 30px ${look.fonts.sans}`;
     ctx.fillStyle = withAlpha(cream, 0.8);
     ctx.fillText(`@${e.handle}`, L, y + 112);
     ctx.fillStyle = withAlpha(cream, 0.16);
     roundRect(ctx, L, y + 136, TEXT_W, 56, 28);
     ctx.fill();
-    ctx.fillStyle = isSelf ? volt : withAlpha(cream, 0.6);
+    ctx.fillStyle = isSelf ? mark : withAlpha(cream, 0.5);
     roundRect(ctx, L, y + 136, Math.max(56, TEXT_W * (e.votes / maxVotes) * fill), 56, 28);
     ctx.fill();
     if (isSelf && fill > 0.98 && plan.kind === "winner_clip") {
@@ -1342,7 +1345,8 @@ function resultScene({ ctx, plan, look, t }: SceneArgs) {
   const wide = objectAspect(plan) >= 2;
   const stamped = plan.madeReal && plan.kind === "winner_clip";
   const label = plan.kind === "winner_clip" ? (stamped ? "Made real" : plan.demoConcept ? "Demo concept · the fans' pick" : "The fans' pick") : `My ${plan.noun}`;
-  micro(ctx, look, label, L, 300, volt, 36, "left", TEXT_W - (stamped ? 230 : 0));
+  const mark = plan.kind === "winner_clip" ? look.palette.seal : volt;
+  micro(ctx, look, label, L, 300, mark, 36, "left", TEXT_W - (stamped ? 230 : 0));
   const box: Box = wide ? { x: 30, y: 420, w: CLIP_W - 60, h: 360 } : { x: L + 20, y: 340, w: TEXT_W - 40, h: 780 };
   const enter = easeOut(t / 360);
   ctx.save();
@@ -1371,7 +1375,7 @@ function resultScene({ ctx, plan, look, t }: SceneArgs) {
   handleRow(ctx, look, e.handle, L, y + 20, 42, cream);
   if (e.votes > 0) {
     ctx.font = `500 36px ${look.fonts.mono}`;
-    ctx.fillStyle = volt;
+    ctx.fillStyle = mark;
     const rank = plan.rank === 1 ? "#1 · " : "";
     ctx.fillText(`${rank}${voteText(e.votes)}`, L, Math.min(y + 100, SAFE_BOTTOM));
   }
@@ -1412,6 +1416,7 @@ function creditsEnd(args: SceneArgs) {
   const order = [...plan.chain].reverse();
   const rows = order.length > 4 ? [order[0], order[1], order[2], order[order.length - 1]] : order;
   let y = 270 + headH + 80;
+  const rowH = rows.length >= 4 ? 112 : 132;
   rows.forEach((e, i) => {
     const local = t - 260 - i * Math.max(step, 140);
     if (local >= 0) {
@@ -1419,10 +1424,10 @@ function creditsEnd(args: SceneArgs) {
       ctx.globalAlpha *= easeOut(local / 220);
       const role = i === 0 ? `${plan.noun} by` : e === order[order.length - 1] ? "originally" : "remixed from";
       micro(ctx, look, role, L, y, withAlpha(cream, 0.7), 28, "left", TEXT_W);
-      handleRow(ctx, look, e.handle, L, y + 52, 50, i === 0 ? volt : cream);
+      handleRow(ctx, look, e.handle, L, y + 50, rows.length >= 4 ? 44 : 50, i === 0 ? look.palette.seal : cream);
       ctx.restore();
     }
-    y += 132;
+    y += rowH;
   });
   if (order.length > 4) {
     ctx.font = `600 30px ${look.fonts.sans}`;
@@ -1444,7 +1449,7 @@ function creditsEnd(args: SceneArgs) {
   ctx.save();
   ctx.globalAlpha *= easeOut((t - 900) / 300);
   const qrSize = 230;
-  const qy = Math.min(Math.max(y + 40, 1160), SAFE_BOTTOM - qrSize);
+  const qy = Math.min(Math.max(y + 30, 1160), SAFE_BOTTOM + 40 - qrSize);
   qr(ctx, look, L, qy, qrSize);
   const tx = L + qrSize + 36;
   const room = L + TEXT_W - tx;
