@@ -64,10 +64,10 @@ export function useDrop(dropId: string) {
   });
 }
 
-export function useDropEntries(dropId: string, sort: EntrySort = "top") {
+export function useDropEntries(dropId: string, sort: EntrySort = "top", enabled = true) {
   return useQuery({
     queryKey: qk.dropEntries(dropId, sort),
-    enabled: dropId !== "",
+    enabled: enabled && dropId !== "",
     queryFn: async (): Promise<EntryWithAuthor[]> => {
       let query = getSupabase().from("entries").select(ENTRY_SELECT).eq("drop_id", dropId).eq("status", "published");
       if (sort === "remixes") query = query.not("parent_id", "is", null);

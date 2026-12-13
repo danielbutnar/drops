@@ -7,7 +7,11 @@
  * TikTok/Instagram top bar, bottom caption and right rail).
  */
 import type { ClipLook } from "@/clip/engine/look";
-import type { ClipPlan, PlannedScene } from "@/clip/engine/plan";
+import { shownLinks, type ClipPlan, type PlannedScene, type StoryEntry } from "@/clip/engine/plan";
+import { drawSign } from "@/drops/types/design/face";
+import { aspectOf, type DesignEntry } from "@/drops/types/design/model";
+import { drawGarment, UH, UW } from "@/drops/types/merch/garment";
+import type { MerchEntry } from "@/drops/types/merch/model";
 
 export const CLIP_W = 1080;
 export const CLIP_H = 1920;
@@ -414,8 +418,9 @@ function chrome(ctx: Ctx, plan: ClipPlan, look: ClipLook, t: number) {
   ctx.font = `600 30px ${look.fonts.sans}`;
   ctx.fillStyle = cream;
   ctx.fillText(badge, tx, 132);
-  // The sound, the way the platforms show it.
-  let label = plan.audio && look.track ? `♪ ${plan.audio.title}${plan.audio.artist ? ` · ${plan.audio.artist}` : ""}` : "♪ Original beat by Drops";
+  // The sound, the way the platforms show it: only an official track is named (the beat is ours).
+  if (!(plan.audio && look.track)) return;
+  let label = `♪ ${plan.audio.title}${plan.audio.artist ? ` · ${plan.audio.artist}` : ""}`;
   ctx.font = `600 28px ${look.fonts.sans}`;
   while (ctx.measureText(label).width > 640 && label.length > 12) label = `${label.slice(0, -2).trimEnd()}…`;
   const labelW = ctx.measureText(label).width;
@@ -807,6 +812,683 @@ function endCard({ ctx, plan, look, scene, t, step }: SceneArgs) {
   if (plan.madeReal && plan.kind === "winner_clip") stamp(ctx, look, CLIP_W - 170, 300, 190, t - 600, false);
 }
 
+// --- the story -------------------------------------------------------------------------------------
+// One model for every type: the ask → the field → the entry evolving through its remix chain →
+// the vote → the result → the credits. The type only decides how its object is drawn.
+
+type Box = { x: number; y: number; w: number; h: number };
+
+const L = 84; // left text edge
+const TEXT_W = 850; // to x = 934: clear of the Reels/TikTok right rail
+const SAFE_BOTTOM = 1500; // below this the platforms lay their caption
+
+function initials(text: string): string {
+  const words = text.replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return (words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0]).toLocaleUpperCase("ro-RO");
+}
+
+const AVATAR_TONES = ["#C9FF2F", "#FFC46B", "#9AF4EC", "#FF8FBF", "#B9A8FF", "#FF6B3D"];
+function tone(seed: string): string {
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_TONES[h % AVATAR_TONES.length];
+}
+
+const plural = (n: number, noun: string) => `${n.toLocaleString("en-US")} ${n === 1 ? noun : noun === "person" ? "people" : `${noun}s`}`;
+const voteText = (n: number) => plural(n, "vote");
+
+/** A fan as a monogram disc and their handle (never a photo). */
+function handleRow(ctx: Ctx, look: ClipLook, handle: string, x: number, y: number, size: number, color: string, maxWidth = TEXT_W) {
+  const r = size * 0.78;
+  ctx.fillStyle = tone(handle);
+  ctx.beginPath();
+  ctx.arc(x + r, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0A0B05";
+  ctx.font = `800 ${Math.round(r * 0.9)}px ${look.fonts.sans}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(initials(handle), x + r, y + 1);
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  let label = `@${handle}`;
+  ctx.font = `700 ${size}px ${look.fonts.sans}`;
+  const room = maxWidth - r * 2 - 18;
+  while (ctx.measureText(label).width > room && label.length > 4) label = `${label.slice(0, -2)}…`;
+  ctx.fillStyle = color;
+  ctx.fillText(label, x + r * 2 + 18, y + size * 0.36);
+}
+
+/** The object's width / height for this Drop type. */
+function objectAspect(plan: ClipPlan): number {
+  if (plan.dropType === "design") {
+    const locked = (plan.config.locked ?? {}) as Record<string, unknown>;
+    return aspectOf(str(locked.aspect) || "5:1");
+  }
+  if (plan.dropType === "merch") return UW / UH;
+  return 1;
+}
+
+/** The largest rect of the object's aspect inside `box`, centred. */
+function fitBox(box: Box, aspect: number): Box {
+  let w = box.w;
+  let h = w / aspect;
+  if (h > box.h) {
+    h = box.h;
+    w = h * aspect;
+  }
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}
+
+function cached(look: ClipLook, key: string, w: number, h: number, paint: (c: Ctx) => void): HTMLCanvasElement {
+  const id = `${key}:${Math.round(w)}x${Math.round(h)}`;
+  const hit = look.cache.get(id);
+  if (hit) return hit;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w));
+  canvas.height = Math.max(1, Math.round(h));
+  const c = canvas.getContext("2d");
+  if (c) paint(c);
+  if (look.cache.size > 80) look.cache.clear();
+  look.cache.set(id, canvas);
+  return canvas;
+}
+
+/** The song's cover, made from the entry's own cover params, its title set on it. */
+function drawCover(ctx: Ctx, look: ClipLook, e: StoryEntry, b: Box, t: number) {
+  const { cream } = look.palette;
+  const cover = (e.payload.cover ?? {}) as Record<string, unknown>;
+  const colors = strList(cover.palette).filter((c) => HEX.test(c));
+  const [c0, c1, c2] = [colors[0] ?? look.palette.artA, colors[1] ?? look.palette.artB, colors[2] ?? look.palette.glow];
+  const { x, y, w: size } = b;
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+  ctx.shadowBlur = size * 0.07;
+  ctx.shadowOffsetY = size * 0.035;
+  roundRect(ctx, x, y, size, size, size * 0.045);
+  ctx.fillStyle = c0;
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  roundRect(ctx, x, y, size, size, size * 0.045);
+  ctx.clip();
+  const lin = ctx.createLinearGradient(x, y, x + size, y + size);
+  lin.addColorStop(0, c0);
+  lin.addColorStop(1, c1);
+  ctx.fillStyle = lin;
+  ctx.fillRect(x, y, size, size);
+  const rad = ctx.createRadialGradient(x + size * 0.7, y + size * 0.3, 0, x + size * 0.7, y + size * 0.3, size * 0.62);
+  rad.addColorStop(0, c2);
+  rad.addColorStop(1, withAlpha(c2, 0));
+  ctx.fillStyle = rad;
+  ctx.fillRect(x, y, size, size);
+  ctx.strokeStyle = withAlpha(cream, 0.6);
+  ctx.lineWidth = Math.max(1.5, size * 0.004);
+  for (let i = 0; i < 6; i += 1) {
+    ctx.beginPath();
+    ctx.arc(x + size * 0.7, y + size * 0.3, Math.max(1, size * (0.08 + i * 0.07) + Math.sin(t / 300 + i) * size * 0.006), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.lineWidth = Math.max(2, size * 0.007);
+  ctx.beginPath();
+  ctx.moveTo(x - 20, y + size * 0.56);
+  ctx.lineTo(x + size + 20, y + size * 0.46);
+  ctx.stroke();
+  const scrim = ctx.createLinearGradient(0, y + size * 0.38, 0, y + size);
+  scrim.addColorStop(0, "rgba(5, 5, 7, 0)");
+  scrim.addColorStop(0.55, "rgba(5, 5, 7, 0.78)");
+  scrim.addColorStop(1, "rgba(5, 5, 7, 0.94)");
+  ctx.fillStyle = scrim;
+  ctx.fillRect(x, y + size * 0.38, size, size * 0.62);
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  const pad = size * 0.06;
+  const sizes = [0.16, 0.14, 0.12, 0.105, 0.09, 0.078].map((k) => Math.round(size * k));
+  const laid = fit(ctx, upper(e.text), display, sizes, size - pad * 2, 3);
+  para(ctx, laid, display, x + pad, y + size - pad - laid.lines.length * laid.size * 0.98, size - pad * 2, cream, "left", 0.98);
+  ctx.restore();
+}
+
+/** The design's face (the same renderer as the 3D sign's panel), lit like a sign at night. */
+function drawFace(ctx: Ctx, plan: ClipPlan, look: ClipLook, e: StoryEntry, b: Box, t: number, live: boolean) {
+  const design = e.payload as unknown as DesignEntry;
+  if (!design?.colors) return drawCard(ctx, plan, look, e, b);
+  const locked = (plan.config.locked ?? {}) as Record<string, unknown>;
+  const word = str(locked.text) || plan.dropTitle;
+  const r = Math.min(b.h * 0.08, 24);
+  ctx.save();
+  ctx.shadowColor = withAlpha(HEX.test(design.colors.glow) ? design.colors.glow : look.palette.glow, 0.55);
+  ctx.shadowBlur = b.h * 0.5;
+  ctx.fillStyle = HEX.test(design.colors.background) ? design.colors.background : "#000000";
+  roundRect(ctx, b.x, b.y, b.w, b.h, r);
+  ctx.fill();
+  ctx.restore();
+  try {
+    if (live) {
+      const canvas = cached(look, `face-live:${e.id}`, b.w, b.h, () => {});
+      const c = canvas.getContext("2d");
+      if (c) {
+        c.clearRect(0, 0, canvas.width, canvas.height);
+        drawSign(c, canvas.width, canvas.height, design, word, t / 1000, true);
+      }
+      ctx.drawImage(canvas, b.x, b.y, b.w, b.h);
+    } else {
+      ctx.drawImage(cached(look, `face:${e.id}`, b.w, b.h, (c) => drawSign(c, c.canvas.width, c.canvas.height, design, word, 0, false)), b.x, b.y, b.w, b.h);
+    }
+  } catch {
+    // A payload the face cannot draw keeps the plate.
+  }
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+  ctx.lineWidth = 2;
+  roundRect(ctx, b.x, b.y, b.w, b.h, r);
+  ctx.stroke();
+}
+
+/** The garment, front, as the tile and the 3D wrap draw it. */
+function drawTee(ctx: Ctx, plan: ClipPlan, look: ClipLook, e: StoryEntry, b: Box) {
+  const merch = e.payload as unknown as MerchEntry;
+  if (!merch?.color?.hex) return drawCard(ctx, plan, look, e, b);
+  try {
+    const img = cached(look, `tee:${e.id}`, b.w, b.h, (c) => {
+      c.scale(c.canvas.width / UW, c.canvas.height / UH);
+      drawGarment(c, merch, "front", { shade: true, shadow: true });
+    });
+    ctx.drawImage(img, b.x, b.y, b.w, b.h);
+  } catch {
+    drawCard(ctx, plan, look, e, b);
+  }
+}
+
+/** A type without a picture of its own (a call, a pick, a line): the words on a poster card. */
+function drawCard(ctx: Ctx, plan: ClipPlan, look: ClipLook, e: StoryEntry, b: Box) {
+  const { cream, artChip } = look.palette;
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  ctx.shadowBlur = b.w * 0.06;
+  ctx.shadowOffsetY = b.w * 0.03;
+  roundRect(ctx, b.x, b.y, b.w, b.h, b.w * 0.05);
+  const lin = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+  lin.addColorStop(0, look.palette.artB);
+  lin.addColorStop(1, look.palette.artA);
+  ctx.fillStyle = lin;
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.clip();
+  const pad = b.w * 0.08;
+  if (plan.dropType === "lineup") {
+    // The act's designed mark: initials in a ring (never an artist photo).
+    const r = b.w * 0.2;
+    const cx = b.x + b.w / 2;
+    const cy = b.y + b.h * 0.3;
+    ctx.strokeStyle = look.palette.volt;
+    ctx.lineWidth = Math.max(2, b.w * 0.012);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = cream;
+    ctx.font = `900 ${Math.round(r * 0.95)}px ${look.fonts.display}`;
+    ctx.textAlign = "center";
+    ctx.fillText(initials(e.text), cx, cy + r * 0.34);
+    ctx.textAlign = "left";
+  } else {
+    ctx.fillStyle = withAlpha(cream, 0.16);
+    ctx.font = `900 ${Math.round(b.w * 0.5)}px ${look.fonts.display}`;
+    ctx.fillText(plan.dropType === "line" ? "“" : "#", b.x + pad * 0.6, b.y + b.w * 0.42);
+  }
+  ctx.fillStyle = artChip;
+  ctx.fillRect(b.x, b.y + b.h * 0.56, b.w, b.h * 0.44);
+  const sizes = [0.14, 0.12, 0.105, 0.09, 0.078, 0.066].map((k) => Math.round(b.w * k));
+  const laid = fit(ctx, upper(e.text), display, sizes, b.w - pad * 2, plan.dropType === "line" ? 4 : 3);
+  const textH = laid.lines.length * laid.size * 0.98;
+  para(ctx, laid, display, b.x + pad, b.y + b.h * 0.78 - textH / 2, b.w - pad * 2, cream, "left", 0.98);
+  ctx.restore();
+}
+
+/** Draws one entry's object into `box`; returns where it landed. */
+function drawObject(ctx: Ctx, plan: ClipPlan, look: ClipLook, e: StoryEntry, box: Box, t: number, live = true, reflect = false): Box {
+  const b = fitBox(box, objectAspect(plan));
+  if (plan.dropType === "song_title") drawCover(ctx, look, e, b, t);
+  else if (plan.dropType === "design") {
+    drawFace(ctx, plan, look, e, b, t, live);
+    if (reflect) {
+      // The sign's light on wet ground: the face mirrored, fading out.
+      const mirror = cached(look, `mirror:${e.id}`, b.w, b.h, () => {});
+      const c = mirror.getContext("2d");
+      if (c) {
+        c.globalCompositeOperation = "source-over";
+        c.clearRect(0, 0, mirror.width, mirror.height);
+        c.save();
+        c.translate(0, mirror.height);
+        c.scale(1, -1);
+        drawFace(c, plan, look, e, { x: 0, y: 0, w: mirror.width, h: mirror.height }, t, live);
+        c.restore();
+        c.globalCompositeOperation = "destination-in";
+        const fade = c.createLinearGradient(0, 0, 0, mirror.height);
+        fade.addColorStop(0, "rgba(0, 0, 0, 0.32)");
+        fade.addColorStop(1, "rgba(0, 0, 0, 0)");
+        c.fillStyle = fade;
+        c.fillRect(0, 0, mirror.width, mirror.height);
+        c.globalCompositeOperation = "source-over";
+      }
+      ctx.drawImage(mirror, b.x, b.y + b.h + 18, b.w, b.h);
+    }
+  }
+  else if (plan.dropType === "merch") drawTee(ctx, plan, look, e, b);
+  else drawCard(ctx, plan, look, e, b);
+  return b;
+}
+
+/** Scene 1: who asked what, over the type's verb. */
+function hookScene({ ctx, plan, look, scene, t, step: beatStep }: SceneArgs) {
+  const { cream, artChip, volt } = look.palette;
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  ctx.save();
+  ctx.translate(30 - t * 0.04, 560);
+  ctx.rotate((-6 * Math.PI) / 180);
+  ctx.globalAlpha *= 0.14 * easeOut(t / 400);
+  ctx.font = `900 320px ${look.fonts.display}`;
+  ctx.fillStyle = cream;
+  ctx.fillText(upper(VERBS[plan.dropType] ?? "Make it"), 0, 0);
+  ctx.restore();
+
+  micro(ctx, look, scene.label ?? `${plan.ownerName} asked the fans`, L, 760, cream, 36, "left", TEXT_W);
+  const laid = fit(ctx, upper(scene.text ?? plan.dropTitle), display, [190, 168, 150, 132, 116, 100], TEXT_W, 4);
+  const words = laid.lines.reduce((n, l) => n + l.length, 0);
+  const step = Math.min(beatStep, (scene.durationMs * 0.45) / Math.max(1, words));
+  ctx.save();
+  ctx.translate(CLIP_W / 2, 1000);
+  ctx.rotate((-3 * Math.PI) / 180);
+  ctx.translate(-CLIP_W / 2, -1000);
+  const h = slamLines(ctx, laid, display, { x: L, y: 810, maxWidth: TEXT_W, lineHeight: 1.0, t, startMs: 100, stepMs: step, style: () => ({ color: cream, alpha: 1 }), band: artChip, bandPad: 22 });
+  ctx.restore();
+  // What happened next, as the promise of the story (real counts only).
+  const a = easeOut((t - 160 - step * words) / 300);
+  const promise = plan.entriesCount > 1 ? `${plural(plan.entriesCount, plan.noun)} came in` : "";
+  if (a > 0 && promise) {
+    ctx.save();
+    ctx.globalAlpha *= a;
+    ctx.font = `700 46px ${look.fonts.sans}`;
+    ctx.fillStyle = volt;
+    ctx.fillText(promise, L, Math.min(810 + h + 110, SAFE_BOTTOM - 20));
+    ctx.restore();
+  }
+}
+
+/** Scene 2: the real entries the Drop got, the clip's own one ringed in Volt. */
+function fieldScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
+  const { cream, volt } = look.palette;
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  const self = plan.chain[plan.chain.length - 1];
+  const wide = objectAspect(plan) >= 2;
+  const max = wide ? 5 : plan.field.length <= 4 ? 4 : 9;
+  // Keep the clip's own entry in the montage even when it is not in the top rows.
+  let shown = plan.field.slice(0, max);
+  if (!shown.some((e) => e.id === self.id)) shown = [...shown.slice(0, max - 1), self];
+
+  // "+ N more" when the Drop got more than the grid shows; the title gives it room.
+  const moreCount = plan.entriesCount - shown.length;
+  const moreText = moreCount > 0 ? `+ ${moreCount.toLocaleString("en-US")} more` : "";
+  ctx.font = `700 34px ${look.fonts.sans}`;
+  const moreW = moreText ? ctx.measureText(moreText).width + 48 : 0;
+  micro(ctx, look, plan.dropTitle, L, 290, withAlpha(cream, 0.85), 32, "left", TEXT_W - (moreW ? moreW + 24 : 0));
+  const head = fit(ctx, upper(scene.label ?? ""), display, [120, 104, 92, 80], TEXT_W, 1);
+  slamLines(ctx, head, display, { x: L, y: 316, maxWidth: TEXT_W, lineHeight: 1, t, startMs: 0, stepMs: step, style: () => ({ color: cream, alpha: 1 }) });
+  const top = 316 + head.size + 50;
+  const bottom = SAFE_BOTTOM - 20;
+  const stagger = Math.min(110, (scene.durationMs * 0.45) / Math.max(1, shown.length));
+  const cols = wide ? 1 : shown.length <= 4 ? 2 : 3;
+  const rows = Math.ceil(shown.length / cols);
+  const gap = 26;
+  const labelH = 52;
+  const cellW = (TEXT_W + 48 - gap * (cols - 1)) / cols;
+  const cellH = Math.min((bottom - top - gap * (rows - 1)) / rows, wide ? 1000 : cellW / objectAspect(plan) + labelH);
+  shown.forEach((e, i) => {
+    const local = t - 160 - i * stagger;
+    if (local < 0) return;
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = L - 24 + col * (cellW + gap);
+    const y = top + row * (cellH + gap);
+    const a = easeOut(local / 260);
+    const s = 0.86 + 0.14 * easeBack(local / 300);
+    ctx.save();
+    ctx.globalAlpha *= a;
+    ctx.translate(x + cellW / 2, y + cellH / 2);
+    ctx.scale(s, s);
+    ctx.translate(-(x + cellW / 2), -(y + cellH / 2));
+    const b = drawObject(ctx, plan, look, e, { x, y, w: cellW, h: cellH - labelH }, 0, false);
+    if (e.id === self.id) {
+      ctx.strokeStyle = volt;
+      ctx.lineWidth = 8;
+      roundRect(ctx, b.x - 8, b.y - 8, b.w + 16, b.h + 16, 28);
+      ctx.stroke();
+    }
+    const size = cols >= 3 ? 30 : 32;
+    ctx.font = `700 ${size}px ${look.fonts.sans}`;
+    ctx.fillStyle = e.id === self.id ? volt : cream;
+    let label = wide ? `${e.text} · @${e.handle}` : `@${e.handle}`;
+    while (ctx.measureText(label).width > b.w && label.length > 4) label = `${label.slice(0, -2)}…`;
+    ctx.fillText(label, b.x, b.y + b.h + size + 10);
+    ctx.restore();
+  });
+  if (moreText && t > 160 + shown.length * stagger) {
+    ctx.font = `700 34px ${look.fonts.sans}`;
+    chip(ctx, L + TEXT_W - moreW, 248, moreW, 60, look.palette.artChip);
+    ctx.fillStyle = cream;
+    ctx.fillText(moreText, L + TEXT_W - moreW + 24, 290);
+  }
+}
+
+/** The timeline under the chain: one node per shown link, the authors under them. */
+function timeline(ctx: Ctx, plan: ClipPlan, look: ClipLook, current: number, t: number, y: number) {
+  const { cream, volt, voltInk } = look.palette;
+  const links = shownLinks(plan.chain.length);
+  const n = links.length;
+  const x0 = L + 30;
+  const x1 = L + TEXT_W - 30;
+  const span = n > 1 ? (x1 - x0) / (n - 1) : 0;
+  const at = links.indexOf(current);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = withAlpha(cream, 0.35);
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(x0, y);
+  ctx.lineTo(x1, y);
+  ctx.stroke();
+  if (at > 0) {
+    const grow = easeOut(t / 360);
+    ctx.strokeStyle = volt;
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x0 + span * (at - 1 + grow), y);
+    ctx.stroke();
+  }
+  links.forEach((link, i) => {
+    const x = x0 + span * i;
+    const done = i <= at;
+    const r = i === at ? 30 : 24;
+    ctx.fillStyle = done ? volt : "#3A3A44";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = done ? voltInk : cream;
+    ctx.font = `900 ${i === at ? 36 : 30}px ${look.fonts.display}`;
+    ctx.textAlign = "center";
+    ctx.fillText(String(link + 1), x, y + (i === at ? 13 : 11));
+    let handle = `@${plan.chain[link].handle}`;
+    const size = n > 3 ? 30 : 32;
+    ctx.font = `${i === at ? 700 : 600} ${size}px ${look.fonts.sans}`;
+    const edge = i === 0 || i === n - 1;
+    const room = n > 1 ? (edge && n > 2 ? span * 0.75 : span - 16) : TEXT_W;
+    while (ctx.measureText(handle).width > room && handle.length > 4) handle = `${handle.slice(0, -2)}…`;
+    ctx.fillStyle = i === at ? cream : withAlpha(cream, done ? 0.85 : 0.6);
+    ctx.textAlign = n === 1 ? "left" : i === 0 ? "left" : i === n - 1 ? "right" : "center";
+    ctx.fillText(handle, n === 1 || i === 0 ? x0 - 30 : i === n - 1 ? x1 + 30 : x, y + 76);
+    ctx.textAlign = "center";
+    // A jump in the numbers means links were skipped: say how many on the line.
+    if (i > 0 && link > links[i - 1] + 1) {
+      ctx.fillStyle = withAlpha(cream, 0.8);
+      ctx.font = `700 30px ${look.fonts.sans}`;
+      ctx.fillText(`+${link - links[i - 1] - 1}`, x - span / 2, y - 24);
+    }
+    ctx.textAlign = "left";
+  });
+}
+
+/** Scenes 3…: the same object changing in place, one remix at a time, its author named. */
+function linkScene({ ctx, plan, look, scene, t }: SceneArgs) {
+  const { cream, volt } = look.palette;
+  const text: Font = { family: look.fonts.sans, weight: 600 };
+  const i = scene.link ?? 0;
+  const e = plan.chain[i];
+  const links = shownLinks(plan.chain.length);
+  const prevLink = links[links.indexOf(i) - 1];
+  const prev = prevLink === undefined ? null : plan.chain[prevLink];
+  const remixes = plan.chain.length - 1;
+  micro(ctx, look, i === 0 ? "It started with" : `Remix ${i} of ${remixes}`, L, 300, volt, 36, "left", TEXT_W);
+
+  const wide = objectAspect(plan) >= 2;
+  const box: Box = wide ? { x: 30, y: 420, w: CLIP_W - 60, h: 360 } : { x: L + 40, y: 340, w: TEXT_W - 80, h: 760 };
+  // Morph: the previous version dissolves into this one, in place.
+  const m = easeOut(t / 380);
+  if (prev && m < 1) {
+    ctx.save();
+    ctx.globalAlpha *= 1 - m;
+    drawObject(ctx, plan, look, prev, box, t, true, wide);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.globalAlpha *= prev ? m : easeOut(t / 260);
+  const s = prev ? 1 : 0.94 + 0.06 * easeBack(t / 320);
+  ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
+  ctx.scale(s, s);
+  ctx.translate(-(box.x + box.w / 2), -(box.y + box.h / 2));
+  const b = drawObject(ctx, plan, look, e, box, t, true, wide);
+  ctx.restore();
+
+  let y = wide ? Math.max(b.y + b.h * 2 + 70, 900) : Math.max(b.y + b.h + 70, 1150);
+  if (wide) {
+    const display: Font = { family: look.fonts.display, weight: 900 };
+    const name = fit(ctx, upper(e.text), display, [120, 104, 92, 80], TEXT_W, 2);
+    y += para(ctx, name, display, L, y - 50, TEXT_W, cream, "left", 1) + 10;
+  }
+  handleRow(ctx, look, e.handle, L, y, 44, cream);
+  const words = e.caption || (prev ? `remixed @${prev.handle}'s ${plan.noun}` : "");
+  if (words) {
+    ctx.save();
+    ctx.globalAlpha *= easeOut((t - 220) / 300);
+    const laid = fit(ctx, e.caption ? `“${words}”` : words, text, [34, 32, 30], TEXT_W, 2);
+    para(ctx, laid, text, L, y + 40, TEXT_W, withAlpha(cream, 0.9), "left", 1.25);
+    ctx.restore();
+  }
+  timeline(ctx, plan, look, i, t, 1380);
+}
+
+/** The vote, as the rows counted it: the top entries' bars grow to their real totals. */
+function raceScene({ ctx, plan, look, scene, t, step }: SceneArgs) {
+  const { cream, volt, voltInk } = look.palette;
+  const mark = plan.kind === "winner_clip" ? look.palette.seal : volt;
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  const self = plan.chain[plan.chain.length - 1];
+  let racers = plan.field.filter((e) => e.votes > 0).slice(0, 3);
+  if (!racers.some((e) => e.id === self.id)) racers = [...racers.slice(0, 2), self];
+  const maxVotes = Math.max(1, ...racers.map((e) => e.votes));
+
+  micro(ctx, look, scene.label ?? "The crowd voted", L, 300, volt, 36, "left", TEXT_W);
+  const headText = plan.rank === 1 ? `#1 of ${plan.entriesCount.toLocaleString("en-US")}` : plan.rank ? `#${plan.rank} by votes` : "The vote";
+  const head = fit(ctx, upper(headText), display, [190, 170, 150, 130], TEXT_W, 1);
+  slamLines(ctx, head, display, { x: L, y: 330, maxWidth: TEXT_W, lineHeight: 1, t, startMs: 0, stepMs: step, style: () => ({ color: cream, alpha: 1 }) });
+
+  let y = 330 + head.size + 90;
+  ctx.font = `500 44px ${look.fonts.mono}`;
+  const countW = Math.max(...racers.map((e) => ctx.measureText(voteText(e.votes)).width));
+  racers.forEach((e, i) => {
+    const nameW = TEXT_W - countW - 40;
+    const name = fit(ctx, upper(e.text), display, [72, 64, 56, 50], nameW, 2);
+    const extra = (name.lines.length - 1) * name.size;
+    const rowY = y;
+    y += 250 + extra;
+    const local = t - 120 - i * 90;
+    if (local < 0) return;
+    const isSelf = e.id === self.id;
+    ctx.save();
+    ctx.globalAlpha *= easeOut(local / 200);
+    // The name, and the count in its own column (counts up to the row's total).
+    const fill = easeOut(local / 900);
+    ctx.font = `500 44px ${look.fonts.mono}`;
+    ctx.fillStyle = isSelf ? mark : cream;
+    ctx.textAlign = "right";
+    ctx.fillText(voteText(Math.round(e.votes * fill)), L + TEXT_W, rowY + 56);
+    ctx.textAlign = "left";
+    para(ctx, name, display, L, rowY + 64 - name.size * 0.9, nameW, isSelf ? mark : cream, "left", 1);
+    ctx.font = `600 30px ${look.fonts.sans}`;
+    ctx.fillStyle = withAlpha(cream, 0.8);
+    ctx.fillText(`@${e.handle}`, L, rowY + 112 + extra);
+    ctx.fillStyle = withAlpha(cream, 0.16);
+    roundRect(ctx, L, rowY + 136 + extra, TEXT_W, 56, 28);
+    ctx.fill();
+    ctx.fillStyle = isSelf ? mark : withAlpha(cream, 0.5);
+    roundRect(ctx, L, rowY + 136 + extra, Math.max(56, TEXT_W * (e.votes / maxVotes) * fill), 56, 28);
+    ctx.fill();
+    if (isSelf && fill > 0.98 && plan.kind === "winner_clip") {
+      ctx.fillStyle = voltInk;
+      ctx.font = `800 30px ${look.fonts.sans}`;
+      ctx.fillText("WINNER", L + 24, rowY + 175 + extra);
+    }
+    ctx.restore();
+  });
+}
+
+/** The result: the winning object, the stamp only when it was made real, the real-world line. */
+function resultScene({ ctx, plan, look, t }: SceneArgs) {
+  const { cream, volt } = look.palette;
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  const bold: Font = { family: look.fonts.sans, weight: 700 };
+  const e = plan.chain[plan.chain.length - 1];
+  const wide = objectAspect(plan) >= 2;
+  const stamped = plan.madeReal && plan.kind === "winner_clip";
+  const label = plan.kind === "winner_clip" ? (stamped ? "Made real" : plan.demoConcept ? "Demo concept · the fans' pick" : "The fans' pick") : `My ${plan.noun}`;
+  const mark = plan.kind === "winner_clip" ? look.palette.seal : volt;
+  micro(ctx, look, label, L, 300, mark, 36, "left", TEXT_W - (stamped ? 360 : 0));
+  const box: Box = wide ? { x: 30, y: 420, w: CLIP_W - 60, h: 360 } : { x: L + 20, y: 340, w: TEXT_W - 40, h: 780 };
+  const enter = easeOut(t / 360);
+  ctx.save();
+  ctx.globalAlpha *= enter;
+  const s = 0.9 + 0.1 * easeBack(t / 420);
+  ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
+  ctx.rotate((-1.5 * (1 - enter) * Math.PI) / 180);
+  ctx.scale(s, s);
+  ctx.translate(-(box.x + box.w / 2), -(box.y + box.h / 2));
+  const b = drawObject(ctx, plan, look, e, box, t, true, wide);
+  ctx.restore();
+
+  let y = wide ? Math.max(b.y + b.h * 2 + 80, 900) : Math.max(b.y + b.h + 60, 1160);
+  if (wide) {
+    const name = fit(ctx, upper(e.text), display, [130, 112, 96, 84], TEXT_W, 2);
+    y += para(ctx, name, display, L, y - 50, TEXT_W, cream, "left", 1) + 20;
+  }
+  // The owner's proof, only once it is made real.
+  if (stamped && plan.resultLine && !/^made real$/i.test(plan.resultLine.trim())) {
+    ctx.save();
+    ctx.globalAlpha *= easeOut((t - 300) / 300);
+    const laid = fit(ctx, plan.resultLine, bold, [46, 42, 38, 34], TEXT_W, 2);
+    y += para(ctx, laid, bold, L, y - 30, TEXT_W, cream, "left", 1.2) + 30;
+    ctx.restore();
+  }
+  handleRow(ctx, look, e.handle, L, y + 20, 42, cream);
+  if (e.votes > 0) {
+    ctx.font = `500 36px ${look.fonts.mono}`;
+    ctx.fillStyle = mark;
+    const rank = plan.rank === 1 ? "#1 · " : "";
+    ctx.fillText(`${rank}${voteText(e.votes)}`, L, Math.min(y + 100, SAFE_BOTTOM));
+  }
+  if (stamped) {
+    stamp(ctx, look, CLIP_W - 280, 350, 220, t - 360, true);
+    flash(ctx, look, t - 800);
+  }
+}
+
+/** The credits: everyone in the chain by name, how many took part, the link and its QR. */
+function creditsEnd(args: SceneArgs) {
+  const { ctx, plan, look, t, step } = args;
+  if (plan.kind !== "winner_clip") return endCard(args);
+  const { cream, volt, voltInk, paper } = look.palette;
+  const display: Font = { family: look.fonts.display, weight: 900 };
+  const sans: Font = { family: look.fonts.sans, weight: 600 };
+  const a = easeOut(t / 300);
+  ctx.save();
+  ctx.globalAlpha *= a;
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, CLIP_W, CLIP_H);
+  const rad = ctx.createRadialGradient(CLIP_W * 0.5, 0, 0, CLIP_W * 0.5, 0, CLIP_W * 1.1);
+  rad.addColorStop(0, withAlpha(look.palette.artB, 0.6));
+  rad.addColorStop(1, withAlpha(look.palette.artB, 0));
+  ctx.fillStyle = rad;
+  ctx.fillRect(0, 0, CLIP_W, CLIP_H);
+  grain(ctx, look);
+  ctx.restore();
+  if (a < 0.4) return;
+
+  const people = new Set(plan.chain.map((e) => e.handle)).size;
+  const headText = people >= 2 ? `${people} fans. 1 ${plan.noun}.` : `Made by @${plan.chain[plan.chain.length - 1].handle}`;
+  const stamped = plan.madeReal;
+  const head = fit(ctx, upper(headText), display, [170, 150, 132, 116, 100], TEXT_W - (stamped ? 300 : 0), 2);
+  const headH = slamLines(ctx, head, display, { x: L, y: 270, maxWidth: TEXT_W, lineHeight: 0.98, t, startMs: 80, stepMs: step, style: () => ({ color: cream, alpha: 1 }) });
+
+  // Winner first, then back up the chain to the original (at most four rows).
+  const order = [...plan.chain].reverse();
+  const rows = order.length > 4 ? [order[0], order[1], order[2], order[order.length - 1]] : order;
+  let y = 270 + headH + 80;
+  const rowH = rows.length >= 4 ? 112 : 132;
+  rows.forEach((e, i) => {
+    const local = t - 260 - i * Math.max(step, 140);
+    if (local >= 0) {
+      ctx.save();
+      ctx.globalAlpha *= easeOut(local / 220);
+      const role = i === 0 ? `${plan.noun} by` : e === order[order.length - 1] ? "originally" : "remixed from";
+      micro(ctx, look, role, L, y, withAlpha(cream, 0.7), 28, "left", TEXT_W);
+      handleRow(ctx, look, e.handle, L, y + 50, rows.length >= 4 ? 44 : 50, i === 0 ? look.palette.seal : cream);
+      ctx.restore();
+    }
+    y += rowH;
+  });
+  if (order.length > 4) {
+    ctx.font = `600 30px ${look.fonts.sans}`;
+    ctx.fillStyle = withAlpha(cream, 0.75);
+    ctx.fillText(`+ ${order.length - 4} more in the chain`, L, y - 6);
+    y += 44;
+  }
+  if (plan.participants > 0) {
+    ctx.save();
+    ctx.globalAlpha *= easeOut((t - 700) / 300);
+    ctx.font = `700 42px ${look.fonts.sans}`;
+    ctx.fillStyle = cream;
+    ctx.fillText(`with ${plural(plan.participants, "person")} taking part`, L, y + 20);
+    ctx.restore();
+    y += 70;
+  }
+
+  // The link and its QR, side by side, above the platforms' caption area.
+  ctx.save();
+  ctx.globalAlpha *= easeOut((t - 900) / 300);
+  const qrSize = 230;
+  const qy = Math.min(Math.max(y + 30, 1160), SAFE_BOTTOM + 40 - qrSize);
+  qr(ctx, look, L, qy, qrSize);
+  const tx = L + qrSize + 36;
+  const room = L + TEXT_W - tx;
+  let size = 40;
+  ctx.font = `700 ${size}px ${look.fonts.sans}`;
+  while (ctx.measureText(plan.link).width > room - 56 && size > 28) {
+    size -= 2;
+    ctx.font = `700 ${size}px ${look.fonts.sans}`;
+  }
+  let shownLink = plan.link;
+  while (ctx.measureText(shownLink).width > room - 56 && shownLink.length > 8) shownLink = `${shownLink.slice(0, -2)}…`;
+  const lw = ctx.measureText(shownLink).width + 56;
+  ctx.fillStyle = volt;
+  roundRect(ctx, tx, qy + 24, lw, 92, 46);
+  ctx.fill();
+  ctx.fillStyle = voltInk;
+  ctx.fillText(shownLink, tx + 28, qy + 24 + 46 + size * 0.36);
+  const scan = fit(ctx, "Scan to make the next one with us", sans, [32, 30, 28], room, 2);
+  para(ctx, scan, sans, tx, qy + 136, room, withAlpha(cream, 0.85), "left", 1.2);
+  ctx.restore();
+  if (stamped) stamp(ctx, look, CLIP_W - 260, 350, 200, t - 500, true);
+}
+
+/** Draws a story scene; false for scenes from an older plan (drawn by the legacy scenes). */
+function storyScene(args: SceneArgs): boolean {
+  switch (args.scene.story) {
+    case "hook": hookScene(args); return true;
+    case "field": fieldScene(args); return true;
+    case "link": linkScene(args); return true;
+    case "race": raceScene(args); return true;
+    case "result": resultScene(args); return true;
+    case "end": creditsEnd(args); return true;
+    default: return false;
+  }
+}
+
 // --- frame -----------------------------------------------------------------------------------------
 
 export function sceneAt(plan: ClipPlan, t: number): { scene: PlannedScene; index: number } {
@@ -824,6 +1506,8 @@ export function drawFrame(ctx: Ctx, plan: ClipPlan, look: ClipLook, tRaw: number
   const pulse = Math.exp(-beatPhase * 5);
   const step = Math.min(Math.max(beat / 2, 110), 260);
   const isEnd = scene.kind === "cta" && index === plan.scenes.length - 1;
+  // Two links of the chain in a row are one object changing: it morphs, the frame does not cut.
+  const morph = scene.story === "link" && index > 0 && plan.scenes[index - 1].story === "link";
 
   ctx.save();
   ctx.globalAlpha = 1;
@@ -838,7 +1522,7 @@ export function drawFrame(ctx: Ctx, plan: ClipPlan, look: ClipLook, tRaw: number
     // with a quick zoom from 1.08.
     const downbeat = Math.floor(t / beat) % 4 === 0;
     const punch = 1 + pulse * (downbeat ? 0.028 : 0.012);
-    const cutIn = index > 0 ? 1 + 0.08 * (1 - easeOut(local / 240)) : 1;
+    const cutIn = index > 0 && !morph ? 1 + 0.08 * (1 - easeOut(local / 240)) : 1;
     const zoom = punch * cutIn;
     ctx.translate(CLIP_W / 2, CLIP_H / 2);
     ctx.scale(zoom, zoom);
@@ -848,14 +1532,16 @@ export function drawFrame(ctx: Ctx, plan: ClipPlan, look: ClipLook, tRaw: number
       ctx.translate(0, (1 - exit) * -30);
     }
   }
-  if (scene.kind === "title") titleScene(args);
+  if (storyScene(args)) {
+    // Every plan made by planClip tells the story; the legacy scenes below stay for older plans.
+  } else if (scene.kind === "title") titleScene(args);
   else if (scene.kind === "entry") entryScene(args);
   else if (scene.kind === "credits") creditsScene(args);
   else if (isEnd) endCard(args);
   else statScene(args);
   ctx.restore();
   // White flash on the cut, on the beat.
-  if (index > 0 && local < 110 && !isEnd) {
+  if (index > 0 && local < 110 && !isEnd && !morph) {
     ctx.globalAlpha = 0.3 * (1 - local / 110);
     ctx.fillStyle = look.palette.cream;
     ctx.fillRect(0, 0, CLIP_W, CLIP_H);

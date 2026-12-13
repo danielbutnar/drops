@@ -33,6 +33,8 @@ export type ClipLook = {
   qr: { cells: boolean[][]; count: number } | null;
   /** The Drop's official track, decoded; null = the procedural beat. */
   track: AudioBuffer | null;
+  /** Rendered objects (design faces, garments) by entry and size: drawn once, reused every frame. */
+  cache: Map<string, HTMLCanvasElement>;
 };
 
 /** Owner palettes in globals.css are keyed by a slug, not the handle. */
@@ -143,10 +145,21 @@ export function makeQr(value: string): { cells: boolean[][]; count: number } | n
   }
 }
 
+/** The faces a type's object is drawn with (the design's lettering, the tee's print fonts). */
+async function loadObjectFonts(dropType: string): Promise<void> {
+  try {
+    if (dropType === "design") await (await import("@/drops/types/design/fonts")).ensureStudioFonts();
+    else if (dropType === "merch") await (await import("@/drops/types/merch/garment")).ensureFonts();
+  } catch {
+    // The object still draws in the fallback faces.
+  }
+}
+
 /** Fonts, palette, grain, QR and (when the Drop has one) its official track, in parallel. */
 export async function prepareLook(dropType: string, ownerHandle: string, qrValue: string, trackPath: string | null = null): Promise<ClipLook> {
   const fonts = readFonts();
   const track = trackPath ? import("@/clip/track").then((m) => m.loadTrack(trackPath)) : Promise.resolve(null);
-  const [, buffer] = await Promise.all([loadFonts(fonts), track]);
-  return { palette: readPalette(dropType, ownerHandle), fonts, grain: makeGrain(), qr: makeQr(qrValue), track: buffer };
+  const objectFonts = Promise.race([loadObjectFonts(dropType), new Promise((resolve) => setTimeout(resolve, 4000))]);
+  const [, buffer] = await Promise.all([loadFonts(fonts), track, objectFonts]);
+  return { palette: readPalette(dropType, ownerHandle), fonts, grain: makeGrain(), qr: makeQr(qrValue), track: buffer, cache: new Map() };
 }
