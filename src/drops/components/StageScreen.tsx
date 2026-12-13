@@ -404,7 +404,7 @@ export function StageScreen({ dropId }: { dropId: string }) {
         )
       ) : null}
       {makingReal ? (
-        <MadeRealSheet dropId={dropId} onClose={() => { setMakingReal(false); void refetch(); }}
+        <MadeRealSheet dropId={dropId} type={state.type} onClose={() => { setMakingReal(false); void refetch(); }}
           defaultUrl={origin && state.winner ? `${origin}/e/${state.winner.id}` : ""} />
       ) : null}
     </div>
