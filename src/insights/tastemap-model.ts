@@ -55,6 +55,8 @@ export type Pin = {
   key: string; city: string; cc: string; seg: Segment; fans: number; votes: number; x: number; y: number;
   lead: Lead | null; runner: { name: string; votes: number } | null; tie: boolean; narrow: boolean;
   color: string; lift: number | null; src: MapCity;
+  /** A tie draws as a split dot: the two acts' colours, left and right. */
+  split: [string, string] | null;
 };
 
 /** Steel, apricot, leaf, orchid, straw: five hue families. Sky and periwinkle read as steel, so never. */
@@ -72,11 +74,14 @@ export function buildPins(cities: readonly MapCity[]): { pins: Pin[]; colors: Ma
     bare.push({
       key: cityKey(c), city: c.city, cc: c.country_code, seg: c.segment, fans: c.voters, votes: c.votes, x: mx(c.lng), y: my(c.lat),
       lead, runner, tie: gap === 0, narrow: gap !== null && gap > 0 && gap <= Math.max(2, Math.round(0.1 * (lead?.votes ?? 0))),
-      color: OTHER, lift: lift.get(cityKey(c)) ?? null, src: c,
+      color: OTHER, lift: lift.get(cityKey(c)) ?? null, src: c, split: null,
     });
   }
   const colors = new Map(leaders(bare).map((a, i) => [a.name, ACT_TOKENS[i] ?? OTHER]));
-  for (const p of bare) p.color = p.lead && !p.tie ? colors.get(p.lead.name) ?? OTHER : OTHER;
+  for (const p of bare) {
+    p.color = p.lead && !p.tie ? colors.get(p.lead.name) ?? OTHER : OTHER;
+    if (p.tie && p.lead && p.runner) p.split = [colors.get(p.lead.name) ?? OTHER, colors.get(p.runner.name) ?? OTHER];
+  }
   return { pins: bare.sort((a, b) => b.fans - a.fans), colors, maxFans: Math.max(1, ...bare.map((p) => p.fans)) };
 }
 

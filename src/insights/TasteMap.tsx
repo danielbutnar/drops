@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import Link from "next/link";
-import { ChevronDown, Maximize2, Minus, Plus, RefreshCw, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, Minus, Plus, RefreshCw, X } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { formatCount } from "@/components/ui/Bits";
 import { ScrollRow } from "@/components/ui/ScrollRow";
@@ -307,7 +307,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
 
         <div className="flex min-w-0 flex-col gap-4 @[880px]:h-[clamp(420px,calc(100svh-300px),620px)] @[880px]:overflow-y-auto @[880px]:overscroll-contain @[880px]:pr-1">
           {selPin ? (
-            <CityCard key={selPin.key} pin={selPin} pins={pins} k={k} filters={mapFilters} onClose={close} onFocusAct={focusAct} />
+            <CityCard key={selPin.key} pin={selPin} pins={pins} k={k} filters={mapFilters} onClose={close} onFocusAct={focusAct} onCity={selectCity} />
           ) : sel?.kind === "country" ? (
             <CountryCard cc={sel.cc} pins={pins.filter((p) => p.cc === sel.cc)} k={k} onClose={close} onCity={selectCity} />
           ) : (
@@ -316,6 +316,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
                 <p className="rounded-field bg-sunken p-3 text-caption text-ink-2">Thin data: only {pins.length} {pins.length === 1 ? "city clears" : "cities clear"} the privacy minimum of {k} fans. Treat the leaders as hints.</p>
               ) : null}
               <ActList groups={groups} act={act} onFocus={focusAct} />
+              <CityList pins={pins} k={k} onCity={selectCity} />
               <SizeKey maxFans={maxFans} k={cam.k} />
               {country === null && data && data.other.cities > 0 ? (
                 <p className="text-caption text-ink-2">Not mapped: {formatCount(data.other.votes)} votes from {data.other.cities} smaller {data.other.cities === 1 ? "place" : "places"} (under {k} fans each, pooled for privacy).</p>
@@ -334,6 +335,8 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
 });
 
 // ---------- the map: one <svg role="img">, React-rendered in map units ----------
+/** The right half of a circle (a tie's second act). */
+const half = (x: number, y: number, r: number) => `M${x} ${y - r}A${r} ${r} 0 0 1 ${x} ${y + r}Z`;
 const Basemap = memo(function Basemap() {
   return <g dangerouslySetInnerHTML={{ __html: BASEMAP_HTML }} />;
 });
@@ -374,8 +377,12 @@ const MapSvg = memo(function MapSvg({ pins, built, cam, size, sel, act, peek, ar
       <g className={css.late} pointerEvents="none">
         {pins.map((p) => (
           <g key={p.key} role="button" tabIndex={-1} aria-label={`${p.city}, ${formatCount(p.fans)} fans, ${formatCount(p.votes)} votes. Leads: ${p.tie ? "tied" : p.lead?.name ?? "–"}.`}>
-            <circle cx={p.x} cy={p.y} r={radius(p) / k} className={css.pin} style={{ fill: p.color }} strokeWidth={1.5 / k}
+            <circle cx={p.x} cy={p.y} r={radius(p) / k} className={css.pin} style={{ fill: p.split?.[0] ?? p.color }} strokeWidth={1.5 / k}
               data-dim={act && p.lead?.name !== act && p.key !== selKey ? "" : undefined} />
+            {p.split ? (
+              <path d={half(p.x, p.y, radius(p) / k)} className={css.pin} style={{ fill: p.split[1] }} strokeWidth={1.5 / k}
+                data-dim={act && p.key !== selKey ? "" : undefined} />
+            ) : null}
           </g>
         ))}
         {selPin ? <circle cx={selPin.x} cy={selPin.y} r={(radius(selPin) + 3.5) / k} className={css.ring} strokeWidth={2 / k} /> : null}
@@ -465,6 +472,53 @@ const ActList = memo(function ActList({ groups, act, onFocus }: { groups: ActGro
   );
 });
 
+/** Every mapped city with its action line, by fans or by how much it over-indexes against the platform. */
+const CityList = memo(function CityList({ pins, k, onCity }: { pins: Pin[]; k: number; onCity: (p: Pin) => void }) {
+  const [by, setBy] = useState<"fans" | "lift">("fans");
+  const [all, setAll] = useState(false);
+  const hasLift = pins.some((p) => shownLift(p) !== null);
+  const sorted = useMemo(() => (by === "lift" && hasLift ? [...pins].sort((a, b) => (shownLift(b) ?? 0) - (shownLift(a) ?? 0) || b.fans - a.fans) : pins), [pins, by, hasLift]);
+  if (pins.length < 2) return null;
+  const shown = all ? sorted : sorted.slice(0, 6);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-body font-semibold text-ink">Cities</h3>
+        {hasLift ? (
+          <div role="group" aria-label="Sort cities" className="inline-flex rounded-pill bg-sunken p-0.5">
+            {([["fans", "Fans"], ["lift", "Over-index"]] as const).map(([v, l]) => (
+              <button key={v} type="button" aria-pressed={by === v} onClick={() => setBy(v)}
+                className={clsx("relative h-8 rounded-pill px-3 text-caption before:absolute before:inset-x-0 before:-inset-y-1.5", by === v ? "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--line-2)]" : "text-ink-2")}>{l}</button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <ul className="flex flex-col gap-1">
+        {shown.map((p, i) => {
+          const lift = shownLift(p);
+          return (
+            <li key={p.key} className={i >= 8 ? "[content-visibility:auto]" : undefined}>
+              <button type="button" onClick={() => onCity(p)} className="grid min-h-12 w-full grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-field bg-sunken px-3 py-2 text-left">
+                <span aria-hidden className="h-2.5 w-2.5 rounded-pill" style={p.split ? { background: `linear-gradient(90deg, ${p.split[0]} 50%, ${p.split[1]} 50%)` } : { background: p.color }} />
+                <span className="min-w-0">
+                  <span className="block text-chip text-ink">{p.city} <span className="text-caption text-ink-2">· {p.tie ? "Tied" : p.lead?.name ?? "–"}</span></span>
+                  <span className="block text-caption text-ink-2">{cityAction(p, pins, k)}</span>
+                </span>
+                <span className="text-right text-caption tabular-nums text-ink-2">{formatCount(p.fans)} fans{lift !== null ? <span className="block text-ink">{times(lift)}</span> : null}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {sorted.length > 6 ? (
+        <button type="button" onClick={() => setAll((v) => !v)} className="h-11 self-start rounded-pill px-3 text-chip text-ink underline underline-offset-4">
+          {all ? "Show fewer" : `Show all ${sorted.length} cities`}
+        </button>
+      ) : null}
+    </div>
+  );
+});
+
 function SizeKey({ maxFans, k }: { maxFans: number; k: number }) {
   const values = [10, 50, 200].filter((v) => v <= maxFans * 1.2);
   return (
@@ -492,9 +546,11 @@ const CloseButton = ({ onClose }: { onClose: () => void }) => (
 
 type Entry = Pick<MapEntry, "id" | "label" | "type" | "votes" | "share" | "drop_title"> & { author_handle?: string };
 
-function CityCard({ pin, pins, k, filters, onClose, onFocusAct }: {
-  pin: Pin; pins: Pin[]; k: number; filters: InsightFilters; onClose: () => void; onFocusAct: (name: string | null) => void;
+function CityCard({ pin, pins, k, filters, onClose, onFocusAct, onCity }: {
+  pin: Pin; pins: Pin[]; k: number; filters: InsightFilters; onClose: () => void; onFocusAct: (name: string | null) => void; onCity: (p: Pin) => void;
 }) {
+  const at = pins.findIndex((p) => p.key === pin.key);
+  const prev = at > 0 ? pins[at - 1] : null, next = at >= 0 && at < pins.length - 1 ? pins[at + 1] : null;
   const own = pin.src.top5;
   // an older database has no top 5 in the payload: read the city's list (dimmed while it loads)
   const fallback = useCityTop(filters, own ? null : { country_code: pin.cc, city: pin.city });
@@ -560,6 +616,17 @@ function CityCard({ pin, pins, k, filters, onClose, onFocusAct }: {
         ) : null}
         {topId ? <Link href={`/e/${topId}`} className="inline-flex h-11 items-center rounded-pill bg-ink px-4 text-chip text-paper">Open top entry</Link> : null}
       </div>
+      {pins.length > 1 ? (
+        <nav aria-label="Other cities, by fans" className="flex items-center justify-between gap-2 text-chip">
+          <button type="button" disabled={!prev} onClick={() => prev && onCity(prev)} className="inline-flex h-11 min-w-0 items-center gap-1 rounded-pill px-3 text-ink disabled:text-ink-3">
+            <ChevronLeft size={16} aria-hidden className="shrink-0" /><span className="truncate">{prev ? prev.city : "Biggest city"}</span>
+          </button>
+          <span className="shrink-0 text-caption tabular-nums text-ink-2">{at + 1} of {pins.length}</span>
+          <button type="button" disabled={!next} onClick={() => next && onCity(next)} className="inline-flex h-11 min-w-0 items-center gap-1 rounded-pill px-3 text-ink disabled:text-ink-3">
+            <span className="truncate">{next ? next.city : "Smallest city"}</span><ChevronRight size={16} aria-hidden className="shrink-0" />
+          </button>
+        </nav>
+      ) : null}
     </div>
   );
 }
