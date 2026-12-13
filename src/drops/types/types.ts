@@ -104,8 +104,6 @@ export type ShowcaseProps<Config, Payload> = {
   lead: { id: string; payload: Payload; author: ProfileLite | null; winner: boolean } | null;
   /** Another live view is open over the page (the create sheet): show the still picture instead. */
   still?: boolean;
-  /** The type's honesty line for this Drop (see `notice`), shown with the showcase. */
-  notice?: string | null;
 };
 
 export type EntryViewProps<Config, Payload> = {
@@ -181,11 +179,6 @@ export interface DropTypeDef<Config, Payload> {
    * type's object in 3D, wearing the leading entry). Optional; the Drop page never shows two.
    */
   Showcase?: ComponentType<ShowcaseProps<Config, Payload>>;
-  /**
-   * One honesty line for a Drop that is a fan concept about a real owner's object ("A fan concept
-   * inspired by NIBIRU's globe. Not NIBIRU's plan."): shown with the showcase and in the studio header.
-   */
-  notice?: (drop: Drop<Config>, owner: Pick<ProfileLite, "display_name" | "demo_note">) => string | null;
   /** The type brings its own AI helper inside Create (song_title's title ideas): the sheet hides Spark. */
   ownAi?: boolean;
   /** The entry page render. */

@@ -30,8 +30,7 @@ export function sourceLabel(entry: Pick<EntryWithAuthor, "payload" | "author">, 
   const config = configSchema.safeParse(drop.config);
   if (!design.success || !config.success) return null;
   const name = design.data.name.trim();
-  const concept = drop.owner?.demo_note?.trim() ? " (fan concept)" : "";
-  return `${name ? `„${name}”` : "A design"} by @${entry.author.handle} · the ${drop.owner?.display_name ?? ""} ${MODELS[config.data.model].noun}${concept}`;
+  return `${name ? `„${name}”` : "A design"} by @${entry.author.handle} · the ${drop.owner?.display_name ?? ""} ${MODELS[config.data.model].noun}`;
 }
 
 function resolve(entry: EntryWithAuthor, drop: DropWithOwner): DesignSource | null {

@@ -8,7 +8,7 @@
 import { Shapes } from "lucide-react";
 import { defineDropType } from "@/drops/types/types";
 import { ConfigEditor, Create } from "./create";
-import { clip, conceptNotice, configSchema, designFor, differs, entrySchema, feedback, lookEntry, PINK_GLOBE, type DesignConfig, type DesignEntry } from "./model";
+import { clip, configSchema, designFor, differs, entrySchema, feedback, lookEntry, PINK_GLOBE, type DesignConfig, type DesignEntry } from "./model";
 import { Full, Preview, RealView, Showcase } from "./views";
 
 export default defineDropType<DesignConfig, DesignEntry>({
@@ -24,8 +24,8 @@ export default defineDropType<DesignConfig, DesignEntry>({
   suggestions: [
     {
       title: "Design our festival globe",
-      brief: "The lattice globe in the middle of the festival field, seen from every stage. The name stays; the colours, lettering, ring, pattern and light are yours. Most votes gets built for next summer.",
-      config: configSchema.parse({ object: "Lattice globe, the festival centrepiece", model: "globe", locked: { text: "NIBIRU", aspect: "5:1" } }),
+      brief: "The lattice globe in the middle of the festival field: 18 m of light, seen from every stage. The name stays; the colours, lettering, ring, pattern and light are yours. Most votes gets built for next summer.",
+      config: configSchema.parse({ object: "Lattice globe, 18 m, the festival centrepiece", model: "globe", locked: { text: "NIBIRU", aspect: "5:1" } }),
       rules: { decision: "artist_pick", votes_per_user: 3, vote_threshold: 50, credit: "Globe designed by @handle and the fans" },
     },
     {
@@ -59,7 +59,6 @@ export default defineDropType<DesignConfig, DesignEntry>({
   Create,
   Preview,
   Showcase,
-  notice: conceptNotice,
   Full,
   RealView,
   studio: true,

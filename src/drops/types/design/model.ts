@@ -131,8 +131,7 @@ export function aspectOf(aspect: string): number {
 /** Each real object: its size, how far it must read from, the lock words, the colour-well names. Our concept values, not a real spec. */
 export const MODELS = {
   sign: { label: "Entrance sign", noun: "sign", faceW: 14, bandH: null, distance: 100, from: "from the road", lock: "14 m LED", wells: ["Sky", "Letters", "Shape", "Glow"] },
-  // The globe is a fan concept: its size is the studio's assumption, never the venue's fact.
-  globe: { label: "Lattice globe", noun: "globe", faceW: null, bandH: 2.6, distance: 60, from: "across the festival field", lock: "concept", wells: ["Band", "Letters", "Lattice", "Glow"] },
+  globe: { label: "Lattice globe", noun: "globe", faceW: null, bandH: 2.6, distance: 60, from: "across the festival field", lock: "18 m globe", wells: ["Band", "Letters", "Lattice", "Glow"] },
   stage: { label: "Stage banner", noun: "stage banner", faceW: 20, bandH: null, distance: 80, from: "from the back of the crowd", lock: "20 m banner", wells: ["Sky", "Letters", "Shape", "Glow"] },
 } as const;
 
@@ -198,16 +197,6 @@ export function brighten(colors: DesignEntry["colors"]): DesignEntry["colors"] {
   return { ...colors, primary };
 }
 
-/**
- * The honesty line for a fan concept about a real owner's object (its owner carries a demo note):
- * "A fan concept inspired by NIBIRU's globe. Not NIBIRU's plan." Null for an owner's own Drop.
- */
-export function conceptNotice(drop: Drop<DesignConfig>, owner: { display_name: string; demo_note?: string | null }): string | null {
-  if (!owner.demo_note?.trim()) return null;
-  const who = owner.display_name;
-  return `A fan concept inspired by ${who}'s ${MODELS[drop.config.model].noun}. Not ${who}'s plan.`;
-}
-
 export function feedback(payload: DesignEntry, drop: Drop<DesignConfig>, { others, parent }: FeedbackContext<DesignEntry>): FeedbackResult {
   const checks: FeedbackCheck[] = [];
   const name = payload.name.trim();
@@ -218,7 +207,7 @@ export function feedback(payload: DesignEntry, drop: Drop<DesignConfig>, { other
   const text = drop.config.locked.text;
   const tall = letterHeightM(payload, text, w, h);
   checks.push(c >= 3
-    ? { label: "Readable", ok: true, hint: `${text} reads ${M.from} at ${M.distance} m: ${c.toFixed(1)}:1, letters ${tall.toFixed(1)} m tall${M.lock === "concept" ? " at the concept size" : ""}` }
+    ? { label: "Readable", ok: true, hint: `${text} reads ${M.from} at ${M.distance} m: ${c.toFixed(1)}:1, letters ${tall.toFixed(1)} m tall` }
     : { label: "Readable", ok: false, warn: true, short: `Hard to read ${M.from}`, hint: `Hard to read ${M.from} (${c.toFixed(1)}:1). Brighten the letters or darken the sky` });
   const same = others.find((o) => sig(o) === sig(payload));
   const sameName = name ? others.find((o) => squash(o.name) === squash(name)) : undefined;

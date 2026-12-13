@@ -132,7 +132,7 @@ export function RealView({ drop, payload, chain }: RealViewProps<DesignConfig, D
  * The Drop page's showcase: the object itself in 3D at night, wearing the leading design (the
  * winner once decided; the globe's own look before the first entry). Drag to look round.
  */
-export function Showcase({ drop, lead, still, notice }: ShowcaseProps<DesignConfig, DesignEntry>) {
+export function Showcase({ drop, lead, still }: ShowcaseProps<DesignConfig, DesignEntry>) {
   const design = lead?.payload ?? (drop.config.model === "globe" ? lookEntry(PINK_GLOBE) : designFor(drop.id));
   const name = lead?.payload.name.trim() ?? "";
   const caption = (
@@ -154,7 +154,6 @@ export function Showcase({ drop, lead, still, notice }: ShowcaseProps<DesignConf
           <DesignStage drop={drop} design={design} name={name} mode="view" className="h-full w-full">{caption}</DesignStage>
         )}
       </div>
-      {notice ? <p data-testid="drop-concept-notice" className="text-caption text-ink-2">{notice}</p> : null}
     </section>
   );
 }

@@ -1002,7 +1002,7 @@
       "demo_data": true,
       "demo_concept": true,
       "title": "Design the NIBIRU globe",
-      "brief": "A lattice globe of light in the middle of the field. Colours, lettering, the ring, the pattern and the light are open; the name stays. Most votes wins.",
+      "brief": "The lattice globe in the middle of the field, 18 metres of light. Colours, lettering, the ring, the pattern and the light are open; the name stays. Most votes wins.",
       "timing": {
         "opened_hours_ago": 6,
         "closes_in_hours": 60
@@ -1017,7 +1017,7 @@
         "motif": "lattice-globe"
       },
       "config": {
-        "object": "Lattice globe, the festival centrepiece",
+        "object": "Lattice globe, 18 m, the festival centrepiece",
         "model": "globe",
         "locked": {
           "text": "NIBIRU",
@@ -1050,6 +1050,13 @@
         "remix_allowed": true,
         "max_entries_per_user": 3,
         "rewards": [
+          {
+            "label": "€2,000 design fee, shared along the remix chain",
+            "kind": "cash",
+            "amount": 2000,
+            "currency": "EUR",
+            "shared_along_chain": true
+          },
           {
             "label": "Credit + the Moment: every chain author named on the plaque under the globe",
             "kind": "credit",
