@@ -297,7 +297,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
               </p>
             )}
           </div>
-          <p className="border-t border-line px-3.5 py-2 text-caption text-ink-3">From the owner&rsquo;s range, the Drop&rsquo;s checks and {live ? "real votes" : "seeded demo votes"}. No AI.</p>
+          <p className="border-t border-line px-3.5 py-2 text-caption text-ink-3">From the owner&rsquo;s range, the Drop&rsquo;s checks and the votes. No AI.</p>
         </section>
       ) : null}
 
@@ -388,8 +388,8 @@ function restingLine(result: SparkResult | null): string {
 
 function crowdNote(data: PicksData | null, scope: "city" | "room" | null, live: boolean): string {
   if (!data) return "";
-  // A Drop without the Live badge runs on seeded demo votes: say so wherever votes are counted.
-  const seeded = live ? "" : " Seeded demo votes.";
+  // A Drop without the Live badge runs on demo votes: one small note where they are counted.
+  const seeded = live ? "" : " Demo data.";
   return note(data, scope) + seeded;
 }
 
