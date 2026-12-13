@@ -19,6 +19,7 @@ import { DropCoverVideo, useVisibleVideoCover } from "@/drops/video/CoverVideo";
 import { creditSplit, formatPct, type FeedItem } from "@/lib/api/feed";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
+import { useSession } from "@/lib/auth/session";
 
 export type OpenComments = (target: { kind: "entry" | "drop"; id: string; title: string; ownerId?: string | null; authorId?: string | null }) => void;
 
@@ -42,7 +43,7 @@ export function typeLabel(type: string): string {
  * The MADE REAL stamp lands once per moment per device (DESIGN §7): the first time the card is
  * 60% on screen; afterwards it simply sits there.
  */
-function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T | null>, boolean] {
+function useStampMoment<T extends Element>(dropId: string, handle: string | null = null): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T | null>(null);
   const [animate, setAnimate] = useState(false);
   useEffect(() => {
@@ -51,7 +52,8 @@ function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T |
     const io = new IntersectionObserver(([e]) => {
       if (!e?.isIntersecting) return;
       io.disconnect();
-      const key = `drops.stamped.${dropId}`;
+      // Credited people get the stamp once more, for themselves (QUICK_WINS #6).
+      const key = handle ? `drops.stamped.${dropId}.${handle}` : `drops.stamped.${dropId}`;
       try {
         if (window.localStorage.getItem(key)) return;
         window.localStorage.setItem(key, "1");
@@ -63,7 +65,7 @@ function useStampMoment<T extends Element>(dropId: string): [React.RefObject<T |
     }, { threshold: 0.6 });
     io.observe(el);
     return () => io.disconnect();
-  }, [dropId]);
+  }, [dropId, handle]);
   return [ref, animate];
 }
 
@@ -434,7 +436,12 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
   const now = useNow(60_000);
   const { drop, lead, tookPart } = item;
   const like = useLikeState("drop", drop.id, drop.likes_count);
-  const [ref, animate] = useStampMoment<HTMLDivElement>(drop.id);
+  // QUICK_WINS #6: the signed-in person's own credit rows on this result (real rows from get_feed).
+  const { profile: me } = useSession();
+  const mine = me ? item.credits.filter((c) => c.handle === me.handle) : [];
+  const myShare = mine.reduce((sum, c) => sum + c.share_pct, 0);
+  const iWon = mine.some((c) => c.role === "winner");
+  const [ref, animate] = useStampMoment<HTMLDivElement>(drop.id, mine.length > 0 && me ? me.handle : null);
   const status = dropStatus(drop, now, { winnerHandle: lead?.author.handle });
   const others = Math.max(drop.participants_count - (tookPart ? 1 : 0), 0);
   const href = lead ? `/e/${lead.id}` : `/d/${drop.id}`;
@@ -456,7 +463,13 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
               Demo scenario<span className="sr-only">: {demoScenario(drop)}</span>
             </span>
           ) : null}
-          {lead ? (
+          {me && mine.length > 0 ? (
+            <span data-testid="in-credits" data-share={myShare} className="flex max-w-full items-center gap-2 self-start rounded-pill bg-win py-1 pl-1 pr-3 text-[12px] font-semibold text-win-ink">
+              <Avatar name={me.display_name || me.handle} avatar={me.avatar} size={24} />
+              <span className="min-w-0">{iWon ? "You won this" : "You\u2019re in the credits"} &middot; <span className="nums font-mono">{formatPct(myShare)}</span></span>
+            </span>
+          ) : null}
+          {lead && !(iWon && mine.length > 0) ? (
             <Link href={`/e/${lead.id}`} data-testid="drop-winner" className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
               <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
               <span className="min-w-0 break-all">@{lead.author.handle}</span>

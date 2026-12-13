@@ -20,7 +20,7 @@ export default function TermsPage() {
       <ul>
         <li>You keep authorship of everything you create. Each Drop shows its own rules and terms before you take part, including the exact credit line.</li>
         <li>If your entry wins, the Drop&apos;s owner receives the licence described in that Drop&apos;s terms, only for the winning entry, and must credit you as shown.</li>
-        <li>Post only your own work. No hate, harassment, sexual content, insults to real people or copied lyrics. Text is checked before it is published, and we may hold or remove content that breaks these rules.</li>
+        <li>Post only your own work. No hate, harassment, sexual content, insults to real people or words copied from songs. Text is checked before it is published, and we may hold or remove content that breaks these rules.</li>
         <li>Entries made with the writing assistant are tagged &ldquo;AI-assisted&rdquo;.</li>
       </ul>
       <h2>Demo content</h2>

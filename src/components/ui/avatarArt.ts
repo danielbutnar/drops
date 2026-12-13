@@ -104,36 +104,47 @@ export function illustratedFace(seed: string): string {
   return uri;
 }
 
+/** Which faces the picker offers. Only filters the picker: never stored, never sent anywhere. */
+export type FaceSet = "any" | "man" | "woman";
+
 /**
- * The six faces the onboarding picker offers for a handle: the handle's own face first, then a
- * deliberate balance from `handle·2`, `handle·3` … : three short-hair faces (one or two with a
- * beard) and three long-hair faces, each with a different skin tone where the seeds allow.
+ * The six faces the picker offers for a handle, each from a seed `handle`, `handle·2`, `handle·3` …
+ * (the face is drawn from the seed alone, so the saved seed is all we keep), each with a different
+ * skin tone where the seeds allow:
+ * - any: the handle's own face first, then three short-hair faces (one or two bearded) and three
+ *   long-hair faces in all, alternating;
+ * - man: six short-hair faces, two or three bearded (Daniel 13 Dec: "ask for gender so we can cut
+ *   them in half");
+ * - woman: six long-hair faces.
  */
-export function pickerSeeds(handle: string): string[] {
-  const candidates = Array.from({ length: 120 }, (_, i) => (i === 0 ? handle : `${handle}·${i + 1}`));
+export function pickerSeeds(handle: string, set: FaceSet = "any"): string[] {
+  const candidates = Array.from({ length: 160 }, (_, i) => (i === 0 ? handle : `${handle}·${i + 1}`));
+  const want = { any: { short: 3, long: 3, beards: [1, 2] }, man: { short: 6, long: 0, beards: [2, 3] }, woman: { short: 0, long: 6, beards: [0, 0] } }[set];
   for (const distinctSkin of [true, false]) {
-    const out: string[] = [handle];
-    const first = faceTraits(handle);
-    let short = first.short ? 1 : 0;
-    let beards = first.beard ? 1 : 0;
-    const skins = new Set([first.skin]);
-    for (const seed of candidates.slice(1)) {
+    const out: string[] = [];
+    let short = 0, beards = 0;
+    const skins = new Set<number>();
+    for (const seed of candidates) {
       if (out.length === 6) break;
       const t = faceTraits(seed);
-      if (distinctSkin && skins.has(t.skin)) continue;
+      const mustTake = set === "any" && seed === handle;
+      if (!mustTake && distinctSkin && skins.has(t.skin)) continue;
       if (t.short) {
-        if (short === 3 || (t.beard && beards === 2) || (!t.beard && beards === 0 && short === 2)) continue;
+        if (short === want.short) continue;
+        const left = want.short - short; // short slots left, this one included
+        if (t.beard && beards === want.beards[1]) continue;
+        if (!t.beard && want.beards[0] - beards >= left) continue;
         short += 1;
         if (t.beard) beards += 1;
-      } else if (out.length - short === 3) continue;
+      } else if (out.length - short === want.long) continue;
       out.push(seed);
       skins.add(t.skin);
     }
-    if (out.length === 6) {
-      // Alternate the two sets so the row reads balanced at a glance.
-      const s = out.filter((x) => faceTraits(x).short), l = out.filter((x) => !faceTraits(x).short);
-      return out[0] === s[0] ? [s[0], l[0], s[1], l[1], s[2], l[2]] : [l[0], s[0], l[1], s[1], l[2], s[2]];
-    }
+    if (out.length < 6) continue;
+    if (set !== "any") return out;
+    // Alternate the two sets so the row reads balanced at a glance (the handle's own face first).
+    const s = out.filter((x) => faceTraits(x).short), l = out.filter((x) => !faceTraits(x).short);
+    return out[0] === s[0] ? [s[0], l[0], s[1], l[1], s[2], l[2]] : [l[0], s[0], l[1], s[1], l[2], s[2]];
   }
   return candidates.slice(0, 6);
 }

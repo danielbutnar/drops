@@ -7,7 +7,7 @@ import { ensureAccount } from "@/lib/auth/actions";
 import type { Tables } from "@/lib/database.types";
 import { qk } from "@/lib/query/keys";
 import { getSupabase } from "@/lib/supabase/browser";
-import { PROFILE_LITE, type DropWithOwner, type EntryWithAuthor, type ProfileLite } from "@/lib/types";
+import { PROFILE_LITE, type AvatarParams, type DropWithOwner, type EntryWithAuthor, type ProfileLite } from "@/lib/types";
 import { withRoom } from "@/lib/api/roomTotals";
 
 type RawDrop = Tables<"drops"> & { owner: ProfileLite };
@@ -119,7 +119,7 @@ export function useFollowList(profileId: string | undefined, handle: string, whi
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; handle: string; display_name: string; bio: string; city: string }) => {
+    mutationFn: async (input: { id: string; handle: string; display_name: string; bio: string; city: string; avatar?: AvatarParams }) => {
       await ensureAccount();
       const display_name = input.display_name.trim().slice(0, 40);
       const bio = input.bio.trim().slice(0, 160);
@@ -128,7 +128,7 @@ export function useUpdateProfile() {
       const check = await precheck("bio", [display_name, bio, city]);
       if (check.verdict === "hold") return { held: true as const };
       const { error } = await getSupabase().from("profiles")
-        .update({ display_name, bio, city: city === "" ? null : city }).eq("id", input.id);
+        .update({ display_name, bio, city: city === "" ? null : city, ...(input.avatar ? { avatar: input.avatar } : {}) }).eq("id", input.id);
       if (error) throw error;
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.profile(input.handle) }),
