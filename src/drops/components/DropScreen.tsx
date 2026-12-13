@@ -37,6 +37,7 @@ import {
   useDrop, useDropCredits, useDropEntries, useEntry, useIsParticipant, useMyVotes, useOwnerAction, useVote, type EntrySort,
 } from "@/lib/api/drops";
 import { rememberArrival } from "@/lib/auth/actions";
+import { RemindMe } from "@/share/RemindMe";
 import { openShare } from "@/share/open";
 import { isDemoConcept } from "@/drops/types/shared/credits";
 import { useSession } from "@/lib/auth/session";
@@ -634,6 +635,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
             <span aria-hidden>·</span>
             <button type="button" onClick={() => setRulesOpen(true)} data-testid="drop-rules-link" className="inline-flex min-h-8 items-center underline">Rules and terms</button>
           </div>
+          {status === "live" || status === "finalists" ? <RemindMe drop={drop} /> : null}
         </section>
 
         {/* The owner's controls sit right under the ask, never below the entries (DESKTOP_AUDIT row 15). */}
@@ -812,7 +814,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
       ) : null}
       {posted ? (
         <YoureIn entryId={posted.id} held={posted.status !== "published"} reviewBy={qualityBar(drop.config) === "curated" ? drop.owner.handle : null} stake={stakeOf(posted.id)?.line ?? null} when={stakeWhen} votesLeft={votesLeft}
-          onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} />
+          onVote={() => { setPosted(null); toTopEntries(); }} onClose={() => setPosted(null)} reminder={<RemindMe drop={drop} />} />
       ) : null}
       {(sheetReady && typed && canEnter && !rulesAccepted) || rulesOpen ? (
         <RulesScreen drop={drop} typeLabel={type?.label ?? "Drop"} verb={type?.verb} termsContext={termsContext} viewerHandle={isOwner ? "winner" : profile?.handle}
