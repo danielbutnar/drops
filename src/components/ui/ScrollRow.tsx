@@ -93,7 +93,8 @@ const nudged = new Set<string>();
  * card always peeks at the edge, cards snap, the side that has more fades out, phones get dots (or
  * "3 / 12") under it, mouse users get ‹ › on hover and keyboard focus, and the row nudges left once
  * on its first view (motion-safe). Children are the `<li>`s, each with RAIL_ITEM. How many whole
- * cards show is `--rail-per` (1 by default; e.g. `sm:[--rail-per:2]` in `className`).
+ * cards show (`--rail-per`) follows the rail's own width, not the viewport: the app is a phone-wide
+ * column on a tablet too. 1 below 600 px, 2 below 900, then 3.
  * `chromeClassName` hides the dots where the row stops scrolling (e.g. `lg:hidden` over a grid).
  */
 export function Rail({ label, as: List = "ul", className, chromeClassName, testId, children }: {
@@ -166,7 +167,7 @@ export function Rail({ label, as: List = "ul", className, chromeClassName, testI
   } as CSSProperties;
   const arrow = "absolute top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-pill bg-raised text-ink shadow-1 ring-1 ring-line-2 opacity-0 transition-opacity duration-150 hover:bg-sunken focus-visible:opacity-100 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100 disabled:invisible [@media(hover:hover)_and_(pointer:fine)]:flex";
   return (
-    <div data-slot="rail" className="flex min-w-0 flex-col gap-2">
+    <div data-slot="rail" className="@container flex min-w-0 flex-col gap-2">
       <div className="group/rail relative">
         {s.overflow ? (
           <button type="button" aria-label={`Previous in ${label}`} data-testid="rail-prev" disabled={!s.left} onClick={() => page(-1)} className={clsx(arrow, "left-2")}>
@@ -174,7 +175,7 @@ export function Rail({ label, as: List = "ul", className, chromeClassName, testI
           </button>
         ) : null}
         <List ref={ref} aria-label={label} data-testid={testId} style={style}
-          className={clsx("flex snap-x snap-mandatory scroll-px-gutter gap-3 overflow-x-auto overscroll-x-contain px-gutter pb-1 [--rail-per:1] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
+          className={clsx("flex snap-x snap-mandatory scroll-px-gutter gap-3 overflow-x-auto overscroll-x-contain px-gutter pb-1 [--rail-per:1] @[600px]:[--rail-per:2] @[900px]:[--rail-per:3] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
           {children}
         </List>
         {s.overflow ? (

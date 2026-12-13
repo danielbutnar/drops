@@ -49,7 +49,7 @@ function DropShelves({ type }: { type: string | null }) {
         <section key={shelf.key} aria-label={shelf.title} data-testid={`discover-shelf-${shelf.key}`} className="flex flex-col gap-2">
           <h3 className="px-gutter text-micro uppercase text-ink-2 lg:font-display lg:text-[length:var(--d-2)] lg:font-normal lg:normal-case lg:leading-[0.95] lg:tracking-normal lg:text-ink">{shelf.title}</h3>
           <DeskDropGrid drops={shelf.items} testId="trending-drop">
-          <Rail label={shelf.title} className="sm:[--rail-per:2] md:[--rail-per:3]">
+          <Rail label={shelf.title}>
             {shelf.items.map((d) => (
               <li key={d.id} className={RAIL_ITEM}>
                 <DropTile drop={d} now={now} testId="trending-drop" className="h-full" />
