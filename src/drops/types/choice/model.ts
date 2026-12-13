@@ -103,6 +103,8 @@ export const differs = (parent: ChoiceEntry, draft: ChoiceEntry) =>
 
 export function calledLabel(drop: Drop<ChoiceConfig>, label: string): string {
   if (isDemoConcept(drop)) return "Demo concept · the fans' call";
+  // "Played" only once it is made real: closed, the clip says what is true, the room called it.
+  if (drop.status !== "made_real") return "The room's call";
   const proof = drop.made_real as (Drop["made_real"] & { real_view?: string }) | null;
   return proof?.real_view ?? `Played: ${label}`;
 }
@@ -116,7 +118,7 @@ export function clip(drop: Drop<ChoiceConfig>, entry: Entry<ChoiceEntry>, chain:
   const scene: ClipScene = { kind: "entry", durationMs: 4500, label: "Fan call", text: p.option_label, lines: p.why ? [p.why] : [], data };
   if (kind === "winner_clip") {
     return [intro, { ...scene, label: calledLabel(drop, p.option_label) },
-      { kind: "credits", durationMs: 4000, label: isDemoConcept(drop) ? "Demo concept" : "Made real", lines: [...creditRoll(chain, "called by"), `with ${drop.participants_count} fans`] }];
+      { kind: "credits", durationMs: 4000, label: isDemoConcept(drop) ? "Demo concept" : drop.status === "made_real" ? "Made real" : "The winner", lines: [...creditRoll(chain, "called by"), `with ${drop.participants_count} fans`] }];
   }
   return [intro, scene, { kind: "cta", durationMs: 3000, text: "Vote for my call", lines: [drop.title] }];
 }
