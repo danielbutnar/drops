@@ -135,7 +135,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
         <div className="flex flex-col gap-4 px-gutter pb-8 pt-4">
           {demo ? (
             <p className="rounded-field bg-sunken px-4 py-3 text-body text-ink-2">
-              Demo concept for HACKSTAGE: nothing here is an official release, booking or product, and no real lyrics are quoted. {drop.owner.demo_note ?? ""}
+              Demo concept for HACKSTAGE: nothing here is an official release, booking or product. {drop.owner.demo_note ?? ""}
             </p>
           ) : null}
 

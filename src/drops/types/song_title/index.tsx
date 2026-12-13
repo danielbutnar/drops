@@ -23,7 +23,7 @@ export default defineDropType<SongConfig, SongEntry>({
   suggestions: [
     {
       title: "Name the HACKSTAGE anthem",
-      brief: "Twenty-four hours, one room, one song, no name yet. Give it the title it deserves and design its cover. The room votes; the winning title goes on the official lyric clip, credited to everyone in its chain.",
+      brief: "Twenty-four hours, one room, one song, no name yet. Give it the title it deserves and design its cover. The room votes; the winning title goes on the anthem clip, credited to everyone in its chain.",
       config: configSchema.parse({ artist: "The room", working_title: "anthem_v1", mood_tags: ["night", "dance", "friends"], title_max_words: 5, bpm: 120 }),
       rules: { decision: "live_final", votes_per_user: 3, final_min_votes: 5, vote_threshold: 5, credit: "Title by @handle and the room" },
     },
