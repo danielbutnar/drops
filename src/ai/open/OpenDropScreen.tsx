@@ -584,7 +584,7 @@ function RulesStep({ deal, setDeal, profile, onBack, onNext }: BodyProps) {
       <Section title="Quality bar" hint="What it takes for an entry to go live. You can switch it later in the Run panel; a switch applies to new entries." testId="open-quality-section">
         <div role="radiogroup" aria-label="Quality bar" className="flex flex-col gap-2">
           {QUALITY_BARS.map((q) => {
-            const on = (deal.quality ?? "open") === q;
+            const on = (deal.quality ?? "checked") === q;
             return (
               <button key={q} type="button" role="radio" aria-checked={on} data-testid={`open-quality-${q}`} onClick={() => set({ quality: q })}
                 className={clsx("flex min-h-12 items-center gap-3 rounded-field px-3 py-2 text-left hover:bg-raised", on ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--ink-2)]" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")}>
@@ -670,7 +670,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
     publish.mutate(
       {
         type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), rules,
-        config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "open", sound: chosenSound(deal.config) ?? defaultSound(dealMood(deal)) },
+        config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "checked", sound: chosenSound(deal.config) ?? defaultSound(dealMood(deal)) },
         // The For You art made for this Drop (src/drops/cover-art.ts): every card draws it.
         cover: deal.cover.kind === "video" ? { ...artCover, ...deal.cover, art } : { ...artCover, art },
         closesAt: deal.closesAt, ownerTerms: deal.ownerTerms, asDraft,
@@ -693,7 +693,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
     { k: "Winner gets", v: full.rewards.length === 0 ? "Credit in the clip" : full.rewards.map((r) => r.label).join(" · "), step: "prize", testId: "open-preview-rewards" },
     { k: "Credit", v: full.credit, step: "prize" },
     { k: "Ends", v: `${endLabel(deal.closesAt)} · Bucharest time`, step: "prize" },
-    { k: "Quality bar", v: `${QUALITY_COPY[deal.quality ?? "open"].label} · ${QUALITY_COPY[deal.quality ?? "open"].explainer}`, step: "rules", testId: "open-preview-quality" },
+    { k: "Quality bar", v: `${QUALITY_COPY[deal.quality ?? "checked"].label} · ${QUALITY_COPY[deal.quality ?? "checked"].explainer}`, step: "rules", testId: "open-preview-quality" },
     { k: "Winner chosen by", v: `${DECISION_LABELS[full.decision].label} · ${full.votes_per_user} ${full.votes_per_user === 1 ? "vote" : "votes"} each`, step: "rules" },
   ];
 

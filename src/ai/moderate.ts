@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { callClaude, type AiResult } from "@/ai/client";
 import { payloadTexts } from "@/ai/precheck";
 import { MAX_TOKENS, MODELS } from "@/ai/pricing";
+import { FIT_SCHEMA_PROPS, FIT_SYSTEM, FIT_VERSION, fitPromptBlock, parseFit, type FitDrop, type FitVerdict } from "@/ai/fit";
 import { normalize, nothingToJudge, redact } from "@/ai/redact";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -28,6 +29,8 @@ export type ModerationResult = {
   verdict: "ok" | "hold" | "busy";
   category: string | null;
   source: "blocklist" | "cache" | "ai" | "fallback" | "empty" | "rate_limited";
+  /** category "off_brief": what the fan reads (src/ai/fit.ts fitMessage). */
+  fit?: { reason: string; try: string };
 };
 
 /** The author's own caps in ai_reserve: they are posting fast, not the model failing. */
@@ -111,6 +114,24 @@ function parseHeld(texts: string[]) {
   };
 }
 
+/** The combined answer when the entry's fit rides along: both halves must parse. */
+function parseEntryCheck(texts: string[]) {
+  const held = parseHeld(texts);
+  return (value: unknown): { held: Held; fit: FitVerdict } | null => {
+    const h = held(value);
+    const fit = parseFit(value);
+    return h && fit ? { held: h, fit } : null;
+  };
+}
+
+/** The system prompt and schema with the fit task folded in (one call, src/ai/fit.ts). */
+export const ENTRY_FIT_SYSTEM = `${SYSTEM}\n${FIT_SYSTEM}`;
+export const ENTRY_FIT_SCHEMA: Record<string, unknown> = {
+  ...SCHEMA,
+  properties: { ...(SCHEMA.properties as Record<string, unknown>), ...FIT_SCHEMA_PROPS },
+  required: ["hold", "fit"],
+};
+
 // --- blocklist (the same table the database checks) -------------------------------------------
 let terms: { list: string[]; at: number } | null = null;
 async function blockedTerms(): Promise<string[]> {
@@ -155,7 +176,7 @@ function cacheTable() {
  * Checks the texts one person is about to publish together. `texts` are the raw strings
  * (an entry's fields and caption, a comment, a bio, a Drop's title and brief).
  */
-export async function moderate(userId: string, kind: ModerationKind, rawTexts: string[]): Promise<ModerationResult> {
+export async function moderate(userId: string, kind: ModerationKind, rawTexts: string[], fitFor: FitDrop | null = null): Promise<ModerationResult> {
   const all = [...new Set(rawTexts.map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
   if (all.length === 0) return { verdict: "ok", category: null, source: "empty" };
 
@@ -174,9 +195,12 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
   if (texts.length === 0) return { verdict: "ok", category: null, source: "empty" };
   const redacted = texts.map((text) => redact(text.replace(MENTION, "$1a fan"), 600));
   const hashes = redacted.map((text) => hash(normalize(text)));
+  // The fit verdict is about the whole entry on this Drop: cached by (Drop, text, prompt version).
+  const judgeFit = kind === "entry" && fitFor !== null;
+  const fitKey = judgeFit ? createHash("sha256").update(`${FIT_VERSION}|${PROMPT_VERSION}|${fitFor!.id}|${normalize(redacted.join(" | "))}`).digest("hex") : null;
   const cached = new Map<string, CacheRow>();
   try {
-    const { data } = await cacheTable().select("text_hash, verdict, category").in("text_hash", hashes);
+    const { data } = await cacheTable().select("text_hash, verdict, category").in("text_hash", fitKey ? [...hashes, fitKey] : hashes);
     for (const row of data ?? []) cached.set(row.text_hash, row);
   } catch {
     // A cache miss only costs a call.
@@ -189,32 +213,50 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
     else if (hit.verdict === "hold") heldTexts.push({ text, category: hit.category ?? "harassment" });
   });
 
+  const fitHit = fitKey ? cached.get(fitKey) : undefined;
+  let fit: FitVerdict | null = fitHit ? fitFromCache(fitHit) : null;
+  const needFit = judgeFit && !fit;
+
   let source: ModerationResult["source"] = "cache";
-  if (pending.length > 0) {
-    // 3. Haiku, on the redacted texts only.
-    const prompt = [`Kind: ${kind}`, "Texts:", ...pending.map((index, i) => `[${i}] ${redacted[index]}`)].join("\n");
-    const result = await callClaude({
-      feature: "moderation", model: MODELS.haiku, userId, system: SYSTEM, prompt,
-      maxTokens: MAX_TOKENS.moderation, schema: SCHEMA, parse: parseHeld(pending.map((index) => redacted[index])), timeoutMs: 8_000,
-    });
+  if (pending.length > 0 || needFit) {
+    // 3. Haiku, on the redacted texts only. When the fit is judged, it sees the whole entry.
+    const sent = needFit ? texts.map((_, index) => index) : pending;
+    const prompt = [...(needFit ? [fitPromptBlock(fitFor!), ""] : []), `Kind: ${kind}`, "Texts:", ...sent.map((index, i) => `[${i}] ${redacted[index]}`)].join("\n");
+    const sentTexts = sent.map((index) => redacted[index]);
+    const result = needFit
+      ? await callClaude({
+        feature: "moderation", model: MODELS.haiku, userId, system: ENTRY_FIT_SYSTEM, prompt,
+        maxTokens: MAX_TOKENS.moderation, schema: ENTRY_FIT_SCHEMA, parse: parseEntryCheck(sentTexts), timeoutMs: 8_000,
+      })
+      : await callClaude({
+        feature: "moderation", model: MODELS.haiku, userId, system: SYSTEM, prompt,
+        maxTokens: MAX_TOKENS.moderation, schema: SCHEMA, parse: (value: unknown) => { const held = parseHeld(sentTexts)(value); return held ? { held, fit: null } : null; }, timeoutMs: 8_000,
+      });
     if (!result.ok) {
       const strict = kind === "entry" || kind === "comment";
       if (strict && isOwnCap(result)) return { verdict: "busy", category: null, source: "rate_limited" };
       if (strict && result.reason !== "disabled") {
         // No verdict from the model: hold, never publish unchecked. Re-checked later.
         source = "fallback";
-        for (const index of pending) heldTexts.push({ text: texts[index], category: "ai_unavailable" });
+        for (const index of sent) heldTexts.push({ text: texts[index], category: "ai_unavailable" });
       } else if (heldTexts.length === 0) {
         // Kill switch (or a bio / Drop text): the blocklist already passed; the RPC re-checks it.
         return { verdict: "ok", category: null, source: "fallback" };
       }
     } else {
       source = "ai";
-      const rows = pending.map((index, i) => {
-        const category = result.data.get(i) ?? null;
+      const rows: { text_hash: string; verdict: string; category: string | null; model: string }[] = [];
+      sent.forEach((index, i) => {
+        const category = result.data.held.get(i) ?? null;
+        // A text whose safety verdict was cached keeps it; only new texts are judged and cached.
+        if (!pending.includes(index)) return;
         if (category) heldTexts.push({ text: texts[index], category });
-        return { text_hash: hashes[index], verdict: category ? "hold" : "ok", category, model: result.model };
+        rows.push({ text_hash: hashes[index], verdict: category ? "hold" : "ok", category, model: result.model });
       });
+      if (result.data.fit && fitKey) {
+        fit = result.data.fit;
+        rows.push({ text_hash: fitKey, verdict: fit.fits ? "ok" : "hold", category: fit.fits ? null : JSON.stringify({ c: "off_brief", r: fit.reason, t: fit.try }), model: result.model });
+      }
       const { error } = await cacheTable().upsert(rows, { onConflict: "text_hash" });
       if (error) console.error("moderation cache write failed", error.message);
     }
@@ -223,12 +265,40 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
   // A Drop's owner writes the lines around the blank (their own song), so "copied lyrics" only
   // applies to what fans post (entries, comments), never to the owner's own Drop text.
   const held = kind === "drop" ? heldTexts.filter((h) => h.category !== "copied_lyrics") : heldTexts;
-  if (held.length === 0) return { verdict: "ok", category: null, source };
+  if (held.length === 0 && fit && !fit.fits) {
+    // Off the brief: nothing is published (the create sheet keeps the text). The flag makes
+    // create_entry / edit_entry hold it as pending if a client posts it anyway.
+    await flag(userId, kind, texts.map((text) => ({ text, category: "off_brief" })));
+    return { verdict: "hold", category: "off_brief", source, fit: { reason: fit.reason, try: fit.try } };
+  }
+  if (held.length === 0) {
+    // A fixed entry passes: earlier off_brief flags of this author no longer hold it.
+    if (judgeFit) await clearOffBrief(userId);
+    return { verdict: "ok", category: null, source };
+  }
   const category = held.find((h) => h.category !== "ai_unavailable")?.category ?? held[0].category;
   if (kind === "entry" || kind === "comment") {
     await flag(userId, kind, held);
   }
   return { verdict: "hold", category, source };
+}
+
+function fitFromCache(row: CacheRow): FitVerdict | null {
+  if (row.verdict === "ok") return { fits: true, reason: "", try: "" };
+  try {
+    const value = JSON.parse(row.category ?? "{}") as { r?: unknown; t?: unknown };
+    return { fits: false, reason: typeof value.r === "string" ? value.r : "", try: typeof value.t === "string" ? value.t : "" };
+  } catch {
+    return null;
+  }
+}
+
+async function clearOffBrief(userId: string) {
+  const admin = getSupabaseAdmin() as unknown as {
+    from: (table: string) => { delete: () => { eq: (c: string, v: string) => { eq: (c: string, v: string) => PromiseLike<{ error: { message: string } | null }> } } };
+  };
+  const { error } = await admin.from("moderation_flags").delete().eq("user_id", userId).eq("category", "off_brief");
+  if (error) console.error("moderation_flags clear failed", error.message);
 }
 
 type HeldEntry = { id: string; author_id: string; payload: unknown; caption: string | null };

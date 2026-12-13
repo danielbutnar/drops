@@ -282,7 +282,8 @@ export function useCreateEntry(dropId: string) {
       await ensureAccount();
       await assertQualityBar(queryClient, dropId, input.payload, input.parentId ?? null);
       // AI moderation before publish: a hold makes create_entry store the entry as pending.
-      assertChecked(await precheck("entry", [input.caption ?? "", ...payloadTexts(input.payload)]));
+      // An entry that doesn't fit the Drop throws here (FitError): nothing is sent, the sheet keeps it.
+      assertChecked(await precheck("entry", [input.caption ?? "", ...payloadTexts(input.payload)], dropId));
       const { data, error } = await getSupabase().rpc("create_entry", {
         p_drop_id: dropId,
         p_payload: input.payload as Json,

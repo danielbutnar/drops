@@ -20,6 +20,20 @@ const test = (name, fn) => {
   console.log(`ok  ${name}`);
 };
 
+const fit = await load("fit");
+test("fit: the Drop context, the parser and the fan-facing message", () => {
+  const drop = fit.fitDrop({ id: "d1", type: "song_title", title: "Name my next single", brief: "A mid-tempo song about one metro stop.", config: { artist: "Irina Rimes", mood_tags: ["nostalgic", "night city"], quality_bar: "checked", colors: ["#fff"] } }, { display_name: "Irina Rimes", kind: "artist" });
+  assert.equal(drop.owner, "Irina Rimes");
+  assert.deepEqual(drop.facts, ["artist: Irina Rimes", "mood: nostalgic; night city"]);
+  const block = fit.fitPromptBlock(drop);
+  assert.match(block, /ask \(title\): Name my next single/);
+  assert.match(block, /one entry is a title/);
+  assert.deepEqual(fit.parseFit({ hold: [], fit: { fits: false, reason: "Manele clashes with Irina's nostalgic pop.", try: "a title about the metro" } }), { fits: false, reason: "Manele clashes with Irina's nostalgic pop.", try: "a title about the metro" });
+  assert.deepEqual(fit.parseFit({ hold: [], fit: { fits: true, reason: "x", try: "y" } }), { fits: true, reason: "", try: "" });
+  assert.equal(fit.parseFit({ hold: [] }), null);
+  assert.equal(fit.fitMessage("Irina Rimes", { reason: "Manele clashes with her sound.", try: "the missed metro stop" }), "This doesn't fit Irina Rimes's Drop: Manele clashes with her sound. Try: the missed metro stop.");
+});
+
 test("redact removes emails, links, phones, IBANs and handles", () => {
   const text = "scrie-mi la ana.pop@gmail.com sau 0722 123 456, www.site.ro/x, RO49 AAAA 1B31 0075 9384 0000, @coral-fox-27 zice hai";
   const r = redact(text);
@@ -100,7 +114,7 @@ test("prices and reservations", () => {
   const reserve = pricing.reserveUsd("claude-sonnet-5-5", 4000, 400);
   assert.ok(reserve > pricing.costUsd("claude-sonnet-5-5", 1100, 300), "reservation covers a typical Spark call");
   assert.ok(reserve < 0.02);
-  assert.deepEqual(pricing.MAX_TOKENS, { spark: 560, draft: 900, moderation: 220, verdict: 600, titles: 900 });
+  assert.deepEqual(pricing.MAX_TOKENS, { spark: 560, draft: 900, moderation: 360, verdict: 600, titles: 900, mood: 900 });
 });
 
 console.log(`\n${passed} AI tests passed.`);
