@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { RefCapture } from "@/clip/RefCapture";
 import { AuthSheetProvider } from "@/components/shell/AuthSheet";
 import { InputAids } from "@/components/shell/InputAids";
+import { ShareHost } from "@/share/ShareHost";
 import { ToastProvider } from "@/components/ui/Toast";
 import { SessionProvider } from "@/lib/auth/session";
 import { QueryProvider } from "@/lib/query/provider";
@@ -17,6 +18,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <AuthSheetProvider>
             <RefCapture />
             <InputAids />
+            <ShareHost />
             {children}
           </AuthSheetProvider>
         </SessionProvider>

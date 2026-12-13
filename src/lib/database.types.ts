@@ -32,6 +32,7 @@ type ProfileRow = {
   verified: boolean;
   demo_note: string | null;
   official_links: Json;
+  socials: Json;
   consent_insights: boolean;
   is_test: boolean;
   is_guest: boolean;
@@ -201,6 +202,8 @@ type ShareRow = {
   created_at: string;
 };
 
+type DropReminderRow = { user_id: string; drop_id: string; created_at: string; notified_at: string | null };
+
 type FollowRow = { follower_id: string; followee_id: string; created_at: string };
 
 type BlockedTermRow = { term: string; created_at: string };
@@ -317,6 +320,11 @@ export type Database = {
           Rel<"shares_drop_id_fkey", "drop_id", "drops">,
           Rel<"shares_entry_id_fkey", "entry_id", "entries">,
         ]
+      >;
+      drop_reminders: TableOf<
+        DropReminderRow,
+        "user_id" | "drop_id",
+        [Rel<"drop_reminders_user_id_fkey", "user_id", "profiles">, Rel<"drop_reminders_drop_id_fkey", "drop_id", "drops">]
       >;
       blocked_terms: TableOf<BlockedTermRow, "term", []>;
       artist_catalogue: TableOf<

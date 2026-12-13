@@ -17,10 +17,13 @@ export async function GET(request: Request, context: RouteContext<"/r/[code]">) 
   const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const { data } = await supabase.from("shares").select("kind, drop_id, entry_id").eq("ref_code", code).maybeSingle();
+  const { data } = await supabase.from("shares").select("kind, channel, drop_id, entry_id").eq("ref_code", code).maybeSingle();
   if (!data) return Response.redirect(home, 307);
-  const path = data.kind === "entry_clip" && data.entry_id ? `/e/${data.entry_id}` : data.drop_id ? `/d/${data.drop_id}` : data.entry_id ? `/e/${data.entry_id}` : "/";
+  const path = (data.kind === "entry_clip" || data.kind === "entry_link") && data.entry_id ? `/e/${data.entry_id}` : data.drop_id ? `/d/${data.drop_id}` : data.entry_id ? `/e/${data.entry_id}` : "/";
   const target = new URL(path, request.url);
   target.searchParams.set("ref", code);
+  // Brands see where fans came from: the channel the share was made through.
+  target.searchParams.set("utm_source", "share");
+  target.searchParams.set("utm_medium", data.channel);
   return Response.redirect(target, 307);
 }

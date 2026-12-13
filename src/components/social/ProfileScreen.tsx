@@ -1,6 +1,9 @@
 "use client";
 
 import clsx from "clsx";
+import { SocialIcon } from "@/share/brand-icons";
+import { SocialLinks } from "@/share/SocialLinks";
+import { SOCIAL_KEYS, SOCIAL_META, normalizeSocial, type SocialKey, type Socials } from "@/share/socials";
 import { ArrowLeft, Check, Info, Menu, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -170,10 +173,21 @@ function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () 
   const savedSeed = typeof profile.avatar?.seed === "string" ? profile.avatar.seed : profile.handle;
   const [face, setFace] = useState<string>(savedSeed);
   const pickFace = profile.kind === "fan" && typeof avatar?.photo !== "string";
+  const [links, setLinks] = useState<Record<SocialKey, string>>(() => Object.fromEntries(SOCIAL_KEYS.map((k) => [k, profile.socials[k] ? (k === "spotify" ? `open.spotify.com/${profile.socials[k]}` : profile.socials[k]) : ""])) as Record<SocialKey, string>);
+  const [linkErrors, setLinkErrors] = useState<Partial<Record<SocialKey, string>>>({});
   const save = () => {
     setHeld(false);
+    const socials: Socials = {};
+    const errors: Partial<Record<SocialKey, string>> = {};
+    for (const key of SOCIAL_KEYS) {
+      const n = normalizeSocial(key, links[key]);
+      if (!n.ok) errors[key] = n.error;
+      else if (n.value) socials[key] = n.value;
+    }
+    setLinkErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     const nextAvatar = pickFace && face !== savedSeed ? { ...(avatar ?? {}), seed: face } : undefined;
-    update.mutate({ id: profile.id, handle: profile.handle, display_name: name, bio, city, avatar: nextAvatar }, {
+    update.mutate({ id: profile.id, handle: profile.handle, display_name: name, bio, city, avatar: nextAvatar, socials }, {
       onSuccess: (result) => {
         if (result.held) { setHeld(true); return; }
         toast("Profile saved.");
@@ -207,6 +221,18 @@ function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () 
           <span className="text-label">City</span>
           <input value={city} onChange={(e) => setCity(e.target.value)} maxLength={40} data-testid="edit-profile-city" className={clsx(fieldClass, "h-12")} />
         </label>
+        <fieldset className="flex flex-col gap-3" data-testid="edit-profile-links">
+          <legend className="text-label">Links</legend>
+          <p className="-mt-1 text-caption text-ink-2">Show your other profiles here. These are links only: Drops doesn&rsquo;t connect to them, check them or post for you.</p>
+          {SOCIAL_KEYS.map((key) => (
+            <label key={key} className="flex flex-col gap-1">
+              <span className="flex items-center gap-2 text-caption text-ink-2"><SocialIcon name={key} size={16} />{SOCIAL_META[key].label}</span>
+              <input value={links[key]} onChange={(e) => setLinks((l) => ({ ...l, [key]: e.target.value }))} maxLength={120} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                placeholder={SOCIAL_META[key].placeholder} data-testid={`edit-link-${key}`} aria-invalid={linkErrors[key] ? true : undefined} className={clsx(fieldClass, "h-12")} />
+              {linkErrors[key] ? <span role="alert" className="text-caption text-error">{linkErrors[key]}</span> : <span className="text-caption text-ink-2">{SOCIAL_META[key].hint}</span>}
+            </label>
+          ))}
+        </fieldset>
         {held ? (
           <p role="status" data-testid="edit-profile-held" className="flex items-start gap-2 rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">
             <Info size={16} strokeWidth={1.75} aria-hidden className="mt-px shrink-0" />Held for a quick check: those words weren&rsquo;t saved. Try saying it another way.
@@ -347,6 +373,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           {isDemoConcept(profile) ? <Tag>demo concept</Tag> : null}
         </div>
         {profile.bio ? <p className="text-body">{profile.bio}{profile.city ? <span className="text-ink-2"> &middot; {profile.city}</span> : null}</p> : profile.city ? <p className="text-body text-ink-2">{profile.city}</p> : null}
+        <SocialLinks socials={profile.socials} name={profile.display_name} />
         {profile.demo_note ? (
           <p className="flex items-start gap-2 rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">
             <Info size={16} strokeWidth={1.75} aria-hidden className="mt-px shrink-0" />{profile.demo_note}

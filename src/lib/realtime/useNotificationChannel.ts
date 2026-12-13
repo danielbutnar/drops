@@ -29,6 +29,7 @@ export function notificationLine(kind: NotificationKind, data: Record<string, un
     case "vote_milestone": return `Your entry reached ${String(data.votes ?? "")} votes in ${title}`.replace("  ", " ");
     case "drop_live": return `${who} opened a Drop: ${title}`;
     case "drop_closing":
+      if (data.stage === "ended") return `${title} is over. ${typeof data.result === "string" ? data.result : ""}`.trim();
       return data.stage === "final_started" ? `The final is on: ${title}. One vote each.` : data.stage === "finalist" ? `You're a finalist in ${title}` : `${title} is closing soon`;
     case "winner": return `Your entry won ${title}`;
     case "made_real": return `You helped make this. It's real now: ${title}`;
