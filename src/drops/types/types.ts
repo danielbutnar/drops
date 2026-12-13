@@ -88,6 +88,11 @@ export type CreateProps<Config, Payload> = {
   onChange: (next: Payload) => void;
   /** Set when remixing: the parent's payload. */
   parent: Payload | null;
+  /**
+   * The sheet's AI-assisted flag (it tags the posted entry). A type whose Create hosts its own
+   * Spark (see `ownAi`) sets it when the fan tries an AI idea, and restores it on undo.
+   */
+  ai?: { assisted: boolean; set: (on: boolean) => void };
   /** A type's own AI helper shaped this draft (e.g. a pick made from an AI ranking): tag it AI-assisted. */
   onAiAssist?: () => void;
   /**
@@ -112,6 +117,8 @@ export type EntryViewProps<Config, Payload> = {
   payload: Payload;
   /** Who made it; absent in the create preview before posting. */
   author?: ProfileLite | null;
+  /** The entry's id, on the entry page only (a type may link to it, e.g. design's "Wear it"). */
+  entryId?: string;
   /**
    * Set where exactly one live view is wanted (the create preview): a type may run a real-time
    * renderer (merch's 3D). Feeds and grids never set it, so they never open a WebGL context.
@@ -179,7 +186,7 @@ export interface DropTypeDef<Config, Payload> {
    * type's object in 3D, wearing the leading entry). Optional; the Drop page never shows two.
    */
   Showcase?: ComponentType<ShowcaseProps<Config, Payload>>;
-  /** The type brings its own AI helper inside Create (song_title's title ideas): the sheet hides Spark. */
+  /** The type brings its own AI helper inside Create (song_title's title ideas, merch's suggestions panel): the sheet hides Spark. */
   ownAi?: boolean;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;

@@ -367,6 +367,21 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
   );
 }
 
+/**
+ * Social bar S1: while tonight's Room Drop has fewer than ROOM_LEAD_MIN entries it does not lead
+ * Home; this slim row above the lead points at it, with its real count.
+ */
+export function RoomRow({ room, className }: { room: DropWithOwner; className?: string }) {
+  const n = room.entries_count;
+  return (
+    <Link href={`/d/${room.id}`} data-testid="room-row" data-drop-id={room.id}
+      className={clsx("pointer-events-auto flex min-h-9 max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-2 pr-3 text-[12px] font-semibold text-cream", className)}>
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-pill bg-cream" />
+      <span className="min-w-0">Tonight&rsquo;s real Drop &middot; Real people &middot; <span className="nums font-mono">{formatCount(n)}</span> {n === 1 ? "entry" : "entries"}</span>
+    </Link>
+  );
+}
+
 function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "drop" }>; onComments: OpenComments }) {
   const now = useNow(30_000);
   const { drop, lead } = item;
@@ -386,6 +401,7 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         </Rail>
       )}>
       <TopRows>
+        {item.room ? <RoomRow room={item.room} /> : null}
         {/* The kind and the lead in one row above the art: the middle of the card is the card itself
             (a tap there opens the Drop), never a link to somewhere else. */}
         <div className="flex min-w-0 flex-wrap items-center gap-2">

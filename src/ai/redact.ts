@@ -26,3 +26,15 @@ export function redact(text: string, maxLength = 600): string {
 export function normalize(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
 }
+
+/**
+ * True when a redacted text holds nothing but the placeholders redact() leaves ("[link]",
+ * "[email]", "[number]", "@someone") or the "a fan" a mention becomes: no words for a model to
+ * judge. Such a text is never sent or cached; one cached guess on a bare "[link]" once held every
+ * proof link in the app (13 Dec: Make it real with the winner's link was held as spam).
+ */
+export function nothingToJudge(redactedText: string): boolean {
+  return redactedText
+    .replace(/\[(?:link|email|number)\]|@someone|\ba fan\b/giu, "")
+    .replace(/[\p{P}\p{S}\s]/gu, "") === "";
+}

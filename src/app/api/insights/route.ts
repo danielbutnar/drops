@@ -15,7 +15,7 @@ const TYPE_RE = /^[a-z][a-z0-9_]{1,31}$/;
 const COUNTRY_RE = /^([A-Z]{2}|RO|MD|diaspora|global)$/;
 const FNS = {
   overview: "insights_overview", cards: "insights_cards", map: "insights_taste_map", city: "insights_city",
-  contributors: "insights_contributors",
+  contributors: "insights_contributors", pulse: "insights_pulse",
 } as const;
 type Fn = keyof typeof FNS;
 

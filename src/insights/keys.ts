@@ -17,6 +17,7 @@ export const insightsKey = {
   cards: (f: InsightFilters) => qk.insights(`cards|${filtersKey(f)}`),
   map: (f: InsightFilters) => qk.insights(`map|${filtersKey(f)}|*`),
   contributors: (f: InsightFilters) => qk.insights(`contributors|${filtersKey(f)}`),
+  pulse: (f: InsightFilters) => qk.insights(`pulse|${filtersKey(f)}`),
   city: (f: InsightFilters, city: { city: string; country_code: string } | null) =>
     qk.insights(`city|${filtersKey(f)}|${city?.country_code ?? ""}|${city?.city ?? ""}`),
 };

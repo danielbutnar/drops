@@ -214,15 +214,14 @@ type RewardInput = Pick<Drop, "rules"> & { owner?: unknown };
 
 /**
  * PRODUCT_MODEL §3 question 4: the first reward, "+ N more" when there are several. A demo
- * concept's reward reads "(concept)": nobody promised it (§3.6). Pass the owner to get that.
+ * concept is labelled once, by its DEMO CONCEPT tag, not after every reward (Daniel, 13 Dec).
  */
 export function winnerGets(drop: RewardInput, max = Infinity): string {
   const rewards = parseRules(drop.rules).rewards.filter((r) => r.label.trim() !== "");
-  const concept = isDemoConcept(drop) ? " (concept)" : "";
-  if (rewards.length === 0) return `Credit in the clip${concept}`;
+  if (rewards.length === 0) return "Credit in the clip";
   // Reward labels may name the winner as @handle: on a card that reads as "you".
-  const first = clip(rewards[0].label.trim().replace(/@handle\b/g, "@you"), Math.max(12, max - concept.length));
-  return rewards.length > 1 ? `${first}${concept} + ${rewards.length - 1} more` : `${first}${concept}`;
+  const first = clip(rewards[0].label.trim().replace(/@handle\b/g, "@you"), Math.max(12, max));
+  return rewards.length > 1 ? `${first} + ${rewards.length - 1} more` : first;
 }
 
 /**

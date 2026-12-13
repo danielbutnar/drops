@@ -13,6 +13,10 @@ export type SparkDrop = {
   brief: string;
   allowed: string;
   config: Record<string, unknown>;
+  /** The Drop's id (merch reads the Drop's public vote counts). */
+  id?: string;
+  /** The artist's palette from the Drop's cover, hex. */
+  palette?: string[];
 };
 
 export type SparkInput = { drop: SparkDrop; draft: Record<string, unknown>; parent: Record<string, unknown> | null };

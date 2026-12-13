@@ -70,6 +70,8 @@ export default defineDropType<MerchConfig, MerchEntry>({
   termsContext: () => "the merch and its promotion",
 
   Create,
+  // The create tool hosts Spark itself, inside its suggestions panel (RecommendPanel).
+  ownAi: true,
   Preview,
   Full,
   RealView,

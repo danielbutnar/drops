@@ -445,8 +445,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
     ? { ...baseStatus, state: "draft", label: "Coming in a later version", tone: "grey", cta: "", ctaTone: "outline", canEnter: false, pulse: false }
     : baseStatus;
   const over = clarity.state === "ended" || clarity.state === "made_real";
-  // A demo concept (a real name, with the organisers' permission): its rewards read "(concept)",
-  // never "Promised by" (PRODUCT_MODEL §3.6).
+  // A demo concept (a real name, with the organisers' permission): one DEMO CONCEPT tag, and its
+  // rewards never read "Promised by" (PRODUCT_MODEL §3.6).
   const concept = isDemoConcept(drop);
   const sponsor = sponsorOf(drop.config);
   // Accounts that took part + room phones that voted without an account (one number with the stage).

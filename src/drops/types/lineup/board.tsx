@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/States";
 import { squash } from "@/drops/types/shared/text";
 import type { Drop } from "@/lib/types";
 import { ActImage } from "./acts";
-import { actKind, slotParts, type LineupConfig } from "./model";
+import { slotParts, type LineupConfig } from "./model";
 import { actSignals, freshness, leadingActs, pct, useLineupSignals, type ActSignal, type LineupSignals } from "./signals";
 
 const fmt = (n: number) => n.toLocaleString("en");
@@ -35,10 +35,9 @@ function Tier({ acts, size, maxPx, className, shares }: { acts: ActSignal[]; siz
   );
 }
 
-export function LineupPoster({ config, acts, headliner, state, totalVotes, demo, title, updated }: {
+export function LineupPoster({ config, acts, headliner, state, totalVotes, demo, updated }: {
   config: LineupConfig; acts: ActSignal[]; headliner: ActSignal | null; state: "live" | "final" | "booked" | "concept"; totalVotes: number; demo: boolean;
-  /** The Drop's question, printed as "The fans' vote: …" so a screenshot never passes for billing. */
-  title?: string; updated?: string;
+  updated?: string;
 }) {
   const vote = state !== "booked";
   const shares = vote && totalVotes > 0;
@@ -50,11 +49,6 @@ export function LineupPoster({ config, acts, headliner, state, totalVotes, demo,
   return (
     <div data-testid="lineup-poster" data-type="lineup" className="art relative isolate overflow-hidden rounded-card text-cream shadow-art [container-type:inline-size]">
       <div className="relative flex flex-col items-center gap-[2.4cqw] px-[6cqw] pb-[5cqw] pt-[6cqw] text-center">
-        {vote ? (
-          <p data-testid="lineup-vote-title" className="max-w-full break-words font-mono uppercase tracking-[0.1em] text-cream/85" style={cq(2.6, 14)}>
-            The fans&rsquo; vote{title ? `: ${title}` : ""}
-          </p>
-        ) : null}
         <p className="font-display uppercase leading-[0.92]" style={cq(8.5, 56, 22)}>{config.festival || "The festival"}</p>
         {config.location || config.dates ? (
           <p className="font-mono uppercase tracking-[0.08em] text-cream/80" style={cq(2.6, 14)}>{[config.location, config.dates].filter(Boolean).join(" · ")}</p>
@@ -82,7 +76,7 @@ export function LineupPoster({ config, acts, headliner, state, totalVotes, demo,
         <span aria-hidden className="mt-[1cqw] h-px w-full bg-cream/30" />
         <div className="flex w-full flex-wrap items-end justify-between gap-x-3 gap-y-1">
           <span data-testid={demo || state === "concept" ? "lineup-vote-mark" : undefined} className="border border-cream px-[0.6em] py-[0.25em] font-display uppercase leading-none" style={cq(3, 16)}>
-            {demo || state === "concept" ? "Fans' vote · not a booking" : "Picked by the fans"}
+            {demo || state === "concept" ? "Fans' vote" : "Picked by the fans"}
           </span>
           <span className="nums font-mono uppercase tracking-[0.06em] text-cream/80" style={cq(2.3, 12)}>
             {fmt(totalVotes)} vote{totalVotes === 1 ? "" : "s"} · {state === "live" ? updated ?? "live" : state === "booked" ? "booked" : "final"}{demo || state === "concept" ? " · demo data" : ""}
@@ -142,15 +136,24 @@ function Fig({ label, value, sub }: { label: string; value: string; sub: string 
 export function BookingBrief({ acts, s, festival }: { acts: ActSignal[]; s: LineupSignals; festival: string }) {
   const top = [...acts].sort((a, b) => (b.voters ?? 0) - (a.voters ?? 0) || b.votes - a.votes).slice(0, 3);
   if (top.length === 0) return null;
+  // One factual read of the shortlist: who leads on fans, and who brings the most new audience.
+  const lead = top[0].voters !== null ? top[0] : null;
+  const newShare = (a: ActSignal) => (a.newVoters !== null && a.voters ? a.newVoters / a.voters : -1);
+  const fresh = [...top].sort((a, b) => newShare(b) - newShare(a))[0];
   return (
     <section data-testid="lineup-brief" aria-label="Booking brief" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)] sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="font-serif text-title">Booking brief</h3>
-        <span className="text-caption text-ink-2">{s.demo ? `Demo concept · what ${festival} would see` : "Only you see this"}</span>
+        <span className="text-caption text-ink-2">{s.demo ? `What ${festival} sees` : "Only you see this"}</span>
       </div>
-      <p className="text-caption text-ink-2">
-        The top {top.length} acts by fans, from Drops activity only. A fan has 3 votes, so fans are counted once. Cities show from 10 consenting voters each.
-      </p>
+      {lead ? (
+        <p data-testid="lineup-brief-read" className="text-body">
+          <b className="font-semibold">{lead.name}</b> leads with {fmt(lead.voters ?? 0)} fans
+          {lead.newVoters !== null && lead.voters ? <>; {pct(lead.newVoters / lead.voters)} of them have never joined a {festival} Drop</> : null}.
+          {fresh && fresh !== lead ? <> Newest audience: <b className="font-semibold">{fresh.name}</b> ({pct((fresh.newVoters ?? 0) / (fresh.voters ?? 1))} new).</> : null}
+        </p>
+      ) : null}
+      <p className="text-caption text-ink-2">Top {top.length} acts by fans, counted once each (a fan has 3 votes). Cities from 10 voters each.</p>
       <ol className="grid gap-3 lg:grid-cols-3">
         {top.map((a, i) => {
           const geo = a.geoVoters ?? 0;
@@ -160,13 +163,13 @@ export function BookingBrief({ acts, s, festival }: { acts: ActSignal[]; s: Line
                 <span className={clsx("nums flex size-7 shrink-0 items-center justify-center rounded-pill font-display text-[1rem] leading-none text-rank-ink", ["bg-rank-1", "bg-rank-2", "bg-rank-3"][i])}>{i + 1}</span>
                 <ActImage act={a} size={40} />
                 <span className="flex min-w-0 flex-col">
-                  <span className="break-words font-display text-[1.125rem] uppercase leading-5">{a.name}</span>
-                  <span className="text-[0.6875rem] leading-4 text-ink-2">{actKind(a.candidate)}</span>
+                  <span className="truncate font-sans text-[1.0625rem] font-semibold leading-6">{a.name}</span>
+                  {[a.candidate?.set, a.candidate?.home].filter(Boolean).length ? <span className="truncate text-[0.6875rem] uppercase leading-4 tracking-[0.04em] text-ink-2">{[a.candidate?.set, a.candidate?.home].filter(Boolean).join(" · ")}</span> : null}
                 </span>
               </div>
               <dl className="grid grid-cols-3 gap-2">
                 <Fig label="Fans" value={a.voters !== null ? fmt(a.voters) : "<10"} sub="different people" />
-                <Fig label={`New to ${festival}`} value={a.newVoters !== null && a.voters ? pct(a.newVoters / a.voters) : "—"} sub={a.newVoters !== null ? `${fmt(a.newVoters)} never joined its Drops` : "Under 10 fans"} />
+                <Fig label="New audience" value={a.newVoters !== null && a.voters ? pct(a.newVoters / a.voters) : "—"} sub={a.newVoters !== null ? `${fmt(a.newVoters)} new to ${festival}` : "Under 10 fans"} />
                 <Fig label="Votes" value={fmt(a.votes)} sub={`${pct(a.share)} of all`} />
               </dl>
               <div className="flex flex-col gap-1">
@@ -194,18 +197,9 @@ export function BookingBrief({ acts, s, festival }: { acts: ActSignal[]; s: Line
           );
         })}
       </ol>
-      <div className="flex flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
-        <p data-testid="lineup-brief-decision" className="text-caption text-ink-2">
-          {s.demo
-            ? `Demo concept: ${festival} hasn't promised a booking. On a real Drop the festival books its pick with Make it real, with proof, and every fan who took part gets the news.`
-            : "Booking one? Use Make it real in your Run panel, with proof: every fan who took part gets the news."}
-        </p>
-        {s.demo ? (
-          <button type="button" disabled data-testid="lineup-brief-book" className="h-11 shrink-0 rounded-pill bg-sunken px-4 text-chip text-ink-3 shadow-[inset_0_0_0_1px_var(--line-2)]">
-            Pick for the slot · demo
-          </button>
-        ) : null}
-      </div>
+      <p data-testid="lineup-brief-decision" className="border-t border-line pt-3 text-caption text-ink-2">
+        Book one with Make it real, with proof: every fan who took part gets the news.
+      </p>
     </section>
   );
 }
@@ -225,12 +219,12 @@ export function Board({ drop }: { drop: Drop<LineupConfig> }) {
   return (
     <section id="lineup" aria-label="The fans' vote" data-testid="lineup-board" className="flex scroll-mt-20 flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-        <h2 className="font-serif text-title">{s?.demo ? "The fans\u2019 vote, not the festival\u2019s lineup" : state === "live" ? "The fans\u2019 lineup so far" : "The fans\u2019 lineup"}</h2>
+        <h2 className="font-serif text-title">{state === "live" ? "The fans\u2019 lineup so far" : "The fans\u2019 lineup"}</h2>
         <span className="text-caption text-ink-2">{state === "live" ? `Acts by votes on their picks · ${updated}` : "Acts by votes on their picks"}</span>
       </div>
       {signals.isLoading || !s ? <Skeleton className="h-[420px] w-full rounded-card" /> : (
         <>
-          <LineupPoster config={config} acts={acts} headliner={acts[0] ?? null} state={state} totalVotes={s.total_votes} demo={s.demo} title={drop.title} updated={updated} />
+          <LineupPoster config={config} acts={acts} headliner={acts[0] ?? null} state={state} totalVotes={s.total_votes} demo={s.demo} updated={updated} />
           {split && topEntry ? (
             <p data-testid="lineup-top-entry" className="rounded-field bg-sunken px-3.5 py-2.5 text-caption text-ink-2">
               <b className="font-semibold text-ink">Top entry: {topEntry.artist}</b> by <Link href={`/e/${topEntry.id}`} className="underline underline-offset-2">@{topEntry.handle}</Link> ({fmt(topEntry.votes)} votes). The Drop&rsquo;s rule picks one entry; this board adds up every pick of an act.
