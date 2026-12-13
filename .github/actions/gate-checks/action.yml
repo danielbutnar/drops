@@ -1,0 +1,22 @@
+# Fetch the encrypted check scripts (checks.tar.enc on branch gate-bundle, commit = inputs.bundle) and decrypt them
+# into ./checks with the gate key. The plaintext never leaves the runner: it is not printed and not uploaded.
+name: gate-checks
+description: Decrypt the gate's check scripts into ./checks
+inputs:
+  key: { description: "CHECKS_KEY", required: true }
+  bundle: { description: "commit on branch gate-bundle that holds checks.tar.enc", required: true }
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with: { ref: "${{ inputs.bundle }}", path: gate-bundle, persist-credentials: false }
+    - name: checks (decrypt)
+      shell: bash
+      env: { K: "${{ inputs.key }}" }
+      run: |
+        [ -n "$K" ] || { echo "gate-checks: CHECKS_KEY is empty"; exit 1; }
+        mkdir -p checks
+        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:K -in gate-bundle/checks.tar.enc | tar -x -C checks
+        rm -rf gate-bundle
+        [ -s checks/run.mjs ] || { echo "gate-checks: the bundle did not decrypt to the check scripts"; exit 1; }
+        echo "gate-checks: $(ls checks | wc -l) files decrypted"

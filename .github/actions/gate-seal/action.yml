@@ -1,0 +1,24 @@
+# Tar the given paths, encrypt the tarball with the gate key and upload it as ONE artifact (<name>.tar.enc).
+# Artifacts of a public repo can be downloaded by anyone, and evidence can hold URLs with keys: nothing goes up in clear.
+name: gate-seal
+description: Upload evidence as an encrypted artifact
+inputs:
+  key: { description: "CHECKS_KEY", required: true }
+  name: { description: "artifact name", required: true }
+  paths: { description: "space-separated paths relative to the workspace; missing ones are skipped", required: true }
+  retention-days: { description: "artifact retention", required: false, default: "7" }
+runs:
+  using: composite
+  steps:
+    - name: seal ${{ inputs.name }}
+      shell: bash
+      env: { K: "${{ inputs.key }}", P: "${{ inputs.paths }}", N: "${{ inputs.name }}" }
+      run: |
+        [ -n "$K" ] || { echo "gate-seal: CHECKS_KEY is empty: not uploading"; exit 1; }
+        L=(); for p in $P; do [ -e "$p" ] && L+=("$p"); done
+        mkdir -p .sealed && rm -f ".sealed/$N.tar.enc"
+        [ ${#L[@]} -gt 0 ] || { echo "gate-seal: nothing to seal for $N"; exit 0; }
+        tar -czf - "${L[@]}" | openssl enc -e -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:K -out ".sealed/$N.tar.enc"
+        echo "gate-seal: $N sealed ($(du -h ".sealed/$N.tar.enc" | cut -f1), encrypted)"
+    - uses: actions/upload-artifact@v4
+      with: { name: "${{ inputs.name }}", path: ".sealed/${{ inputs.name }}.tar.enc", retention-days: "${{ inputs.retention-days }}", compression-level: 0, if-no-files-found: ignore }

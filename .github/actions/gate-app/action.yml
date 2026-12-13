@@ -1,0 +1,84 @@
+# The Drops app at ./drops (checked out at the gate's SHA) on the STAGING Supabase project, on this runner.
+#   mode=build: install, build once, upload the build ENCRYPTED (artifact app-build) for the smoke and layout jobs.
+#   mode=start: install, download and decrypt that build, `next start` on :3000 and wait until it answers.
+# Secret values are only ever written to drops/.env.production.local: never printed, never uploaded.
+name: gate-app
+description: Build or serve drops@sha on this runner (staging env, http://localhost:3000)
+inputs:
+  mode: { description: "build | start", required: true }
+  key: { description: "CHECKS_KEY (encrypts the build artifact)", required: true }
+  supabase-url: { description: "NEXT_PUBLIC_SUPABASE_URL (staging)", required: true }
+  publishable-key: { description: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (staging)", required: true }
+  secret-key: { description: "SUPABASE_SECRET_KEY (staging)", required: true }
+  auth-google: { description: "NEXT_PUBLIC_AUTH_GOOGLE as on the preview", required: false, default: "" }
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with: { package_json_file: drops/package.json }
+    - uses: actions/setup-node@v4
+      with: { node-version: "24", cache: pnpm, cache-dependency-path: drops/pnpm-lock.yaml }
+    - name: app install
+      shell: bash
+      working-directory: drops
+      run: pnpm install --frozen-lockfile --prefer-offline
+    - name: app env (staging; values are never printed)
+      shell: bash
+      working-directory: drops
+      env:
+        U: ${{ inputs.supabase-url }}
+        K: ${{ inputs.publishable-key }}
+        S: ${{ inputs.secret-key }}
+        G: ${{ inputs.auth-google }}
+      run: |
+        for v in U K S; do [ -n "${!v}" ] || { echo "gate-app: a PREVIEW_* secret is empty ($v)"; exit 1; }; done
+        case "$U" in https://*.supabase.co) ;; *) echo "gate-app: the Supabase URL is not https://<ref>.supabase.co"; exit 1;; esac
+        # Never the production project: the full smoke writes test data.
+        case "$U" in *ylcukpockunshwmqefwk*) echo "gate-app: refusing the PRODUCTION Supabase project"; exit 1;; esac
+        umask 077
+        { printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$U"; printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$K"; printf 'SUPABASE_SECRET_KEY=%s\n' "$S"
+          printf 'NEXT_PUBLIC_AUTH_GOOGLE=%s\n' "$G"; printf 'AI_ENABLED=false\n'; } > .env.production.local
+        echo "gate-app: wrote .env.production.local ($(wc -l < .env.production.local) keys, AI off)"
+    - name: app build
+      if: ${{ inputs.mode == 'build' }}
+      shell: bash
+      working-directory: drops
+      env: { NEXT_TELEMETRY_DISABLED: "1", S: "${{ inputs.secret-key }}", U: "${{ inputs.supabase-url }}", KEY: "${{ inputs.key }}" }
+      run: |
+        [ -s .env.production.local ] || { echo "gate-app: drops/.env.production.local is missing"; exit 1; }
+        [ -n "$KEY" ] || { echo "gate-app: CHECKS_KEY is empty"; exit 1; }
+        pnpm exec next build > ../build.log 2>&1 || { echo "gate-app: next build failed"; tail -n 60 ../build.log; exit 1; }
+        echo "gate-app: next build ok"
+        # The staging env must have reached the build (NEXT_PUBLIC_* values are inlined at build time).
+        grep -rqF --exclude-dir=cache -- "$U" .next || { echo "gate-app: the staging Supabase URL is not in the build: env not loaded"; exit 1; }
+        # The server secret is read at runtime; it must never be baked into the build that gets uploaded.
+        if grep -rqF --exclude-dir=cache -- "$S" .next; then echo "gate-app: the server secret appears in .next: not uploading"; exit 1; fi
+        tar -cf - --exclude=./cache -C .next . | openssl enc -e -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:KEY -out ../app-build.tar.enc
+        echo "gate-app: build $(du -h ../app-build.tar.enc | cut -f1) (encrypted)"
+    - uses: actions/upload-artifact@v4
+      if: ${{ inputs.mode == 'build' }}
+      with: { name: app-build, path: app-build.tar.enc, retention-days: 1, compression-level: 0, if-no-files-found: error }
+    - uses: actions/download-artifact@v4
+      if: ${{ inputs.mode == 'start' }}
+      with: { name: app-build, path: . }
+    - name: app start
+      if: ${{ inputs.mode == 'start' }}
+      shell: bash
+      env: { NEXT_TELEMETRY_DISABLED: "1", KEY: "${{ inputs.key }}" }
+      run: |
+        mkdir -p drops/.next
+        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:KEY -in app-build.tar.enc | tar -x -C drops/.next
+        rm -f app-build.tar.enc
+        cd drops
+        [ -s .env.production.local ] || { echo "gate-app: drops/.env.production.local is missing"; exit 1; }
+        # Outlives this step (the runner stops it at the end of the job); its output goes to next.log at the workspace
+        # root, which is sealed with the job's evidence (never printed to this public log).
+        nohup pnpm exec next start -p 3000 < /dev/null > ../next.log 2>&1 &
+        PID=$!
+        for i in $(seq 1 120); do
+          code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://localhost:3000/ || true)
+          case "$code" in 2*|3*) echo "gate-app: http://localhost:3000 answers $code after ${i} tries"; exit 0;; esac
+          kill -0 "$PID" 2>/dev/null || { echo "gate-app: next start exited (see next.log in the sealed evidence)"; exit 1; }
+          sleep 1
+        done
+        echo "gate-app: http://localhost:3000 not ready after 120 tries (see next.log in the sealed evidence)"; exit 1

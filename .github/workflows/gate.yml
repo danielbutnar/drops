@@ -1,0 +1,225 @@
+# Release gate on GitHub's free runners: drops@sha is built and served on the runner (http://localhost:3000) against
+# the STAGING Supabase project (PREVIEW_* secrets, never production), then checked by the maintainer's private checks:
+# a two-user smoke plus a read-only smoke on prod, and the layout-integrity sweep across 17 size groups.
+# Confidentiality, because this repo and its run logs and artifacts are public:
+#  - the check scripts arrive as an encrypted tarball (checks.tar.enc on the non-default branch gate-bundle; input
+#    bundle = that commit) and are decrypted on the runner with the CHECKS_KEY secret;
+#  - every artifact is tarred and encrypted with CHECKS_KEY before upload (.github/actions/gate-seal);
+#  - check output goes to files inside those sealed artifacts; this log shows verdicts only.
+# Dispatched by the maintainer's private driver; workflow_dispatch needs write access to the repo.
+name: gate
+run-name: gate ${{ inputs.tag }} ${{ inputs.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      sha: { description: "drops commit to build and check", required: true }
+      bundle: { description: "commit on branch gate-bundle holding checks.tar.enc", required: true }
+      prod: { description: "prod URL (read-only smoke)", required: false, default: "https://drops-black.vercel.app" }
+      tag: { description: "caller tag", required: false, default: "" }
+      layout_only: { description: "skip smoke", required: false, default: "" }
+      lite: { description: "1: ONE layout job with 7 key sizes", required: false, default: "" }
+      routes: { description: "layout routes, comma list (default: all key screens)", required: false, default: "" }
+      extra: { description: "comma list of extra read-only checks: crawl, dom-db", required: false, default: "" }
+      room: { description: "Room Drop id (adds /stage/<id> and /live/<id>)", required: false, default: "" }
+permissions: { contents: read }
+concurrency: { group: gate, cancel-in-progress: false }
+env: { NODE_VERSION: "24" }
+jobs:
+  build:
+    # One build of drops@sha on the staging env; the smoke and every layout job serve this same build.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: gate, sparse-checkout: .github/actions, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.sha }}", path: drops, persist-credentials: false }
+      - uses: ./gate/.github/actions/gate-app
+        with:
+          mode: build
+          key: ${{ secrets.CHECKS_KEY }}
+          supabase-url: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_URL }}
+          publishable-key: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          secret-key: ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          auth-google: ${{ vars.PREVIEW_NEXT_PUBLIC_AUTH_GOOGLE }}
+  smoke:
+    needs: [build]
+    if: ${{ !cancelled() && inputs.layout_only == '' && needs.build.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: gate, sparse-checkout: .github/actions, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.sha }}", path: drops, persist-credentials: false }
+      - uses: ./gate/.github/actions/gate-checks
+        with: { key: "${{ secrets.CHECKS_KEY }}", bundle: "${{ inputs.bundle }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: actions/cache@v4
+        with: { path: "~/.cache/ms-playwright\nchecks/node_modules", key: "pw-${{ hashFiles('checks/package.json') }}" }
+      - { name: install, working-directory: checks, shell: bash, run: "npm install --no-audit --no-fund > ../install.log 2>&1 && npx playwright install --with-deps chromium >> ../install.log 2>&1 || { tail -n 30 ../install.log; exit 1; }" }
+      - uses: ./gate/.github/actions/gate-app
+        with:
+          mode: start
+          key: ${{ secrets.CHECKS_KEY }}
+          supabase-url: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_URL }}
+          publishable-key: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          secret-key: ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          auth-google: ${{ vars.PREVIEW_NEXT_PUBLIC_AUTH_GOOGLE }}
+      - name: targets
+        shell: bash
+        env: { PROD: "${{ inputs.prod }}" }
+        run: |
+          # The full run writes test data: it only ever targets the runner-local app on staging. No Vercel bypass here.
+          rm -f checks/.bypass
+          echo "http://localhost:3000" > checks/target.txt && echo "$PROD" > checks/target-prod.txt
+      - name: smoke
+        working-directory: checks
+        shell: bash
+        env: { LAYOUT_SKIP: "1" }
+        run: |
+          node run.mjs > run.log 2>&1 && RC=0 || RC=$?
+          echo "smoke: $(grep -oE '^(ALL PASS|FAILED)' run.log | tail -1 || true) (exit $RC; details in the sealed artifact)"
+          exit $RC
+      - uses: ./gate/.github/actions/gate-seal
+        if: always()
+        with: { key: "${{ secrets.CHECKS_KEY }}", name: smoke, paths: "checks/evidence checks/run.log next.log" }
+  layout:
+    # After the smoke (the sweep's browsers would starve staging's auth service, which the smoke needs),
+    # and at most 6 browsers at once: staging is a free-tier instance shared by every preview.
+    needs: [build, smoke]
+    if: ${{ !cancelled() && needs.build.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(inputs.lite == '1' && '{"include":[{"group":"lite","sizes":"360x640,360x800,390x844,768x1024,1280x577,1440x900,1920x1080"}]}' || '{"include":[{"group":"p360a","sizes":"360x480,360x560"},{"group":"p360b","sizes":"360x640,360x740"},{"group":"p360c","sizes":"360x800,375x667"},{"group":"p390a","sizes":"390x560,390x664"},{"group":"p390b","sizes":"390x744,390x844"},{"group":"p430","sizes":"412x915,430x740,430x932"},{"group":"land-a","sizes":"667x375,740x360"},{"group":"land-b","sizes":"844x390,932x430"},{"group":"tab-a","sizes":"768x600,768x1024"},{"group":"tab-b","sizes":"1024x600,1024x768"},{"group":"l1280a","sizes":"1280x577,1280x657"},{"group":"l1280b","sizes":"1280x720,1280x800"},{"group":"l1366","sizes":"1366x625,1366x768"},{"group":"l1440","sizes":"1440x700,1440x900"},{"group":"d1536","sizes":"1536x730,1920x900"},{"group":"d1920","sizes":"1920x1080"},{"group":"d2560","sizes":"2560x1300"}]}') }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: gate, sparse-checkout: .github/actions, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.sha }}", path: drops, persist-credentials: false }
+      - uses: ./gate/.github/actions/gate-checks
+        with: { key: "${{ secrets.CHECKS_KEY }}", bundle: "${{ inputs.bundle }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: actions/cache@v4
+        with: { path: "~/.cache/ms-playwright\nchecks/node_modules", key: "pw-${{ hashFiles('checks/package.json') }}" }
+      - { name: install, working-directory: checks, shell: bash, run: "npm install --no-audit --no-fund > ../install.log 2>&1 && npx playwright install --with-deps chromium >> ../install.log 2>&1 || { tail -n 30 ../install.log; exit 1; }" }
+      - uses: ./gate/.github/actions/gate-app
+        with:
+          mode: start
+          key: ${{ secrets.CHECKS_KEY }}
+          supabase-url: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_URL }}
+          publishable-key: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          secret-key: ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          auth-google: ${{ vars.PREVIEW_NEXT_PUBLIC_AUTH_GOOGLE }}
+      - name: sweep
+        working-directory: checks
+        shell: bash
+        env: { ROUTES: "${{ inputs.routes }}", ROOM: "${{ inputs.room }}", GROUP: "${{ matrix.group }}", SIZES: "${{ matrix.sizes }}" }
+        run: |
+          rm -f .bypass
+          R=""; [ -n "$ROUTES" ] && R="--routes=$ROUTES"; [ -n "$ROOM" ] && R="$R --room=$ROOM"
+          node layout.mjs http://localhost:3000 "evidence/layout-$GROUP" "--sizes=$SIZES" $R > "layout-$GROUP.log" 2>&1 && RC=0 || RC=$?
+          # The gate job judges the sweep from evidence/layout-*/layout.json (sealed); this log shows completion only.
+          echo "layout-$GROUP: sweep finished (exit $RC; report $([ -s "evidence/layout-$GROUP/layout.json" ] && echo written || echo MISSING))"
+      - uses: ./gate/.github/actions/gate-seal
+        if: always()
+        with: { key: "${{ secrets.CHECKS_KEY }}", name: "layout-${{ matrix.group }}", paths: "checks/evidence checks/layout-${{ matrix.group }}.log next.log" }
+  extras:
+    # Optional read-only checks (inputs.extra): crawl.mjs (banned words, console errors, undefined/NaN) and dom-db.mjs
+    # (DEMO CONCEPT iff demo_note; the database is read with the anon key over REST). One browser, after the layout sweep.
+    needs: [build, smoke, layout]
+    if: ${{ !cancelled() && inputs.extra != '' && needs.build.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: gate, sparse-checkout: .github/actions, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.sha }}", path: drops, persist-credentials: false }
+      - uses: ./gate/.github/actions/gate-checks
+        with: { key: "${{ secrets.CHECKS_KEY }}", bundle: "${{ inputs.bundle }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: actions/cache@v4
+        with: { path: "~/.cache/ms-playwright\nchecks/node_modules", key: "pw-${{ hashFiles('checks/package.json') }}" }
+      - { name: install, working-directory: checks, shell: bash, run: "npm install --no-audit --no-fund > ../install.log 2>&1 && npx playwright install --with-deps chromium >> ../install.log 2>&1 || { tail -n 30 ../install.log; exit 1; }" }
+      - uses: ./gate/.github/actions/gate-app
+        with:
+          mode: start
+          key: ${{ secrets.CHECKS_KEY }}
+          supabase-url: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_URL }}
+          publishable-key: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          secret-key: ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          auth-google: ${{ vars.PREVIEW_NEXT_PUBLIC_AUTH_GOOGLE }}
+      - name: extras
+        working-directory: checks
+        shell: bash
+        env: { EXTRA: "${{ inputs.extra }}", ROOM: "${{ inputs.room }}", SUPABASE_URL: "${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_URL }}", SUPABASE_ANON_KEY: "${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}" }
+        run: |
+          rm -f .bypass; URL=http://localhost:3000
+          : > extras.txt; RC=0
+          R=""; [ -n "$ROOM" ] && R="--routes=/stage/$ROOM,/live/$ROOM"
+          case ",$EXTRA," in *,crawl,*) echo "== crawl" >> extras.txt; node crawl.mjs "$URL" --out=evidence/crawl $R > crawl.log 2>&1 || RC=1; grep -E "^(FAIL|NOTE|crawl|ALL PASS|FAILED)" crawl.log | head -60 >> extras.txt || true;; esac
+          case ",$EXTRA," in *,dom-db,*) echo "== dom-db" >> extras.txt; node dom-db.mjs "$URL" > domdb.log 2>&1 || RC=1; grep -E "^(FAIL|dom-db|ALL PASS|FAILED)" domdb.log | head -60 >> extras.txt || true;; esac
+          echo "extras: exit $RC (details in the sealed artifact)"; exit $RC
+      - uses: ./gate/.github/actions/gate-seal
+        if: always()
+        with: { key: "${{ secrets.CHECKS_KEY }}", name: extras, paths: "checks/evidence checks/extras.txt checks/crawl.log checks/domdb.log next.log" }
+  gate:
+    needs: [build, smoke, layout, extras]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: gate, sparse-checkout: .github/actions, persist-credentials: false }
+      - uses: ./gate/.github/actions/gate-checks
+        with: { key: "${{ secrets.CHECKS_KEY }}", bundle: "${{ inputs.bundle }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "layout-*", path: enc }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: extras, path: enc/extras }
+      - name: unseal
+        shell: bash
+        env: { K: "${{ secrets.CHECKS_KEY }}" }
+        run: |
+          mkdir -p art ex
+          for f in $(find enc -name '*.tar.enc' 2>/dev/null); do
+            n=$(basename "$f" .tar.enc); d=art/$n; [ "$n" = extras ] && d=ex
+            mkdir -p "$d" && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:K -in "$f" | tar -xz -C "$d"
+          done
+          rm -rf enc; echo "unseal: $(find art -name layout.json | wc -l) layout reports"
+      - name: gate
+        shell: bash
+        env: { SMOKE: "${{ needs.smoke.result }}", LAYOUT_ONLY: "${{ inputs.layout_only }}", BUILD: "${{ needs.build.result }}", LITE: "${{ inputs.lite }}", EXTRAS: "${{ needs.extras.result }}" }
+        run: |
+          # The layout baseline (failures may never rise; it only ratchets down) travels in the encrypted bundle.
+          cp checks/layout-baseline.txt . 2>/dev/null || true
+          node -e '
+          const fs=require("fs"),path=require("path");const F=["text-covered","control-covered","title-clipped","error"];
+          const files=[];(function w(d){for(const f of fs.readdirSync(d)){const p=path.join(d,f);fs.statSync(p).isDirectory()?w(p):f==="layout.json"&&files.push(p)}})("art");
+          const all=files.flatMap(f=>JSON.parse(fs.readFileSync(f,"utf8")));const fails=all.filter(x=>F.includes(x.kind));
+          const base=fs.existsSync("layout-baseline.txt")?parseInt(fs.readFileSync("layout-baseline.txt","utf8"),10):Infinity;
+          const groups=files.length;const by=k=>fails.filter(x=>x.kind===k).length;
+          const lines=[`layout: ${fails.length} failures across ${groups} size groups (text-covered ${by("text-covered")}, control-covered ${by("control-covered")}, title-clipped ${by("title-clipped")}, errors ${by("error")}); baseline ${base===Infinity?"unset":base}`];
+          const top={};for(const x of fails){const k=`${x.route} ${x.kind}: ${(x.what||"").slice(0,60)}`;(top[k]??=new Set()).add(x.size)}
+          for(const [k,s] of Object.entries(top).sort((a,b)=>b[1].size-a[1].size).slice(0,25))lines.push(`FAIL ${k}  @ ${[...s].join(" ")}`);
+          const ok=groups===(process.env.LITE==="1"?1:17)&&fails.length<=base;fs.writeFileSync("summary.txt",lines.join("\n")+"\n");
+          fs.writeFileSync("verdict",`${ok?"PASS":"FAIL"} ${fails.length}\n`);if(ok&&fails.length<base)fs.writeFileSync("layout-baseline.next",String(fails.length));'
+          read V N < verdict || true
+          f=$(find ex -name extras.txt 2>/dev/null | head -1 || true); [ -n "$f" ] && { echo "extras: ${EXTRAS}" >> summary.txt; grep -E "^(FAIL|==|ALL PASS|FAILED)" "$f" >> summary.txt || true; }
+          [ "$EXTRAS" = failure ] && V=FAIL
+          echo "smoke: ${SMOKE}" >> summary.txt
+          echo "target: runner-local http://localhost:3000 (staging env), build: ${BUILD}" >> summary.txt
+          [ -f layout-baseline.next ] && echo "layout baseline can ratchet to $(cat layout-baseline.next)" >> summary.txt
+          OK=0; [ "$V" = PASS ] && { [ -n "$LAYOUT_ONLY" ] || [ "$SMOKE" = success ]; } && OK=1
+          echo "gate: $([ $OK = 1 ] && echo PASS || echo FAIL) (layout ${V:-FAIL}, smoke ${SMOKE}, build ${BUILD}; the summary is in the sealed artifact)"
+          [ $OK = 1 ]
+      - uses: ./gate/.github/actions/gate-seal
+        if: always()
+        with: { key: "${{ secrets.CHECKS_KEY }}", name: summary, paths: "summary.txt" }
