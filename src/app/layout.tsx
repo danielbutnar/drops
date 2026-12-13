@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Big_Shoulders, Caveat, Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
 import { Providers } from "@/app/providers";
-import { SUPABASE_URL } from "@/lib/env";
 import "./globals.css";
 
 // DESIGN §4 (Night). latin-ext carries ă â î ș ț. Big Shoulders loads its opsz axis so
@@ -36,9 +35,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${serif.variable} ${inter.variable} ${mono.variable} ${caveat.variable}`}>
       <body className="min-h-dvh">
-        {/* Every screen's first data read goes straight to Supabase: open that connection while the JS
-            downloads (React hoists this into <head>). */}
-        {SUPABASE_URL ? <link rel="preconnect" href={SUPABASE_URL} crossOrigin="anonymous" /> : null}
         <Providers>{children}</Providers>
       </body>
     </html>
