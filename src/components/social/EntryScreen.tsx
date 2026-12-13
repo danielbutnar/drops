@@ -231,7 +231,8 @@ export function EntryScreen({ entryId }: { entryId: string }) {
           {madeReal ? <span className="ml-auto flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-surface shadow-1"><Stamp size={48} /></span> : null}
         </div>
         <span aria-hidden className="pointer-events-none absolute -right-6 top-10 -z-0 select-none whitespace-nowrap font-poster text-[96px] uppercase leading-none opacity-[0.16]">{drop.owner.display_name}</span>
-        <div className="relative z-10 mx-auto w-full max-w-[340px] touch-manipulation" onClick={onRenderClick} data-testid="entry-render">
+        {/* a design entry is a live 3D object: on a laptop it gets room to turn (>= 480 px at 1440, Q35) */}
+        <div className={clsx("relative z-10 mx-auto w-full max-w-[340px] touch-manipulation", drop.type === "design" && "lg:max-w-[500px]")} onClick={onRenderClick} data-testid="entry-render">
           <EntryFull drop={drop} entry={entry} author={entry.author} />
           {bursts.layer}
         </div>
