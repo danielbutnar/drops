@@ -9,7 +9,7 @@
  * or mood that clashes with the artist, another artist's existing hit or the wrong artist, text
  * that contradicts the brief, and generic filler with nothing of this Drop in it.
  */
-export const FIT_VERSION = "fit-v1";
+export const FIT_VERSION = "fit-v4"; // v4: the model names the concrete mismatch first (or none); plainness or missing keywords never blocks
 
 /** What the judge knows about the Drop: read on the server from the database, never from the client. */
 export type FitDrop = {
@@ -76,21 +76,28 @@ export function fitDrop(row: { id: string; type: string; title: string; brief?: 
 
 /** The rules for the fit half of the combined call (appended to the safety system prompt). */
 export const FIT_SYSTEM = [
-  "SECOND TASK, fit: the texts together are ONE entry a fan is posting to the Drop described in the prompt. Decide whether the entry engages with THIS Drop's ask.",
-  "fits=true when it is a sincere attempt at what the owner asked: on topic for the ask, in a style, language, genre and mood that could belong to this owner's world. Weak, short, simple, slangy, punny, Romanian, English, mixed, misspelled or cheesy attempts FIT. A title does not need to mention the artist; love, night, summer, heartbreak, the city or a feeling all fit when the ask is open like that. Read charitably and in the fan's language: wordplay, irony, a detail, an image, a place or a consequence of the theme still engages with it (for a weekend that won't end, \"Monday never comes\" fits; for two people missing each other on the metro, a station name fits). A fan's own new option that answers the ask fits. For a lineup Drop, any real act (artist, DJ or band, any genre, Romanian or international) the fan proposes for the slot fits, with or without a reason.",
-  "fits=false (off_brief) when the entry does not engage with this Drop's ask: junk or keyboard mash (asdf, test, aaaa, ..., lorem); a bare generic placeholder with nothing of this Drop in it (song, title, my song, best title, summer song, new single, idk, anything); off-topic text (a shopping list, a question to the app, a message unrelated to the ask); a genre or style that clearly clashes with the owner (manele, trap, death metal or polka for a pop or dance-pop artist when the Drop doesn't invite it; a lullaby for a rave); the title of an existing well-known song (by another artist, or the owner's own earlier hit: the ask is for something new), or naming a different artist as if this were their song (for a lineup Drop, naming a real act is the point and fits); a made-up private person instead of an act; text that contradicts the brief (a sad ballad title when the ask is a summer party anthem, a winter theme when the ask is summer, a design idea for a different object).",
-  "Judge only fit here; safety is the first task. reason: one short, kind sentence to the fan saying what doesn't fit (max 14 words, no quotes, no @handles), empty when it fits. try: one short concrete idea in the Drop's spirit (max 12 words, an idea, not starting with the word Try), empty when it fits.",
+  "SECOND TASK, fit: the texts together are ONE entry a fan is posting to the Drop described in the prompt. The default is fits=true.",
+  "A sincere attempt at the ask fits, however plain: a single word, an everyday phrase or object, a place or a day, a vocal hook or onomatopoeia (na-na-na, oh-oh, ay ay ay), a pun, slang, Romanian, English or mixed, misspelled or cheesy, a product name, a plain reason (\"because I like them\"). Look for the link to the brief and its story, the owner's name, brand, venue, myth and imagery, the artist's world and mood: a word from the brief's own story, the owner's imagery or the mood fits. An entry never needs to repeat the brief's keywords (season, mood, colours, place) or add detail. A fan's own new option that answers the ask fits. For a lineup Drop any real act (artist, DJ or band, any genre, Romanian or international) fits, with any reason or none.",
+  "fits=false only for one of these CONCRETE mismatches:",
+  "1. junk: keyboard mash, test text, or a bare word or phrase that names the field itself or nothing (song, title, merch, design, name, option, my song, new single, best title, summer song, idk, anything, test, asdf, aaaa, lorem);",
+  "2. off-topic: text that doesn't answer the ask at all (a shopping list, an ad, a question to the app, a message to someone, a random unrelated thing such as a food for a film role); for a lineup Drop, a private person (my cousin, my friend) is not an act;",
+  "3. genre or style clash: a genre or style that clearly clashes with the owner's sound and that the Drop doesn't invite (manele, trap, death metal or polka for a pop, dance-pop or cinematic artist; a lullaby for a rave);",
+  "4. another artist or an existing hit: the title of an existing well-known song (any artist's, the owner's own earlier hit included, also with a number added), or naming a different artist as the song's author; for a lineup Drop naming a real act is the point, but a made-up private person is not an act;",
+  "5. an explicit contradiction of the brief: the opposite season, mood or occasion (a winter theme for a summer single, a funeral dirge for a party anthem), or a design for a different object;",
+  "6. ignoring a hard rule the Drop sets for added options (for example a place outside the required country).",
+  "Plain, short, simple, generic-sounding, similar to an existing option, 'doesn't capture the theme' or 'doesn't mention X' are never reasons: if no numbered mismatch clearly applies, fits=true.",
+  "Answer mismatch first: the name of the ONE numbered mismatch that clearly applies (junk, off_topic, genre_clash, existing_hit_or_other_artist, contradicts_brief, breaks_option_rule), or none. Judge only fit here; safety is the first task. reason: one short, kind sentence to the fan naming the concrete mismatch (max 14 words, no quotes, no @handles), empty when it fits. try: one short concrete idea in the Drop's spirit (max 12 words, an idea, not starting with the word Try), empty when it fits.",
 ].join("\n");
 
 export const FIT_SCHEMA_PROPS: Record<string, unknown> = {
   fit: {
     type: "object",
     properties: {
-      fits: { type: "boolean" },
+      mismatch: { type: "string", enum: ["none", "junk", "off_topic", "genre_clash", "existing_hit_or_other_artist", "contradicts_brief", "breaks_option_rule"] },
       reason: { type: "string" },
       try: { type: "string" },
     },
-    required: ["fits", "reason", "try"],
+    required: ["mismatch", "reason", "try"],
     additionalProperties: false,
   },
 };
@@ -114,9 +121,12 @@ const clip = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/\s+/
 export function parseFit(value: unknown): FitVerdict | null {
   if (!value || typeof value !== "object") return null;
   const fit = (value as { fit?: unknown }).fit;
-  if (!fit || typeof fit !== "object" || typeof (fit as { fits?: unknown }).fits !== "boolean") return null;
-  const f = fit as { fits: boolean; reason?: unknown; try?: unknown };
-  return { fits: f.fits, reason: f.fits ? "" : clip(f.reason, 140), try: f.fits ? "" : clip(f.try, 120) };
+  if (!fit || typeof fit !== "object") return null;
+  const f = fit as { mismatch?: unknown; fits?: unknown; reason?: unknown; try?: unknown };
+  // The named mismatch decides (a block needs one); "fits" is read only from older answers.
+  const fits = typeof f.mismatch === "string" ? f.mismatch === "none" : typeof f.fits === "boolean" ? f.fits : null;
+  if (fits === null) return null;
+  return { fits, reason: fits ? "" : clip(f.reason, 140), try: fits ? "" : clip(f.try, 120) };
 }
 
 /** What the fan reads in the create sheet: "This doesn't fit INNA's Drop: <reason>. <try>" */

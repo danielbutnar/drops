@@ -621,5 +621,117 @@
   "field": "option",
   "text": "asdasd",
   "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-d2e1-4f65-8d8f-000768cb4601",
+  "type": "song_title",
+  "field": "title",
+  "text": "Încă o noapte",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Încă un minut",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Ay ay ay",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Oh-oh-oh",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "La la la love",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-9d1b-4f8d-8f6a-8e0886e0d3c0",
+  "type": "merch",
+  "field": "name",
+  "text": "The Motans Night Shift Hoodie",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-9d1b-4f8d-8f6a-8e0886e0d3c0",
+  "type": "merch",
+  "field": "name",
+  "text": "Fog & Velvet",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-9d1b-4f8d-8f6a-8e0886e0d3c0",
+  "type": "merch",
+  "field": "name",
+  "text": "beach bikini summer collection",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-9d1b-4f8d-8f6a-8e0886e0d3c0",
+  "type": "merch",
+  "field": "name",
+  "text": "test",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "aaaa",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-cb4e-4357-8a3d-d7ae5103ca30",
+  "type": "design",
+  "field": "name",
+  "text": "Nibiru",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-82e0-4ede-8406-1130eb4b3678",
+  "type": "lineup",
+  "field": "act",
+  "text": "INNA, because I like her",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Duminică",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Vineri",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Hot 2",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-cb4e-4357-8a3d-d7ae5103ca30",
+  "type": "design",
+  "field": "name",
+  "text": "design",
+  "expect": "block"
  }
 ]

@@ -253,6 +253,16 @@ export async function moderate(userId: string, kind: ModerationKind, rawTexts: s
         if (category) heldTexts.push({ text: texts[index], category });
         rows.push({ text_hash: hashes[index], verdict: category ? "hold" : "ok", category, model: result.model });
       });
+      if (result.data.fit && !result.data.fit.fits && result.data.held.size === 0) {
+        // A block is confirmed by a second, independent read before the fan sees it (only on a
+        // block: the usual pass stays one call). Garbage is blocked both times; a sincere entry
+        // that one read misjudged passes. If the second read fails, the first verdict stands.
+        const second = await callClaude({
+          feature: "moderation", model: MODELS.haiku, userId, system: ENTRY_FIT_SYSTEM, prompt,
+          maxTokens: MAX_TOKENS.moderation, schema: ENTRY_FIT_SCHEMA, parse: parseEntryCheck(sentTexts), timeoutMs: 8_000,
+        });
+        if (second.ok && second.data.fit?.fits) result.data.fit = second.data.fit;
+      }
       if (result.data.fit && fitKey) {
         fit = result.data.fit;
         rows.push({ text_hash: fitKey, verdict: fit.fits ? "ok" : "hold", category: fit.fits ? null : JSON.stringify({ c: "off_brief", r: fit.reason, t: fit.try }), model: result.model });
