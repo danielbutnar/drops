@@ -52,6 +52,10 @@ export default defineDropType<ChoiceConfig, ChoiceEntry>({
   termsContext: (drop) => `the announcement of ${drop.config.moment || "the call"}`,
 
   Create,
+  // Its AI is the mood matcher at the top of the sheet; the why stays the fan's own words.
+  spark: false,
+  // The mood picker opens the sheet; the call card (the live preview) closes it, above Post.
+  previewAfter: true,
   Preview,
   Full,
   RealView,
