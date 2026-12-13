@@ -355,14 +355,14 @@ export function ProfileScreen({ handle }: { handle: string }) {
           <dl className="grid flex-1 grid-cols-3 gap-1">
             <div className="flex flex-col">
               <dt className="order-2 text-caption text-ink-2">made real</dt>
-              <dd data-testid="profile-made-real-count" className="nums font-serif text-numeral text-win">{formatCount(madeCount)}</dd>
+              <dd data-testid="profile-made-real-count" className="nums font-serif text-numeral max-[400px]:text-[1.25rem] max-[400px]:leading-[1.25rem] text-win">{formatCount(madeCount)}</dd>
             </div>
             <button type="button" onClick={() => setList("followers")} className="flex flex-col text-left">
-              <span data-testid="followers-count" className="nums font-serif text-numeral">{formatCount(followers, { compact: true })}</span>
+              <span data-testid="followers-count" className="nums font-serif text-numeral max-[400px]:text-[1.25rem] max-[400px]:leading-[1.25rem]">{formatCount(followers, { compact: true })}</span>
               <span className="text-caption text-ink-2">followers</span>
             </button>
             <button type="button" onClick={() => setList("following")} className="flex flex-col text-left">
-              <span className="nums font-serif text-numeral">{formatCount(profile.following_count, { compact: true })}</span>
+              <span className="nums font-serif text-numeral max-[400px]:text-[1.25rem] max-[400px]:leading-[1.25rem]">{formatCount(profile.following_count, { compact: true })}</span>
               <span className="text-caption text-ink-2">following</span>
             </button>
           </dl>

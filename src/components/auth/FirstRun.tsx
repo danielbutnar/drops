@@ -121,7 +121,7 @@ function Coach({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
   }, [scroller]);
   return (
     <section aria-label="New to Drops" data-testid="first-run" data-variant="coach"
-      className="relative z-[1] shrink-0 rounded-t-card bg-surface px-gutter pb-3 pt-3 shadow-[inset_0_0_0_1px_var(--line)]">
+      className="relative z-[1] shrink-0 rounded-t-card bg-surface px-gutter pb-3 pt-3 shadow-[inset_0_0_0_1px_var(--line)] [@media(max-height:500px)]:hidden">
       <div className="min-w-0">
         <p className="flex items-start gap-2 text-caption text-ink">
           <Droplet size={16} strokeWidth={2} fill="currentColor" aria-hidden className="mt-0.5 shrink-0 text-action" />

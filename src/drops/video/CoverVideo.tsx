@@ -167,7 +167,7 @@ export function DropCoverVideo({ drop, variant, className }: { drop: CoverDrop; 
           className={clsx("glass pointer-events-auto absolute right-3 z-30 flex h-11 items-center gap-1.5 rounded-pill px-3 text-chip text-cream",
             variant === "feed" ? "top-16" : "top-16 lg:top-3")}>
           {sound ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}
-          <span className="max-w-[9rem] truncate">{sound ? (track ? track.title : "Sound on") : "Tap for sound"}</span>
+          <span className="max-w-[9rem] truncate [@media(max-height:560px)]:sr-only">{sound ? (track ? track.title : "Sound on") : "Tap for sound"}</span>
         </button>
       ) : null}
       {visible.mine && !cover.cleared ? <OwnerNote cover={cover} /> : null}
