@@ -250,8 +250,22 @@ function RewardsCard({ drop, onReadAll, credit, creditSub, handle }: {
   );
 }
 
+/**
+ * An example of a true sentence, per Drop type: a hint in the empty field, never a value, so
+ * nothing is sent that the owner did not write. Only a line Drop talks about a verse.
+ */
+const PROOF_EXAMPLES: Record<string, string> = {
+  line: "Recorded for the album: the fans' line is in verse 2.",
+  song_title: "The fans named the single: it's out Friday under their title.",
+  choice: "We played the room's pick live tonight.",
+  design: "The fans' design is printed on the tour shirt.",
+  lineup: "The fans' lineup is Saturday's setlist.",
+  merch: "The fans' pick is in the merch shop from today.",
+};
+const proofExample = (type?: string) => (type && PROOF_EXAMPLES[type]) || "Say what happened in the world, in one sentence.";
+
 /** `defaultUrl`: a proof link to start from (the stage offers the winner's page, which anyone can open). */
-export function MadeRealSheet({ dropId, onClose, defaultUrl = "" }: { dropId: string; onClose: () => void; defaultUrl?: string }) {
+export function MadeRealSheet({ dropId, type, onClose, defaultUrl = "" }: { dropId: string; type?: string; onClose: () => void; defaultUrl?: string }) {
   const owner = useOwnerAction(dropId);
   const { toast, toastError } = useToast();
   const [kind, setKind] = useState<ProofKind>("release");
@@ -285,7 +299,7 @@ export function MadeRealSheet({ dropId, onClose, defaultUrl = "" }: { dropId: st
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-caption text-ink-2">In one sentence</span>
-          <textarea rows={3} maxLength={400} value={text} onChange={(e) => setText(e.target.value)} data-testid="made-real-text" className={clsx(field, "resize-none py-3")} />
+          <textarea rows={3} maxLength={400} value={text} onChange={(e) => setText(e.target.value)} placeholder={proofExample(type)} data-testid="made-real-text" className={clsx(field, "resize-none py-3 placeholder:text-ink-3")} />
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-caption text-ink-2">Link to the proof (optional)</span>
@@ -818,7 +832,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
           mode={sheetReady && canEnter && !rulesAccepted ? "accept" : "read"} onAccept={onAcceptRules}
           onClose={() => { setRulesOpen(false); if (sheetReady && canEnter && !rulesAccepted) closeCreate(); }} />
       ) : null}
-      {makingReal ? <MadeRealSheet dropId={dropId} onClose={() => setMakingReal(false)} /> : null}
+      {makingReal ? <MadeRealSheet dropId={dropId} type={drop.type} onClose={() => setMakingReal(false)} /> : null}
       {confirm ? (
         <ConfirmDialog title={confirm.title} body={confirm.body} confirmLabel={confirm.label} danger={confirm.danger} loading={owner.isPending}
           onConfirm={() => ownerDo(confirm)} onCancel={() => setConfirm(null)} testId="owner-confirm" />
