@@ -7,7 +7,9 @@
 export const S = 10000;
 const RAD = Math.PI / 180;
 export const mx = (lng: number) => S * lng * RAD;
-export const my = (lat: number) => -S * Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2));
+// Rounded to 0.01 map units: Math.log/Math.tan may differ in the last bit between the server's V8 and the
+// browser's, and the server-rendered pins, labels and viewBox must hydrate to the same attribute strings.
+export const my = (lat: number) => Math.round(-S * Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2)) * 100) / 100;
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export type ViewKey = "home" | "europe" | "world";
@@ -52,7 +54,7 @@ export function fitPoints(pts: readonly { x: number; y: number }[], size: Size, 
 }
 
 /** Largest pin radius in screen px at zoom k. */
-export const rMax = (k: number) => clamp(5 + 3.2 * Math.log2(k / 0.006), 5, 26);
+export const rMax = (k: number) => clamp(Math.round((5 + 3.2 * Math.log2(k / 0.006)) * 1000) / 1000, 5, 26);
 /** A pin's radius in screen px. */
 export const pinPx = (fans: number, maxFans: number, k: number) => Math.max(4, rMax(k) * Math.sqrt(fans / Math.max(1, maxFans)));
 

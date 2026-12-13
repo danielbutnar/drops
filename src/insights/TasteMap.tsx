@@ -382,9 +382,8 @@ const MapSvg = memo(function MapSvg({ pins, built, cam, size, sel, act, peek, ar
       </g>
       <g className={clsx(css.labels, css.late)} aria-hidden>
         {labels.cities.map((l) => (
-          <text key={l.key} x={l.x} y={l.y} textAnchor={l.anchor} className={css.city} fontSize={12 / k} strokeWidth={3 / k}
-            textDecoration={l.sel ? "underline" : undefined}>
-            {l.name}
+          <text key={l.key} x={l.x} y={l.y} textAnchor={l.anchor} className={css.city} fontSize={12 / k} strokeWidth={3 / k}>
+            {l.sel ? <tspan textDecoration="underline">{l.name}</tspan> : l.name}
             {l.act ? <tspan x={l.x} dy={13 / k} className={css.act} fontSize={10 / k} style={{ fill: l.color }}>{l.act}</tspan> : null}
           </text>
         ))}
@@ -509,7 +508,7 @@ function CityCard({ pin, pins, k, filters, onClose, onFocusAct }: {
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="text-title font-semibold text-ink [overflow-wrap:anywhere]">{pin.city}</h3>
-          <p className="text-caption text-ink-2">{countryName(pin.cc)} · {SEGMENT_LABEL[pin.seg]}</p>
+          <p className="text-caption text-ink-2">{countryName(pin.cc)}{SEGMENT_LABEL[pin.seg] && SEGMENT_LABEL[pin.seg] !== countryName(pin.cc) ? ` · ${SEGMENT_LABEL[pin.seg]}` : ""}</p>
         </div>
         <CloseButton onClose={onClose} />
       </div>
