@@ -265,7 +265,8 @@ function DeskLead({ tab }: { tab: FeedTab }) {
   }
 
   // Social bar S1: a Room Drop under ROOM_LEAD_MIN entries does not lead; a slim row points at it.
-  const room = items[0]?.kind === "drop" ? items[0].room : undefined;
+  const head = items[0];
+  const room = head?.kind === "drop" ? head.room : undefined;
   return (
     <div className="flex flex-col gap-3">
     {room ? <RoomRow room={room} className="bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--line)] [&>span:first-child]:bg-ink" /> : null}
