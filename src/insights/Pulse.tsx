@@ -81,7 +81,7 @@ export const PulseKpis = memo(function PulseKpis({ pulse, window, owner }: { pul
   const tail = pts.slice(-Math.min(pts.length, 48));
   const tiles: Tile[] = [
     { key: "fans", label: "Fans taking part", w: k.fans,
-      sub: window === "all" ? `${pct(pulse.funnel.returned, pulse.funnel.joined)} came back another day` : `${formatCount(k.fans.cur - k.new_fans.cur)} returning from before` },
+      sub: window === "all" ? `${pct(pulse.funnel.returned, pulse.funnel.joined)} came back` : `${formatCount(k.fans.cur - k.new_fans.cur)} returning from before` },
     { key: "new", label: "New fans", w: k.new_fans, sub: "first action with you", spark: tail.map((p) => p[3]) },
     { key: "votes", label: "Votes", w: k.votes, sub: k.fans.cur ? `${(k.votes.cur / k.fans.cur).toFixed(1)} per fan` : undefined, spark: tail.map((p) => p[1]) },
     { key: "entries", label: "Entries", w: k.entries, sub: `${formatCount(k.remixes.cur)} remixes`, spark: tail.map((p) => p[2]) },
@@ -625,7 +625,7 @@ type Decision = {
 
 function DecisionCard({ d }: { d: Decision }) {
   return (
-    <article data-testid="insights-decision" data-key={d.key} className="flex min-w-0 flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
+    <article data-testid="insights-decision" data-key={d.key} className="flex min-w-0 flex-col gap-1.5 rounded-card bg-surface p-3.5 shadow-1 lg:gap-2 lg:p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="text-micro uppercase text-ink-2">{d.eyebrow}</p>
         {d.chip ? (
@@ -638,8 +638,8 @@ function DecisionCard({ d }: { d: Decision }) {
       {d.answer ? (
         <>
           {d.href ? (
-            <Link href={d.href} className="line-clamp-2 font-display text-title leading-tight hover:underline [text-wrap:balance]">{d.answer}</Link>
-          ) : <p className="line-clamp-2 font-display text-title leading-tight [text-wrap:balance]">{d.answer}</p>}
+            <Link href={d.href} className="line-clamp-2 font-display text-[1.375rem] leading-tight hover:underline [text-wrap:balance] lg:text-title">{d.answer}</Link>
+          ) : <p className="line-clamp-2 font-display text-[1.375rem] leading-tight [text-wrap:balance] lg:text-title">{d.answer}</p>}
           <div className="text-caption text-ink-2">{d.evidence}</div>
           {d.foot ? <div className="mt-auto text-caption text-ink-2">{d.foot}</div> : null}
         </>
