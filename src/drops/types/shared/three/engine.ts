@@ -45,8 +45,12 @@ export type Engine = {
   reduced: boolean;
   /** Ask for a frame. Frames keep coming while any animator returns true. */
   kick: () => void;
-  /** Runs before every render with the time and the frame's length in 60 fps steps; return true to keep frames coming. */
-  animate: (fn: (now: number, steps: number) => boolean) => () => void;
+  /**
+   * Runs before every render with the time and the frame's length in 60 fps steps; return true to
+   * keep frames coming. An `ambient` animator (a live light, nothing the person is touching) keeps
+   * frames coming at most every 33 ms (50 ms on a low-end phone); interaction runs at full rate.
+   */
+  animate: (fn: (now: number, steps: number) => boolean, opts?: { ambient?: boolean }) => () => void;
   /** Told the stage's size (CSS px) on every resize, before the next render. */
   onResize: (fn: (w: number, h: number) => void) => () => void;
   /** Renders right now (thumbnails, snapshots). */
@@ -71,17 +75,22 @@ export function createEngine(T: T3, canvas: HTMLCanvasElement, box: HTMLElement,
 } = {}): Engine {
   const low = isLowEnd();
   const reduced = prefersReducedMotion();
+  // Touch screens (coarse pointer) render at 1.5x at most: the fill cost of 2x+ buys little on a phone.
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: opts.alpha ?? true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, low ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, low || coarse ? 1.5 : 2));
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = opts.tone === "aces" ? T.ACESFilmicToneMapping : T.NeutralToneMapping;
   renderer.toneMappingExposure = opts.exposure ?? 1;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(opts.fov ?? 35, 1, opts.near ?? 0.1, opts.far ?? 100);
 
-  const animators = new Set<(now: number, steps: number) => boolean>();
+  // Each animator, and whether it is ambient (throttled) rather than driven by interaction.
+  const animators = new Map<(now: number, steps: number) => boolean, boolean>();
   const resizers = new Set<(w: number, h: number) => void>();
+  const ambientMs = low ? 50 : 33;
   let raf = 0;
+  let timer = 0;
   let last = 0;
   let onScreen = true;
   let w = 0;
@@ -98,12 +107,18 @@ export function createEngine(T: T3, canvas: HTMLCanvasElement, box: HTMLElement,
   };
   const frame = (now: number) => {
     raf = 0;
+    if (timer) { clearTimeout(timer); timer = 0; }
     // Time-based steps: the same feel at 30, 60 or 120 frames a second.
     const steps = last ? Math.min((now - last) / 16.7, 6) : 1;
     let more = false;
-    for (const fn of animators) if (fn(now, steps)) more = true;
+    let ambient = false;
+    for (const [fn, amb] of animators) if (fn(now, steps)) { if (amb) ambient = true; else more = true; }
     renderer.render(scene, camera);
-    if (more && onScreen && !document.hidden) { last = now; raf = requestAnimationFrame(frame); } else last = 0;
+    const visible = onScreen && !document.hidden;
+    if (more && visible) { last = now; raf = requestAnimationFrame(frame); return; }
+    last = 0;
+    // Only ambient motion left: the next frame comes after the ambient interval, not the next vsync.
+    if (ambient && visible) timer = window.setTimeout(() => { timer = 0; kick(); }, Math.max(0, ambientMs - (performance.now() - now)));
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
 
@@ -119,12 +134,13 @@ export function createEngine(T: T3, canvas: HTMLCanvasElement, box: HTMLElement,
 
   return {
     T, renderer, scene, camera, low, reduced, kick,
-    animate: (fn) => { animators.add(fn); kick(); return () => { animators.delete(fn); }; },
+    animate: (fn, o) => { animators.set(fn, o?.ambient ?? false); kick(); return () => { animators.delete(fn); }; },
     onResize: (fn) => { resizers.add(fn); if (w >= 2 && h >= 2) fn(w, h); return () => { resizers.delete(fn); }; },
     render: () => renderer.render(scene, camera),
     size: () => ({ w, h }),
     dispose: () => {
       cancelAnimationFrame(raf);
+      clearTimeout(timer);
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", vis);

@@ -83,14 +83,20 @@ export function useDropEntries(dropId: string, sort: EntrySort = "top", enabled 
 }
 
 export function useEntry(entryId: string) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: qk.entry(entryId),
     enabled: entryId !== "",
     queryFn: async (): Promise<EntryWithAuthor | null> => {
       warmRoom();
-      const { data, error } = await getSupabase().from("entries").select(ENTRY_SELECT).eq("id", entryId).maybeSingle();
+      // The entry and its Drop in one request (no waterfall on the entry page): the Drop seeds its own query.
+      const { data, error } = await getSupabase().from("entries")
+        .select(`${ENTRY_SELECT}, drop:drops!entries_drop_id_fkey(${DROP_SELECT})`).eq("id", entryId).maybeSingle();
       if (error) throw error;
-      return data ? withRoom(withAuthor(data)) : null;
+      if (!data) return null;
+      const { drop, ...row } = data as unknown as Parameters<typeof withAuthor>[0] & { drop: Parameters<typeof withOwner>[0] | null };
+      if (drop) queryClient.setQueryData(qk.drop(drop.id), withOwner(drop));
+      return withRoom(withAuthor(row));
     },
   });
 }
@@ -298,7 +304,10 @@ export function useCreateEntry(dropId: string) {
       return toEntry(data);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.drop(dropId) });
+      // Only what a new entry changes: the Drop's entry lists (every sort) and the Drop row itself.
+      // The tally moves by broadcast; votes, credits and state are untouched.
+      void queryClient.invalidateQueries({ queryKey: [...qk.drop(dropId), "entries"] });
+      void queryClient.invalidateQueries({ queryKey: qk.drop(dropId), exact: true });
     },
   });
 }
@@ -349,7 +358,10 @@ export function useOwnerAction(dropId: string) {
       if (error) throw error;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.drop(dropId) });
+      // The Drop row, its entry lists (hide, close) and its tally (status, phase); not the rest of the family.
+      void queryClient.invalidateQueries({ queryKey: [...qk.drop(dropId), "entries"] });
+      void queryClient.invalidateQueries({ queryKey: qk.drop(dropId), exact: true });
+      void queryClient.invalidateQueries({ queryKey: qk.dropTally(dropId) });
       void queryClient.invalidateQueries({ queryKey: ["drops"] });
     },
   });

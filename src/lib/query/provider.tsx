@@ -8,9 +8,9 @@ function makeClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 15_000,
+        staleTime: 60_000,
         gcTime: 5 * 60_000,
-        refetchOnWindowFocus: true,
+        refetchOnWindowFocus: false,
         // Rule violations and missing config never fix themselves; only retry real failures.
         retry: (count, error) => {
           const code = errorCode(error);

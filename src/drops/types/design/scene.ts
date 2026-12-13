@@ -277,12 +277,14 @@ export function buildScene(e: Engine, opts: {
     minY: 0.6, minAspect: model === "globe" ? 0.9 : 1.25, sensitivity: 0.006, onTouched: opts.onTouched,
   });
 
+  // Ambient: the engine wakes for the live light at most every 33 ms (50 ms low-end), not every vsync;
+  // a drag still renders at full rate. The 4 ms slack keeps a vsync-aligned wake from skipping a paint.
   let lastFace = 0;
   const stopLive = e.animate((now) => {
     if (!live()) return false;
-    if (now - lastFace > (low ? 50 : 33)) { paintFace(now / 1000); paintNodes(now / 1000); lastFace = now; }
+    if (now - lastFace >= (low ? 50 : 33) - 4) { paintFace(now / 1000); paintNodes(now / 1000); lastFace = now; }
     return true;
-  });
+  }, { ambient: true });
 
   buildLattice(); paintSky(); paintFace(); paintNodes(0); paintPlaque(); tint(); e.kick();
 

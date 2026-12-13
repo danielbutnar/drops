@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { ArrowLeft, ArrowUp, Check, FileText, Gift, PenLine, Share2, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { DeskHeroSleeve } from "@/components/social/DeskLead";
@@ -79,7 +79,8 @@ function Place({ rank, medal }: { rank: number; medal: number }) {
 }
 
 /** The entry's own tile render, scaled into a square cover: people vote on what they can see. */
-function EntryThumb({ drop, entry, size }: { drop: DropWithOwner; entry: EntryWithAuthor; size: 44 | 56 | 88 }) {
+// Memoized: a tally tick re-renders the page, not every thumbnail (props are query data, stable).
+const EntryThumb = memo(function EntryThumb({ drop, entry, size }: { drop: DropWithOwner; entry: EntryWithAuthor; size: 44 | 56 | 88 }) {
   return (
     <span aria-hidden inert className="pointer-events-none relative shrink-0 overflow-hidden rounded-tag bg-sunken [&_*]:animate-none!" style={{ width: size, height: size }}>
       <span className="absolute left-0 top-0 block h-[176px] w-[176px] origin-top-left" style={{ transform: `scale(${size / 176})` }}>
@@ -87,14 +88,16 @@ function EntryThumb({ drop, entry, size }: { drop: DropWithOwner; entry: EntryWi
       </span>
     </span>
   );
-}
+});
 
 /**
  * A row of the entries leaderboard (DESIGN §8 "Entry card"). On Top, the order is the hierarchy:
  * #1 is a hero (its cover readable, "Leading · +n ahead"), #2 and #3 a podium tier, #4 on compact.
  * Every row's bar is its votes against the leader's, so the distances are visible.
  */
-function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead, voted, canVote, isMine, onVote, parentHandle }: {
+// Memoized (shallow: entry, votes, voted, canVote, rank and the rest are primitives or stable
+// query data; onVote is a stable callback), so a tally tick re-renders only the rows it changed.
+const EntryRow = memo(function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead, voted, canVote, isMine, onVote, parentHandle }: {
   drop: DropWithOwner; entry: EntryWithAuthor;
   /** 1-based vote rank, or null when the list isn't ranked (New, Remixes). */
   rank: number | null; tier: Tier; votes: number;
@@ -106,7 +109,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
   chase?: string | null;
   /** "Leading" while voting is open, "Most votes" after. */
   lead: string;
-  voted: boolean; canVote: boolean; isMine: boolean; onVote: () => void; parentHandle: string | null;
+  voted: boolean; canVote: boolean; isMine: boolean; onVote: (entry: EntryWithAuthor) => void; parentHandle: string | null;
 }) {
   const top = rank !== null && rank <= 3 && tier !== "rest" ? rank - 1 : -1;
   const meta = (
@@ -121,7 +124,7 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
       <span className="text-[0.6875rem] uppercase leading-4 tracking-[0.08em] text-ink-2">{votes === 1 ? "vote" : "votes"}</span>
     </span>
   );
-  const control = isMine ? <span className="w-11 shrink-0 text-center text-caption text-ink-2">Yours</span> : <VoteControl pressed={voted} disabled={!voted && !canVote} onClick={onVote} />;
+  const control = isMine ? <span className="w-11 shrink-0 text-center text-caption text-ink-2">Yours</span> : <VoteControl pressed={voted} disabled={!voted && !canVote} onClick={() => onVote(entry)} />;
   // Distance to the leader, neutral: solid gold is reserved for made real.
   const meter = (
     <span aria-hidden className={clsx("block overflow-hidden rounded-pill bg-sunken", tier === "rest" ? "h-1" : "h-1.5")}>
@@ -195,7 +198,10 @@ function EntryRow({ drop, entry, rank, tier, votes, bar, gap, chase = null, lead
       {control}
     </li>
   );
-}
+});
+
+/** The leaderboard renders this many rows first; "Show more" renders the rest. */
+const ROWS_FIRST = 20;
 
 const DECISION_LINE: Record<string, (n: number) => string> = {
   crowd: () => "Most votes wins",
@@ -331,15 +337,42 @@ export function DropScreen({ dropId }: { dropId: string }) {
 
   const dropQuery = useDrop(dropId);
   const [sort, setSort] = useState<EntrySort>("top");
+  const [allRows, setAllRows] = useState(false);
   const entriesQuery = useDropEntries(dropId, sort);
   const topQuery = useDropEntries(dropId, "top");
-  const { tally, mode } = useDropTally(dropId, { enabled: dropQuery.data != null });
+  // The tally only moves while votes are open: no channel or poll for a draft, closed or ended Drop.
+  const tallyOpen = dropQuery.data?.status === "live" || dropQuery.data?.status === "finalists";
+  const liveTally = useDropTally(dropId, { enabled: tallyOpen });
+  // A tally cached while votes were open must not outlive them: once closed, the Drop row is the truth.
+  const tally = tallyOpen ? liveTally.tally : null;
+  const { mode } = liveTally;
   // Phones in the room vote without an account (room_votes): their votes and devices are added to
   // every count here, so the page, the stage and /live show one number.
   const room = useRoomCounts(dropId, dropQuery.data?.status === "live" || dropQuery.data?.status === "finalists");
   const myVotes = useMyVotes(dropId);
   const vote = useVote(dropId);
   const owner = useOwnerAction(dropId);
+  // A stable vote handler, so the memoized rows don't all re-render on every tally tick.
+  const myVotesRef = useRef(myVotes.data);
+  useEffect(() => { myVotesRef.current = myVotes.data; }, [myVotes.data]);
+  const voteMutate = vote.mutate;
+  const onVote = useCallback((entry: EntryWithAuthor, phase: "open" | "final") => {
+    const mine = myVotesRef.current ?? { open: [], final: null };
+    const already = phase === "final" ? mine.final === entry.id : mine.open.includes(entry.id);
+    if (phase === "final" && already) return;
+    voteMutate(
+      { entryId: entry.id, action: already ? "unvote" : "vote", phase },
+      {
+        onSuccess: (result) => {
+          if (typeof navigator !== "undefined") navigator.vibrate?.(10);
+          const joined = result.joinedAs ? `You're @${result.joinedAs}. ` : "";
+          toast(phase === "final" ? `${joined}Final vote counted.` : result.voted ? `${joined}Vote counted. ${result.votes_left} left.` : `Vote taken back. ${result.votes_left} left.`);
+        },
+        onError: toastError,
+      },
+    );
+  }, [voteMutate, toast, toastError]);
+  const onOpenVote = useCallback((entry: EntryWithAuthor) => onVote(entry, "open"), [onVote]);
 
   // Rules first (PRODUCT_MODEL §7.1, §8.1): Take part and Remix open the full Rules page directly,
   // signed in or not, once per Drop; then the maker. A signed-out person joins at Post (the join
@@ -500,21 +533,6 @@ export function DropScreen({ dropId }: { dropId: string }) {
   const entries = rows.map((r) => r.entry);
   const podiumN = sort === "top" ? Math.min(3, rows.filter((r) => r.votes > 0).length) : 0;
 
-  const onVote = (entry: EntryWithAuthor, phase: "open" | "final") => {
-    const already = phase === "final" ? mine.final === entry.id : mine.open.includes(entry.id);
-    if (phase === "final" && already) return;
-    vote.mutate(
-      { entryId: entry.id, action: already ? "unvote" : "vote", phase },
-      {
-        onSuccess: (result) => {
-          if (typeof navigator !== "undefined") navigator.vibrate?.(10);
-          const joined = result.joinedAs ? `You're @${result.joinedAs}. ` : "";
-          toast(phase === "final" ? `${joined}Final vote counted.` : result.voted ? `${joined}Vote counted. ${result.votes_left} left.` : `Vote taken back. ${result.votes_left} left.`);
-        },
-        onError: toastError,
-      },
-    );
-  };
   const ownerDo = (c: OwnerConfirm) => owner.mutate(c.action, {
     onSuccess: () => { toast(c.done); setConfirm(null); },
     onError: (error) => { toastError(error); setConfirm(null); },
@@ -763,7 +781,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
             <EmptyState title={sort === "remixes" ? "No remixes yet" : "No entries yet. Be the first."} body={canEnter ? "The first entry sets the bar for everyone after." : "Entries are closed for this Drop."} />
           ) : (
             <div data-testid="leaderboard" data-sort={sort} className="flex flex-col gap-2">
-              {[rows.slice(0, podiumN), rows.slice(podiumN)].map((part, p) => part.length === 0 ? null : (
+              {[rows.slice(0, podiumN), rows.slice(podiumN, allRows ? rows.length : Math.max(ROWS_FIRST, podiumN))].map((part, p) => part.length === 0 ? null : (
                 <Fragment key={p}>
                 {p === 1 && podiumN === 3 ? (
                   <h3 className="flex items-center gap-3 pt-2 text-micro uppercase text-ink-2"><span>Chasing the podium</span><span aria-hidden className="h-px flex-1 bg-line" /></h3>
@@ -784,12 +802,17 @@ export function DropScreen({ dropId }: { dropId: string }) {
                       <EntryRow key={entry.id} drop={drop} entry={entry} rank={sort === "top" ? row.rank : null} tier={tier} votes={row.votes}
                         bar={row.shareOfTop} gap={gap} chase={chase} lead={openVoting || inFinal ? "Leading" : "Most votes"}
                         voted={mine.open.includes(entry.id)} canVote={openVoting && votesLeft > 0 && !vote.isPending} isMine={row.isMine}
-                        parentHandle={entry.parent_id ? byId.get(entry.parent_id)?.author.handle ?? null : null} onVote={() => onVote(entry, "open")} />
+                        parentHandle={entry.parent_id ? byId.get(entry.parent_id)?.author.handle ?? null : null} onVote={onOpenVote} />
                     );
                   })}
                 </ol>
                 </Fragment>
               ))}
+              {!allRows && rows.length > ROWS_FIRST ? (
+                <Button variant="secondary" size="sm" data-testid="leaderboard-more" onClick={() => setAllRows(true)}>
+                  Show more · {formatCount(rows.length - ROWS_FIRST)}
+                </Button>
+              ) : null}
             </div>
           )}
         </section>
