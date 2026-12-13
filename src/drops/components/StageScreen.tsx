@@ -11,6 +11,7 @@ import { CLIP_SPACE_EVENT } from "@/clip/ClipPlayer";
 import { artOwnerSlug } from "@/clip/engine/look";
 import { clipAudio, creditLines, isDemoConcept } from "@/clip/engine/plan";
 import { formatCount } from "@/components/ui/Bits";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { Button } from "@/components/ui/Button";
 import { Stamp } from "@/components/ui/Stamp";
 import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
@@ -93,18 +94,6 @@ export function firstSentenceIfLong(text: string, max = 110): string {
   if (first.length <= max) return first;
   const clause = first.match(/^(.{30,}?)\s*(?::|\s[—–-]\s)/)?.[1];
   return clause && clause.length <= max ? `${clause.replace(/[,;]$/, "")}.` : first;
-}
-
-/** A count whose changed digits roll in (animate-tick), keyed per position. */
-function RollingNumber({ value, className, testId }: { value: number; className?: string; testId?: string }) {
-  const text = formatCount(value);
-  return (
-    <span data-testid={testId} data-value={value} aria-label={text} className={clsx("inline-flex", className)}>
-      {[...text].map((ch, i) => (
-        <span key={`${text.length - i}:${ch}`} aria-hidden className="inline-block animate-tick">{ch}</span>
-      ))}
-    </span>
-  );
 }
 
 /** Full screen (desktop audit #8): the projector laptop shows no browser chrome. */
