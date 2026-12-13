@@ -91,7 +91,7 @@ const nudged = new Set<string>();
 /**
  * A row of cards that scrolls sideways (Discover shelves, Wrapped), made to read as one: the next
  * card always peeks at the edge, cards snap, the side that has more fades out, phones get dots (or
- * "3 / 12") under it, mouse users get ‹ › on hover and keyboard focus, and the row nudges left once
+ * "3 / 12") under it, mouse and keyboard users get ‹ › under it, and the row nudges left once
  * on its first view (motion-safe). Children are the `<li>`s, each with RAIL_ITEM. How many whole
  * cards show (`--rail-per`) follows the rail's own width, not the viewport: the app is a phone-wide
  * column on a tablet too. 1 below 600 px, 2 below 900, then 3.
@@ -165,31 +165,30 @@ export function Rail({ label, as: List = "ul", className, chromeClassName, testI
     "--rail-w": `calc((100% + var(--spacing-gutter) - var(--rail-per) * ${GAP}px) / (var(--rail-per) + 0.18))`,
     ...(s.overflow ? { maskImage: `linear-gradient(to right, transparent, #000 ${s.left ? FADE : 0}px, #000 calc(100% - ${s.right ? FADE : 0}px), transparent)` } : null),
   } as CSSProperties;
-  const arrow = "absolute top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-pill bg-raised text-ink shadow-1 ring-1 ring-line-2 opacity-0 transition-opacity duration-150 hover:bg-sunken focus-visible:opacity-100 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100 disabled:invisible [@media(hover:hover)_and_(pointer:fine)]:flex";
+  const arrow = "flex h-8 w-8 items-center justify-center rounded-pill bg-raised text-ink ring-1 ring-line-2 transition-[background-color,opacity] duration-150 hover:bg-sunken disabled:opacity-30 disabled:hover:bg-raised";
   return (
     <div data-slot="rail" className="@container flex min-w-0 flex-col gap-2">
-      <div className="group/rail relative">
-        {s.overflow ? (
-          <button type="button" aria-label={`Previous in ${label}`} data-testid="rail-prev" disabled={!s.left} onClick={() => page(-1)} className={clsx(arrow, "left-2")}>
-            <ChevronLeft size={20} strokeWidth={2} aria-hidden />
-          </button>
-        ) : null}
-        <List ref={ref} aria-label={label} data-testid={testId} style={style}
-          className={clsx("flex snap-x snap-mandatory scroll-px-gutter gap-3 overflow-x-auto overscroll-x-contain px-gutter pb-1 [--rail-per:1] @[600px]:[--rail-per:2] @[900px]:[--rail-per:3] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
-          {children}
-        </List>
-        {s.overflow ? (
-          <button type="button" aria-label={`Next in ${label}`} data-testid="rail-next" disabled={!s.right} onClick={() => page(1)} className={clsx(arrow, "right-2")}>
-            <ChevronRight size={20} strokeWidth={2} aria-hidden />
-          </button>
-        ) : null}
-      </div>
-      {/* Space kept from the first paint, so the page never jumps when the row measures itself. */}
+      <List ref={ref} aria-label={label} data-testid={testId} style={style}
+        className={clsx("flex snap-x snap-mandatory scroll-px-gutter gap-3 overflow-x-auto overscroll-x-contain px-gutter pb-1 [--rail-per:1] @[600px]:[--rail-per:2] @[900px]:[--rail-per:3] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
+        {children}
+      </List>
+      {/* Under the row, never on it (COMMON "Layout integrity"): dots on touch screens, ‹ › for
+          mouse and keyboard. The space is kept from the first paint, so the page never jumps. */}
       {count > 1 ? (
-        <div aria-hidden data-testid="rail-dots" className={clsx("flex h-2 items-center justify-center gap-1.5 [@media(hover:hover)_and_(pointer:fine)]:hidden", !s.overflow && "invisible", chromeClassName)}>
-          {count <= 8 ? Array.from({ length: count }, (_, i) => (
-            <span key={i} className={clsx("h-1.5 rounded-pill transition-[width,background-color] duration-200", i === s.at ? "w-4 bg-ink" : "w-1.5 bg-line-2")} />
-          )) : <span className="text-micro tabular-nums text-ink-2">{s.at + 1} / {count}</span>}
+        <div className={clsx("flex h-2 items-center justify-center px-gutter [@media(hover:hover)_and_(pointer:fine)]:h-8 [@media(hover:hover)_and_(pointer:fine)]:justify-end", !s.overflow && "invisible", chromeClassName)}>
+          <div aria-hidden data-testid="rail-dots" className="flex items-center gap-1.5 [@media(hover:hover)_and_(pointer:fine)]:hidden">
+            {count <= 8 ? Array.from({ length: count }, (_, i) => (
+              <span key={i} className={clsx("h-1.5 rounded-pill transition-[width,background-color] duration-200", i === s.at ? "w-4 bg-ink" : "w-1.5 bg-line-2")} />
+            )) : <span className="text-micro tabular-nums text-ink-2">{s.at + 1} / {count}</span>}
+          </div>
+          <div className="hidden items-center gap-2 [@media(hover:hover)_and_(pointer:fine)]:flex">
+            <button type="button" aria-label={`Previous in ${label}`} data-testid="rail-prev" disabled={!s.left} onClick={() => page(-1)} className={arrow}>
+              <ChevronLeft size={18} strokeWidth={2} aria-hidden />
+            </button>
+            <button type="button" aria-label={`Next in ${label}`} data-testid="rail-next" disabled={!s.right} onClick={() => page(1)} className={arrow}>
+              <ChevronRight size={18} strokeWidth={2} aria-hidden />
+            </button>
+          </div>
         </div>
       ) : null}
     </div>
