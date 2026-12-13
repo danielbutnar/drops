@@ -8,6 +8,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { unlockAudio } from "@/clip/audioUnlock";
+import { masterOut } from "@/sound/master";
 
 export type KaraokeSnapshot = {
   /** What is playing (a line, a title …), or null when idle. */
@@ -214,7 +215,7 @@ function schedule(c: AudioContext, opts: { key: string; bpm: number; steps: numb
   bus.gain.value = 0.8;
   const comp = c.createDynamicsCompressor();
   bus.connect(comp);
-  comp.connect(c.destination);
+  comp.connect(masterOut(c));
 
   const t0 = c.currentTime + 0.08;
   const lineStart = t0 + 4 * beat;

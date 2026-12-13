@@ -3,6 +3,7 @@
 import { audioContext, unlockAudio } from "@/clip/audioUnlock";
 import { MAX_TRACK_S, beatPhase, scheduleTrack } from "@/clip/engine/audio";
 import { loadTrack } from "@/clip/track";
+import { masterOut } from "@/sound/master";
 
 /**
  * The Drop's official track under the stage while the room votes (owner's "Play the track").
@@ -25,7 +26,7 @@ export async function playStageMusic(track: { path: string; startS: number; bpm:
   const nodes: { stop: () => void }[] = [];
   const bus = ctx.createGain();
   bus.gain.value = 0.8;
-  bus.connect(ctx.destination);
+  bus.connect(masterOut(ctx));
   const session = {
     stop: () => {
       stopped = true;

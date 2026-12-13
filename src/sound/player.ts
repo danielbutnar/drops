@@ -11,6 +11,7 @@
  */
 import { LOOP_BARS, beatMeta, renderMoodLoop } from "./beats";
 import { HEAR_S, findHook } from "./hook";
+import { masterOut } from "./master";
 import type { Playable } from "./model";
 
 export type SoundStatus = "off" | "loading" | "playing" | "saver" | "error" | "silent";
@@ -68,7 +69,7 @@ function ensureContext(): AudioContext | null {
     ctx = new Ctor({ latencyHint: "playback" });
     bus = ctx.createGain();
     bus.gain.value = 0.8;
-    bus.connect(ctx.destination);
+    bus.connect(masterOut(ctx));
     // Read-only probe for checks: what plays and how loud the output is right now.
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;

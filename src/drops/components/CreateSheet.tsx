@@ -3,11 +3,12 @@
 import { FitError } from "@/ai/precheck";
 import { QUALITY_COPY, qualityBar } from "@/drops/quality";
 import clsx from "clsx";
-import { AlertTriangle, Check, Coffee, Loader2, Sparkles, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Check, ChevronDown, Coffee, Loader2, Sparkles, Undo2 } from "lucide-react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
+import { DESKTOP, useMedia } from "@/components/shell/useMedia";
 import { parseEntry } from "@/drops/registry";
 import { ConfirmDialog } from "@/drops/components/ConfirmDialog";
 import { fillHandle } from "@/drops/components/credit";
@@ -136,13 +137,46 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
 
   // Studio types (a 3D object): the stage is pinned above the editor on a phone. From 1024 px every type
   // opens as the same desktop studio (Daniel 13 Dec 02:30): the preview is the hero on the left, full height,
-  // and the controls scroll on their own in the right column; on a phone the other types keep their
-  // preview at the top of the one scrolling sheet.
+  // and the controls scroll on their own in the right column.
+  // On a phone the work area comes first (Daniel 13 Dec 07:47): the preview is a 96 px live strip, collapsed
+  // by default, and one tap opens it to the type's full stage. It stays mounted either way (one render, the
+  // same live draft); only its box changes, and the type's container queries lay it out for that box.
   const studio = type.studio === true;
-  const preview = (
-    <div data-testid="create-preview" className={clsx(studio ? clsx(type.createPreviewClass ?? "h-[clamp(200px,36dvh,380px)]") : clsx(type.createPreviewClass ?? "h-56", "rounded-card"),
-      "overflow-hidden lg:h-full lg:rounded-card", DESK_STAGE[type.key])}>
-      <type.Preview drop={drop} payload={draft} author={profile} live />
+  const desk = useMedia(DESKTOP);
+  const [stageOpen, setStageOpen] = useState(false);
+  // The preview draws the draft a beat behind the keys: typing stays urgent, the cover (SVG, grain, fit) follows.
+  const shown = useDeferredValue(draft);
+  let shownText = "";
+  try { shownText = type.entryText(shown).trim(); } catch { /* a draft mid-edit */ }
+  const toggle = (
+    <button type="button" data-testid="preview-toggle" aria-expanded={stageOpen} onClick={() => setStageOpen((v) => !v)}
+      aria-label={stageOpen ? "Make the preview small" : "Show the full preview"}
+      className={clsx("grid size-11 shrink-0 place-items-center", stageOpen && "absolute bottom-1 right-1")}>
+      <span className="grid size-8 place-items-center rounded-pill bg-art-chip text-cream shadow-1">
+        <ChevronDown size={18} strokeWidth={2.25} aria-hidden className={clsx("transition-transform", stageOpen && "rotate-180")} />
+      </span>
+    </button>
+  );
+  const preview = desk || stageOpen ? (
+    <div data-testid="create-preview" data-open={desk ? undefined : true}
+      className={clsx(studio ? clsx(type.createPreviewClass ?? "h-[clamp(200px,36dvh,380px)]") : clsx(type.createPreviewClass ?? "h-56", "rounded-card"),
+        "relative overflow-hidden lg:h-full lg:rounded-card", DESK_STAGE[type.key])}>
+      <type.Preview drop={drop} payload={shown} author={profile} live />
+      {desk ? null : toggle}
+    </div>
+  ) : (
+    // Phone: one compact live row, the thumbnail beside the words; the type's tile layout (its ≤220 px
+    // container branch) draws the thumbnail.
+    <div data-testid="create-preview" data-compact className={clsx("flex items-center gap-3", studio && "px-gutter pb-2")}>
+      {/* The thumbnail opens the stage too (the chevron is the control for keyboards and readers). */}
+      <div aria-hidden onClick={() => setStageOpen(true)} className="relative size-20 shrink-0 cursor-pointer overflow-hidden rounded-card shadow-1 *:min-h-0! *:h-full">
+        <type.Preview drop={drop} payload={shown} author={profile} live />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-micro uppercase text-ink-2">Live preview</p>
+        <p data-testid="create-preview-text" className={clsx("line-clamp-2 text-label font-semibold leading-5", !shownText && "text-ink-3")}>{shownText || `Your ${type.noun} shows here`}</p>
+      </div>
+      {toggle}
     </div>
   );
   const first = feedback.checks.find((c) => !c.ok);
