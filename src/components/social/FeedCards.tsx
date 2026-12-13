@@ -5,8 +5,10 @@ import { Droplet, GitFork, PenLine, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CommentDisc, LikeDisc, Rail, ShareDisc, VoteCta } from "@/components/social/ActionRail";
+import { CardLiveScope, LiveFansIn, LiveLead } from "@/components/social/cardLive";
+import { DeadlineBar } from "@/components/social/DeadlineBar";
 import { ASK_FIT, ASK_FIT_COMPACT, Ask, PresentedBy, SLOT_FIT, fitStyle, useFit, type FitStep } from "@/components/social/drop-card";
-import { CtaButton, Deal, EndedRibbon, FansIn, OwnerRow, StatusChip } from "@/drops/components/Clarity";
+import { CtaButton, Deal, EndedRibbon, OwnerRow, StatusChip } from "@/drops/components/Clarity";
 import { dropStatus, isEntriesLocked, type DropStatusInfo } from "@/drops/clarity";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
 import { artProps, burstHours, demoScenario, isDemoConcept, isDemoData, langOf, statusLabel } from "@/components/social/social-utils";
@@ -259,7 +261,9 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
     if (!like.liked) navigator.vibrate?.(10);
     like.like();
   }, href);
+  // The card in view polls its open Drop's real numbers (QUICK_WINS #1); every card reports useCardVisible().
   return (
+    <CardLiveScope cardRef={cardRef} dropId={item.drop.id} poll={item.kind === "drop" && (item.drop.status === "live" || item.drop.status === "finalists")}>
     <article ref={cardRef} data-testid="feed-card" data-kind={kind} data-variant={variant} data-drop-id={item.drop.id} data-drop-type={item.drop.type}
       data-entry-id={item.kind === "entry" || item.kind === "chain" ? item.entry.id : undefined}
       onClickCapture={onClickCapture}
@@ -271,12 +275,14 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
       <Link href={href} aria-label={label} aria-hidden tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div aria-hidden className="scrim-b pointer-events-none relative z-0 col-span-2 row-start-3 -mt-16 lg:rounded-b-card" />
+      <DeadlineBar drop={item.drop} />
       <CardSoundScope drop={item.drop} showsVideo={media != null}>
         {children}
         <div data-rail className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}<SoundDisc item={item} /></div>
       </CardSoundScope>
       {bursts.layer}
     </article>
+    </CardLiveScope>
   );
 }
 
@@ -361,7 +367,7 @@ function DropQuestions({ drop, status, cta, ctaHref, ctaIcon, aside }: {
         <Deal drop={drop} state={status.state} className={DEAL_SHORT} />
         <div className="flex flex-wrap items-center gap-2.5">
           <StatusChip status={status} className="h-auto! min-h-[30px] max-w-full whitespace-normal! py-1" />
-          {aside ?? <FansIn count={drop.participants_count} ended={over} />}
+          {aside ?? <LiveFansIn count={drop.participants_count} ended={over} />}
           {drop.is_live_real && !isDemoData(drop) ? <RealPeopleChip className="pointer-events-auto" /> : null}
         </div>
       </div>
@@ -410,12 +416,14 @@ function DropFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "d
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <CardHeader kind="drop" />
           {lead ? (
-            <Link href={`/e/${lead.id}`} data-testid={winner ? "drop-winner" : "drop-lead"} className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
-              <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
-              <span className="min-w-0 break-all">@{lead.author.handle}</span>
-              <span data-testid="vote-count" className={clsx("nums shrink-0 font-mono", ended ? "text-cream" : "text-win")}>{formatCount(lead.votes_count, { compact: true })} votes</span>
+            <LiveLead lead={{ id: lead.id, handle: lead.author.handle, name: lead.author.display_name, avatar: lead.author.avatar, votes: lead.votes_count }}>{(l) => (
+            <Link href={`/e/${l.id}`} data-testid={winner ? "drop-winner" : "drop-lead"} className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
+              <Avatar name={l.name} avatar={l.avatar ?? undefined} size={24} />
+              <span className="min-w-0 break-all">@{l.handle}</span>
+              <span data-testid="vote-count" data-value={l.votes} className={clsx("nums inline-flex shrink-0 gap-[0.3em] font-mono", ended ? "text-cream" : "text-win")}><RollingNumber value={l.votes} compact /> votes</span>
               {winner ? <span className="shrink-0 font-mono text-ink-2">&middot; winner</span> : null}
             </Link>
+            )}</LiveLead>
           ) : (
             <span className={clsx("self-start rounded-pill bg-art-chip px-3 py-1.5 text-chip", TINY_HIDDEN)}>{ended ? "Ended with no entries." : "No entries yet. Be the first."}</span>
           )}

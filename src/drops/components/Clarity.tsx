@@ -22,6 +22,7 @@ import {
   dropStatus, fundedLine, howItWorks, kindLabel, promiseLine, sponsorOf, winnerGets, youMake, type DropState, type DropStatusInfo, type StatusTone,
 } from "@/drops/clarity";
 import { isDemoConcept } from "@/drops/types/shared/credits";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import type { Drop, ProfileLite } from "@/lib/types";
 
 /** Ended art: about 60% desaturated and a little darker. Put it on the art layer only. */
@@ -213,11 +214,11 @@ export function AskBlock({ drop, now, winnerHandle, heading = "h2", titleTestId,
 }
 
 /** "984 fans in" / "1,173 fans took part". */
-export function FansIn({ count, ended, className }: { count: number; ended: boolean; className?: string }) {
+export function FansIn({ count, ended, roll = false, className }: { count: number; ended: boolean; /** Roll changed digits in (a live count). */ roll?: boolean; className?: string }) {
   return (
-    <span data-testid="fans-in" className={clsx("inline-flex items-center gap-1 text-[0.75rem] font-semibold leading-4 text-ink-2", className)}>
+    <span data-testid="fans-in" data-value={count} className={clsx("inline-flex items-center gap-1 text-[0.75rem] font-semibold leading-4 text-ink-2", className)}>
       <Users size={14} strokeWidth={2} aria-hidden />
-      <b className="nums font-mono font-bold text-cream">{new Intl.NumberFormat("en-US").format(count)}</b>
+      <b className="nums font-mono font-bold text-cream">{roll ? <RollingNumber value={count} /> : new Intl.NumberFormat("en-US").format(count)}</b>
       {ended ? (count === 1 ? "fan took part" : "fans took part") : count === 1 ? "fan in" : "fans in"}
     </span>
   );

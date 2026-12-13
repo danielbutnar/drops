@@ -12,21 +12,69 @@ function stops(scroller: HTMLElement): HTMLElement[] {
     el instanceof HTMLElement && getComputedStyle(el).scrollSnapAlign !== "none" && el.getClientRects().length > 0);
 }
 
-/** Scrolls the feed one stop up or down from the stop that is in place now. */
-function step(scroller: HTMLElement, dir: 1 | -1) {
+/** The app's --ease-drop curve, cubic-bezier(0.2, 0.8, 0.2, 1): the motion every sheet and card uses. */
+function easeDrop(x: number): number {
+  const [x1, y1, x2, y2] = [0.2, 0.8, 0.2, 1];
+  const bez = (t: number, a: number, b: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  let t = x;
+  for (let i = 0; i < 8; i++) {
+    const dx = bez(t, x1, x2) - x;
+    const d = 3 * x1 * (1 - t) ** 2 + 6 * (x2 - x1) * t * (1 - t) + 3 * (1 - x2) * t * t;
+    if (Math.abs(dx) < 1e-4 || d === 0) break;
+    t = Math.min(1, Math.max(0, t - dx / d));
+  }
+  return bez(t, y1, y2);
+}
+
+/** A glide in flight per feed: where it is going, so a second key press counts from there. */
+const glides = new WeakMap<HTMLElement, { to: number; raf: number }>();
+
+/**
+ * Moves the feed to `to` on the --ease-drop curve (a card settles the way a sheet does), with snap
+ * off while it moves so the browser does not re-snap every frame. Reduced motion: a jump.
+ */
+function glide(scroller: HTMLElement, to: number) {
+  const running = glides.get(scroller);
+  if (running) cancelAnimationFrame(running.raf);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    glides.delete(scroller);
+    scroller.style.scrollSnapType = "";
+    scroller.scrollTo({ top: to, behavior: "auto" });
+    return;
+  }
+  const from = scroller.scrollTop;
+  const dist = to - from;
+  const duration = Math.min(640, 420 + Math.abs(dist) * 0.1);
+  const start = performance.now();
+  scroller.style.scrollSnapType = "none";
+  const frame = (now: number) => {
+    const p = Math.min(1, (now - start) / duration);
+    scroller.scrollTop = from + dist * easeDrop(p);
+    if (p < 1) {
+      glides.set(scroller, { to, raf: requestAnimationFrame(frame) });
+    } else {
+      glides.delete(scroller);
+      scroller.style.scrollSnapType = "";
+    }
+  };
+  glides.set(scroller, { to, raf: requestAnimationFrame(frame) });
+}
+
+/** Scrolls the feed one stop up or down from the stop that is in place (or on its way) now. */
+export function stepFeed(scroller: HTMLElement, dir: 1 | -1) {
   const list = stops(scroller);
   if (list.length === 0) return;
   const pad = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
   const origin = scroller.getBoundingClientRect().top - scroller.scrollTop;
   const tops = list.map((el) => el.getBoundingClientRect().top - origin - pad);
+  const at = glides.get(scroller)?.to ?? scroller.scrollTop;
   let current = 0;
   tops.forEach((top, i) => {
-    if (Math.abs(top - scroller.scrollTop) < Math.abs(tops[current] - scroller.scrollTop)) current = i;
+    if (Math.abs(top - at) < Math.abs(tops[current] - at)) current = i;
   });
   const next = Math.min(list.length - 1, Math.max(0, current + dir));
   if (next === current) return;
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  scroller.scrollTo({ top: tops[next], behavior: reduce ? "auto" : "smooth" });
+  glide(scroller, Math.min(tops[next], scroller.scrollHeight - scroller.clientHeight));
 }
 
 const modalOpen = () => document.querySelector('[aria-modal="true"]') !== null;
@@ -54,7 +102,7 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
       }
       if (dir === 0) return;
       e.preventDefault();
-      step(scroller, dir);
+      stepFeed(scroller, dir);
     };
 
     // One gesture = one card. A gesture is a run of wheel events with gaps under 250 ms; trackpad
@@ -66,13 +114,15 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
       if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || modalOpen()) return;
       e.preventDefault();
       const now = performance.now();
+      // While a card is still gliding in, the gesture is still the same one.
+      if (glides.has(scroller)) { lastEvent = now; return; }
       if (now - lastEvent > 250) moved = false;
       lastEvent = now;
       if (moved && now - movedAt < 1200) return;
       if (Math.abs(e.deltaY) < 4) return;
       moved = true;
       movedAt = now;
-      step(scroller, e.deltaY > 0 ? 1 : -1);
+      stepFeed(scroller, e.deltaY > 0 ? 1 : -1);
     };
 
     // As on TikTok web, the wheel over the nav, the header or the margins moves the feed too,
@@ -98,6 +148,9 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
       window.removeEventListener("keydown", onKey);
       scroller.removeEventListener("wheel", onWheel);
       window.removeEventListener("wheel", onFrameWheel);
+      const running = glides.get(scroller);
+      if (running) cancelAnimationFrame(running.raf);
+      glides.delete(scroller);
     };
   }, [scrollerRef]);
 }

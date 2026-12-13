@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { useSession } from "@/lib/auth/session";
 import type { Tables } from "@/lib/database.types";
 import { qk } from "@/lib/query/keys";
@@ -143,15 +144,20 @@ export function useFeed(tab: FeedTab) {
     queryFn: ({ pageParam }) => rpc<RawPage>("get_feed", { p_tab: tab, p_page: pageParam, p_size: PAGE_SIZE }).then(withRoom),
     getNextPageParam: (last) => (hasMore(last) ? last.page + 1 : undefined),
   });
-  const seen = new Set<string>();
-  const items: FeedItem[] = [];
-  for (const page of query.data?.pages ?? []) {
-    for (const item of interleave(page, tab === "for-you" && page.page === 0)) {
-      if (seen.has(item.key)) continue;
-      seen.add(item.key);
-      items.push(item);
+  // Stable while the pages are: a re-render of the feed (the card in view changing) keeps every item.
+  const pages = query.data?.pages;
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const out: FeedItem[] = [];
+    for (const page of pages ?? []) {
+      for (const item of interleave(page, tab === "for-you" && page.page === 0)) {
+        if (seen.has(item.key)) continue;
+        seen.add(item.key);
+        out.push(item);
+      }
     }
-  }
+    return out;
+  }, [pages, tab]);
   return { ...query, items, isPending: query.isPending || status === "loading" };
 }
 
