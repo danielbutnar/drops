@@ -97,12 +97,9 @@ export function PosterArt({ config, poster, artist, author, demo, className, com
             </Ink>
           ) : null}
         </div>
-        {/* On a demo concept the fans'-vote mark stays at every size, thumbnails included: with a real
-            festival's name on it, a poster must never pass for its billing. */}
-        <div className={clsx("mt-auto flex w-full items-end justify-between gap-2", !demo && "@max-[220px]:hidden")}>
-          <span data-testid={demo ? "lineup-vote-mark" : undefined} className="border-[0.4cqmin] px-[1.4cqmin] py-[0.6cqmin] font-sans font-bold uppercase leading-none tracking-[0.04em] @max-[220px]:hidden" style={{ ...fs(3), borderColor: ink, color: ink }}>{demo ? "Fans' vote · not a booking" : "Picked by the fans"}</span>
-          {demo ? <span data-testid="lineup-vote-mark" className="hidden border-[0.4cqmin] px-[1.4cqmin] py-[0.6cqmin] font-sans font-bold uppercase leading-none @max-[220px]:inline-block" style={{ ...fs(3.2, 10), borderColor: ink, color: ink }}>Fans&rsquo; vote</span> : null}
-          <span className="flex flex-col items-end gap-[0.6cqmin] @max-[220px]:hidden">
+        <div className="mt-auto flex w-full items-end justify-between gap-2 @max-[220px]:hidden">
+          <span data-testid={demo ? "lineup-vote-mark" : undefined} className="border-[0.4cqmin] px-[1.4cqmin] py-[0.6cqmin] font-sans font-bold uppercase leading-none tracking-[0.04em]" style={{ ...fs(2.8), borderColor: ink, color: ink }}>{demo ? "Fans' vote" : "Picked by the fans"}</span>
+          <span className="flex flex-col items-end gap-[0.6cqmin]">
             {author ? <span className="font-[family-name:var(--font-jetbrains-mono)] leading-none" style={{ ...fs(2.6), color: ink }}>@{author}</span> : null}
           </span>
         </div>

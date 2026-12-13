@@ -168,11 +168,11 @@ export function feedback(payload: LineupEntry, drop: Drop<LineupConfig>, { other
   // Specific: the reason ties the act to this slot (the owner's words for the act or the slot, the day or the hour).
   const c = findCandidate(config, artist);
   const { day, time, label } = slotParts(config.slot);
-  const hooks = [...config.wants, ...(c?.tags ?? []), c?.set, day, label.split(" ")[0], config.stage, ...time.split(/[–-]/)]
+  const hooks = [...config.wants, ...(c?.tags ?? []), c?.set, c?.home, day, label.split(" ")[0], config.stage, ...time.split(/[–-]/)]
     .filter((h): h is string => typeof h === "string" && squash(h).length >= 3);
   const folded = squash(reason);
   const named = hooks.filter((h) => folded.includes(squash(h)));
-  const suggest = [...new Set([...config.wants, day].filter((h): h is string => !!h))].slice(0, 3).join(", ");
+  const suggest = [...new Set([...config.wants, day, c?.home].filter((h): h is string => !!h))].slice(0, 3).join(", ");
   checks.push({
     label: "Specific",
     ok: named.length > 0,

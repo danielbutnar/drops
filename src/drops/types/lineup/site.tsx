@@ -4,7 +4,7 @@
  * The pick on site: the fan's act lit on the festival's real objects, the NIBIRU pink lattice globe
  * or the entrance sign, rendered by the design type's stage on the shared three.js engine (the same
  * engine as merch). View mode powers the face on (instant under reduced motion); without WebGL the
- * stage shows its own flat art. On a demo concept a fans'-vote chip sits on every 3D view.
+ * stage shows its own flat art. On a demo concept a small "Fans' vote" chip sits in the corner.
  */
 import { useMemo } from "react";
 import { configSchema as designConfigSchema, lookEntry, PINK_GLOBE, type DesignEntry } from "@/drops/types/design/model";
@@ -33,7 +33,7 @@ export function OnSite({ config, artist, poster, object, demo, className }: {
     <DesignStage drop={{ config: dc }} design={design} name={plaque} mode="view" className={className ?? "h-full w-full"}>
       {demo ? (
         <span data-testid="lineup-vote-mark" className="absolute bottom-3 left-3 rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">
-          Fans&rsquo; vote · not a booking
+          Fans&rsquo; vote
         </span>
       ) : null}
     </DesignStage>
