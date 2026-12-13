@@ -373,7 +373,7 @@ const MapSvg = memo(function MapSvg({ pins, built, cam, size, sel, act, peek, ar
       <style>{style}</style>
       <g className={css.labels} aria-hidden>
         {labels.geo.map((g) => (
-          <text key={`${g.kind}-${g.text}`} x={g.x} y={g.y} textAnchor="middle" className={g.kind === "sea" ? css.sea : g.kind === "county" ? css.county : css.country}
+          <text key={`${g.kind}-${g.text}`} data-l={g.kind} x={g.x} y={g.y} textAnchor="middle" className={g.kind === "sea" ? css.sea : g.kind === "county" ? css.county : css.country}
             fontSize={(g.kind === "sea" ? 11 : g.kind === "county" ? 10.5 : 10) / k} strokeWidth={3 / k}>{g.text}</text>
         ))}
       </g>
@@ -392,9 +392,9 @@ const MapSvg = memo(function MapSvg({ pins, built, cam, size, sel, act, peek, ar
       </g>
       <g className={clsx(css.labels, css.late)} aria-hidden>
         {labels.cities.map((l) => (
-          <text key={l.key} x={l.x} y={l.y} textAnchor={l.anchor} className={css.city} fontSize={12 / k} strokeWidth={3 / k}>
+          <text key={l.key} data-l="city" x={l.x} y={l.y} textAnchor={l.anchor} className={css.city} fontSize={12 / k} strokeWidth={3 / k}>
             {l.sel ? <tspan textDecoration="underline">{l.name}</tspan> : l.name}
-            {l.act ? <tspan x={l.x} dy={13 / k} className={css.act} fontSize={10 / k} style={{ fill: l.color }}>{l.act}</tspan> : null}
+            {l.act ? <tspan data-l="act" x={l.x} dy={13 / k} className={css.act} fontSize={10 / k} style={{ fill: l.color }}>{l.act}</tspan> : null}
           </text>
         ))}
       </g>
