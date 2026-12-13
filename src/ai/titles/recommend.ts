@@ -5,11 +5,16 @@
  * and every such idea says so (source "rules", a "Rules: …" why and a notice). Nothing here
  * writes anything: the fan stays the author, an idea enters the draft only when they tap Try.
  *
+ * Streams: the model's ideas are checked and handed to `onIdea` one by one as they arrive (the
+ * first in about 1.5 s with Sonnet 5.5, all five in about 5 s), in the model's own order; the
+ * rules only top up at the end. Every idea goes through the Romanian pass (romanian.ts).
+ *
  * Pure (the model call is passed in), so scripts/test-titles.mjs runs it without a network.
  */
 import { detectLang } from "@/drops/types/song_title/model";
 import { squash } from "@/drops/types/shared/text";
-import { PROMPT_TITLES, TITLES_SYSTEM, cleanTitle, parseTitles, titlesPrompt, titlesSchema, type ModelIdea, type TitleMode } from "./prompt";
+import { PROMPT_TITLES, TITLES_SYSTEM, cleanTitle, completedIdeas, parseTitles, titlesPrompt, titlesSchema, type ModelIdea, type TitleMode } from "./prompt";
+import { checkRomanian } from "./romanian";
 import { rulesIdeas } from "./rules";
 import { scoreTitle, songConfig, tooCloseTo, type IdeaCheck } from "./score";
 import { styleOf, type Catalogue } from "./style";
@@ -35,6 +40,8 @@ export type TitleIdea = {
   rule: string | null;
   /** The artist's released titles the why names, checked against the catalogue (style mode). */
   cites: string[];
+  /** What the Romanian pass corrected in the title, if anything ("Ultima → Ultimul (vagon)"). */
+  fixes: string[];
 };
 
 export type CatalogueMeta = {
@@ -44,6 +51,8 @@ export type CatalogueMeta = {
   source_name: string;
   checked_on: string;
   cues: string[];
+  /** The newest released titles, shown as the evidence the style comes from. */
+  recent: { title: string; year: number | null }[];
 };
 
 export type TitlesResult = {
@@ -58,8 +67,14 @@ export type TitlesResult = {
   catalogue: CatalogueMeta | null;
 };
 
-export type TitlesAiCall = (request: { system: string; prompt: string; schema: Record<string, unknown>; parse: (value: unknown) => ModelIdea[] | null }) =>
-  Promise<{ ok: true; data: ModelIdea[]; model: string } | { ok: false; reason: string }>;
+export type TitlesAiCall = (request: {
+  system: string; prompt: string; schema: Record<string, unknown>; parse: (value: unknown) => ModelIdea[] | null;
+  /** Streaming: called with the ideas completed so far, as the answer arrives. */
+  onIdeas?: (ideas: ModelIdea[]) => void;
+}) => Promise<{ ok: true; data: ModelIdea[]; model: string } | { ok: false; reason: string }>;
+
+/** What the tool can show before the first idea: the mode, whether AI answers, the catalogue. */
+export type TitlesStart = { mode: TitleMode; ai: boolean; catalogue: CatalogueMeta | null; notice: string | null };
 
 export type TitlesRequest = {
   mode: TitleMode;
@@ -68,12 +83,19 @@ export type TitlesRequest = {
   draft: string;
   /** Titles already posted on the Drop, newest first. */
   posted: string[];
+  /** Ideas the fan has already seen ("New ideas"): never shown again. */
+  avoid?: string[];
+  /** Other catalogue artists' released titles: an idea is never one of them either. */
+  otherTitles?: string[];
   /** null when the AI is off: the rules answer at once. */
   ai: TitlesAiCall | null;
+  onStart?: (start: TitlesStart) => void;
+  /** Each AI idea as soon as it is checked (the final list starts with these, in this order). */
+  onIdea?: (idea: TitleIdea) => void;
 };
 
 const RULES_NOTICE: Record<string, string> = {
-  disabled: "AI is off, so these ideas come from simple rules (mood words and the Drop's own lines), not from AI.",
+  disabled: "AI is off, so these ideas come from simple rules (the Drop's mood words and brief), not from AI.",
   resting: "AI is resting right now, so these ideas come from simple rules, not from AI.",
   default: "AI didn't answer this time, so these ideas come from simple rules, not from AI.",
 };
@@ -97,8 +119,11 @@ export async function recommendTitles(request: TitlesRequest): Promise<TitlesRes
   // a title already posted.
   const released = catalogue?.titles.map((t) => t.title) ?? [];
   const posted = request.posted.filter((t) => t.trim() !== "");
-  const blocked = [...released, ...posted, ...(config.working_title ? [config.working_title] : []), ...(request.draft.trim() ? [request.draft] : [])];
-  const isBlocked = (title: string) => tooCloseTo(title, blocked) !== null;
+  const avoid = (request.avoid ?? []).filter((t) => t.trim() !== "").slice(0, 20);
+  const blocked = [...released, ...posted, ...avoid, ...(config.working_title ? [config.working_title] : []), ...(request.draft.trim() ? [request.draft] : [])];
+  // Another artist's released title, exactly: a fan would hear someone else's song in it.
+  const elsewhere = new Set((request.otherTitles ?? []).map((t) => squash(t)).filter((t) => t.length > 0));
+  const isBlocked = (title: string) => tooCloseTo(title, blocked) !== null || elsewhere.has(squash(title));
 
   // The released titles a why names: found in the catalogue, so a fan can trust the comparison.
   const plainWhy = (text: string) => ` ${text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’“”„"]/g, "'")} `;
@@ -107,9 +132,15 @@ export async function recommendTitles(request: TitlesRequest): Promise<TitlesRes
     const text = plainWhy(why);
     return catalogue.titles.map((t) => t.title).filter((t) => t.length > 1 && text.includes(`'${plainWhy(t).trim()}'`)).slice(0, 4);
   };
+  // A why that puts in quotes a title this artist never released (style mode) would misattribute
+  // it: that idea is dropped, never shown. Quotes are 'x', ‘x’, "x", “x” or „x”, not apostrophes.
+  const known = new Set(released.map((t) => plainWhy(t).trim()));
+  const falseCite = (why: string, title: string) => mode === "style" && [...why.matchAll(/(?<![\p{L}\p{N}])['‘“"„]([^'’”"‘“„]{1,60}?)['’”"](?![\p{L}\p{N}])/gu)]
+    .some((m) => !known.has(plainWhy(m[1]).trim()) && plainWhy(m[1]).trim() !== plainWhy(title).trim());
   const score = (raw: { title: string; why: string; cues: string[] }, source: "ai" | "rules"): TitleIdea => {
-    const scored = scoreTitle(raw.title, config, posted);
-    return { title: raw.title, lang: detectLang(raw.title), why: raw.why, cues: raw.cues, source, ...scored, rule: ruleOf(raw.title, scored.checks), cites: citesOf(raw.why) };
+    const { title, fixes } = checkRomanian(raw.title);
+    const scored = scoreTitle(title, config, posted);
+    return { title, lang: detectLang(title), why: raw.why, cues: raw.cues, source, ...scored, rule: ruleOf(title, scored.checks), cites: citesOf(raw.why), fixes };
   };
   // Ideas the Drop accepts (no rule broken: length, working title) first; among them the model's
   // before the rules', then by score (the mood check is a hint, so it only moves the score).
@@ -121,7 +152,32 @@ export async function recommendTitles(request: TitlesRequest): Promise<TitlesRes
       || a.index - b.index)
     .map((x) => x.idea);
 
-  let aiIdeas: TitleIdea[] = [];
+  const catalogueMeta: CatalogueMeta | null = catalogue && style
+    ? {
+      artist: catalogue.artist, count: catalogue.titles.length, source_url: catalogue.sourceUrl, source_name: catalogue.sourceName, checked_on: catalogue.checkedOn, cues: style.cues,
+      recent: [...catalogue.titles].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, 8).map((t) => ({ title: t.title, year: t.year })),
+    }
+    : null;
+  request.onStart?.({ mode, ai: request.ai !== null, catalogue: catalogueMeta, notice: styleNotice });
+
+  // The model's ideas, checked one by one in its own order: a released title, a near-copy, a
+  // repeat or one the Drop would refuse (too long, the working title) never shows.
+  const aiIdeas: TitleIdea[] = [];
+  const seen = new Set<string>();
+  let processed = 0;
+  const take = (list: ModelIdea[]) => {
+    for (; processed < list.length; processed += 1) {
+      if (aiIdeas.length >= IDEAS) continue;
+      const raw = list[processed];
+      const title = cleanTitle(raw.title);
+      if (title === "" || isBlocked(title) || falseCite(raw.why, title)) continue;
+      const idea = score({ title, why: raw.why, cues: raw.cues }, "ai");
+      if (idea.rule !== null || seen.has(squash(idea.title)) || isBlocked(idea.title)) continue;
+      seen.add(squash(idea.title));
+      aiIdeas.push(idea);
+      request.onIdea?.(idea);
+    }
+  };
   let model: string | null = null;
   let failure: string | null = request.ai ? null : "disabled";
   if (request.ai) {
@@ -134,21 +190,16 @@ export async function recommendTitles(request: TitlesRequest): Promise<TitlesRes
         artist: mode === "style" && catalogue && style ? { name: catalogue.artist, titles: newestFirst.slice(0, PROMPT_TITLES), style } : null,
         draft: request.draft,
         posted,
+        avoid,
         ask: ASK,
       }),
       schema: titlesSchema(),
       parse: parseTitles,
+      onIdeas: take,
     });
     if (result.ok) {
       model = result.model;
-      const seen = new Set<string>();
-      for (const idea of result.data) {
-        const title = cleanTitle(idea.title);
-        if (title === "" || seen.has(squash(title)) || isBlocked(title)) continue;
-        seen.add(squash(title));
-        aiIdeas.push(score({ title, why: idea.why, cues: idea.cues }, "ai"));
-      }
-      aiIdeas = rank(aiIdeas).slice(0, IDEAS);
+      take(result.data);
     } else {
       failure = result.reason;
     }
@@ -156,7 +207,7 @@ export async function recommendTitles(request: TitlesRequest): Promise<TitlesRes
 
   let ideas = aiIdeas;
   // Topped up by rules when the model gave fewer than 5 ideas the Drop accepts (or none at all).
-  if (aiIdeas.filter((i) => i.rule === null).length < IDEAS) {
+  if (aiIdeas.length < IDEAS) {
     const taken = new Set(aiIdeas.map((i) => squash(i.title)));
     const extra = rulesIdeas({
       config,
@@ -166,7 +217,7 @@ export async function recommendTitles(request: TitlesRequest): Promise<TitlesRes
       n: IDEAS * 2,
       avoid: (title) => isBlocked(title) || taken.has(squash(title)),
     });
-    ideas = rank([...aiIdeas, ...extra.map((idea) => score(idea, "rules"))]).slice(0, IDEAS);
+    ideas = [...aiIdeas, ...rank(extra.map((idea) => score(idea, "rules")).filter((idea) => idea.rule === null))].slice(0, IDEAS);
   }
 
   const fromAi = ideas.filter((i) => i.source === "ai").length;
@@ -183,8 +234,6 @@ export async function recommendTitles(request: TitlesRequest): Promise<TitlesRes
     mode,
     model,
     notice: notice || null,
-    catalogue: catalogue && style
-      ? { artist: catalogue.artist, count: catalogue.titles.length, source_url: catalogue.sourceUrl, source_name: catalogue.sourceName, checked_on: catalogue.checkedOn, cues: style.cues }
-      : null,
+    catalogue: catalogueMeta,
   };
 }

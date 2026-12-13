@@ -18,6 +18,11 @@ import { useCreateEntry } from "@/lib/api/drops";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 
+/** The desktop stage keeps an object's own shape where it has one (a poster is 4:5), centred in the left column. */
+const DESK_STAGE: Record<string, string> = {
+  lineup: "lg:mx-auto lg:aspect-[4/5] lg:w-auto lg:max-w-full",
+};
+
 type SavedDraft = { draft: Record<string, unknown>; aiAssisted: boolean; spark: SparkResult | null };
 function readDraft(key: string): SavedDraft | null {
   if (typeof window === "undefined") return null;
@@ -59,14 +64,16 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   const [saved] = useState(() => readDraft(storeKey));
   const [draft, setDraft] = useState<Record<string, unknown>>(() => saved?.draft ?? start);
   const [aiAssisted, setAiAssisted] = useState(() => saved?.aiAssisted ?? false);
+  const [termsOpen, setTermsOpen] = useState(false);
   // Spark never overwrites the fan's own words for good: their draft stays one tap away.
   const [ownDraft, setOwnDraft] = useState<{ draft: Record<string, unknown>; ai: boolean } | null>(null);
   const tryIdea = (payload: Record<string, unknown>) => {
     if (ownDraft === null) setOwnDraft({ draft, ai: aiAssisted });
     setDraft(payload);
     setAiAssisted(true);
-    // Back to the editor, where the idea is now the draft to rework.
-    requestAnimationFrame(() => (document.querySelector('[data-testid="create-sheet"] [data-testid="line-input"]')
+    // Back to the editor, where the idea is now the draft to rework. A studio's stage is pinned
+    // in view already: the fan stays at the ideas to compare the next one.
+    if (type.studio !== true) requestAnimationFrame(() => (document.querySelector('[data-testid="create-sheet"] [data-testid="line-input"]')
       ?? document.querySelector('[data-testid="create-sheet"] [data-testid="create-preview"]'))?.scrollIntoView({ block: "center", behavior: "smooth" }));
   };
   const backToMine = () => {
@@ -126,10 +133,14 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     );
   };
 
-  // Studio types (a 3D object): the stage is pinned above the editor, wide from 1024 px.
+  // Studio types (a 3D object): the stage is pinned above the editor on a phone. From 1024 px every type
+  // opens as the same desktop studio (Daniel 13 Dec 02:30): the preview is the hero on the left, full height,
+  // and the controls scroll on their own in the right column; on a phone the other types keep their
+  // preview at the top of the one scrolling sheet.
   const studio = type.studio === true;
   const preview = (
-    <div data-testid="create-preview" className={clsx(studio ? "h-[clamp(200px,36dvh,380px)] lg:h-full lg:rounded-card" : clsx(type.createPreviewClass ?? "h-56", "rounded-card"), "overflow-hidden")}>
+    <div data-testid="create-preview" className={clsx(studio ? clsx(type.createPreviewClass ?? "h-[clamp(200px,36dvh,380px)]") : clsx(type.createPreviewClass ?? "h-56", "rounded-card"),
+      "overflow-hidden lg:h-full lg:rounded-card", DESK_STAGE[type.key])}>
       <type.Preview drop={drop} payload={draft} author={profile} live />
     </div>
   );
@@ -145,7 +156,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     <Sheet tall testId="create-sheet" onClose={requestClose}
       title={parent ? `Remix @${parent.author.handle}` : studio ? drop.title : type.label}
       caption={studio ? `${type.label} · ${drop.owner.display_name}` : `${drop.owner.display_name} · ${drop.title}`}
-      hero={studio ? preview : undefined} wide={studio}
+      hero={preview} wide heroInBody={!studio} heroAfter={!studio && type.previewAfter === true}
       footer={studio ? (
         <div className="flex items-center gap-3">
           <p aria-live="polite" data-testid="create-status" className="flex min-w-0 flex-1 items-center gap-2 text-[0.875rem] leading-5">
@@ -165,14 +176,13 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
         </div>
       )}>
       <div className="flex flex-col gap-4">
-        {studio ? null : preview}
-
-        <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} />
+<type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload}
+          assist={{ tryIdea, back: ownDraft ? backToMine : null }} onAiAssist={() => setAiAssisted(true)} />
 
         <Checklist checks={feedback.checks} />
         {studio ? creditLine : null}
 
-        <div className="flex flex-col gap-3">
+        {type.ownAi || type.spark === false ? null : <div className="flex flex-col gap-3">
           {/* Spark: a quiet row, not a button that competes with Post. */}
           <button type="button" data-testid="spark-button" disabled={spark.loading} onClick={onSpark}
             className="flex min-h-12 w-full items-center gap-2.5 rounded-field bg-paper px-3.5 text-left shadow-1 transition-colors hover:bg-sunken disabled:opacity-70">
@@ -241,12 +251,13 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
               )}
             </div>
           ) : null}
-        </div>
+        </div>}
 
         {qualityBar(drop.config) !== "open" ? <p data-testid="create-quality-bar" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{QUALITY_COPY[qualityBar(drop.config)].rule}.</p> : null}
-        <details className="rounded-field bg-sunken px-4 py-3">
+        {/* The terms render only while open: a closed <details> still lays its text out (content-visibility), under the line below. */}
+        <details className="rounded-field bg-sunken px-4 py-3" onToggle={(e) => setTermsOpen(e.currentTarget.open)}>
           <summary className="cursor-pointer text-chip">Read the terms</summary>
-          <p data-testid="drop-terms-text" className="mt-2 text-caption text-ink-2">{terms}</p>
+          {termsOpen ? <p data-testid="drop-terms-text" className="mt-2 text-caption text-ink-2">{terms}</p> : null}
         </details>
 
         <p className="text-caption text-ink-2">

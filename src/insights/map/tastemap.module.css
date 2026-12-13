@@ -40,6 +40,7 @@
 /* pins: fill = act colour, a water separation stroke; ring = selection */
 .pin { fill-opacity: 0.92; stroke: var(--tm-water); }
 .pin[data-dim] { opacity: 0.22; }
+.pin[data-faint] { opacity: 0.5; }
 .ring { fill: none; stroke: var(--ink); pointer-events: none; }
 
 /* labels: Inter, a water halo (legibility, not a glow) */

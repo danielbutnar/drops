@@ -49,7 +49,7 @@ try {
   const host = new URL(url).hostname;
   console.log(`database: ${decodeURIComponent(new URL(url).username)}@${host}${prod ? " (PROD)" : ""} · ${apply ? "APPLY" : "dry run"}`);
   const reserved = new Set((await sql`select handle from public.profiles where id::text not like ${`${SEED_PREFIX}%`}`).map((r) => r.handle));
-  const plan = buildPlan(content, { now, minCloseAt, enabledTypes: new Set([src.type]), randomSeed: 20261215, reservedHandles: reserved });
+  const plan = buildPlan(content, { now, minCloseAt, enabledTypes: new Set(src.type === "merch" ? ["merch", "design"] : [src.type]), randomSeed: 20261215, reservedHandles: reserved });
   const d = plan.drops.find((x) => x.local === local);
   if (!d) throw new Error(`the planner skipped ${local}`);
   const entries = plan.entries.filter((e) => e.drop === d).sort((a, b) => a.generation - b.generation);
@@ -77,6 +77,8 @@ try {
   const [existing] = await sql`select id, status, closes_at from public.drops where id = ${d.id}`;
   console.log(`drop ${local} → ${d.id} (${existing ? `exists, ${existing.status}` : "new"}) · ${src.status} · opens ${dropRow.opens_at} · closes ${dropRow.closes_at}`);
   console.log(`  "${dropRow.title}" · config ${JSON.stringify(dropRow.config).slice(0, 160)}`);
+  console.log(`  brief: ${dropRow.brief}`);
+  console.log(`  rewards: ${(dropRow.rules?.rewards ?? []).map((r) => `${r.kind}: ${r.label}`).join(" | ")}`);
   for (const e of entryRows) console.log(`  entry ${e.id} gen ${e.generation} by ${e.author_id} · „${e.payload.name ?? ""}” · ${e.created_at}`);
   if (missing.length) throw new Error(`missing profiles (seed the accounts first): ${missing.join(", ")}`);
   if (!apply) { console.log("dry run: nothing written (add --apply)"); process.exit(0); }

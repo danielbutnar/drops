@@ -45,7 +45,7 @@ export function Preview({ drop, payload, author, stamped }: EntryViewProps<SongC
     <div className="art h-full min-h-40 w-full rounded-[inherit] [container-type:size]" style={coverVars(payload.cover)}>
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[58%] scrim-b @max-[220px]:hidden [@container(orientation:landscape)]:h-full" />
       <div className="relative flex h-full flex-col gap-2 p-3 pt-[7cqh] @max-[220px]:hidden [@container(orientation:landscape)]:flex-row [@container(orientation:landscape)]:gap-3 [@container(orientation:landscape)]:pt-3">
-        <div className="relative mx-auto aspect-square w-[72%] shrink-0 overflow-hidden rounded-card shadow-art [@container(orientation:landscape)]:mx-0 [@container(orientation:landscape)]:h-full [@container(orientation:landscape)]:w-auto">
+        <div className="relative mx-auto aspect-square w-[72%] shrink-0 overflow-hidden rounded-card shadow-art [@container(orientation:landscape)]:mx-0 [@container(orientation:landscape)]:h-auto [@container(orientation:landscape)]:w-[min(calc(100cqh-1.5rem),64cqw)] [@container(orientation:landscape)]:self-center">
           <CoverArt cover={payload.cover} title={title} artist={artist} className="h-full w-full" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-end gap-1.5 px-1 [text-shadow:0_1px_10px_var(--paper)]">

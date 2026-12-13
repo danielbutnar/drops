@@ -4,6 +4,7 @@
 import clsx from "clsx";
 import { useEffect, useRef } from "react";
 import { drawGarment, ensureFonts, primarySide, UH, UW, type Side } from "./garment";
+import { useDesignSource } from "./source";
 import { isDark, type MerchEntry } from "./model";
 
 export function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number, cloth: string) {
@@ -21,7 +22,8 @@ export function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number, cl
  */
 export function FlatLay({ entry, sides, className }: { entry: MerchEntry; sides?: Side[]; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const sig = JSON.stringify(entry) + (sides ?? []).join();
+  const source = useDesignSource(entry.print.kind === "design_entry" ? entry.print.design_entry_ref : null);
+  const sig = JSON.stringify(entry) + (sides ?? []).join() + (source ? source.id : "");
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;

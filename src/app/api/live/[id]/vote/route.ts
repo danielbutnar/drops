@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { DEVICE_COOKIE, UUID_RE, devicePhase, landedLate, readBallot, readClock, roomAdmin } from "@/lib/server/roomVotes";
 import { clientIp, takeToken } from "@/lib/server/rate-limit";
 
@@ -20,6 +21,28 @@ function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
+/**
+ * The caller's address, never stored: a salted hash of the IP (the final's per-address cap) and of
+ * its network, /24 or /48 for IPv6 (the audit). The salt is derived from the server's secret key,
+ * so the hashes can't be reversed from the table alone.
+ */
+function addressKeys(request: Request): { ipKey: string | null; netHash: string | null } {
+  const ip = clientIp(request);
+  const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  if (!ip || ip === "local" || !secret) return { ipKey: null, netHash: null };
+  const salt = createHash("sha256").update(`drops-room-ip:${secret}`).digest("hex");
+  const net = ip.includes(":") ? ip.split(":").slice(0, 3).join(":") + "::/48" : ip.split(".").slice(0, 3).join(".") + ".0/24";
+  const h = (v: string) => createHash("sha256").update(`${salt}:${v}`).digest("hex").slice(0, 32);
+  return { ipKey: h(ip), netHash: h(net) };
+}
+
+/** Counted final votes a minute per address (Q32). ROOM_FINAL_IP_CAP=0 turns it off for a venue behind one NAT. */
+function finalCap(): number {
+  const n = Number(process.env.ROOM_FINAL_IP_CAP ?? "30");
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 30;
+}
+
+/** The cookie wins: once a phone has it, a device_id sent in the body is ignored. */
 function deviceFor(request: Request, fromClient: unknown): { id: string; fromCookie: boolean } {
   const cookie = readCookie(request, DEVICE_COOKIE);
   if (cookie && UUID_RE.test(cookie)) return { id: cookie.toLowerCase(), fromCookie: true };
@@ -89,17 +112,21 @@ export async function POST(request: Request, context: RouteContext<"/api/live/[i
 
   const admin = roomAdmin();
   if (!admin) return Response.json({ error: "not_configured" }, { status: 503, headers: noStore });
-  const { data, error } = await admin
-    .from("room_votes")
-    .upsert({ drop_id: id, phase, device_id: device.id, entry_id: entryId }, { onConflict: "drop_id,phase,device_id", ignoreDuplicates: true })
-    .select("entry_id, created_at");
+  // One write (room_vote_cast): a repeat never counts; in the final, at most finalCap() counted
+  // votes a minute from one address, so a script with fresh device ids can't stuff the final.
+  const { ipKey, netHash } = addressKeys(request);
+  const { data, error } = await admin.rpc("room_vote_cast", {
+    p_drop_id: id, p_phase: phase, p_device_id: device.id, p_entry_id: entryId, p_ip_key: ipKey, p_net_hash: netHash, p_cap: finalCap(),
+  });
   if (error) return withCookie({ error: "unavailable" }, device, { status: 503 });
-  const counted = (data ?? []).length === 1;
+  const cast = (data ?? {}) as { counted?: boolean; capped?: boolean; created_at?: string | null };
+  if (cast.capped) return withCookie({ error: "rate_limited" }, device, { status: 429, headers: { "Retry-After": "20" } });
+  const counted = cast.counted === true;
   if (counted) {
     // The ballot was read before the write: re-check the Drop now. A vote that landed after
     // Close (or after the final started) is taken back, so no number shows a vote the result never saw.
     const clock = await readClock(id);
-    if (clock && landedLate(clock, phase, (data![0] as { created_at?: string }).created_at ?? null)) {
+    if (clock && landedLate(clock, phase, cast.created_at ?? null)) {
       await admin.from("room_votes").delete().eq("drop_id", id).eq("phase", phase).eq("device_id", device.id);
       return withCookie({ error: "voting_closed" }, device, { status: 409 });
     }

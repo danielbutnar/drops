@@ -98,7 +98,9 @@ export function isEntriesLocked(lockAt: string | null | undefined, now: number |
 }
 
 export function dropStatus(drop: StatusInput, now: number | null, opts: { winnerHandle?: string | null } = {}): DropStatusInfo {
-  const demo = !drop.is_live_real;
+  // The DEMO CONCEPT tag follows the owner's demo note (a real name shown with permission), the same rule as
+  // the phone cards; is_live_real is false on fictional owners too, which put the tag beside MADE REAL (Q04).
+  const demo = drop.status !== "made_real" && isDemoConcept(drop);
   const insights = { label: "See insights", step: "insights" as const };
   const base = { pulse: false, canEnter: false, ended: false, demo, owner: { ...insights, more: [] } };
   if (drop.status === "made_real") {

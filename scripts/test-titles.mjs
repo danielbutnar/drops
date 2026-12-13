@@ -14,10 +14,11 @@ import { loadTs } from "./load-ts.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { styleOf, catalogueLang, hasRepeat } = await loadTs("src/ai/titles/style.ts");
-const { titlesPrompt, titlesSchema, parseTitles, cleanTitle, TITLES_SYSTEM, PROMPT_TITLES } = await loadTs("src/ai/titles/prompt.ts");
+const { titlesPrompt, titlesSchema, parseTitles, cleanTitle, completedIdeas, TITLES_SYSTEM, PROMPT_TITLES } = await loadTs("src/ai/titles/prompt.ts");
 const { recommendTitles, IDEAS } = await loadTs("src/ai/titles/recommend.ts");
 const { scoreTitle, songConfig, tooCloseTo } = await loadTs("src/ai/titles/score.ts");
 const { squash } = await loadTs("src/drops/types/shared/text.ts");
+const { checkRomanian } = await loadTs("src/ai/titles/romanian.ts");
 
 const data = JSON.parse(fs.readFileSync(path.join(root, "supabase/seed/artist_catalogue.json"), "utf8"));
 const byHandle = Object.fromEntries(data.artists.map((a) => [a.handle, a]));
@@ -179,6 +180,49 @@ test("scores use the song_title checks: length, unique, mood, working title", ()
   assert.ok(working.checks.some((c) => c.label === "New" && !c.ok));
 });
 
+// --- the Romanian pass -----------------------------------------------------------------------------
+
+const RO_CASES = [
+  // [the model's title, what a Romanian fan expects]
+  ["Wade In", "Wade In"],
+  ["Come In", "Come In"],
+  ["Sare in mare", "Sare în mare"],
+  ["Ultima vagon", "Ultimul vagon"],
+  ["Un stație", "O stație"],
+  ["Încă o tren", "Încă un tren"],
+  ["Primul noapte", "Prima noapte"],
+  ["Această tren", "Acest tren"],
+  ["Niciun stea", "Nicio stea"],
+  ["Dor si mare", "Dor și mare"],
+  ["Fara tine", "Fără tine"],
+  ["Pana dimineata", "Până dimineața"],
+  ["Inapoi in timp", "Înapoi în timp"],
+  ["Inima în oraş", "Inima în oraș"],
+  ["Ţigări şi cafea", "Țigări și cafea"],
+  ["Cînd pleci", "Când pleci"],
+  ["Pîine şi sare", "Pâine și sare"],
+  ["Neîncetat", "Neîncetat"],
+  ["Coborî", "Coborî"],
+  ["Ultima noapte", "Ultima noapte"],
+  ["Încă o seară", "Încă o seară"],
+  ["Dor de peron", "Dor de peron"],
+  ["Dansăm până vine marți", "Dansăm până vine marți"],
+  ["In Love", "In Love"],
+  ["Sunday Night", "Sunday Night"],
+  ["Stop the Clock, Prietene", "Stop the Clock, Prietene"],
+  ["Sal de Mar", "Sal de Mar"],
+];
+
+test(`the Romanian pass fixes agreement and diacritics, and leaves correct or non-Romanian titles alone (${RO_CASES.length} cases)`, () => {
+  const wrong = [];
+  for (const [input, expected] of RO_CASES) {
+    const { title, fixes } = checkRomanian(input);
+    if (title !== expected) wrong.push(`${input} → ${title} (expected ${expected})`);
+    if ((title !== input) !== (fixes.length > 0)) wrong.push(`${input}: fixes ${JSON.stringify(fixes)} don't match the change`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
 // --- recommendTitles with a stub model ----------------------------------------------------------
 
 const stub = (ideas, model = "claude-sonnet-5-5") => {
@@ -202,6 +246,7 @@ test("AI ideas: released titles, near-copies, the working title and posted title
     { title: "Gașca de la 3", why: "A clock time, the trick of “3:00 AM”.", cues: ["numbers"] },
     { title: "Sâmbătă fără sfârșit", why: "A weekend that will not end, straight from the brief.", cues: ["brief"] },
     { title: "Duminică la mare", why: "Sunday by the sea, a two-word Romanian image.", cues: ["imagery"] },
+    { title: "Tramvaiul de noapte", why: "A night ride in Romanian, the drift of “Ani lumină”.", cues: ["imagery"] },
   ]);
   const drop = DROPS.holymolly;
   const result = await recommendTitles({ mode: "style", drop, catalogue: catalogueOf("themotans", "The Motans"), draft: "", posted: ["Neon pe Peron"], ai });
@@ -213,7 +258,8 @@ test("AI ideas: released titles, near-copies, the working title and posted title
   assert.equal(result.notice, null);
   assert.equal(result.ideas.length, IDEAS);
   const titles = result.ideas.map((i) => i.title);
-  for (const banned of ["Molii", "Bucuresti", "Weekend Demo", "Neon pe peron"]) assert.ok(!titles.includes(banned), banned);
+  // "Vineri Vineri" cites “Talk Talk”, Holy Molly's song, not The Motans': a false attribution, dropped.
+  for (const banned of ["Molii", "Bucuresti", "Weekend Demo", "Neon pe peron", "Vineri Vineri"]) assert.ok(!titles.includes(banned), banned);
   // The 7-word title (over the 5-word limit) would be refused: with 5 that fit, it is left out.
   assert.ok(!titles.includes("Unul doi trei patru cinci șase șapte"));
   for (const idea of result.ideas) {
@@ -222,7 +268,7 @@ test("AI ideas: released titles, near-copies, the working title and posted title
     assert.ok(idea.why.length > 0 && Array.isArray(idea.checks) && typeof idea.score === "number");
   }
   assert.deepEqual(result.ideas.find((i) => i.title === "Pescăruși pe bloc").cites, ["Toate Drumurile"]);
-  assert.deepEqual(result.ideas.find((i) => i.title === "Vineri Vineri").cites, [], "“Talk Talk” is Holy Molly's, not The Motans'");
+  assert.deepEqual(result.ideas.find((i) => i.title === "Gașca de la 3").cites, ["3:00 AM"]);
   assert.equal(result.catalogue.artist, "The Motans");
   assert.equal(result.catalogue.count, byHandle.themotans.titles.length);
   assert.match(result.catalogue.source_url, /oldid=/);
@@ -305,6 +351,121 @@ test("the fan stays the author: the draft is avoided, never written", async () =
   assert.ok(!result.ideas.some((i) => i.title === "Salt Kiss"));
   assert.equal(JSON.stringify(request.drop), before);
   assert.equal(request.draft, "Salt Kiss");
+});
+
+// --- streaming, attribution, repeats (slice 13) -------------------------------------------------
+
+test("completedIdeas reads the ideas finished so far in a streamed answer, braces in strings included", () => {
+  const full = JSON.stringify({ ideas: [
+    { title: "Neon Tide", why: "Two words {like} 'Hot', with a \"quote\"", cues: ["length"] },
+    { title: "Sare și neon", why: "Romanian } brace", cues: [] },
+    { title: "Third", why: "x", cues: [] },
+  ] });
+  assert.deepEqual(completedIdeas(""), []);
+  assert.deepEqual(completedIdeas('{"ideas":[{"title":"Ne'), []);
+  const cut = full.indexOf('{"title":"Third"');
+  const partial = completedIdeas(full.slice(0, cut + 5));
+  assert.equal(partial.length, 2);
+  assert.equal(partial[0].why, "Two words {like} 'Hot', with a \"quote\"");
+  assert.equal(partial[1].title, "Sare și neon");
+  assert.equal(completedIdeas(full).length, 3);
+  for (let i = 0; i <= full.length; i += 7) assert.ok(completedIdeas(full.slice(0, i)).length <= 3);
+});
+
+test("streaming: each AI idea reaches onIdea as it completes, in the model's order, and the final list starts with them", async () => {
+  const ideas = [
+    { title: "Neon Tide", why: "Two English words, the shape of “Hot” and “Amazing”.", cues: ["length"] },
+    { title: "Hot", why: "a released title: never shown", cues: [] },
+    { title: "Night Swim", why: "Short and bright, like “Sun Is Up”.", cues: ["imagery"] },
+    { title: "Midnight Shoreline", why: "The night by the sea from the brief.", cues: ["brief"] },
+    { title: "Tide Tide Tide", why: "A chant, the habit of “Yalla”.", cues: ["repetition"] },
+    { title: "Sea Glass Hearts", why: "Imagery from the sea and the brief.", cues: ["imagery"] },
+    { title: "Sixth One", why: "never needed", cues: [] },
+  ];
+  const events = [];
+  const ai = async (request) => {
+    const text = JSON.stringify({ ideas });
+    for (let i = 1; i <= text.length; i += 23) {
+      request.onIdeas?.(request.parse({ ideas: completedIdeas(text.slice(0, i)) }) ?? []);
+      events.push(["chunk"]);
+    }
+    return { ok: true, data: request.parse({ ideas }), model: "claude-sonnet-5-5" };
+  };
+  const result = await recommendTitles({
+    mode: "style", drop: DROPS.inna, catalogue: catalogueOf("inna", "INNA"), draft: "", posted: [], ai,
+    onStart: (start) => events.push(["start", start]),
+    onIdea: (idea) => events.push(["idea", idea.title]),
+  });
+  assert.equal(events[0][0], "start");
+  assert.equal(events[0][1].ai, true);
+  assert.equal(events[0][1].mode, "style");
+  assert.equal(events[0][1].catalogue.count, byHandle.inna.titles.length);
+  assert.equal(events[0][1].catalogue.recent.length, 8);
+  const streamed = events.filter((e) => e[0] === "idea").map((e) => e[1]);
+  assert.deepEqual(streamed, ["Neon Tide", "Night Swim", "Midnight Shoreline", "Tide Tide Tide", "Sea Glass Hearts"]);
+  // The first idea arrived while the answer was still streaming, not at the end.
+  const firstIdea = events.findIndex((e) => e[0] === "idea");
+  assert.ok(firstIdea < events.length / 2, `first idea at event ${firstIdea} of ${events.length}`);
+  assert.deepEqual(result.ideas.map((i) => i.title), streamed);
+  assert.equal(result.source, "ai");
+});
+
+test("a why that quotes a title the artist never released drops the idea in style mode", async () => {
+  const { ai } = stub([
+    { title: "Neon Tide", why: "Like her 'Despacito', a Latin bounce.", cues: [] },
+    { title: "Night Swim", why: "Short and bright, like 'Sun Is Up'.", cues: [] },
+    { title: "Sea Glass", why: "INNA's one-word habit, see 'Hot' and 'Amazing'.", cues: [] },
+  ]);
+  const result = await recommendTitles({ mode: "style", drop: DROPS.inna, catalogue: catalogueOf("inna", "INNA"), draft: "", posted: [], ai });
+  const titles = result.ideas.map((i) => i.title);
+  assert.ok(!titles.includes("Neon Tide"), "'Despacito' is not INNA's");
+  assert.ok(titles.includes("Night Swim") && titles.includes("Sea Glass"));
+  assert.deepEqual(result.ideas.find((i) => i.title === "Sea Glass").cites.sort(), ["Amazing", "Hot"]);
+  for (const idea of result.ideas.filter((i) => i.source === "ai")) {
+    for (const m of idea.why.matchAll(/(?<![\p{L}\p{N}])['‘“"„]([^'’”"]+)['’”"](?![\p{L}\p{N}])/gu)) {
+      assert.ok(byHandle.inna.titles.some((t) => t.title.toLowerCase() === m[1].toLowerCase()), m[1]);
+    }
+  }
+});
+
+test("New ideas never repeat the ones shown, and no idea is another catalogue artist's released title", async () => {
+  const { ai, calls } = stub([
+    { title: "Neon Tide", why: "seen already", cues: [] },
+    { title: "Molii", why: "The Motans' song", cues: [] },
+    { title: "Night Swim", why: "new", cues: [] },
+  ]);
+  const result = await recommendTitles({
+    mode: "style", drop: DROPS.inna, catalogue: catalogueOf("inna", "INNA"), draft: "", posted: [], ai,
+    avoid: ["Neon Tide"], otherTitles: byHandle.themotans.titles.map((t) => t.title),
+  });
+  const titles = result.ideas.map((i) => i.title);
+  assert.ok(!titles.includes("Neon Tide") && !titles.includes("Molii"));
+  assert.ok(titles.includes("Night Swim"));
+  assert.match(calls[0].prompt, /already seen[^\n]*Neon Tide/);
+});
+
+test("the prompt carries no lyric lines and no other artist's titles as an example", () => {
+  const prompt = titlesPrompt({ mode: "style", drop: { title: DROPS.inna.title, brief: DROPS.inna.brief, config: songConfig({ ...DROPS.inna.config, lyric_snippet: "Some line we wrote\nAnother line" }) }, artist: { name: "INNA", titles: ["Hot"], style: styleOf(byHandle.inna.titles) }, draft: "", posted: [], ask: 8 });
+  assert.ok(!/Some line we wrote|lyric lines/i.test(prompt));
+  assert.ok(!/Molii|Opium/.test(TITLES_SYSTEM));
+});
+
+test("a new title starts on the single's own art: the Drop's palette, motif and finish", async () => {
+  const { coverFromDrop, entrySchema } = await loadTs("src/drops/types/song_title/model.ts");
+  const inna = coverFromDrop({ id: "5eed5eed-4564-4cde-8f45-5771298d8a2c", cover: { motif: "sea-horizon", style: "sunset-chrome", palette: ["#FF4FA3", "#1A1A1A", "#FFD166"] } });
+  assert.deepEqual(inna.palette, ["#FF4FA3", "#1A1A1A", "#FFD166"]);
+  assert.equal(inna.shape, "wave");
+  assert.equal(inna.style, "chrome");
+  const metro = coverFromDrop({ id: "x", cover: { motif: "metro-line", style: "night-gradient", palette: ["#0E1B3D", "#3D5AFE", "#FFB300"] } });
+  assert.equal(metro.shape, "line");
+  assert.equal(metro.style, "gradient");
+  const bare = coverFromDrop({ id: "x", cover: {} });
+  for (const cover of [inna, metro, bare]) assert.ok(entrySchema.safeParse({ title: "Neon Tide", lang: "en", cover }).success, JSON.stringify(cover));
+});
+
+test("the catalogue leaves out covers of other people's songs", () => {
+  const all = data.artists.flatMap((a) => a.titles.map((t) => t.title.toLowerCase()));
+  for (const cover of ["with or without you", "got you on my mind", "astăzi s-a născut christos"]) assert.ok(!all.includes(cover), cover);
 });
 
 for (const [name, fn] of tests) {

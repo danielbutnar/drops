@@ -62,6 +62,25 @@ export function coverFor(title: string, salt = 0): Cover {
   };
 }
 
+/**
+ * The first cover of a new title: the Drop's own art (its palette, its motif and finish), so the
+ * fan's title lands on the single's sleeve in the owner's style. Falls back to coverFor.
+ */
+export function coverFromDrop(drop: { id: string; cover?: unknown }): Cover {
+  const base = coverFor(drop.id);
+  const art = drop.cover && typeof drop.cover === "object" ? (drop.cover as Record<string, unknown>) : {};
+  const palette = Array.isArray(art.palette) && art.palette.length >= 2 && art.palette.every((c) => typeof c === "string" && HEX.test(c))
+    ? (art.palette as string[]).slice(0, 3) : base.palette;
+  const motif = typeof art.motif === "string" ? art.motif.toLowerCase() : "";
+  const finish = typeof art.style === "string" ? art.style.toLowerCase() : "";
+  const shape = /sea|wave|horizon|water/.test(motif) ? "wave" : /sun|arch/.test(motif) ? "arch" : /metro|line|road|rail|train|platform/.test(motif) ? "line"
+    : /calendar|grid|board/.test(motif) ? "grid" : /vinyl|record|ring/.test(motif) ? "ring" : /burst|star|spark|light/.test(motif) ? "burst" : base.shape;
+  const style = /chrome/.test(finish) ? "chrome" : /confetti/.test(finish) ? "confetti" : /gradient|sunset|sunrise|sun/.test(finish) ? "gradient"
+    : /fog|mist|grain/.test(finish) ? "fog" : /split/.test(finish) ? "split" : base.style;
+  const type_style = style === "chrome" || style === "confetti" ? "condensed" : style === "fog" ? "serif-italic" : style === "split" ? "mono" : "grotesk-bold";
+  return { ...base, palette, shape, style, type_style };
+}
+
 const NAMED: Record<string, [string, string, string]> = {
   dusk: ["#2A0B5E", "#FF2E7E", "#FFB224"],
   neon: ["#0B0420", "#FF2E7E", "#2EE6D6"],
@@ -183,6 +202,8 @@ export const differs = (parent: SongEntry, draft: SongEntry) => draft.title.trim
 
 export function releaseLabel(drop: Drop<SongConfig>, title: string): string {
   if (isDemoConcept(drop)) return "Demo concept · the fans' pick";
+  // Only a made-real Drop says it is out: closed, the clip says what is true, the room picked it.
+  if (drop.status !== "made_real") return "The room's pick";
   const proof = drop.made_real as (Drop["made_real"] & { real_view?: string }) | null;
   return proof?.real_view ?? `Out now as ${q(title)}`;
 }
@@ -200,7 +221,7 @@ export function clip(drop: Drop<SongConfig>, entry: Entry<SongEntry>, chain: Cha
     return [
       intro,
       { ...scene, label: releaseLabel(drop, title) },
-      { kind: "credits", durationMs: 4000, label: isDemoConcept(drop) ? "Demo concept" : "Made real", lines: [...creditRoll(chain, "title by"), `with ${drop.participants_count} fans`] },
+      { kind: "credits", durationMs: 4000, label: isDemoConcept(drop) ? "Demo concept" : drop.status === "made_real" ? "Made real" : "The winner", lines: [...creditRoll(chain, "title by"), `with ${drop.participants_count} fans`] },
     ];
   }
   return [intro, scene, { kind: "cta", durationMs: 3000, text: "Vote for mine", lines: [drop.title] }];

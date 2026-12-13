@@ -1,4 +1,4 @@
--- Booking sheet for the seeded lineup Drop (Beach, Please! Sunday closer), a demo concept:
+-- Booking sheet for the seeded lineup Drop (Beach, Please! Beach Stage, Sunday night closer), a demo concept:
 -- tags, set type and what the slot wants for every act; home city and a one-line pitch only for the
 -- FICTIONAL acts. The Global Records roster acts get no home or pitch: those would be facts about
 -- real artists that nobody supplied (ops/quality/lineup/BAR.md L06), so any earlier ones are
@@ -21,10 +21,22 @@ with attrs(name, a) as (values
 )
 update public.drops d
 set config = jsonb_set(
-  jsonb_set(d.config, '{wants}', '["electronic","late-night","big finish"]'::jsonb),
+  d.config || '{"wants":["singalong","big finish","late-night"],"stage":"Beach Stage","slot":"Sunday 11 July 2027, beach closing set, 01:30–03:00"}'::jsonb,
   '{candidates}',
   (select jsonb_agg(
             case when (select a->>'fictional' from attrs where attrs.name = c->>'name') = 'false' then c - 'home' - 'pitch' else c end
             || coalesce((select a from attrs where attrs.name = c->>'name'), '{}'::jsonb) order by o)
    from jsonb_array_elements(d.config->'candidates') with ordinality as t(c, o)))
 where d.id = '5eed5eed-82e0-4ede-8406-1130eb4b3678' and d.type = 'lineup';
+
+-- The slot (BAR L11, coordinator 02:04): a Global Records pop/dance pool with fictional electronic acts is credible
+-- closing the Beach Stage, not as the Main Stage closer of a festival whose 2027 headliners are international rap.
+-- The seeded reasons (Sunday night, 2 am, the beach, sunrise) still read true; the one that named the Main Stage follows.
+update public.drops
+set title = 'Pick who closes the Beach Stage on Sunday night',
+    brief = 'Beach, Please! 2027, Sunday night: the last set on the Beach Stage. Pick who closes it, say why, choose the poster. A fans'' vote, not a booking. Most votes wins.'
+where id = '5eed5eed-82e0-4ede-8406-1130eb4b3678' and type = 'lineup';
+
+update public.entries
+set payload = jsonb_set(payload, '{reason}', to_jsonb(replace(payload->>'reason', 'on the Main Stage', 'on the Beach Stage')))
+where drop_id = '5eed5eed-82e0-4ede-8406-1130eb4b3678' and payload->>'reason' like '%on the Main Stage%';

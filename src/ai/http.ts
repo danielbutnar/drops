@@ -9,11 +9,28 @@ export const RESTING: Record<"spark" | "draft" | "titles" | "mood", string> = {
   spark: "Spark is resting — you can keep creating.",
   titles: "Title ideas are resting — you can keep writing your own.",
   draft: "The drafting helper is resting — pick a type below and fill it in yourself.",
-  mood: "The AI is resting, so this is a quick match on each option's tags, not AI.",
+  mood: "The AI is resting, so this is a quick match on each option's details, not AI.",
 };
 
 export function json(body: Record<string, unknown>, status = 200): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+/**
+ * The two halves of aiCaller, for a route that can answer from a cache: who is asking (401 when
+ * nobody), then a token from the tap bucket only when a model call is actually coming.
+ */
+export async function aiSignedIn(): Promise<{ userId: string } | Response> {
+  let claims: Awaited<ReturnType<typeof getServerClaims>> = null;
+  try {
+    claims = await getServerClaims();
+  } catch {
+    claims = null;
+  }
+  return claims ? { userId: claims.userId } : json({ error: "not_authenticated" }, 401);
+}
+export function aiTapAllowed(feature: string, userId: string, burst: number, perSecond: number): boolean {
+  return takeToken(`ai:${feature}:${userId}`, burst, perSecond);
 }
 
 /** AI routes need a signed-in caller (guests included): no unauthenticated AI endpoint. */

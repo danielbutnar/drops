@@ -7,7 +7,7 @@
 import { Disc3 } from "lucide-react";
 import { defineDropType } from "@/drops/types/types";
 import { ConfigEditor, Create } from "./create";
-import { clip, configSchema, coverFor, differs, entrySchema, feedback, type SongConfig, type SongEntry } from "./model";
+import { clip, configSchema, coverFromDrop, differs, entrySchema, feedback, type SongConfig, type SongEntry } from "./model";
 import { Full, Preview, RealView } from "./views";
 
 export default defineDropType<SongConfig, SongEntry>({
@@ -51,11 +51,17 @@ export default defineDropType<SongConfig, SongEntry>({
   ConfigEditor,
 
   entrySchema,
-  emptyEntry: (drop) => ({ title: "", lang: "", cover: coverFor(drop.id) }),
+  // A new title starts on the single's own art: the Drop's palette, motif and finish.
+  emptyEntry: (drop) => ({ title: "", lang: "", cover: coverFromDrop(drop) }),
   entryText: (payload) => payload.title,
   termsContext: (drop) => `the ${drop.config.artist ? `${drop.config.artist} ` : ""}single's title, artwork and promotion`,
 
   Create,
+  // Title ideas in the artist's style live inside Create (ideas.tsx), so the sheet's Spark row is off.
+  ownAi: true,
+  // The single's sleeve stays pinned above the editor (wide from 1024 px, cover on the left), so
+  // a tried idea shows on the cover without scrolling away from the ideas.
+  studio: true,
   Preview,
   Full,
   RealView,
