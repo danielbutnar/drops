@@ -403,7 +403,8 @@ export function drawGarment(ctx: CanvasRenderingContext2D, entry: MerchEntry, si
   // Hood: lining on the front, the folded hood on the back.
   if (c.hood) {
     if (side === "front") {
-      ctx.fillStyle = inside;
+      // The hood's lining is in shadow: a quieter tone than the inside seen through a tee's neck.
+      ctx.fillStyle = seamTone(cloth, 0.14);
       ctx.beginPath();
       ctx.moveTo(500 - c.neck, c.top + 6);
       ctx.bezierCurveTo(500 - c.neck - 10, c.top - c.hood * 0.75, 460, c.top - c.hood * 0.86, 500, c.top - c.hood * 0.86);
