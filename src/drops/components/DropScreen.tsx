@@ -250,12 +250,13 @@ function RewardsCard({ drop, onReadAll, credit, creditSub, handle }: {
   );
 }
 
-export function MadeRealSheet({ dropId, onClose }: { dropId: string; onClose: () => void }) {
+/** `defaultUrl`: a proof link to start from (the stage offers the winner's page, which anyone can open). */
+export function MadeRealSheet({ dropId, onClose, defaultUrl = "" }: { dropId: string; onClose: () => void; defaultUrl?: string }) {
   const owner = useOwnerAction(dropId);
   const { toast, toastError } = useToast();
   const [kind, setKind] = useState<ProofKind>("release");
   const [text, setText] = useState("");
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(defaultUrl);
   const urlOk = url.trim() === "" || /^https?:\/\/\S+$/.test(url.trim());
   const [checking, setChecking] = useState(false);
   const [held, setHeld] = useState(false);

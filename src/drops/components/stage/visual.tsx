@@ -102,9 +102,9 @@ export type BoardRow = { id: string; payload: Record<string, unknown> | null; te
 
 /**
  * A call is words (the option, the fan's why), so the board shows calls as wide cards on the
- * owner's art, one under the other: the option in poster type at race size, the why under it,
- * the fan and the count on the right, the bar along the bottom. Whole options, never cut: the
- * column's fit scale shrinks them for 720p.
+ * owner's art, one under the other: the option in poster type at race size, the why under it
+ * signed by the fan, the count on the right, the bar along the bottom. Whole words, never cut (no
+ * ellipsis, no clamp): the column's fit scale shrinks the option for 720p.
  */
 function ChoiceBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
   typed: Typed; rows: BoardRow[]; heading: string; showVotes: boolean; testId: string; rowTestId: string;
@@ -113,28 +113,31 @@ function ChoiceBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
   return (
     <div data-testid={testId} className="flex flex-col gap-[1.4vh]">
       <h2 className="text-[28px] font-semibold uppercase leading-none tracking-[0.08em] text-ink-2">{heading}</h2>
-      <ol className="flex flex-col gap-[1.2vh]">
+      <ol className="flex flex-col gap-[0.9vh]">
         {rows.map((row, i) => {
           const p = row.payload as ChoiceEntry | null;
           const { act, song } = splitOption(row.text);
           const why = p?.why?.trim() ?? "";
           return (
             <li key={row.id} data-testid={rowTestId} data-entry={row.id} data-votes={row.votes ?? undefined}
-              className="art flex animate-rise items-center gap-[2.4vh] rounded-card px-[2.4vh] py-[1.4vh] shadow-art" style={{ animationDelay: `${i * 90}ms` }}>
+              className="art flex animate-rise items-center gap-[2.4vh] rounded-card px-[2.4vh] py-[0.9vh] shadow-art" style={{ animationDelay: `${i * 90}ms` }}>
               <div aria-hidden className="absolute inset-0 opacity-50"><StageLayer seed={hash(`${typed.drop.id}:${i}`)} /></div>
               <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,var(--paper)_0%,transparent_75%)] opacity-70" />
               <span className="nums relative flex size-[max(48px,5.6vh)] shrink-0 items-center justify-center rounded-pill bg-paper font-mono text-[28px] leading-none text-ink">
                 {showVotes ? i + 1 : String(i + 1).padStart(2, "0")}
               </span>
-              <div className="relative flex min-w-0 flex-1 flex-col gap-[0.6vh] [text-shadow:0_1px_12px_var(--paper)]">
+              <div className="relative flex min-w-0 flex-1 flex-col gap-[0.4vh] [text-shadow:0_1px_12px_var(--paper)]">
                 {act ? <span className="font-mono text-[28px] uppercase leading-none tracking-[0.08em] text-cream/85">{act}</span> : null}
                 <p className={clsx(T.race, "font-poster uppercase text-cream [overflow-wrap:anywhere] [text-wrap:balance]")}>{song}</p>
-                {why ? <p title={why} className="line-clamp-2 text-[28px] leading-[1.15] text-cream/85">&ldquo;{why}&rdquo;</p> : null}
+                {/* The fan's why, signed like a quote: the handle follows it, so the words get the row's width. */}
+                <p className="text-[28px] leading-[1.15] text-cream/85 [overflow-wrap:anywhere] [text-wrap:pretty]">
+                  {why ? <>&ldquo;{why}&rdquo; </> : null}
+                  <span className="inline-block max-w-full text-cream/70">&mdash;&nbsp;@{row.handle}</span>
+                </p>
               </div>
-              <div className="relative flex shrink-0 flex-col items-end gap-[0.8vh] [text-shadow:0_1px_12px_var(--paper)]">
-                {showVotes ? <span key={row.votes} className={clsx(T.race, "nums animate-tick font-serif text-cream")}>{formatCount(row.votes ?? 0)}</span> : null}
-                <span className="max-w-[14ch] truncate text-[28px] leading-[1.2] text-cream/85" title={`@${row.handle}`}>@{row.handle}</span>
-              </div>
+              {showVotes ? (
+                <span key={row.votes} className={clsx(T.race, "nums relative shrink-0 animate-tick font-serif text-cream [text-shadow:0_1px_12px_var(--paper)]")}>{formatCount(row.votes ?? 0)}</span>
+              ) : null}
               {showVotes ? (
                 <div aria-hidden className="absolute inset-x-0 bottom-0 h-2 bg-[color-mix(in_srgb,var(--paper)_60%,transparent)]">
                   <div className={clsx("h-full transition-[width] duration-700 ease-drop", i === 0 ? "bg-ink" : "bg-ink-3")} style={{ width: `${Math.round(((row.votes ?? 0) / lead) * 100)}%` }} />
@@ -166,29 +169,31 @@ function ArtBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
 }) {
   const ar = aspectFor(typed.type.key);
   const lead = Math.max(1, ...rows.map((r) => r.votes ?? 0));
-  // The caption's height: its line of words, the handle and count row, the bar, the gaps.
-  const cap = `calc(max(28px,3.4vh)*1.12 + max(34px,4vh) + ${showVotes ? "8px + " : ""}3.4vh)`;
+  // Two shared rows (a subgrid): the art takes what the captions leave, and the captions wrap, whole
+  // (never an ellipsis): the longest caption sets the row, so the three arts stay one size.
   return (
     <div data-testid={testId} className="flex min-h-[40vh] flex-1 flex-col gap-[1.4vh]">
       <h2 className="text-[28px] font-semibold uppercase leading-none tracking-[0.08em] text-ink-2">{heading}</h2>
-      <ol className="grid min-h-0 flex-1 grid-cols-3 gap-[2.4vh] [container-type:size]">
+      <ol className="grid min-h-0 flex-1 grid-cols-3 grid-rows-[minmax(0,1fr)_auto] gap-x-[2.4vh] gap-y-[1.2vh]">
         {rows.map((row, i) => {
           const leader = showVotes && i === 0 && (row.votes ?? 0) > 0;
           return (
             <li key={row.id} data-testid={rowTestId} data-entry={row.id} data-votes={row.votes ?? undefined}
-              className="flex min-w-0 animate-rise flex-col items-center gap-[1.2vh]" style={{ animationDelay: `${i * 90}ms` }}>
-              <div className={clsx("relative shrink-0 overflow-hidden rounded-card shadow-art", leader && "shadow-[0_0_0_4px_var(--ink),var(--sh-art)]")}
-                style={{ aspectRatio: String(ar), width: `min(100%, calc((100cqh - ${cap}) * ${ar}))` } as CSSProperties}>
-                {row.payload ? <EntryArt typed={typed} payload={row.payload} live="card" delay={i * 1700} /> : <div className="art h-full w-full" />}
+              className="row-span-2 grid min-w-0 animate-rise grid-rows-subgrid" style={{ animationDelay: `${i * 90}ms` }}>
+              <div className="flex min-h-0 items-end justify-center [container-type:size]">
+                <div className={clsx("relative overflow-hidden rounded-card shadow-art", leader && "shadow-[0_0_0_4px_var(--ink),var(--sh-art)]")}
+                  style={{ aspectRatio: String(ar), width: `min(100cqw, calc(100cqh * ${ar}))` } as CSSProperties}>
+                  {row.payload ? <EntryArt typed={typed} payload={row.payload} live="card" delay={i * 1700} /> : <div className="art h-full w-full" />}
+                </div>
               </div>
               <div className="flex w-full min-w-0 flex-col gap-[0.8vh]">
                 {/* The rank sits with the words, never on the art (a cover's own title can be anywhere on it). */}
-                <p title={row.text} className="flex min-w-0 items-baseline justify-center gap-3 text-[max(28px,3.4vh)] font-semibold leading-[1.12] text-ink">
-                  <span className="nums shrink-0 font-mono text-[28px] font-normal text-ink-3">{showVotes ? i + 1 : String(i + 1).padStart(2, "0")}</span>
-                  <span className="min-w-0 truncate">{row.text}</span>
+                <p className="text-center text-[max(28px,3.4vh)] font-semibold leading-[1.12] text-ink [overflow-wrap:anywhere] [text-wrap:balance]">
+                  <span className="nums mr-3 font-mono text-[28px] font-normal text-ink-3">{showVotes ? i + 1 : String(i + 1).padStart(2, "0")}</span>
+                  {row.text}
                 </p>
                 <div className={clsx("flex min-w-0 items-baseline gap-3", showVotes ? "justify-between" : "justify-center")}>
-                  <span title={`@${row.handle}`} className="min-w-0 truncate text-[28px] leading-[1.2] text-ink-2">@{row.handle}</span>
+                  <span className="min-w-0 text-[28px] leading-[1.2] text-ink-2 [overflow-wrap:anywhere]">@{row.handle}</span>
                   {showVotes ? <span key={row.votes} className="nums shrink-0 animate-tick font-serif text-[max(30px,4vh)] leading-none">{formatCount(row.votes ?? 0)}</span> : null}
                 </div>
                 {showVotes ? (
