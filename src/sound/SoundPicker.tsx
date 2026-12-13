@@ -79,10 +79,8 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
   const [busy, setBusy] = useState(false);
 
   useEffect(() => () => stopRef.current?.(), []);
-  // The preview ends when something else takes the sound.
-  useEffect(() => {
-    if (previewing && (!sound.activeId?.startsWith("preview:") || sound.muted)) setPreviewing(null);
-  }, [sound.activeId, sound.muted, previewing]);
+  // The preview ends when something else takes the sound (a card, mute).
+  const previewOn = previewing && sound.activeId?.startsWith("preview:") && !sound.muted ? previewing : null;
 
   const stop = () => {
     stopRef.current?.();
@@ -90,7 +88,7 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
     setPreviewing(null);
   };
   const play = (key: string, playable: Playable) => {
-    if (previewing === key) return stop();
+    if (previewOn === key) return stop();
     stopRef.current?.();
     stopRef.current = previewSound(playable);
     setPreviewing(key);
@@ -163,7 +161,7 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
           <div role="radiogroup" aria-label="Mood" className="grid grid-cols-2 gap-2 lg:grid-cols-3">
             {MOODS.map((m) => {
               const on = mood === m.id;
-              const isPlaying = previewing === `mood:${m.id}` && sound.status !== "error";
+              const isPlaying = previewOn === `mood:${m.id}` && sound.status !== "error";
               return (
                 <div key={m.id} className={clsx("flex items-center gap-1 rounded-field", on ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--ink-2)]" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")}>
                   <button type="button" role="radio" aria-checked={on} disabled={disabled} data-testid={`${testId}-mood-${m.id}`}
@@ -189,9 +187,9 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
               <div className="flex items-center gap-2 text-label" data-testid={`${testId}-uploaded`}>
                 <Music2 aria-hidden className="size-4 shrink-0" />
                 <span className="min-w-0 grow truncate">{current.title}</span>
-                <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper" aria-label={previewing === "upload" ? "Stop" : "Play your audio"}
+                <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper" aria-label={previewOn === "upload" ? "Stop" : "Play your audio"}
                   onClick={() => play("upload", { kind: "file", key: `upload:${current.path}`, url: soundPublicUrl(current.path), startS: 0, credit: current.title, remote: true })}>
-                  {previewing === "upload" ? <Pause aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" />}
+                  {previewOn === "upload" ? <Pause aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" />}
                 </button>
               </div>
             ) : null}
