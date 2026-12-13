@@ -19,7 +19,7 @@ export function actName(label: string, type: string | undefined): string {
 
 export type Lead = { name: string; votes: number; share: number; basis: "act" | "entry"; dropId: string | null; dropTitle: string | null };
 
-/** The act that leads the city: by act since migration 20261213003500, by single entry before it. */
+/** The act that leads the city: by act since migration 20261213022000, by single entry before it. */
 export function leadOf(c: MapCity): Lead | null {
   if (c.lead) {
     return {

@@ -125,7 +125,7 @@ export type MapEntry = {
 export type MapCity = CityStat & {
   category: string | null;
   top: { id: string; label: string; type: string; drop_title: string; votes: number } | null;
-  /** Since migration 20261213003500 (absent on an older database): the leading act, the next one, the top 5 entries. */
+  /** Since migration 20261213022000 (absent on an older database): the leading act, the next one, the top 5 entries. */
   lead?: MapAct | null;
   runner_up?: MapAct | null;
   top5?: MapEntry[];
