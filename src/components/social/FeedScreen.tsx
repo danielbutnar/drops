@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { stepFeed, useFeedNavigation } from "@/components/shell/useFeedNavigation";
 import { DESKTOP, useMedia } from "@/components/shell/useMedia";
 import { CommentsSheet } from "@/components/social/Comments";
@@ -30,7 +30,8 @@ function FeedTabs({ tab, onArt, onChange }: { tab: FeedTab; onArt: boolean; onCh
   return (
     // Phones: the account row (droplet, For artists, Log in) floats over the feed's first 60 px, so the
     // tabs sit on their own row under it; desktop keeps them on top of the card.
-    <div className="pointer-events-none absolute inset-x-0 top-[60px] z-30 flex h-12 justify-center lg:col-start-1 lg:row-start-1 lg:top-0 lg:h-14 lg:pt-2">
+    // Desktop: the top bar carries the same three tabs (TopBar), so these are phone-only there.
+    <div className="pointer-events-none absolute inset-x-0 top-[60px] z-30 flex h-12 justify-center lg:hidden">
       <div role="tablist" aria-label="Feed" className="pointer-events-auto flex h-11 items-center gap-6">
         {TABS.map((t) => {
           const active = t.value === tab;
@@ -152,6 +153,9 @@ export function FeedScreen() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [desktop]);
+  // The cards are built once per page of items: the card in view changing (desktop) re-renders the
+  // context column, never every card.
+  const cards = useMemo(() => items.map((item) => <FeedCard key={item.key} item={item} onComments={openComments} />), [items, openComments]);
   const shown = items[Math.min(active, Math.max(items.length - 1, 0))];
   const upNext = items[Math.min(active, Math.max(items.length - 1, 0)) + 1];
   const goNext = useCallback(() => { if (scrollerRef.current) stepFeed(scrollerRef.current, 1); }, []);
@@ -159,7 +163,7 @@ export function FeedScreen() {
   const onArt = items.length > 0;
   return (
     <div ref={wrapRef} data-testid="feed" data-tracking={desktop && items.length > 0 ? "" : undefined}
-      className="relative -mb-4 overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(320px,24vw,400px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-[clamp(24px,3vw,56px)]"
+      className="relative -mb-4 overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(320px,24vw,400px)] lg:pr-(--gutter) lg:grid-rows-[minmax(0,1fr)] lg:gap-x-[clamp(24px,3vw,56px)]"
       style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
       <h1 className="sr-only">Drops: what fans are making now</h1>
       {/* Desktop ambient light: the card in view's own art, blurred far behind the stage (YouTube's ambient mode). */}
@@ -198,7 +202,7 @@ export function FeedScreen() {
           </div>
         ) : (
           <>
-            {items.map((item) => <FeedCard key={item.key} item={item} onComments={openComments} />)}
+            {cards}
             <div ref={sentinelRef} aria-hidden className="h-px" />
             {isFetchingNextPage ? (
               <div role="status" aria-label="Loading more" className="flex h-full snap-start flex-col justify-end gap-3 bg-sunken px-gutter pb-6">

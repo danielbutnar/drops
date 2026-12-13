@@ -818,6 +818,13 @@ body {
     --peek: clamp(16px, 4cqh, 44px);
     min-height: calc(100cqh - var(--peek));
     width: clamp(400px, calc((100cqh - var(--peek)) * 0.5625), 580px);
+    /* The top bar carries the feed tabs on desktop, so the card's first row only needs air; the art
+       clips nothing here (its layers are rounded themselves), so the rail beside the card shows. */
+    grid-template-rows: 1.25rem minmax(0, 1fr) auto;
+    overflow: visible;
+  }
+  [data-testid="feed"] [data-testid="feed-card"] > [data-testid="cover-video"] {
+    border-radius: inherit;
   }
   [data-testid="feed"][data-tracking] [data-testid="feed-card"] {
     transition: opacity 420ms var(--ease-drop), scale 560ms var(--ease-drop);

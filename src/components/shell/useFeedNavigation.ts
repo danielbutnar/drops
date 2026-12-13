@@ -114,6 +114,8 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
       if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || modalOpen()) return;
       e.preventDefault();
       const now = performance.now();
+      // While a card is still gliding in, the gesture is still the same one.
+      if (glides.has(scroller)) { lastEvent = now; return; }
       if (now - lastEvent > 250) moved = false;
       lastEvent = now;
       if (moved && now - movedAt < 1200) return;
