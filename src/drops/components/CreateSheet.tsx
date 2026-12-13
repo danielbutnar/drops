@@ -168,9 +168,10 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     // Phone: one compact live row, the thumbnail beside the words; the type's tile layout (its ≤220 px
     // container branch) draws the thumbnail.
     <div data-testid="create-preview" data-compact className={clsx("flex items-center gap-3", studio && "px-gutter pb-2")}>
-      {/* The thumbnail opens the stage too (the chevron is the control for keyboards and readers). */}
+      {/* The thumbnail opens the stage too (the chevron is the control for keyboards and readers). It draws the
+          type's still tile (live off): no 3D stage or its drag hints squeezed into 80 px, and no WebGL while typing. */}
       <div aria-hidden onClick={() => setStageOpen(true)} className="relative size-20 shrink-0 cursor-pointer overflow-hidden rounded-card shadow-1 *:min-h-0! *:h-full">
-        <type.Preview drop={drop} payload={shown} author={profile} live />
+        <type.Preview drop={drop} payload={shown} author={profile} />
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-micro uppercase text-ink-2">Live preview</p>
