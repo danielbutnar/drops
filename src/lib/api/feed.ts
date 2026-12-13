@@ -129,6 +129,19 @@ function interleave(page: RawPage, coldStart = false): FeedItem[] {
   return out;
 }
 
+/**
+ * One page's items, built once per page object: loading the next page keeps every card already
+ * built (same objects, so no card re-renders and the sound playing now never restarts).
+ */
+const built = new WeakMap<RawPage, { coldStart: boolean; items: FeedItem[] }>();
+function interleaveOnce(page: RawPage, coldStart: boolean): FeedItem[] {
+  const hit = built.get(page);
+  if (hit && hit.coldStart === coldStart) return hit.items;
+  const items = interleave(page, coldStart);
+  built.set(page, { coldStart, items });
+  return items;
+}
+
 function hasMore(page: RawPage): boolean {
   return page.drops.length === PAGE_SIZE || page.entries.length === PAGE_SIZE - 1 || page.moments.length === 2 || page.chains.length === 1;
 }
@@ -153,7 +166,7 @@ export function useFeed(tab: FeedTab) {
     const seen = new Set<string>();
     const out: FeedItem[] = [];
     for (const page of pages ?? []) {
-      for (const item of interleave(page, tab === "for-you" && page.page === 0)) {
+      for (const item of interleaveOnce(page, tab === "for-you" && page.page === 0)) {
         if (seen.has(item.key)) continue;
         seen.add(item.key);
         out.push(item);

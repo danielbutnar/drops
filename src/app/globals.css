@@ -571,6 +571,17 @@ body {
   .art[data-art-motion="drift"] { background-size: 170% 170%, 100% 100%; animation: art-drift 16s ease-in-out infinite alternate; }
   .art[data-art-motion="pulse"] { background-size: 150% 150%, 100% 100%; animation: art-pulse 5s ease-in-out infinite alternate; }
 }
+/* Phones (Daniel 13 Dec 08:18, "a pause between drops"): every feed card is one full screen, so
+   the browser lays out, styles and paints only the cards on or near the screen; the rest keep
+   their last size (one screen tall) and are skipped. Measured on prod at 4x CPU: every frame of a
+   swipe re-laid out the whole feed (all cards) and each card's fit refit forced it again. Desktop
+   keeps its rail beside the card (outside the card's box), so it is left out. */
+@media (max-width: 1023.98px) {
+  [data-testid="feed"] [data-testid="feed-card"] {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 100cqh;
+  }
+}
 @keyframes art-drift {
   from { background-position: 100% 0%, 0 0; }
   to { background-position: 10% 45%, 0 0; }

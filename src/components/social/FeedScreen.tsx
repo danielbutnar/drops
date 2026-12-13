@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { stepFeed, useFeedNavigation } from "@/components/shell/useFeedNavigation";
 import { DESKTOP, useMedia } from "@/components/shell/useMedia";
 import { FirstRunCoach } from "@/components/auth/FirstRun";
@@ -15,6 +15,9 @@ import { LinkButton } from "@/components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { useFeed, type FeedTab } from "@/lib/api/feed";
 import { useSession } from "@/lib/auth/session";
+
+/** A card re-renders only when its own item does (the feed's items are stable per page). */
+const MemoFeedCard = memo(FeedCard);
 
 const TABS: { value: FeedTab; label: string }[] = [
   { value: "following", label: "Following" },
@@ -156,7 +159,7 @@ export function FeedScreen() {
   }, [desktop]);
   // The cards are built once per page of items: the card in view changing (desktop) re-renders the
   // context column, never every card.
-  const cards = useMemo(() => items.map((item) => <FeedCard key={item.key} item={item} onComments={openComments} />), [items, openComments]);
+  const cards = useMemo(() => items.map((item) => <MemoFeedCard key={item.key} item={item} onComments={openComments} />), [items, openComments]);
   const shown = items[Math.min(active, Math.max(items.length - 1, 0))];
   const upNext = items[Math.min(active, Math.max(items.length - 1, 0)) + 1];
   const goNext = useCallback(() => { if (scrollerRef.current) stepFeed(scrollerRef.current, 1); }, []);

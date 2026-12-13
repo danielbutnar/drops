@@ -70,7 +70,18 @@ export function DropCoverVideo({ drop, variant, className }: { drop: CoverDrop; 
       }
     }, { threshold: [0, 0.5, 1] });
     observer.observe(el);
-    return () => observer.disconnect();
+    // A feed card's video loads nothing until its card is within a screen of the one in view, then
+    // buffers fully, so it plays the moment its card snaps in.
+    const near = variant === "feed" ? new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      el.preload = "auto";
+      near?.disconnect();
+    }, { rootMargin: "100% 0px 100% 0px" }) : null;
+    near?.observe(el);
+    return () => {
+      observer.disconnect();
+      near?.disconnect();
+    };
   }, [variant, cover?.video_path, drop.id]);
 
   // Another video took the sound.
@@ -156,7 +167,7 @@ export function DropCoverVideo({ drop, variant, className }: { drop: CoverDrop; 
   return (
     <div data-testid="cover-video" data-variant={variant} data-cleared={cover.cleared} data-playing={inView}
       className={clsx("pointer-events-none absolute inset-0 overflow-hidden", className)}>
-      <video ref={video} src={videoUrl("drop-video", cover.video_path)} poster={poster} muted playsInline preload="metadata"
+      <video ref={video} src={videoUrl("drop-video", cover.video_path)} poster={poster} muted playsInline preload={variant === "feed" ? "none" : "metadata"}
         aria-label={drop.title ? `Video: ${drop.title}` : "Drop video"} className="h-full w-full object-cover" />
       {track ? <audio ref={audio} src={mediaUrl(track.path)} preload="none" /> : null}
       {/* Readable text over any frame: a top shade for the header, the bottom one comes with the overlay. */}
