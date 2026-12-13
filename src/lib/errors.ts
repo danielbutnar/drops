@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   remix_identical: "Change something first: a remix has to differ from the original.",
   terms_required: "Tick the terms to enter.",
   not_owner: "Only the Drop's owner can do that.",
+  demo_concept: "This is a fan concept: it's never decided or made real in the artist's name.",
   invalid_cover: "That video can't be used as this Drop's cover. Record or upload it again.",
   invalid_state: "The Drop isn't in the right state for that.",
   not_finalist: "Pick one of the finalists.",

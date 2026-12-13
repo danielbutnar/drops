@@ -1,9 +1,9 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, GitFork, Heart } from "lucide-react";
+import { Check, GitFork, Heart, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { artProps, isDemoConcept, langOf } from "@/components/social/social-utils";
+import { artProps, demoScenario, isDemoConcept, langOf } from "@/components/social/social-utils";
 import { FAN_SIZE, REAL_SIZE, Rhythm, sleeveStyle, sourceOf, tierOf } from "@/components/social/sleeve";
 import { Avatar, formatCount } from "@/components/ui/Bits";
 import { muteHex } from "@/components/ui/avatarArt";
@@ -51,6 +51,8 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
   const text = entryText(drop.type, entry.payload);
   const real = drop.status === "made_real" && drop.winner_entry_id === entry.id;
   const demo = isDemoConcept(drop.owner);
+  // a seeded made-real result staged for the demo: said on the winning tile (Q23)
+  const scenario = real ? demoScenario(drop) : null;
   const line = drop.type === "line" && typed && payload ? { c: typed.drop.config as LineConfig, p: payload as LineEntry } : null;
   const kind = line ? (line.c.mode === "script" ? "script" : "lyric")
     : !typed || !payload ? "text"
@@ -77,14 +79,19 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
       <div data-slot="tile-src" className="flex h-[42px] min-w-0 items-center gap-2 px-3 pt-3 @max-[210px]:h-[34px] @max-[210px]:gap-1.5 @max-[210px]:px-2.5 @max-[210px]:pt-2.5">
         <Avatar name={drop.owner.display_name} avatar={drop.owner.avatar} kind={drop.owner.kind} size={22} />
         <span className={clsx("min-w-0 flex-1 truncate text-[12px] leading-5", ON_ART)}>
+          {/* a phone tile has room for one name: the owner's comes first (Q28), the song after it */}
+          <span className="hidden font-semibold @max-[210px]:inline">{drop.owner.display_name}<span className="font-normal"> · </span></span>
           <span className="font-voice text-[17px] [font-synthesis:none] @max-[210px]:text-[15px]">{sourceOf(drop)}</span>
           <span className="@max-[210px]:hidden"> · {who}</span>
         </span>
-        {demo ? <span className={clsx("shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] @max-[210px]:text-[9px]", ON_ART)}>Demo</span> : null}
+        {demo ? <span className={clsx("shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] @max-[210px]:text-[9px]", ON_ART)}>Demo</span>
+          : scenario ? <span title={scenario} className={clsx("shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] @max-[210px]:text-[9px]", ON_ART)}>Demo<span className="@max-[210px]:hidden"> scenario</span><span className="sr-only">: {scenario}</span></span> : null}
       </div>
 
-      {/* 2 · picture: shrinks first; FitOrHide shows each item whole or not at all (never cut) */}
-      <div data-slot="tile-pic" className="relative min-h-0 overflow-hidden">
+      {/* 2 · picture: shrinks first, but on phone tiles (<= 210 px) it keeps 30% of the card (--pic-min, read by
+          the word clamp) so a long title or a made-real chip never squeezes the cover, poster or garment away.
+          FitOrHide shows each item whole or not at all (never cut). */}
+      <div data-slot="tile-pic" className="relative min-h-0 overflow-hidden [--pic-min:0] @max-[210px]:[--pic-min:0.3]">
         {kind === "song" ? (
           <div aria-hidden className="flex h-full items-center justify-center pt-2">
             <CoverArt cover={{ ...(payload as SongEntry).cover, palette: (payload as SongEntry).cover.palette.map((h) => muteHex(h)) }} title={(payload as SongEntry).title} showText={false}
@@ -115,7 +122,7 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
           // the club's big screen at the moment of the call, lit from this entry's own seed
           <div className="relative mx-3.5 mt-2.5 h-[calc(100%-0.625rem)] overflow-hidden rounded-[8px] bg-[rgba(9,9,11,0.35)] shadow-[0_12px_28px_rgba(0,0,0,0.45),0_0_0_1px_rgba(244,241,234,0.08)] @max-[210px]:mx-2.5">
             <StageLayer seed={hash(entry.id)} />
-            <FitOrHide className="relative h-full justify-center py-3">
+            <FitOrHide className="relative h-full justify-center py-3 @max-[210px]:py-1.5">
               <p className={clsx(ITEM, "truncate text-center font-voice text-[clamp(30px,22cqw,64px)] leading-none [font-synthesis:none]", ON_ART)}>{momentClock((typed!.drop.config as ChoiceConfig).moment) ?? "The call"}</p>
               <p className={clsx(ITEM, "truncate text-center text-[11px] font-semibold leading-4 @max-[210px]:hidden", ON_ART)}>{(typed!.drop.config as ChoiceConfig).moment}</p>
             </FitOrHide>
@@ -159,6 +166,7 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
       <div data-slot="tile-foot" className="flex h-11 min-w-0 items-center gap-2 bg-[rgba(9,9,11,0.58)] px-3 shadow-[inset_0_1px_0_rgba(244,241,234,0.08)] @max-[210px]:h-[38px] @max-[210px]:gap-1.5 @max-[210px]:px-2.5">
         <Avatar name={author.display_name} avatar={author.avatar} size={22} />
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink @max-[210px]:text-[11.5px]">@{author.handle}</span>
+        {entry.ai_assisted ? <span title="AI-assisted" className="inline-flex size-5 shrink-0 items-center justify-center rounded-pill text-ai shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ai)_45%,transparent)]"><Sparkles size={11} aria-hidden /><span className="sr-only">AI-assisted</span></span> : null}
         {entry.generation > 0 ? <span title="Remix" className="inline-flex size-5 shrink-0 items-center justify-center rounded-pill text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] @max-[210px]:hidden"><GitFork size={11} aria-hidden /><span className="sr-only">Remix</span></span> : null}
         <span className="nums inline-flex shrink-0 items-center gap-1 text-[12.5px] font-semibold text-ink"><Heart size={13} aria-hidden className="text-ink-2" />{formatCount(entry.likes_count, { compact: true })}<span className="sr-only"> likes</span></span>
       </div>

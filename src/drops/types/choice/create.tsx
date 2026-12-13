@@ -1,39 +1,141 @@
 "use client";
 
-/** The `choice` creator (make the call, say why) and the owner's config editor. */
+/** The `choice` creator (call it by mood, make the call, say why) and the owner's config editor. */
 import clsx from "clsx";
 import { Check, Plus, X } from "lucide-react";
-import { useState } from "react";
-import { FieldLabel, fieldClass } from "@/drops/types/shared/ui";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { ensureAccount } from "@/lib/auth/actions";
+import { useSession } from "@/lib/auth/session";
+import { AiTag, FieldLabel, fieldClass } from "@/drops/types/shared/ui";
 import type { ConfigEditorProps, CreateProps } from "@/drops/types/types";
-import { WHY_MAX, allOptions, findOption, splitOption, type ChoiceConfig, type ChoiceEntry } from "./model";
+import { askMood, type MoodAnswer } from "./ask-mood";
+import { WHY_MAX, allOptions, findOption, optionFacts, splitOption, type ChoiceConfig, type ChoiceEntry } from "./model";
+import { fittedMoods, plain } from "./mood";
+import { FitBar, MoodHeader, MoodStrip, fitBand, useReorderMotion, type MoodMode } from "./mood-ui";
 
-export function Create({ drop, value, onChange, parent }: CreateProps<ChoiceConfig, ChoiceEntry>) {
+/**
+ * Mood answers for this sheet, one per mood asked (a chip key or the fan's words): switching back
+ * is instant. A late answer for a mood the fan already left is kept but not shown.
+ */
+function useMoods(dropId: string, config: ChoiceConfig, signedIn: boolean) {
+  const facts = useMemo(() => optionFacts(config), [config]);
+  const moods = useMemo(() => fittedMoods(facts, config.moods), [facts, config.moods]);
+  const [active, setActive] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [loading, setLoading] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<Record<string, MoodAnswer>>({});
+  // The answer on screen: while the next mood loads, the last one stays (the list does not jump back).
+  const [shown, setShown] = useState<string | null>(null);
+  const latest = useRef<string | null>(null);
+  /** `again`: ask even if answered; `joined`: the fan just joined (the session prop has not caught up yet). */
+  const ask = useCallback(async (mood: string, again = false, joined = false) => {
+    const key = plain(mood);
+    if (!moods.some((m) => m.key === mood)) setTyped(mood);
+    setActive(mood);
+    latest.current = mood;
+    // An AI answer (or one from AI being off) is kept; a quick match given because the fan was
+    // signed out, too fast or offline is asked again, so AI answers once it can.
+    const kept = answers[key];
+    if (!again && kept && (kept.source === "ai" || !["signin", "busy", "offline"].includes(kept.reason ?? ""))) {
+      setLoading(null);
+      setShown(key);
+      return;
+    }
+    setLoading(mood);
+    const answer = await askMood({ dropId, mood, options: facts, signedIn: signedIn || joined });
+    setAnswers((all) => ({ ...all, [key]: answer }));
+    if (latest.current === mood) {
+      setLoading(null);
+      setShown(key);
+    }
+  }, [answers, dropId, facts, moods, signedIn]);
+  const clear = useCallback(() => {
+    latest.current = null;
+    setActive(null);
+    setLoading(null);
+    setShown(null);
+  }, []);
+  const answer = shown !== null ? answers[shown] ?? null : null;
+  return { facts, moods, active, typed, loading, answer, ask, clear };
+}
+
+export function Create({ drop, value, onChange, parent, onAiAssist }: CreateProps<ChoiceConfig, ChoiceEntry>) {
   const config = drop.config;
   const options = allOptions(config);
   const [custom, setCustom] = useState(() => (value.option_label && !findOption(config, value.option_label) ? value.option_label : ""));
   const len = value.why.trim().length;
+  const session = useSession();
+  const mood = useMoods(drop.id, config, session.status === "signed_in");
+  const ownInput = useRef<HTMLInputElement>(null);
+  // Ranked: the AI (or the labelled quick match) orders the options; otherwise the owner's order.
+  const ranking = mood.answer?.understood ? mood.answer.ranking : [];
+  const fitOf = new Map(ranking.map((r, i) => [r.id, { ...r, rank: i + 1 }]));
+  const ordered = ranking.length > 0
+    ? [...options].sort((a, b) => (fitOf.get(a.id)?.rank ?? 99) - (fitOf.get(b.id)?.rank ?? 99))
+    : options;
+  const list = useRef<HTMLDivElement>(null);
+  useReorderMotion(ordered.map((o) => o.id).join(","), list);
+  const join = async () => {
+    try {
+      await ensureAccount("spark");
+      if (mood.active) await mood.ask(mood.active, true, true);
+    } catch {
+      // Join dismissed: the quick match stays.
+    }
+  };
+  const ai = mood.answer?.source === "ai";
+  // The strip promises AI only when AI will answer: signed in, and not resting on the last answer.
+  const mode: MoodMode = session.status !== "signed_in" ? "join"
+    : mood.answer?.source === "rules" && mood.answer.reason !== "signin" ? "resting" : "ai";
+  const closest = ranking.length > 0 ? options.find((o) => o.id === ranking[0].id)?.label ?? null : null;
   return (
     <div className="flex flex-col gap-5">
+      <MoodStrip moods={mood.moods} active={mood.active} loading={mood.loading} typed={mood.typed} count={mood.facts.length}
+        mode={mode} onAsk={(m) => void mood.ask(m)} onClear={mood.clear} />
       <section aria-label="The call" className="flex flex-col gap-3 rounded-card bg-paper p-4 shadow-1">
         <div className="flex flex-wrap items-center gap-2">
           {config.event ? <span className="rounded-tag bg-ink px-2 py-1 font-display text-[0.8125rem] uppercase leading-4 tracking-[0.04em] text-paper">{config.event}</span> : null}
           <span className="font-mono text-mono uppercase text-ink-2">{config.moment}</span>
         </div>
-        <span className="text-micro uppercase text-volt">Make the call</span>
-        <div role="radiogroup" aria-label="Options" className="flex flex-col gap-2">
-          {options.map((o) => {
+        <span className="text-micro uppercase text-ink-2">Make the call</span>
+        <MoodHeader answer={mood.answer} loading={mood.loading} mode={mode} closest={closest} onJoin={() => void join()} onClear={mood.clear}
+          onAddOwn={config.fans_may_add > 0 ? () => { ownInput.current?.scrollIntoView({ block: "center", behavior: "smooth" }); ownInput.current?.focus({ preventScroll: true }); } : undefined} />
+        <div ref={list} role="radiogroup" aria-label="Options" data-testid="choice-options" data-ranked={ranking.length > 0 || undefined}
+          aria-busy={mood.loading !== null} className={clsx("flex flex-col gap-2 transition-opacity duration-200", mood.loading !== null && ranking.length > 0 && "opacity-60")}>
+          {ordered.map((o) => {
             const on = value.option_label !== "" && value.option_label === o.label;
             const { act, song } = splitOption(o.label);
+            const fit = fitOf.get(o.id);
+            const lead = fit?.rank === 1;
             return (
-              <button key={o.id} type="button" role="radio" aria-checked={on} data-testid="choice-option"
-                onClick={() => { setCustom(""); onChange({ ...value, option_id: o.id, option_label: o.label, fan_added: false }); }}
-                className={clsx("relative flex min-h-14 flex-col items-start justify-center rounded-field px-4 py-2.5 pr-10 text-left transition-[background-color,box-shadow] duration-[180ms]",
+              <button key={o.id} type="button" role="radio" aria-checked={on} data-testid="choice-option" data-flip={o.id} data-rank={fit?.rank}
+                aria-label={fit ? `${o.label}. For ${mood.answer?.mood.label}: ${fitBand(fit.fit).toLowerCase()}, ${ai ? "AI fit" : "quick match, not AI,"} ${fit.fit} of 100. ${fit.why}` : undefined}
+                onClick={() => {
+                  setCustom("");
+                  // Picked with an AI ranking on screen: the entry is honestly AI-assisted (the why stays the fan's).
+                  if (ai && ranking.length > 0) onAiAssist?.();
+                  onChange({ ...value, option_id: o.id, option_label: o.label, fan_added: false });
+                }}
+                className={clsx("relative flex min-h-14 flex-col items-stretch justify-center gap-2 rounded-field px-4 py-3 pr-11 text-left transition-[background-color,box-shadow] duration-[180ms]",
                   on ? "bg-raised shadow-ring-volt" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")}>
-                {act ? <span className="font-mono text-[0.75rem] uppercase leading-4 tracking-[0.08em] text-ink-2">{act}</span> : null}
-                <span className="font-display text-[1.25rem] uppercase leading-6">{song}</span>
-                {o.added_by ? <span className="text-caption text-ink-2">Added by a fan</span> : null}
-                {on ? <Check aria-hidden size={20} strokeWidth={3} className="absolute right-3 top-1/2 -translate-y-1/2 text-volt" /> : null}
+                <span className="flex items-start gap-3">
+                  {fit ? <span aria-hidden className={clsx("nums w-4 shrink-0 pt-[3px] font-mono text-[0.9375rem] font-bold leading-5", lead ? "text-ink" : "text-ink-3")}>{fit.rank}</span> : null}
+                  <span className="flex min-w-0 flex-1 flex-col items-start">
+                    {act ? <span className="font-mono text-[0.75rem] uppercase leading-4 tracking-[0.08em] text-ink-2">{act}</span> : null}
+                    <span className="break-words font-display text-[1.25rem] uppercase leading-6">{song}</span>
+                    {o.added_by ? <span className="text-caption text-ink-2">Added by a fan</span> : null}
+                    {!fit && o.note ? <span data-testid="choice-option-note" className="mt-1 text-caption text-ink-2">{o.note}</span> : null}
+                  </span>
+                </span>
+                {fit ? (
+                  <span className="flex flex-col gap-1.5 pl-7">
+                    <FitBar fit={fit.fit} lead={lead} source={mood.answer?.source ?? "rules"}>
+                      {lead && ai && fit.fit >= 60 ? <AiTag>AI suggests</AiTag> : null}
+                    </FitBar>
+                    <span data-testid="mood-why" className="text-caption text-ink-2">{fit.why}</span>
+                  </span>
+                ) : null}
+                {on ? <Check aria-hidden size={20} strokeWidth={3} className="absolute right-3 top-4 text-ink" /> : null}
               </button>
             );
           })}
@@ -41,14 +143,14 @@ export function Create({ drop, value, onChange, parent }: CreateProps<ChoiceConf
         {config.fans_may_add > 0 ? (
           <label className="flex flex-col gap-1.5">
             <span className="text-caption text-ink-2">Or add your own{config.options_rule ? ` (${config.options_rule})` : ""}</span>
-            <input value={custom} maxLength={80} data-testid="choice-custom"
+            <input ref={ownInput} value={custom} maxLength={80} data-testid="choice-custom"
               onChange={(e) => { setCustom(e.target.value); onChange({ ...value, option_id: "", option_label: e.target.value, fan_added: e.target.value.trim() !== "" }); }}
               className={clsx(fieldClass, "h-12 text-body")} />
           </label>
         ) : null}
         <label className="flex flex-col gap-1.5">
           <span className="flex items-center justify-between">
-            <span className="text-micro uppercase text-volt">Why this one?</span>
+            <span className="text-micro uppercase text-ink-2">Why this one? In your words</span>
             <span className={clsx("nums font-mono text-mono", len > WHY_MAX ? "text-warn" : "text-ink-2")}>{len}/{WHY_MAX}</span>
           </span>
           <textarea value={value.why} rows={2} maxLength={WHY_MAX + 20} data-testid="choice-why"
