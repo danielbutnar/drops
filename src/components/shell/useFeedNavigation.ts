@@ -105,23 +105,21 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
       stepFeed(scroller, dir);
     };
 
-    // One gesture = one card. A gesture is a run of wheel events with gaps under 250 ms; trackpad
-    // inertia keeps the run going, so it cannot skip cards. After 1.2 s a long run may move again.
-    let lastEvent = 0;
-    let movedAt = -Infinity;
+    // One gesture = one card. A gesture is a run of wheel events with gaps under 250 ms, however long
+    // it lasts: a trackpad flick's inertia keeps sending events for 2-3 s, and the old "after 1.2 s
+    // a long run may move again" moved a second and third card on its own (Daniel 13 Dec 08:56,
+    // "the feed spins out of control and starts automatically skipping"). A new gesture needs the
+    // wheel to rest first; it counts from the card already gliding in (stepFeed), never skips one.
+    let lastEvent = -Infinity;
     let moved = false;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || modalOpen()) return;
       e.preventDefault();
       const now = performance.now();
-      // While a card is still gliding in, the gesture is still the same one.
-      if (glides.has(scroller)) { lastEvent = now; return; }
       if (now - lastEvent > 250) moved = false;
       lastEvent = now;
-      if (moved && now - movedAt < 1200) return;
-      if (Math.abs(e.deltaY) < 4) return;
+      if (moved || Math.abs(e.deltaY) < 4) return;
       moved = true;
-      movedAt = now;
       stepFeed(scroller, e.deltaY > 0 ? 1 : -1);
     };
 
