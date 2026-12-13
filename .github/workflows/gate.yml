@@ -1,6 +1,7 @@
 # Release gate on GitHub's free runners: drops@sha is built and served on the runner (http://localhost:3000) against
 # the STAGING Supabase project (PREVIEW_* secrets, never production), then checked by the maintainer's private checks:
-# a two-user smoke plus a read-only smoke on prod, and the layout-integrity sweep across 17 size groups.
+# a two-user smoke plus a read-only smoke on prod, the layout-integrity sweep across 17 size groups, and the phone
+# checks (create-sheet work area, audible sound, speed budget, WebKit smoke).
 # Confidentiality, because this repo and its run logs and artifacts are public:
 #  - the check scripts arrive as an encrypted tarball (checks.tar.enc on the non-default branch gate-bundle; input
 #    bundle = that commit) and are decrypted on the runner with the CHECKS_KEY secret;
@@ -85,10 +86,63 @@ jobs:
       - uses: ./gate/.github/actions/gate-seal
         if: always()
         with: { key: "${{ secrets.CHECKS_KEY }}", name: smoke, paths: "checks/evidence checks/run.log next.log" }
+  phone:
+    # Phone checks, one runner each, in parallel with the smoke (at most 6 browsers on staging at once; the layout
+    # sweep starts after both): create-area.mjs (create-sheet work area per Drop type at 390x844 and 360x640, as a
+    # signed-up staging fan), audio.mjs (real click -> AudioContext running + RMS > 0.1), perf.mjs (TBT, first card,
+    # Drop open at 4x CPU: WARN only) and webkit.mjs (read-only home/Drop/discover in the Safari engine).
+    needs: [build]
+    if: ${{ !cancelled() && inputs.layout_only == '' && needs.build.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: { check: [create-area, audio, perf, webkit] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: gate, sparse-checkout: .github/actions, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.sha }}", path: drops, persist-credentials: false }
+      - uses: ./gate/.github/actions/gate-checks
+        with: { key: "${{ secrets.CHECKS_KEY }}", bundle: "${{ inputs.bundle }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: actions/cache@v4
+        with: { path: "~/.cache/ms-playwright\nchecks/node_modules", key: "pw-${{ hashFiles('checks/package.json') }}" }
+      - name: install
+        working-directory: checks
+        shell: bash
+        env: { CHECK: "${{ matrix.check }}" }
+        run: |
+          B=chromium; [ "$CHECK" = webkit ] && B=webkit
+          npm install --no-audit --no-fund > ../install.log 2>&1 && npx playwright install --with-deps $B >> ../install.log 2>&1 || { tail -n 30 ../install.log; exit 1; }
+      - uses: ./gate/.github/actions/gate-app
+        with:
+          mode: start
+          key: ${{ secrets.CHECKS_KEY }}
+          supabase-url: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_URL }}
+          publishable-key: ${{ secrets.PREVIEW_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          secret-key: ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          auth-google: ${{ vars.PREVIEW_NEXT_PUBLIC_AUTH_GOOGLE }}
+      - name: check
+        working-directory: checks
+        shell: bash
+        env: { CHECK: "${{ matrix.check }}" }
+        run: |
+          # Runner-local app on staging only (create-area signs up a test fan). Output goes to the sealed artifact.
+          rm -f .bypass
+          [ -s "$CHECK.mjs" ] || { echo "$CHECK: not in the bundle"; exit 1; }
+          node "$CHECK.mjs" http://localhost:3000 "evidence/$CHECK" > "$CHECK.log" 2>&1 && RC=0 || RC=$?
+          echo "$CHECK: $(grep -oE '^(ALL PASS|FAILED)' "$CHECK.log" | tail -1 || true)$(grep -q '^WARN' "$CHECK.log" && echo ' (warnings)' || true) (exit $RC; details in the sealed artifact)"
+          exit $RC
+      - uses: ./gate/.github/actions/gate-seal
+        if: always()
+        with: { key: "${{ secrets.CHECKS_KEY }}", name: "phone-${{ matrix.check }}", paths: "checks/evidence checks/${{ matrix.check }}.log next.log" }
   layout:
     # After the smoke (the sweep's browsers would starve staging's auth service, which the smoke needs),
     # and at most 6 browsers at once: staging is a free-tier instance shared by every preview.
-    needs: [build, smoke]
+    needs: [build, smoke, phone]
     if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -132,7 +186,7 @@ jobs:
   extras:
     # Optional read-only checks (inputs.extra): crawl.mjs (banned words, console errors, undefined/NaN) and dom-db.mjs
     # (DEMO CONCEPT iff demo_note; the database is read with the anon key over REST). One browser, after the layout sweep.
-    needs: [build, smoke, layout]
+    needs: [build, smoke, phone, layout]
     if: ${{ !cancelled() && inputs.extra != '' && needs.build.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -171,7 +225,7 @@ jobs:
         if: always()
         with: { key: "${{ secrets.CHECKS_KEY }}", name: extras, paths: "checks/evidence checks/extras.txt checks/crawl.log checks/domdb.log next.log" }
   gate:
-    needs: [build, smoke, layout, extras]
+    needs: [build, smoke, phone, layout, extras]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -184,41 +238,46 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with: { name: extras, path: enc/extras }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { pattern: "phone-*", path: enc }
       - name: unseal
         shell: bash
         env: { K: "${{ secrets.CHECKS_KEY }}" }
         run: |
-          mkdir -p art ex
+          mkdir -p art ex ph
           for f in $(find enc -name '*.tar.enc' 2>/dev/null); do
-            n=$(basename "$f" .tar.enc); d=art/$n; [ "$n" = extras ] && d=ex
+            n=$(basename "$f" .tar.enc); d=art/$n; [ "$n" = extras ] && d=ex; case "$n" in phone-*) d=ph/$n;; esac
             mkdir -p "$d" && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:K -in "$f" | tar -xzf - -C "$d"
           done
           rm -rf enc; echo "unseal: $(find art -name layout.json | wc -l) layout reports"
       - name: gate
         shell: bash
-        env: { SMOKE: "${{ needs.smoke.result }}", LAYOUT_ONLY: "${{ inputs.layout_only }}", BUILD: "${{ needs.build.result }}", LITE: "${{ inputs.lite }}", EXTRAS: "${{ needs.extras.result }}" }
+        env: { SMOKE: "${{ needs.smoke.result }}", PHONE: "${{ needs.phone.result }}", LAYOUT_ONLY: "${{ inputs.layout_only }}", BUILD: "${{ needs.build.result }}", LITE: "${{ inputs.lite }}", EXTRAS: "${{ needs.extras.result }}" }
         run: |
           # The layout baseline (failures may never rise; it only ratchets down) travels in the encrypted bundle.
           cp checks/layout-baseline.txt . 2>/dev/null || true
           node -e '
-          const fs=require("fs"),path=require("path");const F=["text-covered","control-covered","title-clipped","error"];
+          const fs=require("fs"),path=require("path");const F=["text-covered","control-covered","title-clipped","word-split","error"];
           const files=[];(function w(d){for(const f of fs.readdirSync(d)){const p=path.join(d,f);fs.statSync(p).isDirectory()?w(p):f==="layout.json"&&files.push(p)}})("art");
           const all=files.flatMap(f=>JSON.parse(fs.readFileSync(f,"utf8")));const fails=all.filter(x=>F.includes(x.kind));
           const base=fs.existsSync("layout-baseline.txt")?parseInt(fs.readFileSync("layout-baseline.txt","utf8"),10):Infinity;
           const groups=files.length;const by=k=>fails.filter(x=>x.kind===k).length;
-          const lines=[`layout: ${fails.length} failures across ${groups} size groups (text-covered ${by("text-covered")}, control-covered ${by("control-covered")}, title-clipped ${by("title-clipped")}, errors ${by("error")}); baseline ${base===Infinity?"unset":base}`];
+          const lines=[`layout: ${fails.length} failures across ${groups} size groups (text-covered ${by("text-covered")}, control-covered ${by("control-covered")}, title-clipped ${by("title-clipped")}, word-split ${by("word-split")}, errors ${by("error")}); baseline ${base===Infinity?"unset":base}`];
           const top={};for(const x of fails){const k=`${x.route} ${x.kind}: ${(x.what||"").slice(0,60)}`;(top[k]??=new Set()).add(x.size)}
           for(const [k,s] of Object.entries(top).sort((a,b)=>b[1].size-a[1].size).slice(0,25))lines.push(`FAIL ${k}  @ ${[...s].join(" ")}`);
-          const ok=groups===(process.env.LITE==="1"?1:17)&&fails.length<=base;fs.writeFileSync("summary.txt",lines.join("\n")+"\n");
+          const ok=groups===(process.env.LITE==="1"?1:17)&&fails.length<=base&&by("word-split")===0;fs.writeFileSync("summary.txt",lines.join("\n")+"\n");
           fs.writeFileSync("verdict",`${ok?"PASS":"FAIL"} ${fails.length}\n`);if(ok&&fails.length<base)fs.writeFileSync("layout-baseline.next",String(fails.length));'
           read V N < verdict || true
           f=$(find ex -name extras.txt 2>/dev/null | head -1 || true); [ -n "$f" ] && { echo "extras: ${EXTRAS}" >> summary.txt; grep -E "^(FAIL|==|ALL PASS|FAILED)" "$f" >> summary.txt || true; }
           [ "$EXTRAS" = failure ] && V=FAIL
           echo "smoke: ${SMOKE}" >> summary.txt
+          echo "phone: ${PHONE}" >> summary.txt
+          for r in $(find ph -name result.txt 2>/dev/null | sort); do grep -E "^(PASS|FAIL|WARN|ALL PASS|FAILED|perf:)" "$r" >> summary.txt || true; done
           echo "target: runner-local http://localhost:3000 (staging env), build: ${BUILD}" >> summary.txt
           [ -f layout-baseline.next ] && echo "layout baseline can ratchet to $(cat layout-baseline.next)" >> summary.txt
-          OK=0; [ "$V" = PASS ] && { [ -n "$LAYOUT_ONLY" ] || [ "$SMOKE" = success ]; } && OK=1
-          echo "gate: $([ $OK = 1 ] && echo PASS || echo FAIL) (layout ${V:-FAIL}, smoke ${SMOKE}, build ${BUILD}; the summary is in the sealed artifact)"
+          OK=0; [ "$V" = PASS ] && { [ -n "$LAYOUT_ONLY" ] || { [ "$SMOKE" = success ] && [ "$PHONE" = success ]; }; } && OK=1
+          echo "gate: $([ $OK = 1 ] && echo PASS || echo FAIL) (layout ${V:-FAIL}, smoke ${SMOKE}, phone ${PHONE}, build ${BUILD}; the summary is in the sealed artifact)"
           [ $OK = 1 ]
       - uses: ./gate/.github/actions/gate-seal
         if: always()
