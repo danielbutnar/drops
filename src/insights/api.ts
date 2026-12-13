@@ -298,7 +298,7 @@ export type Pulse = {
   kpis: { fans: Windowed; new_fans: Windowed; votes: Windowed; entries: Windowed; remixes: Windowed; shares: Windowed; joins: Windowed; follows: Windowed | null };
   /** [bucket start, votes, entries, first-time fans] */
   series: { bucket: number | null; points: [string, number, number, number][] };
-  funnel: { joined: number; voted: number; created: number; returned: number; followed: number | null };
+  funnel: { joined: number; voted: number; created: number; shared: number; returned: number; followed: number | null };
   rising: { id: string; drop_id: string; drop_title: string; type: string; label: string; d1: number; d0: number; author_handle: string }[];
   cities_rising: { city: string; country_code: string; d1: number; d0: number; voters: number }[];
   drops: PulseDrop[];

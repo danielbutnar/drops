@@ -44,10 +44,10 @@ begin
     union all select author_id, drop_id, created_at from se),
   firsts as materialized (select uid, min(created_at) as first_at from act group by uid),
   ss_all as materialized (
-    select s.id, s.drop_id, s.created_at from public.shares s
+    select s.id, s.user_id, s.drop_id, s.created_at from public.shares s
     where s.drop_id in (select id from sd)
     union all
-    select s.id, e.drop_id, s.created_at from public.shares s join se e on e.id = s.entry_id where s.drop_id is null),
+    select s.id, s.user_id, e.drop_id, s.created_at from public.shares s join se e on e.id = s.entry_id where s.drop_id is null),
   joins as (select p.created_at from ss_all s join public.profiles p on p.joined_via = 'share:' || s.id::text
             where not p.is_test),
   fo as materialized (select f.follower_id, f.created_at from public.follows f
@@ -106,7 +106,7 @@ begin
           from se cross join bucket b where se.created_at >= b.lo group by 1),
   sf as (select date_bin(b.b, f.first_at, timestamptz '2026-01-05 00:00+00') as t, count(*)::int as n
          from firsts f cross join bucket b where f.first_at >= b.lo group by 1),
-  -- Funnel: accounts that joined a Drop in the period (room phones without an account are not in it).
+  -- Funnel: accounts that joined a Drop in the period, then voted, created, shared, came back, follow (room phones without an account are not in it).
   dp as (select dp.user_id, bool_or(dp.voted) as voted, bool_or(dp.entered or dp.remixed) as created
          from public.drop_participants dp join sd on sd.id = dp.drop_id join public.profiles p on p.id = dp.user_id
          where not p.is_test and (v_lo is null or dp.created_at >= v_lo)
@@ -117,8 +117,10 @@ begin
                     count(*) filter (where dp.voted)::int as voted,
                     count(*) filter (where dp.created)::int as created,
                     count(*) filter (where d.n >= 2)::int as returned,
+                    count(sh.user_id)::int as shared,
                     case when v_owner is null then null else count(fo.follower_id)::int end as followed
              from dp left join days d on d.uid = dp.user_id
+             left join (select distinct user_id from ss_all where v_lo is null or created_at >= v_lo) sh on sh.user_id = dp.user_id
              left join (select distinct follower_id from fo) fo on fo.follower_id = dp.user_id),
   -- Trending now: entries and cities by votes in the last 24 h against the 24 h before.
   ent24 as (select vv.entry_id,

@@ -17,8 +17,7 @@ import {
   type InsightFilters, type Overview, type Pulse, type TimeWindow,
 } from "@/insights/api";
 import {
-  Colourways, DemandPerDrop, DemoTag, DropsTable, ExportBar, Funnel, MadeReal, MovingNow, Overlap, PulseEmpty, PulseKpis,
-  SeededNote, Trend, usePulseHeadlines,
+  Colourways, DemandPerDrop, DropsTable, ExecutiveSummary, Funnel, MadeReal, MovingNow, Overlap, PulseEmpty, PulseKpis, SeededNote, Trend,
 } from "@/insights/Pulse";
 import { BarList } from "@/insights/charts";
 import { ContentEngineCard, InsightCard } from "@/insights/InsightCards";
@@ -143,7 +142,7 @@ export function InsightsScreen() {
         <>
           <Filters data={data} filters={filters} setParams={setParams} />
           <Dashboard data={data} filters={filters} owner={owner} scopeName={scopeName} ready={ready}
-            initialCountry={initialCountry} setParams={setParams} onCountry={onCountry} layout={params.get("layout") === "b" ? "b" : "a"} />
+            initialCountry={initialCountry} setParams={setParams} onCountry={onCountry} />
         </>
       )}
     </div>
@@ -153,11 +152,10 @@ export function InsightsScreen() {
 type DashboardProps = {
   data: Overview; filters: InsightFilters; owner: string | null; scopeName: string; ready: boolean;
   initialCountry: string | null; setParams: (p: Record<string, string | null>) => void; onCountry: (c: string | null) => void;
-  layout: "a" | "b";
 };
 
 /** Everything under the filters. Memoised: its props change only when the data or the filters do. */
-const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, ready, initialCountry, setParams, onCountry, layout }: DashboardProps) {
+const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, ready, initialCountry, setParams, onCountry }: DashboardProps) {
   const cards = useInsightCards(filters, ready);
   const pulseQ = usePulse(filters, ready);
   const pulse = pulseQ.data;
@@ -183,8 +181,8 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
       scopeKind={data.scope?.kind === "owner" || filters.self ? "owner" : "platform"} source={data.source} onShowAllTime={showAllTime} />
   );
   const whatItMeans = (
-    <section aria-label="What it means" className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
-      <div className="lg:col-span-2">
+    <section aria-label="What it means" className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 xl:col-span-3 xl:grid-cols-3">
+      <div className="lg:col-span-2 xl:col-span-3">
         <p className="text-micro uppercase text-ink-2">What it means</p>
         <h2 className="font-display text-title">Read it, then act</h2>
       </div>
@@ -200,7 +198,7 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
     </section>
   );
   const footnote = (
-    <div className="flex flex-col gap-1 lg:col-span-2">
+    <div className="flex flex-col gap-1 lg:col-span-2 xl:col-span-3">
       {pulse ? <SeededNote pulse={pulse} /> : null}
       <p className="text-caption text-ink-2">
         {live ? "Real people: every number comes from real people." : "Demo data: these numbers were planted for the HACKSTAGE demo and describe no real audience."}
@@ -212,22 +210,20 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
   const pulseBlock = (render: (p: Pulse) => ReactNode) =>
     pulse ? render(pulse) : pulseQ.isError ? <ErrorState error={pulseQ.error} onRetry={() => void pulseQ.refetch()} /> : <Skeleton className="h-40 rounded-card lg:col-span-2" />;
 
-  if (layout === "b") {
-    return <RoleLayout data={data} pulse={pulse} filters={filters} owner={owner} demo={demo} map={map} whatItMeans={whatItMeans} footnote={footnote}
-      scopeName={scopeName} verdictDrop={verdictDrop} pulseBlock={pulseBlock} />;
-  }
   return (
     <div className="flex flex-col gap-4 px-gutter lg:gap-5 lg:px-6">
-      {pulse ? <ExecSummary pulse={pulse} overview={data} scopeName={scopeName} window={filters.window} demo={demo} /> : <Skeleton className="h-28 rounded-card" />}
+      {pulse ? <ExecutiveSummary pulse={pulse} overview={data} scopeName={scopeName} window={filters.window} demo={demo} />
+        : pulseQ.isError ? <ErrorState error={pulseQ.error} onRetry={() => void pulseQ.refetch()} /> : <Skeleton className="h-56 rounded-card" />}
       {pulse ? <PulseKpis pulse={pulse} window={filters.window} owner={isOwnerScope} /> : <Skeleton className="h-32 rounded-card" />}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:*:min-w-0">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 xl:grid-cols-3 lg:*:min-w-0">
         {pulseBlock((p) => <Trend pulse={p} demo={demo} />)}
-        {pulse ? <div className="lg:col-span-2"><DemandPerDrop pulse={pulse} demo={demo} /></div> : null}
+        {pulse ? <Funnel pulse={pulse} demo={demo} className="lg:col-span-2 xl:col-span-1" /> : null}
+        {pulse ? <DemandPerDrop pulse={pulse} demo={demo} /> : null}
         {pulse ? <MovingNow pulse={pulse} demo={demo} /> : null}
-        {pulse ? <Funnel pulse={pulse} demo={demo} /> : null}
+        {/* The taste map (its own builder) sizes itself for a 2-column grid; give it a full row of its own. */}
+        <div className="min-w-0 lg:col-span-2 xl:col-span-3">{map}</div>
         {pulse?.overlap ? <Overlap pulse={pulse} demo={demo} /> : null}
-        {pulse && pulse.attributes.length > 0 ? <Colourways pulse={pulse} demo={demo} /> : pulse ? <MadeReal pulse={pulse} demo={demo} /> : null}
-        {map}
+        {pulse && pulse.attributes.length > 0 ? <Colourways pulse={pulse} demo={demo} /> : null}
         <Audience data={data} />
         {pulse ? <DropsTable pulse={pulse} demo={demo} /> : null}
         {isOwnerScope ? <TopContributors filters={filters} /> : null}
@@ -236,94 +232,17 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
         ) : null}
         <ContentEngineCard data={data} />
         {isOwnerScope && verdictDrop ? <Takeaway drop={verdictDrop} /> : null}
-        {pulse && pulse.attributes.length > 0 ? <MadeReal pulse={pulse} demo={demo} /> : null}
+        {pulse ? <MadeReal pulse={pulse} demo={demo} /> : null}
         {whatItMeans}
-        <div className="lg:col-span-2"><Wrapped data={data} scopeName={scopeName} ownerPalette={palette} /></div>
+        <section aria-label="Share card" className="flex flex-col gap-2 lg:col-span-2 xl:col-span-3">
+          <p className="text-micro uppercase text-ink-2">Share card · post it or send it to the team</p>
+          <Wrapped data={data} scopeName={scopeName} ownerPalette={palette} />
+        </section>
         {footnote}
       </div>
     </div>
   );
 });
-
-/** Layout A's top: three sentences templated from the numbers below, the export, and where the data comes from. */
-function ExecSummary({ pulse, overview, scopeName, window, demo }: { pulse: Pulse; overview: Overview; scopeName: string; window: TimeWindow; demo: boolean }) {
-  const lines = usePulseHeadlines(pulse, window);
-  return (
-    <section aria-label="Summary" data-testid="insights-summary" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1 lg:flex-row lg:items-start lg:justify-between lg:gap-6 lg:p-5">
-      <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-micro uppercase text-ink-2">The read · computed from the numbers below</p>
-          <DemoTag demo={demo} />
-        </div>
-        <ul className="flex flex-col gap-1.5">
-          {lines.map((l) => <li key={l} className="text-body text-ink [text-wrap:pretty]"><span aria-hidden className="mr-2 text-ink-2">→</span>{l}</li>)}
-        </ul>
-      </div>
-      <ExportBar pulse={pulse} overview={overview} scopeName={scopeName} />
-    </section>
-  );
-}
-
-type Role = "booking" | "merch" | "growth";
-
-/** Layout B: decision cards per buyer role (the alternative rendered for the layout verdict). */
-function RoleLayout({ data, pulse, filters, owner, demo, map, whatItMeans, footnote, scopeName, verdictDrop, pulseBlock }: {
-  data: Overview; pulse: Pulse | undefined; filters: InsightFilters; owner: string | null; demo: boolean; map: ReactNode;
-  whatItMeans: ReactNode; footnote: ReactNode; scopeName: string; verdictDrop: Overview["drops"][number] | null;
-  pulseBlock: (render: (p: Pulse) => ReactNode) => ReactNode;
-}) {
-  const [role, setRole] = useState<Role>(data.scope?.owner_kind === "artist" ? "growth" : "booking");
-  const roles: { value: Role; label: string; q: string }[] = [
-    { value: "booking", label: "Booking", q: "Who to book, where to promote" },
-    { value: "merch", label: "Merch", q: "What to make, in which colourway" },
-    { value: "growth", label: "Growth", q: "Is the audience growing and coming back?" },
-  ];
-  const lineupLike = pulse ? { ...pulse, drops: pulse.drops.filter((d) => ["lineup", "choice", "song_title"].includes(d.type)) } : undefined;
-  const merchLike = pulse ? { ...pulse, drops: pulse.drops.filter((d) => ["merch", "design"].includes(d.type)) } : undefined;
-  return (
-    <div className="flex flex-col gap-4 px-gutter lg:gap-5 lg:px-6">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-        <div role="tablist" aria-label="Decision" className="flex rounded-pill bg-sunken p-1 lg:w-[420px]">
-          {roles.map((r) => (
-            <button key={r.value} type="button" role="tab" aria-selected={role === r.value} onClick={() => setRole(r.value)}
-              className={clsx("h-9 flex-1 rounded-pill text-chip", role === r.value ? "bg-surface text-ink shadow-1" : "text-ink-2")}>{r.label}</button>
-          ))}
-        </div>
-        {pulse ? <ExportBar pulse={pulse} overview={data} scopeName={scopeName} /> : null}
-      </div>
-      <p className="font-display text-title">{roles.find((r) => r.value === role)?.q}</p>
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:*:min-w-0">
-        {role === "booking" ? (
-          <>
-            {lineupLike && lineupLike.drops.length ? <div className="lg:col-span-2"><DemandPerDrop pulse={lineupLike} demo={demo} /></div> : null}
-            {pulse?.overlap ? <Overlap pulse={pulse} demo={demo} /> : null}
-            {pulse ? <MovingNow pulse={pulse} demo={demo} /> : null}
-            {map}
-            <Audience data={data} />
-          </>
-        ) : role === "merch" ? (
-          <>
-            {merchLike && merchLike.drops.length ? <div className="lg:col-span-2"><DemandPerDrop pulse={merchLike} demo={demo} /></div> : null}
-            {pulse && pulse.attributes.length ? <Colourways pulse={pulse} demo={demo} /> : null}
-            {owner !== null ? <TopContributors filters={filters} /> : null}
-            {owner !== null && verdictDrop ? <ReleaseVerdict key={verdictDrop.id} drop={verdictDrop} picked={filters.drop === verdictDrop.id} only={data.drops.length === 1} /> : null}
-            <ContentEngineCard data={data} />
-          </>
-        ) : (
-          <>
-            <div className="lg:col-span-2">{pulse ? <PulseKpis pulse={pulse} window={filters.window} owner={owner !== null} /> : null}</div>
-            {pulseBlock((p) => <Trend pulse={p} demo={demo} />)}
-            {pulse ? <Funnel pulse={pulse} demo={demo} /> : null}
-            {pulse ? <MadeReal pulse={pulse} demo={demo} /> : null}
-            {pulse ? <DropsTable pulse={pulse} demo={demo} /> : null}
-          </>
-        )}
-        {whatItMeans}
-        {footnote}
-      </div>
-    </div>
-  );
-}
 
 function ScreenSkeleton() {
   return (

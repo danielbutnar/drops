@@ -80,7 +80,8 @@ export const PulseKpis = memo(function PulseKpis({ pulse, window, owner }: { pul
   const pts = pulse.series.points;
   const tail = pts.slice(-Math.min(pts.length, 48));
   const tiles: Tile[] = [
-    { key: "fans", label: "Fans taking part", w: k.fans, sub: `${formatCount(k.fans.cur - k.new_fans.cur)} came back from before` },
+    { key: "fans", label: "Fans taking part", w: k.fans,
+      sub: window === "all" ? `${pct(pulse.funnel.returned, pulse.funnel.joined)} came back another day` : `${formatCount(k.fans.cur - k.new_fans.cur)} returning from before` },
     { key: "new", label: "New fans", w: k.new_fans, sub: "first action with you", spark: tail.map((p) => p[3]) },
     { key: "votes", label: "Votes", w: k.votes, sub: k.fans.cur ? `${(k.votes.cur / k.fans.cur).toFixed(1)} per fan` : undefined, spark: tail.map((p) => p[1]) },
     { key: "entries", label: "Entries", w: k.entries, sub: `${formatCount(k.remixes.cur)} remixes`, spark: tail.map((p) => p[2]) },
@@ -244,22 +245,26 @@ export const MovingNow = memo(function MovingNow({ pulse, demo }: { pulse: Pulse
 
 // --- funnel -------------------------------------------------------------------------------------
 
-export const Funnel = memo(function Funnel({ pulse, demo }: { pulse: Pulse; demo: boolean }) {
+export const Funnel = memo(function Funnel({ pulse, demo, className }: { pulse: Pulse; demo: boolean; className?: string }) {
   const f = pulse.funnel;
   if (f.joined === 0) {
-    return <Card eyebrow="Engagement" title="From joining to coming back" aside={<DemoTag demo={demo} />}><p className="text-body text-ink-2">Nobody joined a Drop in this window yet.</p></Card>;
+    return <Card eyebrow="Engagement funnel" title="From joining to coming back" aside={<DemoTag demo={demo} />} className={className}><p className="text-body text-ink-2">Nobody joined a Drop in this window yet.</p></Card>;
   }
   const steps = [
     { label: "Joined a Drop", n: f.joined },
     { label: "Voted", n: f.voted },
     { label: "Created an entry or remix", n: f.created },
+    { label: "Shared a Drop or entry", n: f.shared },
     { label: "Came back another day", n: f.returned },
     ...(f.followed !== null ? [{ label: "Follow you", n: f.followed }] : []),
   ];
-  const weakest = steps.slice(1).reduce((w, s) => (s.n / f.joined < w.n / f.joined ? s : w), steps[1]);
+  const weakest = steps.slice(1).reduce((w, s) => (s.n < w.n ? s : w), steps[1]);
   return (
-    <Card eyebrow="Engagement" title="From joining to coming back" aside={<DemoTag demo={demo} />} testId="insights-funnel">
+    <Card eyebrow="Engagement funnel" title="From joining to coming back" aside={<DemoTag demo={demo} />} testId="insights-funnel" className={className}>
       <ol className="flex flex-col gap-2.5">
+        <li className="flex items-baseline justify-between gap-2 rounded-field border border-dashed border-line-2 px-2.5 py-1.5 text-caption text-ink-2">
+          <span>Saw a Drop (views)</span><span>not tracked yet</span>
+        </li>
         {steps.map((s) => {
           const share = s.n / f.joined;
           return (
@@ -268,7 +273,7 @@ export const Funnel = memo(function Funnel({ pulse, demo }: { pulse: Pulse; demo
                 <span className="text-ink">{s.label}</span>
                 <span className="nums text-ink-2"><span className="font-semibold text-ink">{formatCount(s.n)}</span> · {pct(share)}</span>
               </div>
-              <div className="h-2.5 overflow-hidden rounded-pill bg-sunken">
+              <div className="h-2 overflow-hidden rounded-pill bg-sunken">
                 <div className="h-full rounded-pill bg-[var(--seq-5)]" style={{ width: `${Math.max(1, share * 100)}%` }} />
               </div>
             </li>
@@ -276,8 +281,7 @@ export const Funnel = memo(function Funnel({ pulse, demo }: { pulse: Pulse; demo
         })}
       </ol>
       <p className="text-caption text-ink-2">
-        Biggest gap: <span className="font-semibold text-ink">{weakest.label.toLowerCase()}</span> ({pct(weakest.n, f.joined)} of fans who joined).
-        {" "}Accounts only; room phones without an account and page views are not counted.
+        Share of the {formatCount(f.joined)} accounts that joined a Drop in this window. Weakest step: <span className="font-semibold text-ink">{weakest.label.toLowerCase()}</span> ({pct(weakest.n, f.joined)}).
       </p>
     </Card>
   );
@@ -327,6 +331,7 @@ export const DemandPerDrop = memo(function DemandPerDrop({ pulse, demo, limit }:
               <p className="text-caption text-ink-2">
                 Last 24 h: <span className="nums font-semibold text-ink">{formatCount(d.votes_d1)}</span> votes <Delta cur={d.votes_d1} prev={d.votes_d0} />
               </p>
+              <Forecast drop={d} now={pulse.generated_at} />
             </article>
           );
         })}
@@ -335,6 +340,25 @@ export const DemandPerDrop = memo(function DemandPerDrop({ pulse, demo, limit }:
     </Card>
   );
 });
+
+/** Forecast, marked as one: votes at close if the last 24 h pace holds (a straight line, nothing more). */
+export function forecastAtClose(d: PulseDrop, nowIso: string): { votes: number; hours: number } | null {
+  if (!d.closes_at || !["live", "finalists"].includes(d.status)) return null;
+  const hours = (Date.parse(d.closes_at) - Date.parse(nowIso)) / 3_600_000;
+  if (!(hours > 0) || hours > 24 * 30) return null;
+  return { votes: Math.round(d.votes + (d.votes_d1 / 24) * hours), hours };
+}
+
+function Forecast({ drop, now }: { drop: PulseDrop; now: string }) {
+  const f = forecastAtClose(drop, now);
+  if (!f) return null;
+  return (
+    <p className="text-caption text-ink-2">
+      <span className="mr-1.5 inline-block rounded-tag border border-dashed border-line-2 px-1.5 text-[0.6875rem] font-semibold uppercase leading-[1.125rem] tracking-wide">Forecast</span>
+      ≈<span className="nums font-semibold text-ink">{formatCount(f.votes)}</span> votes at close, {f.hours < 48 ? `${Math.round(f.hours)} h` : `${Math.round(f.hours / 24)} days`} from now, if the last 24 h pace holds.
+    </p>
+  );
+}
 
 // --- colourways ---------------------------------------------------------------------------------
 
@@ -380,17 +404,14 @@ export const Overlap = memo(function Overlap({ pulse, demo }: { pulse: Pulse; de
       ) : (
         <ol className="flex flex-col divide-y divide-line">
           {o.owners.map((x) => (
-            <li key={x.handle} className="flex items-center gap-3 py-2">
-              <div className="min-w-0 flex-1">
-                <Link href={`/u/${x.handle}`} className="block truncate text-label hover:underline">{x.display_name}</Link>
-                <p className="text-caption capitalize text-ink-2">{x.kind}</p>
+            <li key={x.handle} className="flex flex-col gap-1 py-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <Link href={`/u/${x.handle}`} className="min-w-0 truncate text-label hover:underline">{x.display_name} <span className="text-caption font-normal capitalize text-ink-2">· {x.kind}</span></Link>
+                <span className="nums shrink-0 text-caption text-ink-2"><span className="font-semibold text-ink">{pct(x.shared, o.fans)}</span> · {formatCount(x.shared)} fans</span>
               </div>
-              <div className="w-28 shrink-0">
-                <div className="h-1.5 overflow-hidden rounded-pill bg-sunken">
-                  <div className="h-full rounded-pill bg-[var(--seq-5)]" style={{ width: `${Math.max(2, (x.shared / Math.max(1, o.fans)) * 100)}%` }} />
-                </div>
+              <div className="h-1.5 overflow-hidden rounded-pill bg-sunken">
+                <div className="h-full rounded-pill bg-[var(--seq-5)]" style={{ width: `${Math.max(2, (x.shared / Math.max(1, o.fans)) * 100)}%` }} />
               </div>
-              <span className="nums w-24 shrink-0 text-right text-caption text-ink-2"><span className="font-semibold text-ink">{pct(x.shared, o.fans)}</span> · {formatCount(x.shared)}</span>
             </li>
           ))}
         </ol>
@@ -430,7 +451,7 @@ export const DropsTable = memo(function DropsTable({ pulse, demo }: { pulse: Pul
   const drops = pulse.drops;
   if (drops.length < 2) return null;
   return (
-    <Card eyebrow="Compare" title="Your Drops side by side" aside={<DemoTag demo={demo} />} testId="insights-drops-table" className="lg:col-span-2">
+    <Card eyebrow="Compare" title="Your Drops side by side" aside={<DemoTag demo={demo} />} testId="insights-drops-table" className="lg:col-span-2 xl:col-span-3">
       <div className="-mx-4 overflow-x-auto px-4 lg:-mx-5 lg:px-5">
         <table className="w-full min-w-[640px] text-left text-caption">
           <thead className="text-ink-2">
@@ -586,3 +607,154 @@ export function usePulseHeadlines(pulse: Pulse | undefined, window: TimeWindow) 
 }
 
 export { countryName };
+
+// --- the executive summary: decisions with their evidence ---------------------------------------
+
+const FORMAT: Record<string, string> = {
+  lineup: "lineup", merch: "merch", design: "design", song_title: "title", choice: "pick", line: "line", video: "video",
+};
+
+const ACT_EYEBROW: Record<string, string> = {
+  lineup: "Who to put on stage", song_title: "Title to release", choice: "What fans picked", line: "Line to use",
+};
+
+type Decision = {
+  key: string; eyebrow: string; answer: string | null; evidence: ReactNode; foot?: ReactNode;
+  chip?: { text: string; tone: "clear" | "close" | "early" | "info" }; href?: string; empty: string;
+};
+
+function DecisionCard({ d }: { d: Decision }) {
+  return (
+    <article data-testid="insights-decision" data-key={d.key} className="flex min-w-0 flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-micro uppercase text-ink-2">{d.eyebrow}</p>
+        {d.chip ? (
+          <span className={clsx("shrink-0 rounded-pill px-2 py-0.5 text-[0.6875rem] font-semibold",
+            d.chip.tone === "clear" ? "bg-ok-soft text-ink" : d.chip.tone === "close" ? "bg-warn-soft text-ink" : "bg-sunken text-ink-2")}>
+            {d.chip.tone === "clear" ? "✓ " : d.chip.tone === "close" ? "≈ " : ""}{d.chip.text}
+          </span>
+        ) : null}
+      </div>
+      {d.answer ? (
+        <>
+          {d.href ? (
+            <Link href={d.href} className="line-clamp-2 font-display text-title leading-tight hover:underline [text-wrap:balance]">{d.answer}</Link>
+          ) : <p className="line-clamp-2 font-display text-title leading-tight [text-wrap:balance]">{d.answer}</p>}
+          <div className="text-caption text-ink-2">{d.evidence}</div>
+          {d.foot ? <div className="mt-auto text-caption text-ink-2">{d.foot}</div> : null}
+        </>
+      ) : <p className="text-caption text-ink-2">{d.empty}</p>}
+    </article>
+  );
+}
+
+export function decisions(pulse: Pulse, overview: Overview): Decision[] {
+  const out: Decision[] = [];
+  const voted = pulse.drops.filter((d) => d.votes > 0 && d.top.length > 0);
+  // 1. The act / title / pick to push.
+  const act = voted.find((d) => ["lineup", "song_title", "choice", "line"].includes(d.type));
+  if (act) {
+    const lead = leadLabel(act);
+    const second = act.top[1];
+    out.push({
+      key: "act", eyebrow: ACT_EYEBROW[act.type] ?? "Fans' pick", answer: act.top[0].label, href: `/d/${act.id}`, chip: { text: lead.text, tone: lead.tone },
+      evidence: <>{pct(act.top[0].share)} of {formatCount(act.votes)} votes in “{act.title}”{second ? <>; next: {second.label} {pct(second.share)}</> : null}.</>,
+      foot: <>24 h: <span className="nums font-semibold text-ink">{formatCount(act.votes_d1)}</span> votes <Delta cur={act.votes_d1} prev={act.votes_d0} /></>,
+      empty: "",
+    });
+  } else out.push({ key: "act", eyebrow: "Act or title to push", answer: null, evidence: null, empty: "Open a lineup, title or pick Drop: the act fans choose shows here with its margin." });
+  // 2. Merch to make.
+  const merch = voted.find((d) => ["merch", "design"].includes(d.type));
+  const colour = pulse.attributes.find((a) => a.attr === "color");
+  if (merch) {
+    const lead = leadLabel(merch);
+    out.push({
+      key: "merch", eyebrow: merch.type === "merch" ? "Merch to make" : "Design to make", answer: merch.top[0].label, href: `/d/${merch.id}`, chip: { text: lead.text, tone: lead.tone },
+      evidence: <>{pct(merch.top[0].share)} of {formatCount(merch.votes)} votes in “{merch.title}”.</>,
+      foot: colour ? <>Colourway: <span className="font-semibold text-ink">{colour.value}</span> {pct(colour.share)} of merch votes.</> : undefined,
+      empty: "",
+    });
+  } else out.push({ key: "merch", eyebrow: "Merch to make", answer: null, evidence: null, empty: "Open a merch or design Drop: the design and colourway fans vote for show here." });
+  // 3. City to tour / promote (k-anonymous cities only, from the overview).
+  const cities = [...overview.cities].sort((a, b) => b.voters - a.voters);
+  const home = cities[0];
+  const abroad = cities.find((c) => c.segment === "diaspora" || c.segment === "global");
+  if (home) {
+    const r = pulse.cities_rising.find((c) => c.city === home.city && c.country_code === home.country_code);
+    out.push({
+      key: "city", eyebrow: "City to tour or promote", answer: home.city, chip: { text: `k ≥ ${overview.k}`, tone: "info" },
+      evidence: <>{formatCount(home.voters)} voters, {formatCount(home.votes)} votes{r ? <>; 24 h <Delta cur={r.d1} prev={r.d0} /></> : null}.</>,
+      foot: abroad ? <>Abroad: <span className="font-semibold text-ink">{abroad.city}</span>, {countryName(abroad.country_code)} · {formatCount(abroad.voters)} voters.</> : undefined,
+      empty: "",
+    });
+  } else out.push({ key: "city", eyebrow: "City to tour or promote", answer: null, evidence: null, empty: `Cities appear once at least ${overview.k} consenting fans vote from them.` });
+  // 4. Who to book or collaborate with (owner view).
+  if (pulse.overlap) {
+    const o = pulse.overlap.owners.find((x) => x.kind === "artist") ?? pulse.overlap.owners[0];
+    out.push(o ? {
+      key: "book", eyebrow: o.kind === "artist" ? "Artist to book or collab" : "Partner to team up with", answer: o.display_name, href: `/u/${o.handle}`,
+      chip: { text: `${formatCount(o.shared)} shared fans`, tone: "info" },
+      evidence: <>{pct(o.shared, pulse.overlap.fans)} of your {formatCount(pulse.overlap.fans)} fans also take part in their Drops.</>,
+      empty: "",
+    } : { key: "book", eyebrow: "Artist to book or collab", answer: null, evidence: null, empty: `Shows once another account shares at least ${pulse.k} fans with you.` });
+  }
+  // 5. What to drop next: the format that engages most (votes and shares per fan), across this scope's Drops.
+  const byType = new Map<string, { votes: number; fans: number; shares: number; n: number }>();
+  for (const d of pulse.drops) {
+    if (d.fans < 10) continue;
+    const t = byType.get(d.type) ?? { votes: 0, fans: 0, shares: 0, n: 0 };
+    byType.set(d.type, { votes: t.votes + d.votes, fans: t.fans + d.fans, shares: t.shares + d.shares, n: t.n + 1 });
+  }
+  const formats = [...byType.entries()].map(([type, t]) => ({ type, vpf: t.votes / t.fans, spf: (100 * t.shares) / t.fans, n: t.n }))
+    .sort((a, b) => b.vpf - a.vpf);
+  if (formats.length > 0) {
+    const best = formats[0];
+    const next = formats[1];
+    out.push({
+      key: "next", eyebrow: "What to drop next", answer: `Another ${FORMAT[best.type] ?? best.type} Drop`,
+      evidence: <>{best.vpf.toFixed(1)} votes per fan{next ? <> vs {next.vpf.toFixed(1)} for {FORMAT[next.type] ?? next.type}</> : null}; {best.spf.toFixed(1)} shares per 100 fans.</>,
+      foot: <>From {best.n} {best.n === 1 ? "Drop" : "Drops"} of this format in view.</>,
+      empty: "",
+    });
+  }
+  // 6. What to fix next: the weakest step of the funnel.
+  const f = pulse.funnel;
+  if (f.joined >= 10) {
+    const steps = [
+      { label: "Get fans to vote", n: f.voted, how: "voted" },
+      { label: "Get fans to create", n: f.created, how: "created an entry or remix" },
+      { label: "Get fans to share", n: f.shared, how: "shared a Drop or entry" },
+      { label: "Bring fans back", n: f.returned, how: "came back another day" },
+    ];
+    const weak = steps.reduce((w, x) => (x.n < w.n ? x : w), steps[0]);
+    out.push({
+      key: "fix", eyebrow: "What to fix next", answer: weak.label, chip: { text: "weakest step", tone: "info" },
+      evidence: <>Only {pct(weak.n, f.joined)} of the {formatCount(f.joined)} fans who joined {weak.how}.</>,
+      foot: weak.how.startsWith("shared") ? <>Each share brought {(pulse.kpis.joins.cur / Math.max(1, pulse.kpis.shares.cur)).toFixed(1)} new members.</> : undefined,
+      empty: "",
+    });
+  }
+  return out;
+}
+
+export function ExecutiveSummary({ pulse, overview, scopeName, window, demo }: { pulse: Pulse; overview: Overview; scopeName: string; window: TimeWindow; demo: boolean }) {
+  const ds = useMemo(() => decisions(pulse, overview), [pulse, overview]);
+  const lines = usePulseHeadlines(pulse, window);
+  return (
+    <section aria-label="Executive summary" data-testid="insights-summary" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-micro uppercase text-ink-2">Decisions for next week · from the numbers below</p>
+            <DemoTag demo={demo} />
+          </div>
+          {lines[0] ? <p className="text-body text-ink [text-wrap:pretty]">{lines[0]}</p> : null}
+        </div>
+        <ExportBar pulse={pulse} overview={overview} scopeName={scopeName} />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+        {ds.map((d) => <DecisionCard key={d.key} d={d} />)}
+      </div>
+    </section>
+  );
+}
