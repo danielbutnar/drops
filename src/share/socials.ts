@@ -61,7 +61,6 @@ export function normalizeSocial(key: SocialKey, input: string): NormalizedSocial
     return { ok: false, error: "Paste your Spotify artist or profile link." };
   }
   candidate = candidate.replace(/^@/, "");
-  if (key === "spotify") return { ok: false, error: "Paste your Spotify artist or profile link." };
   return HANDLE[key].test(candidate) ? { ok: true, value: candidate } : { ok: false, error: `That isn't a valid ${label} handle.` };
 }
 
