@@ -21,7 +21,8 @@ export function useDropState(dropId: string, options: { intervalMs?: number; ori
   const query = useQuery({
     queryKey: qk.dropState(dropId),
     enabled: real && (options.enabled ?? true),
-    refetchInterval: options.intervalMs ?? POLL_MS,
+    // A 404 (a stale QR, a deleted Drop) is final: stop polling instead of asking every tick.
+    refetchInterval: (q) => (q.state.data === null ? false : options.intervalMs ?? POLL_MS),
     refetchIntervalInBackground: false,
     staleTime: 0,
     retry: 0,

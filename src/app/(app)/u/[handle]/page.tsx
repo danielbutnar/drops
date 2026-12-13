@@ -6,7 +6,7 @@ import { ScreenSkeleton } from "@/components/ui/States";
 
 export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Promise<Metadata> {
   const { handle } = await params;
-  return profileMetadata(decodeURIComponent(handle));
+  return profileMetadata(decodeURIComponent(handle), true);
 }
 
 export default function ProfilePage({ params }: PageProps<"/u/[handle]">) {

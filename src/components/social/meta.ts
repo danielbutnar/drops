@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { labelOf, ogClient, payloadText } from "@/components/social/og";
 
 /**
@@ -35,14 +36,22 @@ function stateLine(status: string): string {
   return "Closed";
 }
 
-export async function dropMetadata(id: string): Promise<Metadata> {
+/**
+ * `orNotFound` (/d): a missing Drop answers a real 404 (the segment's not-found page) from the
+ * lookup that already runs here, instead of a 200 with an empty screen.
+ */
+export async function dropMetadata(id: string, orNotFound = false): Promise<Metadata> {
   const supabase = ogClient();
-  if (!supabase || !UUID.test(id)) return {};
-  const { data } = await supabase.from("drops")
+  if (!supabase) return {};
+  if (!UUID.test(id)) return orNotFound ? notFound() : {};
+  const { data, error } = await supabase.from("drops")
     .select("title, brief, type, status, participants_count, owner:profiles!drops_owner_id_fkey(display_name, demo_note)")
-    .eq("id", id).neq("status", "draft").maybeSingle();
+    .eq("id", id).maybeSingle();
+  if (error) return {};
   const drop = data as unknown as { title: string; brief: string; type: string; status: string; participants_count: number; owner: { display_name: string; demo_note: string | null } | null } | null;
-  if (!drop) return { title: "Drop not found" };
+  if (!drop) return orNotFound ? notFound() : { title: "Drop not found" };
+  // A draft exists (no 404, its owner may open it) but gets no link preview.
+  if (drop.status === "draft") return { title: "Drop not found" };
   const owner = drop.owner?.display_name ?? "Drops";
   const demo = drop.owner?.demo_note ? " Demo concept." : "";
   const fans = drop.participants_count > 0 ? ` ${drop.participants_count.toLocaleString("en")} fans in.` : "";
@@ -72,13 +81,17 @@ export async function entryMetadata(id: string): Promise<Metadata> {
   );
 }
 
-export async function profileMetadata(handle: string): Promise<Metadata> {
+/** `orNotFound` (/u): a missing profile answers a real 404, like dropMetadata. */
+export async function profileMetadata(handle: string, orNotFound = false): Promise<Metadata> {
   const supabase = ogClient();
   if (handle === "me") return { title: "Your profile" };
-  if (!supabase || !/^[a-z0-9_.-]{2,40}$/i.test(handle)) return {};
-  const { data: profile } = await supabase.from("profiles")
+  if (!supabase) return {};
+  if (!/^[a-z0-9_.-]{2,40}$/i.test(handle)) return orNotFound ? notFound() : {};
+  const { data: profile, error } = await supabase.from("profiles")
     .select("handle, display_name, kind, bio, followers_count, demo_note, is_test").eq("handle", handle.toLowerCase()).maybeSingle();
-  if (!profile || profile.is_test) return { title: "Profile not found" };
+  if (error) return {};
+  if (!profile) return orNotFound ? notFound() : { title: "Profile not found" };
+  if (profile.is_test) return { title: "Profile not found" };
   const kind = profile.kind === "fan" ? "Fan" : profile.kind.charAt(0).toUpperCase() + profile.kind.slice(1);
   const followers = `${profile.followers_count.toLocaleString("en")} ${profile.followers_count === 1 ? "follower" : "followers"}`;
   const bio = profile.bio ? ` ${profile.bio}` : "";

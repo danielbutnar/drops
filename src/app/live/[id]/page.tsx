@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { dropMetadata } from "@/components/social/meta";
+import { DropMissing } from "@/components/routes/DropMissing";
 import { ScreenSkeleton } from "@/components/ui/States";
 import { LiveScreen } from "@/drops/components/LiveScreen";
 import { readDropState } from "@/lib/server/dropState";
@@ -29,5 +30,7 @@ export default function LivePage({ params }: PageProps<"/live/[id]">) {
 async function LiveWithState({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const initialState = await readDropState(id);
+  // A stale QR or a malformed id: say so at once (no client poll, no spinner).
+  if (initialState === "missing") return <DropMissing />;
   return <LiveScreen dropId={id} initialState={initialState} />;
 }
