@@ -16,7 +16,7 @@ runs:
       run: |
         [ -n "$K" ] || { echo "gate-checks: CHECKS_KEY is empty"; exit 1; }
         mkdir -p checks
-        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:K -in gate-bundle/checks.tar.enc | tar -x -C checks
+        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:K -in gate-bundle/checks.tar.enc | tar -xf - -C checks
         rm -rf gate-bundle
         [ -s checks/run.mjs ] || { echo "gate-checks: the bundle did not decrypt to the check scripts"; exit 1; }
         echo "gate-checks: $(ls checks | wc -l) files decrypted"

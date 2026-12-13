@@ -67,7 +67,7 @@ runs:
       env: { NEXT_TELEMETRY_DISABLED: "1", KEY: "${{ inputs.key }}" }
       run: |
         mkdir -p drops/.next
-        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:KEY -in app-build.tar.enc | tar -x -C drops/.next
+        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:KEY -in app-build.tar.enc | tar -xf - -C drops/.next
         rm -f app-build.tar.enc
         cd drops
         [ -s .env.production.local ] || { echo "gate-app: drops/.env.production.local is missing"; exit 1; }

@@ -191,7 +191,7 @@ jobs:
           mkdir -p art ex
           for f in $(find enc -name '*.tar.enc' 2>/dev/null); do
             n=$(basename "$f" .tar.enc); d=art/$n; [ "$n" = extras ] && d=ex
-            mkdir -p "$d" && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:K -in "$f" | tar -xz -C "$d"
+            mkdir -p "$d" && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:K -in "$f" | tar -xzf - -C "$d"
           done
           rm -rf enc; echo "unseal: $(find art -name layout.json | wc -l) layout reports"
       - name: gate
