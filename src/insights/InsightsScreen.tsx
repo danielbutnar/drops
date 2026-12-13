@@ -104,7 +104,7 @@ export function InsightsScreen() {
   const live = data?.source === "live";
 
   return (
-    <div data-slot="insights" className="flex flex-col gap-4 pb-8 lg:gap-6">
+    <div data-slot="insights" className="flex min-w-0 flex-col gap-4 overflow-x-clip pb-8 lg:gap-6">
       <header className="flex flex-col gap-3 px-gutter pt-2 lg:px-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

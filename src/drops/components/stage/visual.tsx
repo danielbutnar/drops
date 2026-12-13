@@ -121,7 +121,7 @@ function ChoiceBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
           const why = p?.why?.trim() ?? "";
           return (
             <li key={row.id} data-testid={rowTestId} data-entry={row.id} data-votes={row.votes ?? undefined}
-              className="art flex animate-rise items-center gap-[2.4vh] rounded-card px-[2.4vh] py-[0.9vh] shadow-art" style={{ animationDelay: `${i * 90}ms` }}>
+              className={clsx("art flex animate-rise items-center gap-[2.4vh] rounded-card px-[2.4vh] pt-[0.9vh] shadow-art", showVotes ? "pb-[calc(0.9vh+12px)]" : "pb-[0.9vh]")} style={{ animationDelay: `${i * 90}ms` }}>
               <div aria-hidden className="absolute inset-0 opacity-50"><StageLayer seed={hash(`${typed.drop.id}:${i}`)} /></div>
               <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,var(--paper)_0%,transparent_75%)] opacity-70" />
               <span className="nums relative flex size-[max(48px,5.6vh)] shrink-0 items-center justify-center rounded-pill bg-paper font-mono text-[28px] leading-none text-ink">
@@ -131,7 +131,7 @@ function ChoiceBoard({ typed, rows, heading, showVotes, testId, rowTestId }: {
                 {act ? <span className="font-mono text-[28px] uppercase leading-none tracking-[0.08em] text-cream/85">{act}</span> : null}
                 <p className={clsx(T.race, "font-poster uppercase text-cream [overflow-wrap:anywhere] [text-wrap:balance]")}>{song}</p>
                 {/* The fan's why, signed like a quote: the handle follows it, so the words get the row's width. */}
-                <p className="text-[28px] leading-[1.15] text-cream/85 [overflow-wrap:anywhere] [text-wrap:pretty]">
+                <p className="line-clamp-2 text-[28px] leading-[1.15] text-cream/85 [overflow-wrap:anywhere] [text-wrap:pretty]">
                   {why ? <>&ldquo;{why}&rdquo; </> : null}
                   <span className="inline-block max-w-full text-cream/70">&mdash;&nbsp;@{row.handle}</span>
                 </p>

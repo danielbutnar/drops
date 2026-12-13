@@ -665,8 +665,11 @@ export function DropScreen({ dropId }: { dropId: string }) {
               <span role="img" data-testid="live-indicator" data-mode={mode} aria-label={mode === "live" ? "Numbers update live" : "Reconnecting: numbers may lag"}
                 title={mode === "live" ? "Numbers update live" : "Reconnecting"} className={clsx("h-2 w-2 rounded-pill", mode === "live" ? "bg-ink-3" : "animate-pulse bg-warn")} />
             ) : null}
-            <span aria-hidden>·</span>
-            <button type="button" onClick={() => setRulesOpen(true)} data-testid="drop-rules-link" className="inline-flex min-h-8 items-center underline">Rules and terms</button>
+            {/* The dot travels with the link, so a wrapped line never ends in a stray separator. */}
+            <span className="inline-flex items-center gap-x-2 whitespace-nowrap">
+              <span aria-hidden>·</span>
+              <button type="button" onClick={() => setRulesOpen(true)} data-testid="drop-rules-link" className="inline-flex min-h-8 items-center underline">Rules and terms</button>
+            </span>
           </div>
           {status === "live" || status === "finalists" ? <RemindMe drop={drop} /> : null}
         </section>
@@ -683,7 +686,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
         {/* The one demo notice, under the deal (PRODUCT_MODEL §3.6). */}
         {concept ? (
           <p data-testid="drop-demo-notice" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">
-            A demo concept made for HACKSTAGE with the organisers&rsquo; permission. Not run by {drop.owner.display_name}.
+            A demo concept made for HACKSTAGE with the organisers&rsquo; permission. Not run by {drop.owner.display_name}{/[.!?]$/.test(drop.owner.display_name) ? "" : "."}
           </p>
         ) : null}
 

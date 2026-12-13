@@ -5,7 +5,7 @@ import { Droplet, FlaskConical, Maximize, Minimize } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import qrcode from "qrcode-generator";
-import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { unlockAudio } from "@/clip/audioUnlock";
 import { CLIP_SPACE_EVENT } from "@/clip/ClipPlayer";
 import { artOwnerSlug } from "@/clip/engine/look";
@@ -329,13 +329,13 @@ export function StageScreen({ dropId }: { dropId: string }) {
 
   return (
     <div data-testid="stage-page" data-status={status} data-phase={live.phase} data-type={state.type} data-owner={artOwnerSlug(state.owner?.handle)} data-idle={idle}
-      className={clsx("relative flex h-dvh min-h-[600px] flex-col gap-[3vh] overflow-hidden bg-paper p-[4vh] text-ink", idle && "cursor-none")}>
+      className={clsx("relative flex min-h-dvh flex-col gap-[3vh] overflow-x-clip bg-paper p-[4vh] text-ink md:h-dvh md:min-h-[600px] md:overflow-hidden", idle && "cursor-none")}>
       {visual && winnerArt ? <RevealBackdrop typed={visual} payload={winnerArt} /> : null}
-      <header className="relative flex items-center justify-between gap-6">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          <Droplet aria-hidden className="size-12 shrink-0 fill-current" strokeWidth={1.5} />
-          <span className="font-serif text-[56px] leading-none">Drops</span>
-          {state.owner ? <span className={clsx(T.body, "shrink-0 text-ink-2")}>{state.owner.display_name} asks</span> : null}
+      <header className="relative flex flex-wrap items-center justify-between gap-3 md:flex-nowrap md:gap-6">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 md:flex-nowrap">
+          <Droplet aria-hidden className="size-8 shrink-0 fill-current md:size-12" strokeWidth={1.5} />
+          <span className="font-serif text-[36px] leading-none md:text-[56px]">Drops</span>
+          {state.owner ? <span className={clsx(T.body, "shrink-0 text-ink-2 max-md:text-[20px]")}>{state.owner.display_name} asks</span> : null}
         </div>
         <Indicators state={state} mode={mode} fresh={fresh} label={phaseLabel(status, inFinal, demoConcept)} demoConcept={demoConcept} />
         <button type="button" data-testid="stage-fullscreen" onClick={toggleFullscreen} aria-pressed={fullscreen}
@@ -420,11 +420,11 @@ function TextLobby({ state, live, status, inFinal, total, remixes, join, race, t
   const showRace = !finalists && race.length > 0 && race[0].votes > 0;
   const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${state.shortlist_entries.map((e) => e.id).join(",")}|${remixes !== null}|${formatCount(total).length}|${showRace ? race.map((r) => r.id).join(",") : ""}|${track ?? ""}`);
   return (
-    <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-[4vh]">
+    <main className="grid min-h-0 flex-1 grid-cols-1 gap-[4vh] md:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]">
       <JoinPanel join={join} />
 
       <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2vh] overflow-hidden [&>*]:shrink-0">
-        <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [text-wrap:balance]")}>{state.title}</h1>
+        <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [overflow-wrap:normal] [text-wrap:balance] [word-break:keep-all] max-md:text-[36px]")}>{state.title}</h1>
         {/* The Drop's official track, credited under the ask (wraps, never cut). */}
         {track ? <p data-testid="stage-track" className={clsx(T.body, "-mt-[1vh] text-ink-2")}>&#9834; {track}</p> : null}
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
@@ -475,14 +475,14 @@ function JoinPanel({ join }: { join: Join }) {
       <div className="aspect-square min-h-0 max-h-[46vh] max-w-full flex-1">
         {join.url ? <QrCode value={join.url} label={`QR code to vote: ${join.url}`} /> : <div className="h-full w-full animate-skeleton rounded-card bg-sunken" />}
       </div>
-      <div className="flex max-w-full shrink-0 flex-col items-center gap-[0.6vh] rounded-field bg-art-chip px-6 py-[1.2vh] text-center">
+      <div className="flex w-full min-w-0 max-w-full shrink-0 flex-col items-center gap-[0.6vh] rounded-field bg-art-chip px-6 py-[1.2vh] text-center [container-type:inline-size]">
         {join.code ? (
-          <p data-testid="stage-url" data-url={join.url} className="text-[max(28px,3.3vh)] font-semibold leading-tight [overflow-wrap:anywhere]">
-            {/* On a narrow panel (4:3) the address breaks after a dot or colon, never inside a word. */}
-            {join.host.split(/(?<=[.:])/).map((part, i) => <Fragment key={i}>{part}<wbr /></Fragment>)}/j/<span data-testid="stage-code" className="font-mono text-action">{join.code}</span>
+          <p data-testid="stage-url" data-url={join.url} className="max-w-full text-[20px] font-semibold leading-tight [word-break:break-all] md:whitespace-nowrap md:text-[min(max(28px,3.3vh),5cqi)] md:[word-break:normal]">
+            {/* One line on the stage, its size fitted to the box; on a phone it breaks inside its own box only. */}
+            {join.host}/j/<span data-testid="stage-code" className="font-mono text-action">{join.code}</span>
           </p>
         ) : (
-          <p data-testid="stage-url" data-url={join.url} className="font-mono text-[28px] leading-tight [overflow-wrap:anywhere]">{join.url.replace(/^https?:\/\//, "")}</p>
+          <p data-testid="stage-url" data-url={join.url} className="max-w-full font-mono text-[20px] leading-tight [word-break:break-all] md:whitespace-nowrap md:text-[min(28px,4.4cqi)] md:[word-break:normal]">{join.url.replace(/^https?:\/\//, "")}</p>
         )}
         <p className={clsx(T.body, "text-ink-2")}>No app. No sign-up.</p>
       </div>
@@ -503,11 +503,11 @@ function VisualLobby({ state, live, status, inFinal, total, remixes, join, race,
   const board = finalists ? "final" : hasVotes ? "race" : rows.length > 0 ? "entries" : "wall";
   const nowColumn = useFitColumn(`${state.title}|${status}|${live.phase}|${board}|${rows.map((r) => r.id).join(",")}|${remixes !== null}|${formatCount(total).length}|${track ?? ""}`);
   return (
-    <main className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,32fr)_minmax(0,68fr)] gap-[4vh]">
+    <main className="relative grid min-h-0 flex-1 grid-cols-1 gap-[4vh] md:grid-cols-[minmax(0,32fr)_minmax(0,68fr)]">
       <JoinPanel join={join} />
 
       <section ref={nowColumn} aria-label="Now" className="flex min-h-0 flex-col gap-[2vh] overflow-hidden [&>*]:shrink-0">
-        <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [text-wrap:balance]")}>{state.title}</h1>
+        <h1 data-testid="drop-title" className={clsx(T.display, "font-serif [overflow-wrap:normal] [text-wrap:balance] [word-break:keep-all] max-md:text-[36px]")}>{state.title}</h1>
         {track ? <p data-testid="stage-track" className={clsx(T.body, "-mt-[1vh] text-ink-2")}>&#9834; {track}</p> : null}
         <div className="flex flex-wrap items-baseline gap-x-10 gap-y-[1vh]">
           <span className="flex items-baseline gap-4">

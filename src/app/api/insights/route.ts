@@ -42,7 +42,9 @@ export async function GET(request: Request) {
   if (fn === "map") args.p_country = country;
   if (fn === "city") Object.assign(args, { p_city: city, p_country: country });
 
-  const result = await insightsRpc(FNS[fn], args, self);
+  let result = await insightsRpc(FNS[fn], args, self);
+  // A transient DB error (503) gets one retry before the caller sees it.
+  if (!result.ok && result.status === 503) result = await insightsRpc(FNS[fn], args, self);
   if (!result.ok) return Response.json({ error: result.error }, { status: result.status, headers: NO_STORE });
   if (result.scope === "private") return Response.json(result.data, { headers: NO_STORE });
   return Response.json(result.data, {
