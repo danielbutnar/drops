@@ -148,10 +148,12 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   const shown = useDeferredValue(draft);
   let shownText = "";
   try { shownText = type.entryText(shown).trim(); } catch { /* a draft mid-edit */ }
+  // Open, the chevron sits on the stage's right edge at mid-height: the stages keep that band clear
+  // (chips top, player and time bottom; the bottom-right corner held the song's "-2:16").
   const toggle = (
     <button type="button" data-testid="preview-toggle" aria-expanded={stageOpen} onClick={() => setStageOpen((v) => !v)}
       aria-label={stageOpen ? "Make the preview small" : "Show the full preview"}
-      className={clsx("grid size-11 shrink-0 place-items-center", stageOpen && "absolute bottom-1 right-1")}>
+      className={clsx("grid size-11 shrink-0 place-items-center", stageOpen && "absolute right-1 top-1/2 -translate-y-1/2")}>
       <span className="grid size-8 place-items-center rounded-pill bg-art-chip text-cream shadow-1">
         <ChevronDown size={18} strokeWidth={2.25} aria-hidden className={clsx("transition-transform", stageOpen && "rotate-180")} />
       </span>

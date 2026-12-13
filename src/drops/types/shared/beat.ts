@@ -203,6 +203,9 @@ export function playKaraoke(opts: { key: string; bpm: number; steps: number; see
   return true;
 }
 
+/** The beat's level into the master chain: +4 dB (10^(4/20)). */
+const BEAT_LIFT = 1.585;
+
 function schedule(c: AudioContext, opts: { key: string; bpm: number; steps: number; seed: number; sing?: boolean }, track: { buffer: AudioBuffer; startS: number } | null) {
   const bpm = Math.max(50, Math.min(200, opts.bpm || 96));
   const beat = 60 / bpm;
@@ -215,7 +218,11 @@ function schedule(c: AudioContext, opts: { key: string; bpm: number; steps: numb
   bus.gain.value = 0.8;
   const comp = c.createDynamicsCompressor();
   bus.connect(comp);
-  comp.connect(masterOut(c));
+  // +4 dB after the beat's own compressor, before the master limiter (13 Dec 08:28: the beat was the
+  // quietest sound). After the compressor so its -24 dB threshold doesn't take the lift back.
+  const lift = c.createGain();
+  lift.gain.value = BEAT_LIFT;
+  comp.connect(lift).connect(masterOut(c));
 
   const t0 = c.currentTime + 0.08;
   const lineStart = t0 + 4 * beat;
