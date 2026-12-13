@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { callClaude, type AiFailure } from "@/ai/client";
 import { MOOD_SYSTEM, moodPrompt, moodSchema, parseMood } from "@/ai/mood-prompt";
 import { MAX_TOKENS, MODELS, type AiModel } from "@/ai/pricing";
-import { feelWords, moodByKey, plain, resolveMood, rulesResult, type MoodResult, type OptionFacts } from "@/drops/types/choice/mood";
+import { moodByKey, plain, resolveMood, rulesResult, type MoodResult, type OptionFacts } from "@/drops/types/choice/mood";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -19,7 +19,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 const MODEL: AiModel = MODELS.haiku;
 
 /** Bump when the prompt or the schema changes: cached answers of the old prompt are not reused. */
-const PROMPT_VERSION = 4;
+const PROMPT_VERSION = 5;
 
 /**
  * The same mood on the same options gives the same answer for everyone, so a real answer is kept:
@@ -68,11 +68,24 @@ async function remember(key: string, dropId: string, mood: string, result: MoodR
 
 export type MoodDrop = { id: string; title: string; brief: string; event: string; moment: string };
 
-export async function runMood(input: { userId: string; drop: MoodDrop; options: OptionFacts[]; mood: string }): Promise<MoodResult & { failure?: AiFailure }> {
-  const moodText = input.mood.replace(/\s+/g, " ").trim().slice(0, 40);
+/** How a mood is named on screen: a chip by its label, typed words as typed (first letter up). */
+function moodNames(mood: string) {
+  const moodText = mood.replace(/\s+/g, " ").trim().slice(0, 40);
   const chip = moodByKey(plain(moodText));
   const known = chip ?? resolveMood(moodText);
   const label = chip ? chip.label : moodText.charAt(0).toUpperCase() + moodText.slice(1);
+  return { moodText, chip, known, label };
+}
+
+/** A real AI answer already given for this Drop, these options and this mood, or null. */
+export async function cachedMood(dropId: string, options: OptionFacts[], mood: string): Promise<MoodResult | null> {
+  const { moodText, known, label } = moodNames(mood);
+  const hit = await cached(moodCacheKey(dropId, moodText, options));
+  return hit ? { ...hit, mood: { key: known?.key ?? null, label }, cached: true } : null;
+}
+
+export async function runMood(input: { userId: string; drop: MoodDrop; options: OptionFacts[]; mood: string }): Promise<MoodResult & { failure?: AiFailure }> {
+  const { moodText, chip, known, label } = moodNames(input.mood);
 
   const key = moodCacheKey(input.drop.id, moodText, input.options);
   const hit = await cached(key);
@@ -86,7 +99,8 @@ export async function runMood(input: { userId: string; drop: MoodDrop; options: 
     system: MOOD_SYSTEM,
     prompt: moodPrompt({
       drop: input.drop,
-      options: input.options.map((o) => ({ id: o.id, label: o.label, note: o.note ?? "", tags: o.tags ?? [], feel: feelWords(o) })),
+      // Only the option's own words: the trait words (feelWords) made the whys sound like our tags.
+      options: input.options.map((o) => ({ id: o.id, label: o.label, note: o.note ?? "", tags: o.tags ?? [], feel: [] })),
       mood: moodText,
       // A chip is one of ours: say what we mean by it. Typed words go as typed (their nuance is the point).
       gloss: chip ? `${chip.label.toLowerCase()}: ${chip.gloss}` : null,

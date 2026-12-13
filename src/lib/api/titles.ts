@@ -64,7 +64,7 @@ export function useTitleIdeas(dropId: string, initialMode: TitleMode) {
       if (!controller.signal.aborted) setState((s) => ({ ...s, status: "error", error: { code, message } }));
     };
     try {
-      await ensureAccount("spark");
+      await ensureAccount("ideas");
     } catch {
       return fail("signin", "Title ideas come with an account: join in one tap, or keep writing your own.");
     }

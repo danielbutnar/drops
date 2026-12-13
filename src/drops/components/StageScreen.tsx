@@ -613,6 +613,18 @@ function Reveal({ state, status, dropId, join, demoConcept, visual }: {
     return () => window.clearTimeout(id);
   }, [status, madeReal]);
 
+  // A visual winner gets its moment as art first, then the winner clip (the app's 9:16 render on
+  // the Drops beat: the one the made-real proof calls the anthem clip) takes the left and plays,
+  // with sound when the owner's Close or Make it real tap unlocked audio. A design keeps its 3D.
+  const clipType = !!visual && visual.typed.type.key !== "design";
+  const [heroDone, setHeroDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!clipType) return;
+    const id = window.setTimeout(() => setHeroDone(status), 6000);
+    return () => window.clearTimeout(id);
+  }, [status, clipType]);
+  const clipPlaying = clipType && heroDone === status;
+
   const credits = source ? creditLines(source) : winner ? [`by @${winner.author_handle}`] : [];
   const voters = state.voters_count ?? 0;
   const votedBy = voters === 1 ? "person" : "people";
@@ -632,14 +644,23 @@ function Reveal({ state, status, dropId, join, demoConcept, visual }: {
     return (
       <main className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,55fr)_minmax(0,45fr)] gap-[5vh]">
         <section aria-label="The winner" className="flex min-h-0 items-center justify-center [container-type:size]">
-          <HeroArt key={winner.id} typed={visual.typed} payload={visual.payload}>
-            {madeReal ? (
-              <div className="absolute right-[3%] top-[3%] aspect-square w-[26%] rounded-pill bg-paper p-[1.2%]">
-                <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-[6px] border-seal opacity-0" />
-                <Stamp size={280} animate className="h-full w-full" />
-              </div>
-            ) : null}
-          </HeroArt>
+          {clipPlaying ? (
+            <div data-testid="stage-winner-clip" className="relative h-full max-h-full animate-rise" style={{ aspectRatio: "9 / 16", maxWidth: "100cqw" }}>
+              {/* The clip carries its own MADE REAL once it is real. */}
+              <StageClip winnerId={winner.id} dropId={dropId} status={status}
+                counts={{ participants_count: state.participants_count, votes_count: state.votes_count + state.final_votes_count }} />
+            </div>
+          ) : (
+            <HeroArt key={winner.id} typed={visual.typed} payload={visual.payload}>
+              {madeReal ? (
+                // Bottom right: a cover's own title (and a design's sky) sit at the top, so the stamp never hides them.
+                <div className="absolute bottom-[3%] right-[3%] aspect-square w-[26%] rounded-pill bg-paper p-[1.2%]">
+                  <span aria-hidden className="absolute inset-0 animate-ripple rounded-pill border-[6px] border-seal opacity-0" />
+                  <Stamp size={280} animate className="h-full w-full" />
+                </div>
+              ) : null}
+            </HeroArt>
+          )}
         </section>
 
         <section ref={column} data-testid="stage-reveal" data-look="visual" className="flex min-h-0 flex-col justify-center gap-[2.4vh] [&>*]:shrink-0">
