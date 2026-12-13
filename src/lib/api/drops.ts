@@ -32,10 +32,11 @@ export type DropFilter = "live" | "made_real" | "all";
 export type EntrySort = "top" | "new" | "remixes";
 
 /** Drops for feeds and pickers, most people in first. Drafts never show. */
-export function useDrops(filter: DropFilter = "live", options: { ownerId?: string; limit?: number } = {}) {
+export function useDrops(filter: DropFilter = "live", options: { ownerId?: string; limit?: number; enabled?: boolean } = {}) {
   const key = `${filter}:${options.ownerId ?? ""}:${options.limit ?? 30}`;
   return useQuery({
     queryKey: qk.drops(key),
+    enabled: options.enabled ?? true,
     queryFn: async (): Promise<DropWithOwner[]> => {
       let query = getSupabase().from("drops").select(DROP_SELECT).neq("status", "draft");
       if (filter === "live") query = query.in("status", ["live", "finalists"]);
@@ -66,6 +67,7 @@ export function useDrop(dropId: string) {
 export function useDropEntries(dropId: string, sort: EntrySort = "top") {
   return useQuery({
     queryKey: qk.dropEntries(dropId, sort),
+    enabled: dropId !== "",
     queryFn: async (): Promise<EntryWithAuthor[]> => {
       let query = getSupabase().from("entries").select(ENTRY_SELECT).eq("drop_id", dropId).eq("status", "published");
       if (sort === "remixes") query = query.not("parent_id", "is", null);

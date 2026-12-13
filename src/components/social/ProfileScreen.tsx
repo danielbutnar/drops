@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AccountFooter, SecureBanner, SecureRow } from "@/components/auth/AccountNotices";
+import { AccountFooter, SecureNudge, SecureRow } from "@/components/auth/AccountNotices";
 import { goBack } from "@/components/auth/back";
 import { PhotoPicker } from "@/components/auth/PhotoPicker";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
@@ -314,7 +314,6 @@ export function ProfileScreen({ handle }: { handle: string }) {
         )}
       </div>
 
-      {isSelf ? <SecureBanner profileId={profile.id} className="mx-gutter" /> : null}
       <header className="flex flex-col gap-3 px-gutter">
         <div className="flex items-center gap-4">
           <span className={clsx("shrink-0 rounded-pill p-[3px]", (madeCount ?? 0) > 0 ? "shadow-[0_0_0_2px_var(--win)]" : "shadow-[0_0_0_2px_var(--line-2)]")}>
@@ -394,6 +393,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         ) : <DeskDropGrid drops={ownedDrops} testId="profile-item"><Grid>{ownedDrops.map((d) => <DropTile key={d.id} drop={d} now={now} testId="profile-item" />)}</Grid></DeskDropGrid>}
       </div>
 
+      {isSelf ? <SecureNudge profileId={profile.id} hasWork={(created.data ?? []).length > 0 || momentList.length > 0} className="mx-gutter" /> : null}
       {editing && isSelf ? <EditProfileSheet profile={profile} onClose={() => setEditing(false)} /> : null}
       {list ? <FollowSheet profileId={profile.id} handle={profile.handle} which={list} onClose={() => setList(null)} /> : null}
     </div>

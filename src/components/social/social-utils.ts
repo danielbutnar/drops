@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { avatarPhotoUrl } from "@/components/ui/avatarArt";
+import { avatarArtUrl } from "@/components/ui/avatarArt";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { DropWithOwner, ProfileLite } from "@/lib/types";
 
@@ -30,7 +30,7 @@ export function photoIsLogo(avatar: ProfileLite["avatar"] | null | undefined): b
  * without a photo the art draws the type's motif. Spread on the element with the `art` class.
  */
 export function artPhotoProps(owner: Pick<ProfileLite, "avatar"> | null | undefined): { "data-art-photo"?: "" | "logo"; style?: CSSProperties } {
-  const photo = avatarPhotoUrl(owner?.avatar);
+  const photo = avatarArtUrl(owner?.avatar);
   if (!photo) return {};
   return { "data-art-photo": photoIsLogo(owner?.avatar) ? "logo" : "", style: { "--art-photo": `url("${photo}")` } as CSSProperties };
 }

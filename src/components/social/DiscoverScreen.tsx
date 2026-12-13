@@ -51,7 +51,7 @@ function DropShelves({ type }: { type: string | null }) {
           <DeskDropGrid drops={shelf.items} testId="trending-drop">
           <ul className="flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none]">
             {shelf.items.map((d) => (
-              <li key={d.id} className="w-[200px] shrink-0 snap-start">
+              <li key={d.id} className={clsx("shrink-0 snap-start", shelf.items.length === 1 ? "w-full" : "w-[200px]")}>
                 <DropTile drop={d} now={now} testId="trending-drop" className="h-full" />
               </li>
             ))}
