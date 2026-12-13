@@ -56,18 +56,26 @@ export function placeLabels(o: {
     let done = false;
     for (const two of lines) {
       const w = Math.max(p.city.length * CHW, two && actText ? actText.length * ACTW : 0) + 2, h = two ? 29 : 15;
+      const d = (p.r + GAP) * 0.72; // diagonal offset: the box corner sits just off the circle
       const tries: [number, number, CityLabel["anchor"]][] = [
         [x + p.r + GAP, y - h / 2, "start"],            // right
         [x - p.r - GAP - w, y - h / 2, "end"],          // left
         [x - w / 2, y - p.r - GAP - h, "middle"],       // above
         [x - w / 2, y + p.r + GAP, "middle"],           // below
+        [x + d, y - d - h, "start"],                    // above right
+        [x + d, y + d, "start"],                        // below right
+        [x - d - w, y - d - h, "end"],                  // above left
+        [x - d - w, y + d, "end"],                      // below left
       ];
+      // the selected city and the 3 biggest may sit as close to a neighbour as to their own pin, never closer
+      const margin = rank({ p, x, y }) <= 1 ? 0 : 4;
       for (const [bx, by, anchor] of tries) {
         const b = { x0: bx, y0: by, x1: bx + w, y1: by + h };
-        if (!inside(b) || placed.some((q) => overlaps(q, b)) || circles.some((c) => overlaps(c.b, b))) continue;
+        // other circles by their bounding square; the own circle by true distance (a diagonal box clears it)
+        if (!inside(b) || placed.some((q) => overlaps(q, b)) || circles.some((c) => c.key !== p.key && overlaps(c.b, b))) continue;
         // a label must read as its own pin's: every other circle's edge stays at least 4 px further away than its own
         const own = distTo(b, x, y) - p.r;
-        if (circles.some((c) => c.key !== p.key && distTo(b, c.x, c.y) - c.r < own + 4)) continue;
+        if (circles.some((c) => c.key !== p.key && distTo(b, c.x, c.y) - c.r < own + margin)) continue;
         placed.push(b);
         const ax = anchor === "start" ? b.x0 + 1 : anchor === "end" ? b.x1 - 1 : (b.x0 + b.x1) / 2;
         const [mxp, myp] = toMap(ax, b.y0 + 11.5, cam, size);
