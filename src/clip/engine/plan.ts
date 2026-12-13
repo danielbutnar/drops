@@ -258,8 +258,16 @@ export function planClip(source: ClipSource, kind: ClipKind, link: { origin: str
   const bpmValue = Number(config.bpm);
   const bpm = audio ? audio.bpm : Number.isFinite(bpmValue) && bpmValue >= 50 && bpmValue <= 200 ? bpmValue : 100 + (hashSeed(drop.id) % 24);
   const beat = beatMs(bpm);
-  // Fast tempos get more beats per scene; never fewer than 2.
+  // Never fewer than 2 beats a scene.
   for (const scene of scenes) scene.durationMs = Math.max(2, Math.round(scene.durationMs / beat)) * beat;
+  // Snapping can push past 15 s: give back whole beats where there is the most to spare.
+  let snapped = scenes.reduce((sum, s) => sum + s.durationMs, 0);
+  while (snapped > 15000) {
+    const target = scenes.reduce((a, b) => (b.durationMs - FLOOR[b.story] > a.durationMs - FLOOR[a.story] ? b : a));
+    if (target.durationMs - beat < Math.max(2 * beat, FLOOR[target.story])) break;
+    target.durationMs -= beat;
+    snapped -= beat;
+  }
 
   let cursor = 0;
   const planned: PlannedScene[] = scenes.map((scene) => {

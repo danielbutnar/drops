@@ -46,14 +46,14 @@ export function usePlanAndLook(source: ClipSource | null, kind: ClipKind | null,
   return { plan, look: look && look.key === lookKey ? look.look : null };
 }
 
-/** A PNG still of the entry scene (the card offered next to every clip). */
+/** A PNG still of the result scene: the entry itself (the card offered next to every clip). */
 async function stillPng(plan: ClipPlan, look: ClipLook): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = CLIP_W;
   canvas.height = CLIP_H;
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("canvas_unavailable");
-  const entry = plan.scenes.find((s) => s.kind === "entry") ?? plan.scenes[0];
+  const entry = plan.scenes.find((s) => s.story === "result") ?? plan.scenes.find((s) => s.kind === "entry") ?? plan.scenes[0];
   drawFrame(ctx, plan, look, entry.startMs + entry.durationMs * 0.8);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("png_failed"))), "image/png"));
 }
