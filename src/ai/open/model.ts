@@ -210,11 +210,11 @@ const PLAIN: Record<string, string> = {
 
 /**
  * The helper's "why" note in plain words: any setting code it slipped in (artist_pick, the type's
- * key, votes_per_user...) becomes its label; any other snake_case word loses its underscores.
+ * key, votes_per_user...) becomes its label; any other snake_case word (not an @handle) loses its underscores.
  */
 export function plainNote(text: string, type?: { key: string; label: string }): string {
   return text
-    .replace(/[`'"]?\b([a-z]+(?:_[a-z0-9]+)+|crowd)\b[`'"]?/g, (match, word: string) => {
+    .replace(/(?<![@\w])[`'"]?\b([a-z]+(?:_[a-z0-9]+)+|crowd)\b[`'"]?/g, (match, word: string) => {
       if (word === "crowd" && match === word) return match; // the plain word, not the code
       if (type && word === type.key) return `"${type.label}"`;
       if (word in PLAIN) return PLAIN[word];
