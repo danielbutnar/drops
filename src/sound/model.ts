@@ -41,6 +41,8 @@ export const uploadSoundSchema = z.object({
   path: z.string().min(10).max(300),
   title: z.string().trim().min(1).max(80),
   owner_rights: z.literal(true),
+  /** Where the 15 s fans hear start (the owner's trimmer; the hook is suggested). */
+  start_s: z.number().min(0).max(1200).optional(),
 });
 export const dropSoundSchema = z.discriminatedUnion("kind", [beatSoundSchema, uploadSoundSchema]);
 export type BeatSound = z.infer<typeof beatSoundSchema>;
@@ -50,7 +52,7 @@ export type DropSound = z.infer<typeof dropSoundSchema>;
 /** What the feed plays for one Drop. */
 export type Playable =
   | { kind: "beat"; key: string; mood: MoodId; bpm: number; seed: number; credit: string; palette?: string[]; type?: string }
-  | { kind: "file"; key: string; url: string; startS: number; credit: string; remote: true };
+  | { kind: "file"; key: string; url: string; /** null = find the hook when decoded. */ startS: number | null; credit: string; remote: true };
 
 type SoundDrop = {
   id: string; owner_id: string; config?: unknown; type?: string; title?: string; brief?: string; cover?: unknown;
@@ -101,12 +103,12 @@ export function playableOf(drop: SoundDrop): Playable | null {
   }
   // An upload is played only from its owner's own folder.
   if (sound?.kind === "upload" && sound.path.startsWith(`${drop.owner_id}/`)) {
-    return { kind: "file", key: `upload:${sound.path}`, url: soundPublicUrl(sound.path), startS: 0, credit: [sound.title, owner].filter(Boolean).join(" · "), remote: true };
+    return { kind: "file", key: `upload:${sound.path}`, url: soundPublicUrl(sound.path), startS: sound.start_s ?? null, credit: [sound.title, owner].filter(Boolean).join(" · "), remote: true };
   }
   // The artist's official excerpt the app already plays for this Drop (organisers' OK, ≤ 30 s).
   const track = audioSchema.safeParse((drop.config as { audio?: unknown } | null | undefined)?.audio);
   if (track.success) {
-    return { kind: "file", key: `track:${track.data.path}`, url: mediaUrl(track.data.path), startS: track.data.start_s, credit: [track.data.title, track.data.artist].filter(Boolean).join(" · ") || "Official audio", remote: true };
+    return { kind: "file", key: `track:${track.data.path}`, url: mediaUrl(track.data.path), startS: null, credit: [track.data.title, track.data.artist].filter(Boolean).join(" · ") || "Official audio", remote: true };
   }
   // Never chosen (a Drop opened before sound existed, or by a script): the beat the wizard would
   // suggest for it.

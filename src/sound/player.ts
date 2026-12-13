@@ -10,6 +10,7 @@
  *   buffers (the card in view, the next one, the one fading out).
  */
 import { LOOP_BARS, beatMeta, renderMoodLoop } from "./beats";
+import { HEAR_S, findHook } from "./hook";
 import type { Playable } from "./model";
 
 export type SoundStatus = "off" | "loading" | "playing" | "saver" | "error" | "silent";
@@ -80,6 +81,7 @@ function ensureContext(): AudioContext | null {
         const buffer = await renderMoodLoop(p.mood, p.bpm, p.seed, { palette: p.palette, type: p.type });
         return { buffer, meta: beatMeta(buffer) };
       },
+      hook: () => (voice ? hooks.get(voice.src.buffer as AudioBuffer) ?? null : null),
       level: () => {
         analyser.getFloatTimeDomainData(samples);
         let sum = 0;
@@ -229,6 +231,16 @@ function load(p: Playable): Promise<AudioBuffer | null> {
   return job;
 }
 
+const hooks = new WeakMap<AudioBuffer, number>();
+function hookOf(buffer: AudioBuffer): number {
+  const known = hooks.get(buffer);
+  if (known !== undefined) return known;
+  const channels = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, c) => buffer.getChannelData(c));
+  const at = findHook(channels, buffer.sampleRate);
+  hooks.set(buffer, at);
+  return at;
+}
+
 function fadeOut(v: typeof voice) {
   if (!v || !ctx) return;
   const t = ctx.currentTime;
@@ -276,10 +288,11 @@ async function sync() {
   // A beat starts on its drop (its strongest bar), so it hits as the card settles.
   if (p.kind === "beat") offset = ((beatMeta(buffer)?.dropBar ?? 0) * buffer.duration) / LOOP_BARS;
   if (p.kind === "file") {
-    // Never more than 30 s of any file: an official excerpt plays from its start, an upload whole.
-    offset = Math.min(Math.max(0, p.startS), Math.max(0, buffer.duration - 1));
+    // 15 s of any file, on purpose: the owner's pick, else the loudest stretch (the hook).
+    const start = p.startS ?? hookOf(buffer);
+    offset = Math.min(Math.max(0, start), Math.max(0, buffer.duration - 1));
     src.loopStart = offset;
-    src.loopEnd = Math.min(buffer.duration, offset + 30);
+    src.loopEnd = Math.min(buffer.duration, offset + HEAR_S);
   }
   const gain = c.createGain();
   const t = c.currentTime;

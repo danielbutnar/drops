@@ -14,6 +14,7 @@ import { ensureAccount } from "@/lib/auth/actions";
 import { getSupabase } from "@/lib/supabase/browser";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_S, MOODS, SOUND_BUCKET, UPLOAD_EXT, hashSeed, moodOf, soundPublicUrl, type DropSound, type MoodId, type Playable, type UploadExt } from "./model";
 import { useSoundState } from "./CardSound";
+import { HEAR_S, findHook, peaks } from "./hook";
 import { previewSound } from "./player";
 
 type Choice = "beat" | "upload";
@@ -77,6 +78,8 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
   const [rights, setRights] = useState(current?.kind === "upload");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The trimmer: the file's waveform and the 15 s fans hear (the hook preselected).
+  const [trim, setTrim] = useState<{ duration: number; bars: number[]; start: number; url: string } | null>(null);
 
   useEffect(() => () => stopRef.current?.(), []);
   // The preview ends when something else takes the sound (a card, mute).
@@ -114,6 +117,15 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
     } catch {
       return setProblem("That file could not be read as audio.");
     }
+    try {
+      const Offline = window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+      const decoded = await new Offline(1, 1, 44100).decodeAudioData(await f.arrayBuffer());
+      const channels = Array.from({ length: Math.min(2, decoded.numberOfChannels) }, (_, c) => decoded.getChannelData(c));
+      if (trim) URL.revokeObjectURL(trim.url);
+      setTrim({ duration: decoded.duration, bars: peaks(channels[0], 48), start: findHook(channels, decoded.sampleRate), url: URL.createObjectURL(f) });
+    } catch {
+      setTrim(null);
+    }
     setFile(f);
     if (!title) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 80));
   };
@@ -133,7 +145,7 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
       const slot = (await res.json()) as { path: string; token: string; contentType: string };
       const up = await getSupabase().storage.from(SOUND_BUCKET).uploadToSignedUrl(slot.path, slot.token, file, { contentType: slot.contentType, upsert: false });
       if (up.error) throw new Error("The upload was interrupted. Check your connection and try again.");
-      onChange({ kind: "upload", path: slot.path, title: title.trim().slice(0, 80), owner_rights: true });
+      onChange({ kind: "upload", path: slot.path, title: title.trim().slice(0, 80), owner_rights: true, ...(trim ? { start_s: Math.round(trim.start * 4) / 4 } : {}) });
       setFile(null);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "The upload failed. Try again.");
@@ -187,7 +199,7 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
                 <Music2 aria-hidden className="size-4 shrink-0" />
                 <span className="min-w-0 grow truncate">{current.title}</span>
                 <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper" aria-label={previewOn === "upload" ? "Stop" : "Play your audio"}
-                  onClick={() => play("upload", { kind: "file", key: `upload:${current.path}`, url: soundPublicUrl(current.path), startS: 0, credit: current.title, remote: true })}>
+                  onClick={() => play("upload", { kind: "file", key: `upload:${current.path}`, url: soundPublicUrl(current.path), startS: current.start_s ?? null, credit: current.title, remote: true })}>
                   {previewOn === "upload" ? <Pause aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" />}
                 </button>
               </div>
@@ -197,6 +209,31 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
               <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/ogg,audio/webm,.mp3,.m4a,.wav,.ogg,.webm" disabled={disabled || busy}
                 data-testid={`${testId}-file`} onChange={(e) => void onFile(e.target.files?.[0] ?? null)} className="text-caption" />
             </label>
+            {file && trim ? (
+              <div className="flex flex-col gap-2" data-testid={`${testId}-trim`}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-label font-semibold">Pick the {HEAR_S} s fans hear</span>
+                  <span className="nums font-mono text-caption text-ink-2">{trim.start.toFixed(1)}–{Math.min(trim.duration, trim.start + HEAR_S).toFixed(1)} s</span>
+                </div>
+                <div aria-hidden className="flex h-12 items-center gap-px rounded-field bg-surface px-1">
+                  {trim.bars.map((h, i) => {
+                    const t = ((i + 0.5) / trim.bars.length) * trim.duration;
+                    const on = t >= trim.start && t <= trim.start + HEAR_S;
+                    return <span key={i} className={clsx("min-w-0 flex-1 rounded-full", on ? "bg-ink" : "bg-ink-3/40")} style={{ height: `${Math.max(8, h * 100)}%` }} />;
+                  })}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input type="range" min={0} max={Math.max(0, trim.duration - HEAR_S)} step={0.25} value={trim.start} disabled={trim.duration <= HEAR_S}
+                    aria-label={`Start of the ${HEAR_S} seconds fans hear`} data-testid={`${testId}-trim-start`}
+                    onChange={(e) => setTrim({ ...trim, start: Number(e.target.value) })} className="min-w-0 grow accent-[var(--ink)]" />
+                  <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper" aria-label={previewOn === "trim" ? "Stop" : "Play these 15 seconds"}
+                    onClick={() => play("trim", { kind: "file", key: `trim:${trim.url}:${trim.start}`, url: trim.url, startS: trim.start, credit: title, remote: true })}>
+                    {previewOn === "trim" ? <Pause aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" />}
+                  </button>
+                </div>
+                <p className="text-caption text-ink-3">We picked the loudest stretch (usually the hook). Slide to choose another.</p>
+              </div>
+            ) : null}
             {file ? (
               <>
                 <label className="flex flex-col gap-1">
