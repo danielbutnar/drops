@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useFeedNavigation } from "@/components/shell/useFeedNavigation";
 import { DESKTOP, useMedia } from "@/components/shell/useMedia";
 import { DeskHome } from "@/components/social/DeskLead";
+import { FirstRunCoach } from "@/components/auth/FirstRun";
 import { CommentsSheet } from "@/components/social/Comments";
 import { FeedCard, type OpenComments } from "@/components/social/FeedCards";
 import { ONE_SENTENCE } from "@/drops/clarity";
@@ -103,11 +104,11 @@ export function FeedScreen() {
 
   const onArt = items.length > 0;
   return (
-    <div ref={wrapRef} data-testid="feed" className="relative -mb-4 overflow-hidden"
+    <div ref={wrapRef} data-testid="feed" className="relative -mb-4 flex flex-col overflow-hidden"
       style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
       <h1 className="sr-only">Drops: what fans are making now</h1>
       <FeedTabs tab={tab} onArt={onArt} onChange={setTab} />
-      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [container-type:size] [scrollbar-width:none] lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
+      <div ref={scrollerRef} className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-y-contain [container-type:size] [scrollbar-width:none] lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
         {feed.isPending ? (
           <div role="status" aria-label="Loading" className="flex h-full flex-col gap-4 px-gutter pt-16">
             <Skeleton className="mx-auto h-[232px] w-[232px] rounded-field" />
@@ -154,6 +155,8 @@ export function FeedScreen() {
           </>
         )}
       </div>
+      {/* First visit: the coach sits under card 1, never over it (QUICK_WINS #3). */}
+      <FirstRunCoach scroller={scrollerRef} />
       {comments ? <CommentsSheet kind={comments.kind} targetId={comments.id} title={comments.title} ownerId={comments.ownerId} authorId={comments.authorId} onClose={closeComments} /> : null}
     </div>
   );

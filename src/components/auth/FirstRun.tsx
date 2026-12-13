@@ -15,20 +15,28 @@ import { Avatar, formatCount } from "@/components/ui/Bits";
 import type { MadeRealProof } from "@/lib/types";
 import { Stamp } from "@/components/ui/Stamp";
 import { useSession } from "@/lib/auth/session";
+import { DESKTOP, useMedia } from "@/components/shell/useMedia";
+import { ONE_SENTENCE } from "@/drops/clarity";
 
 /**
- * First run (PRODUCT_MODEL §4, POLISH_SPEC C5): a new visitor, signed out, opening the home feed
- * sees three swipeable cards once: who asks, you create and vote, the winner becomes real and
- * you're credited. Skip or Start stores drops.firstRun=done and the feed shows. Never for
- * signed-in people, never over a shared link (only on "/").
+ * First run (PRODUCT_MODEL §4; QUICK_WINS #3, product owner 13 Dec 03:47): a new visitor, signed
+ * out, opening the home feed sees content in the first frame. The feed renders at once, and a
+ * non-modal coach strip under card 1 says what Drops is and what to do: Got it, the first scroll or
+ * a tap on the card dismiss it; "How it works" opens the three swipeable cards (who asks, you create
+ * and vote, the winner becomes real and you're credited). Done is stored as drops.firstRun=done.
+ * Never for signed-in people, never over a shared link (only on "/").
  * Content is real seed content (Beach, Please!, fans' title entries, and the made-real title
  * „5:04 (Primul tren)” of the fictional Ceață pe Someș: real artists and partners are never shown
  * as made real, DESIGN rule 8; no lyric Drops since 13 Dec).
  */
 const KEY = "drops.firstRun";
 const listeners = new Set<() => void>();
+// Done in this tab even if storage refuses the write; the three cards opened from the coach.
+let doneNow = false;
+let cardsOpen = false;
 
 function readDone(): string {
+  if (doneNow) return "done";
   try {
     return window.localStorage.getItem(KEY) ?? "";
   } catch {
@@ -44,6 +52,8 @@ function subscribe(listener: () => void) {
   };
 }
 function markDone() {
+  doneNow = true;
+  cardsOpen = false;
   try {
     window.localStorage.setItem(KEY, "done");
   } catch {
@@ -52,16 +62,81 @@ function markDone() {
   listeners.forEach((listener) => listener());
 }
 
-export function FirstRun() {
+function openCards() {
+  cardsOpen = true;
+  listeners.forEach((listener) => listener());
+}
+const readCards = () => cardsOpen;
+
+/** A signed-out first visit to the home feed that hasn't dismissed the coach or the cards yet. */
+function useFirstVisit(): { show: boolean; cards: boolean } {
   const session = useSession();
   const pathname = usePathname();
   const stored = useSyncExternalStore(subscribe, readDone, () => "done");
-  const [dismissed, setDismissed] = useState(false);
-  const show = !dismissed && stored !== "done" && pathname === "/" && session.status === "signed_out";
-  if (!show) return null;
-  // A portal to <body>, above the header, the bottom nav and sheets: the shell's own stacking
-  // contexts can never paint over it. Only ever rendered on the client (the server snapshot is "done").
-  return createPortal(<Cards onDone={() => { markDone(); setDismissed(true); }} />, document.body);
+  const cards = useSyncExternalStore(subscribe, readCards, () => false);
+  return { show: stored !== "done" && pathname === "/" && session.status === "signed_out", cards };
+}
+
+/**
+ * Mounted once for the whole app. The three cards as a portal to <body>, above the header, the
+ * bottom nav and sheets (the shell's stacking contexts can never paint over it): on phones when
+ * asked for from the coach; from 1024 px, where Home is the programme rather than a swipe feed,
+ * as before (a floating strip there would sit on the lead Drop's buttons). On phones the feed
+ * lays the coach out itself (FirstRunCoach) so it never covers a card. Client only: the server
+ * snapshot is "done".
+ */
+export function FirstRun() {
+  const { show, cards } = useFirstVisit();
+  const desktop = useMedia(DESKTOP);
+  if (!show || !(cards || desktop)) return null;
+  return createPortal(<Cards onDone={markDone} />, document.body);
+}
+
+/** The phone feed's coach, laid out under card 1 (the feed's scroller shrinks to make room). */
+export function FirstRunCoach({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
+  const { show, cards } = useFirstVisit();
+  const desktop = useMedia(DESKTOP);
+  if (!show || cards || desktop) return null;
+  return <Coach scroller={scroller} />;
+}
+
+/**
+ * The coach: one sentence on what Drops is, how to move, and two buttons. Not a dialog: the feed
+ * behind it is live from the first frame. Dismissed by Got it, by the first scroll of the feed or
+ * by a tap on the card.
+ */
+function Coach({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
+  useEffect(() => {
+    const feed = scroller.current;
+    if (!feed) return;
+    const from = feed.scrollTop;
+    const onScroll = () => { if (Math.abs(feed.scrollTop - from) > 24) markDone(); };
+    const onTap = (e: PointerEvent) => { if (e.isPrimary) markDone(); };
+    feed.addEventListener("scroll", onScroll, { passive: true });
+    feed.addEventListener("pointerup", onTap);
+    return () => {
+      feed.removeEventListener("scroll", onScroll);
+      feed.removeEventListener("pointerup", onTap);
+    };
+  }, [scroller]);
+  return (
+    <section aria-label="New to Drops" data-testid="first-run" data-variant="coach"
+      className="relative z-[1] shrink-0 rounded-t-card bg-surface px-gutter pb-3 pt-3 shadow-[inset_0_0_0_1px_var(--line)]">
+      <div className="min-w-0">
+        <p className="flex items-start gap-2 text-caption text-ink">
+          <Droplet size={16} strokeWidth={2} fill="currentColor" aria-hidden className="mt-0.5 shrink-0 text-action" />
+          <span>{ONE_SENTENCE}</span>
+        </p>
+        <p className="mt-1 pl-6 text-micro text-ink-2">Swipe up for the next Drop · double-tap to like</p>
+      </div>
+      <div className="mt-2 flex gap-2 pl-6">
+        <button type="button" onClick={openCards} data-testid="first-run-how"
+          className="flex h-11 items-center rounded-pill px-4 text-label text-ink shadow-[inset_0_0_0_1.5px_var(--line-2)] hover:bg-raised">How it works</button>
+        <button type="button" onClick={markDone} data-testid="first-run-skip"
+          className="flex h-11 items-center rounded-pill bg-action px-5 text-label font-bold text-action-ink">Got it</button>
+      </div>
+    </section>
+  );
 }
 
 /** While the intro shows, everything else on the page is inert and hidden from assistive tech. */
