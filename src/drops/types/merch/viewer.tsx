@@ -13,11 +13,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type * as Three from "three";
 import { FlatLay } from "./flat";
 import { drawGarment, ensureFonts, knitCanvas, tracePath, UH, UW, type Side } from "./garment";
+import { useDesignSource } from "./source";
 import { isDark, type Garment, type MerchEntry } from "./model";
 import { createEngine, createRig, hasWebGL, loadThree, type Engine, type T3 } from "@/drops/types/shared/three/engine";
 
-const TW = 1024;
-const TH = Math.round((TW * UH) / UW);
+/** Print texture width: 2048 px puts ~500 px across a chest print (crisp at 1440 on a 2× screen); 1536 on low-end phones. */
+const texWidth = (low: boolean) => (low ? 1536 : 2048);
 const K = 2 / UW; // unit space → world (the garment is 2 world units wide)
 const SX = 150;
 const SY = 165;
@@ -123,7 +124,9 @@ function panel(T: T3, garment: Garment, side: Side): Three.BufferGeometry {
   return geo;
 }
 
-function texture(T: T3, entry: MerchEntry, side: Side, existing?: Three.CanvasTexture): Three.CanvasTexture {
+function texture(T: T3, e: Engine, entry: MerchEntry, side: Side, existing?: Three.CanvasTexture): Three.CanvasTexture {
+  const TW = texWidth(e.low);
+  const TH = Math.round((TW * UH) / UW);
   const canvas = (existing?.image as HTMLCanvasElement | undefined) ?? Object.assign(document.createElement("canvas"), { width: TW, height: TH });
   const ctx = canvas.getContext("2d")!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -133,7 +136,8 @@ function texture(T: T3, entry: MerchEntry, side: Side, existing?: Three.CanvasTe
   if (existing) { existing.needsUpdate = true; return existing; }
   const tex = new T.CanvasTexture(canvas);
   tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
+  // Full anisotropic filtering: the print stays sharp as the chest turns away from the camera.
+  tex.anisotropy = e.renderer.capabilities.getMaxAnisotropy();
   return tex;
 }
 
@@ -193,13 +197,15 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
       const knit = new T.CanvasTexture(knitCanvas());
       knit.wrapS = knit.wrapT = T.RepeatWrapping;
       knit.repeat.set(30, 33);
-      const material = (map: Three.Texture) => new T.MeshStandardMaterial({ map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.9, metalness: 0, bumpMap: knit, bumpScale: 0.45 });
+      knit.anisotropy = e.renderer.capabilities.getMaxAnisotropy();
+      // A light knit bump: enough to read as jersey, not so much that it grains the ink.
+      const material = (map: Three.Texture) => new T.MeshStandardMaterial({ map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.9, metalness: 0, bumpMap: knit, bumpScale: 0.28 });
 
       const group = new T.Group();
       scene.add(group);
       let garment = entryRef.current.garment;
-      const frontTex = texture(T, entryRef.current, "front");
-      const backTex = texture(T, entryRef.current, "back");
+      const frontTex = texture(T, e, entryRef.current, "front");
+      const backTex = texture(T, e, entryRef.current, "back");
       const front = new T.Mesh(panel(T, garment, "front"), material(frontTex));
       const back = new T.Mesh(panel(T, garment, "back"), material(backTex));
       group.add(front, back);
@@ -238,8 +244,8 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
             front.geometry = panel(T, garment, "front"); back.geometry = panel(T, garment, "back");
           }
           expose(next.color.hex);
-          texture(T, next, "front", frontTex);
-          texture(T, next, "back", backTex);
+          texture(T, e, next, "front", frontTex);
+          texture(T, e, next, "back", backTex);
           e.kick();
         },
         turnTo: (s) => {
@@ -258,7 +264,9 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
     return () => { disposed = true; stage.current?.dispose(); stage.current = null; };
   }, []);
 
-  const sig = JSON.stringify(entry);
+  // A real design as the print loads after the garment: redraw when it is in.
+  const source = useDesignSource(entry.print.kind === "design_entry" ? entry.print.design_entry_ref : null);
+  const sig = JSON.stringify(entry) + (source ? source.id : "");
   useEffect(() => { stage.current?.update(entryRef.current); }, [sig]);
   useEffect(() => { sideRef.current = side; stage.current?.turnTo(side); }, [side]);
 

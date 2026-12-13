@@ -3,7 +3,7 @@
 /** The `choice` creator (call it by mood, make the call, say why) and the owner's config editor. */
 import clsx from "clsx";
 import { Check, Plus, X } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ensureAccount } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import { AiTag, FieldLabel, fieldClass } from "@/drops/types/shared/ui";
@@ -28,7 +28,9 @@ function useMoods(dropId: string, config: ChoiceConfig, signedIn: boolean) {
   const [shown, setShown] = useState<string | null>(null);
   const latest = useRef<string | null>(null);
   /** `again`: ask even if answered; `joined`: the fan just joined (the session prop has not caught up yet). */
-  const ask = useCallback(async (mood: string, again = false, joined = false) => {
+  const ask = useCallback(async (asked: string, again = false, joined = false) => {
+    // Typing a chip's own name ("Tense") is that chip, not a second one.
+    const mood = moods.find((m) => m.key === plain(asked) || plain(m.label) === plain(asked))?.key ?? asked;
     const key = plain(mood);
     if (!moods.some((m) => m.key === mood)) setTyped(mood);
     setActive(mood);
@@ -56,7 +58,21 @@ function useMoods(dropId: string, config: ChoiceConfig, signedIn: boolean) {
     setShown(null);
   }, []);
   const answer = shown !== null ? answers[shown] ?? null : null;
-  return { facts, moods, active, typed, loading, answer, ask, clear };
+  return { facts, moods, active, typed, loading, answer, shown, ask, clear };
+}
+
+/** Is the AI switched on at all (GET /api/ai/mood)? null until known; the sheet then never promises AI it can't give. */
+function useAiOn(): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/ai/mood", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: { ai?: unknown } | null) => { if (live) setOn(body ? body.ai === true : null); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return on;
 }
 
 export function Create({ drop, value, onChange, parent, onAiAssist }: CreateProps<ChoiceConfig, ChoiceEntry>) {
@@ -84,9 +100,20 @@ export function Create({ drop, value, onChange, parent, onAiAssist }: CreateProp
     }
   };
   const ai = mood.answer?.source === "ai";
-  // The strip promises AI only when AI will answer: signed in, and not resting on the last answer.
+  const aiOn = useAiOn();
+  // The strip promises AI only when AI will answer: signed in, switched on, and not resting on the last answer.
   const mode: MoodMode = session.status !== "signed_in" ? "join"
-    : mood.answer?.source === "rules" && mood.answer.reason !== "signin" ? "resting" : "ai";
+    : aiOn === false || (mood.answer?.source === "rules" && mood.answer.reason !== "signin") ? "resting" : "ai";
+  // On a short phone the ranking lands below the fold: bring its header up when a new answer arrives.
+  const head = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = head.current;
+    if (!mood.shown || !el) return;
+    if (el.getBoundingClientRect().top > window.innerHeight * 0.45) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    }
+  }, [mood.shown]);
   const closest = ranking.length > 0 ? options.find((o) => o.id === ranking[0].id)?.label ?? null : null;
   return (
     <div className="flex flex-col gap-5">
@@ -98,8 +125,10 @@ export function Create({ drop, value, onChange, parent, onAiAssist }: CreateProp
           <span className="font-mono text-mono uppercase text-ink-2">{config.moment}</span>
         </div>
         <span className="text-micro uppercase text-ink-2">Make the call</span>
-        <MoodHeader answer={mood.answer} loading={mood.loading} mode={mode} closest={closest} onJoin={() => void join()} onClear={mood.clear}
-          onAddOwn={config.fans_may_add > 0 ? () => { ownInput.current?.scrollIntoView({ block: "center", behavior: "smooth" }); ownInput.current?.focus({ preventScroll: true }); } : undefined} />
+        <div ref={head} className="scroll-mt-3 empty:hidden">
+          <MoodHeader answer={mood.answer} loading={mood.loading} mode={mode} closest={closest} onJoin={() => void join()} onClear={mood.clear}
+            onAddOwn={config.fans_may_add > 0 ? () => { ownInput.current?.scrollIntoView({ block: "center", behavior: "smooth" }); ownInput.current?.focus({ preventScroll: true }); } : undefined} />
+        </div>
         <div ref={list} role="radiogroup" aria-label="Options" data-testid="choice-options" data-ranked={ranking.length > 0 || undefined}
           aria-busy={mood.loading !== null} className={clsx("flex flex-col gap-2 transition-opacity duration-200", mood.loading !== null && ranking.length > 0 && "opacity-60")}>
           {ordered.map((o) => {

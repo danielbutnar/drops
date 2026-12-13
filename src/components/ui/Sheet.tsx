@@ -71,8 +71,10 @@ export function useDialogFocus(ref: React.RefObject<HTMLElement | null>, onEscap
  * Render it conditionally: mounting plays the arrival.
  * `hero` pins a stage between the header and the scrolling body (a studio's live preview); with
  * `wide`, from 1024 px the sheet becomes a wide dialog with the hero on the left.
+ * `heroInBody` (with `wide`): on a phone the hero scrolls with the body as its first item instead of
+ * being pinned; from 1024 px it is the same desktop studio (hero left, the body scrolling on its own).
  */
-export function Sheet({ title, caption, onClose, children, footer, testId, tall = false, hero, wide = false }: {
+export function Sheet({ title, caption, onClose, children, footer, testId, tall = false, hero, wide = false, heroInBody = false, heroAfter = false }: {
   title: string;
   caption?: string;
   onClose: () => void;
@@ -83,8 +85,12 @@ export function Sheet({ title, caption, onClose, children, footer, testId, tall 
   tall?: boolean;
   hero?: ReactNode;
   wide?: boolean;
+  heroInBody?: boolean;
+  /** with heroInBody: on a phone the hero follows the controls (a type whose preview reads best after the inputs). */
+  heroAfter?: boolean;
 }) {
   const grid = Boolean(hero) && wide;
+  const inBody = grid && heroInBody;
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, onClose);
 
@@ -115,8 +121,18 @@ export function Sheet({ title, caption, onClose, children, footer, testId, tall 
             <X size={22} strokeWidth={1.75} aria-hidden />
           </button>
         </header>
-        {hero ? <div className={clsx("shrink-0", grid && "lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:pb-6 lg:pl-6")}>{hero}</div> : null}
-        <div className={clsx("min-h-0 flex-1 overflow-y-auto px-gutter pb-5 lg:px-6", grid && "lg:col-start-2 lg:row-start-2")}>{children}</div>
+        {hero && !inBody ? <div className={clsx("shrink-0", grid && "lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:pb-6 lg:pl-6")}>{hero}</div> : null}
+        {/* inBody: one scroller on a phone (hero, then the body); from 1024 px the scroller dissolves (contents) so
+            the hero takes the left column and the body its own scrolling column on the right */}
+        <div className={clsx("min-h-0 flex-1 overflow-y-auto px-gutter pb-5", inBody ? "lg:contents" : "lg:px-6", grid && !inBody && "lg:col-start-2 lg:row-start-2")}>
+          {inBody ? (
+            <>
+              {heroAfter ? null : <div className="pb-4 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:pb-6 lg:pl-6">{hero}</div>}
+              <div data-slot="sheet-controls" className="lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:px-6 lg:pb-5">{children}</div>
+              {heroAfter ? <div className="pt-4 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:pt-0 lg:pb-6 lg:pl-6">{hero}</div> : null}
+            </>
+          ) : children}
+        </div>
         {footer ? <div className={clsx("shrink-0 border-t border-line bg-surface px-gutter pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:rounded-b-sheet lg:px-6 lg:pb-4", grid && "lg:col-start-2 lg:row-start-3 lg:rounded-bl-none")}>{footer}</div> : null}
       </div>
     </div>

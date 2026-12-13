@@ -22,6 +22,7 @@ const COPY: Record<JoinIntent, { title: string; caption: string }> = {
   follow: { title: "Join Drops to follow", caption: "Their new Drops land in your feed first." },
   comment: { title: "Join Drops to comment", caption: "Say it where the fans are." },
   spark: { title: "Join Drops to use Spark", caption: "Spark suggests ideas while you write. You choose what to keep." },
+  ideas: { title: "Join Drops for AI ideas", caption: "AI suggests, you choose: nothing goes in your entry unless you tap Try." },
   open: { title: "Join Drops to open a Drop", caption: "Ask your fans to create with you." },
   keep: { title: "Keep it on your profile", caption: "Your room vote and the result stay on your Drops profile." },
   default: { title: "Join Drops", caption: "Create, remix and vote with the artists you love." },
@@ -36,6 +37,7 @@ const INTENT_BY_TESTID: Record<string, JoinIntent> = {
   "follow-button": "follow",
   "comment-submit": "comment", "comment-input": "comment",
   "spark-button": "spark",
+  "title-ideas-ask": "ideas", "title-ideas-again": "ideas", "title-ideas-mode": "ideas",
 };
 
 type View = "choose" | "signup" | "login" | "secure";
