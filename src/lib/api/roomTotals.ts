@@ -45,6 +45,14 @@ function add(value: unknown, totals: Totals, depth: number): void {
   }
 }
 
+/**
+ * Starts the totals read now, so a list query fetches its rows and the totals side by side instead
+ * of one after the other; the withRoom() that follows reuses the same read (3 s window above).
+ */
+export function warmRoom(): void {
+  void roomTotals();
+}
+
 /** Adds the room's device votes to freshly fetched rows (mutates them; call once per fetch). */
 export async function withRoom<T>(data: T): Promise<T> {
   const totals = await roomTotals();

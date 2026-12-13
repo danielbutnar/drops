@@ -9,7 +9,7 @@ import { getSupabase } from "@/lib/supabase/browser";
 import {
   PROFILE_LITE, toDrop, toEntry, type DropWithOwner, type EntryWithAuthor, type ProfileLite,
 } from "@/lib/types";
-import { withRoom } from "@/lib/api/roomTotals";
+import { warmRoom, withRoom } from "@/lib/api/roomTotals";
 import { RETIRED_TYPES } from "@/drops/registry";
 
 /**
@@ -141,7 +141,10 @@ export function useFeed(tab: FeedTab) {
     enabled: status !== "loading",
     initialPageParam: 0,
     staleTime: 30_000,
-    queryFn: ({ pageParam }) => rpc<RawPage>("get_feed", { p_tab: tab, p_page: pageParam, p_size: PAGE_SIZE }).then(withRoom),
+    queryFn: ({ pageParam }) => {
+      warmRoom();
+      return rpc<RawPage>("get_feed", { p_tab: tab, p_page: pageParam, p_size: PAGE_SIZE }).then(withRoom);
+    },
     getNextPageParam: (last) => (hasMore(last) ? last.page + 1 : undefined),
   });
   // Stable while the pages are: a re-render of the feed (the card in view changing) keeps every item.
@@ -184,6 +187,7 @@ export function useTrendingDrops(type: string | null) {
     queryKey: qk.drops(`trending:${type ?? "all"}`),
     staleTime: 60_000,
     queryFn: async (): Promise<DropWithOwner[]> => {
+      warmRoom();
       // Every state, so Discover can show "Open now", "Final vote" and "Ended · see the winners".
       let query = getSupabase().from("drops").select(DROP_SELECT).in("status", ["live", "finalists", "closed", "made_real"]).eq("owner.is_test", false);
       if (type) query = query.eq("type", type);
@@ -218,6 +222,7 @@ export function useEntryGrid() {
     queryKey: qk.drops("entry-grid"),
     staleTime: 60_000,
     queryFn: async (): Promise<EntryWithDrop[]> => {
+      warmRoom();
       const { data, error } = await getSupabase().from("entries").select(ENTRY_WITH_DROP)
         .eq("status", "published").eq("author.is_test", false).neq("drop.status", "draft").eq("drop.owner.is_test", false)
         .order("likes_count", { ascending: false }).order("votes_count", { ascending: false }).limit(24);
