@@ -168,7 +168,7 @@ export function joinAsGuest(): Promise<{ userId: string; handle: string }> {
 // --- the join gate --------------------------------------------------------------------------------
 
 /** What the signed-out person just tried to do; picks the join sheet's copy. */
-export type JoinIntent = "vote" | "like" | "enter" | "remix" | "follow" | "comment" | "spark" | "open" | "keep" | "default";
+export type JoinIntent = "vote" | "like" | "enter" | "remix" | "follow" | "comment" | "spark" | "ideas" | "open" | "keep" | "default";
 type JoinGate = (intent: JoinIntent) => Promise<AccountResult>;
 
 let gate: JoinGate | null = null;

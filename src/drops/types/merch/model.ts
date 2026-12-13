@@ -52,6 +52,8 @@ export const printSchema = z.object({
   colors: z.array(z.string().regex(HEX)).catch(["#111111"]).default(["#111111"]),
   pattern: text(80).nullish().catch(null),
   design_entry_ref: text(60).nullish().catch(null),
+  /** The design's credit, kept when it is picked: „Orbit Pulse” by @maria.lupu · the Zefira sign. */
+  design_entry_label: text(120).nullish().catch(null),
   glow_in_dark: z.boolean().catch(false).default(false),
   personalised: z.boolean().catch(false).default(false),
   example: z.array(text(40)).max(4).nullish().catch(null),
@@ -76,7 +78,7 @@ export function printLines(print: MerchPrint): string[] {
 
 export function printLabel(p: MerchEntry): string {
   if (p.print.kind === "text") return printLines(p.print).join(" / ") || "Lettering";
-  if (p.print.kind === "design_entry") return "The NIBIRU sign";
+  if (p.print.kind === "design_entry") return p.print.design_entry_label ?? "A fan design";
   return p.print.pattern ? patternName(p.print.pattern) : "Print";
 }
 

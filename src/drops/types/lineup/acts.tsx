@@ -73,7 +73,7 @@ export function ActCard({ act, config, picked, comparing, loading, onPick, onCom
           <ActImage act={act} />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 break-words font-display text-[1.375rem] uppercase leading-[1.1]">{act.name}</span>
+              <span className="min-w-0 truncate font-sans text-[1.0625rem] font-semibold leading-6">{act.name}</span>
               <RankMark rank={loading ? null : act.rank} />
             </span>
             <span data-testid="lineup-act-kind" className="text-caption text-ink-2">{actKind(c)}</span>
@@ -202,7 +202,7 @@ export function ComparePanel({ acts, config, festival, picked, onPick, onClose }
         {[a, b].map((x) => (
           <div key={x.name} className="flex min-w-0 flex-col items-start gap-1.5 border-l border-line px-2.5 py-3">
             <ActImage act={x} size={40} />
-            <span className="w-full break-words font-display text-[1.125rem] uppercase leading-5">{x.name}</span>
+            <span className="w-full truncate font-sans text-[1rem] font-semibold leading-5" title={x.name}>{x.name}</span>
             <span data-testid="lineup-act-kind" className="text-[0.6875rem] leading-4 text-ink-2">{actKind(x.candidate)}</span>
           </div>
         ))}

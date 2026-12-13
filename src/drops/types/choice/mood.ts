@@ -232,7 +232,8 @@ function rulesWhy(mood: MoodDef, r: ReturnType<typeof rulesFit>, option: OptionF
   const name = mood.label.toLowerCase();
   const good = r.best.map((t) => traitWord(t, r.traits[t]));
   const bad = r.worst ? traitWord(r.worst, r.traits[r.worst]) : null;
-  const body = r.fit >= 70 && good.length > 0 ? `${good.join(" and ")}, right on ${name}.`
+  // "Right on" only for a strong fit (85+), the band the sheet calls "Strong fit".
+  const body = r.fit >= 85 && good.length > 0 ? `${good.join(" and ")}, right on ${name}.`
     : good.length > 0 && bad ? `${good[0]} fits ${name}; ${bad} pulls away.`
       : good.length > 0 ? `${good[0]} leans ${name}.`
         : bad ? `${bad} works against ${name}.`

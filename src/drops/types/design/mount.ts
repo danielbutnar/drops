@@ -54,7 +54,9 @@ export async function mountDesign(box: HTMLElement, opts: {
   const [T] = await Promise.all([loadThree(), ensureStudioFonts()]);
   if (!box.isConnected) return null;
   const canvas = document.createElement("canvas");
-  canvas.className = "absolute inset-0 h-full w-full select-none outline-none";
+  // -z-1: the canvas is appended after React's overlays (time toggle, chips, the name), so in DOM order it would
+  // paint over them; the stage box is `isolate`, so -1 keeps it above the box's background and under every overlay
+  canvas.className = "absolute inset-0 -z-1 h-full w-full select-none outline-none";
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", opts.label ?? `${opts.text} in 3D: drag to look around`);
   box.appendChild(canvas);

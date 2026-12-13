@@ -1,0 +1,62 @@
+/* Taste map (BUILD_SPEC §4, §5.3). Every value is a palette token: no new hue. Generated basemap
+   class names (L-world, L-eu, L-ro, mesh, counties, water, z0-z2) are reached with :global(). */
+
+.viewport {
+  --tm-water: var(--paper);
+  --tm-land: var(--sunken);
+  --tm-land-fans: var(--raised);
+  --tm-land-home: color-mix(in oklab, var(--raised) 55%, var(--seq-2));
+  --tm-edge: var(--line-2);
+  --tm-county: var(--line);
+  position: relative;
+  overflow: hidden;
+  contain: strict;
+  touch-action: pan-y;
+  background: var(--tm-water);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  outline: none;
+}
+.viewport[data-dragging] { cursor: grabbing; }
+
+.wrapper { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.wrapper[data-moving] .labels { opacity: 0; }
+
+.svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+
+/* basemap */
+.svg :global(.water) { fill: var(--tm-water); }
+.svg :global(.L-world) path { fill: var(--tm-land); stroke: var(--tm-edge); stroke-width: var(--sw-w); stroke-linejoin: round; }
+.svg :global(.L-eu) path, .svg :global(.L-ro) path { fill: var(--tm-land); }
+.svg path:global(.mesh) { fill: none; stroke: var(--tm-edge); stroke-linejoin: round; pointer-events: none; }
+.svg :global(.L-eu) path:global(.mesh) { stroke-width: var(--sw-e); }
+.svg :global(.L-ro) path:global(.mesh) { stroke-width: var(--sw-r); }
+.svg :global(.counties) path { fill: var(--tm-land-home); stroke: var(--tm-county); stroke-width: var(--sw-c); }
+.svg path[data-id="RO"], .svg path[data-id="MD"] { fill: var(--tm-land-home); }
+.svg:global(.z0) :global(.L-ro), .svg:global(.z0) :global(.L-eu) { display: none; }
+.svg:global(.z1) :global(.L-ro) { display: none; }
+
+/* pins: fill = act colour, a water separation stroke; ring = selection */
+.pin { fill-opacity: 0.92; stroke: var(--tm-water); }
+.pin[data-dim] { opacity: 0.22; }
+.pin[data-faint] { opacity: 0.5; }
+.ring { fill: none; stroke: var(--ink); pointer-events: none; }
+
+/* labels: Inter, a water halo (legibility, not a glow) */
+.labels text { font-family: var(--font-sans); stroke: var(--tm-water); paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
+.city { fill: var(--ink); font-weight: 600; }
+.act { font-weight: 700; letter-spacing: 0.06em; }
+.country { fill: var(--ink-3); font-weight: 600; letter-spacing: 0.16em; }
+.sea { fill: var(--ink-3); fill-opacity: 0.8; font-weight: 500; font-style: italic; letter-spacing: 0.04em; }
+.county { fill: var(--ink-3); font-weight: 500; }
+
+/* On wide boxes the server's phone-sized pins wait for the first client commit (BUILD_SPEC §5.3). */
+@container (min-width: 640px) {
+  .gate:not([data-ready]) .late { visibility: hidden; }
+}
+
+/* controls */
+.ctl { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2); }
+.hint { opacity: 0; transition: opacity .2s; pointer-events: none; }
+.hint[data-on] { opacity: 1; }
