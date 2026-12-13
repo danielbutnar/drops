@@ -8,11 +8,13 @@
  */
 import { QUALITY_COPY, qualityBar } from "@/drops/quality";
 import { ArrowDown, ArrowLeft, Clock, FileText, Gift, PenLine, Repeat2, ShieldCheck, Sparkles, Trophy, Vote } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Avatar, VerifiedTick, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { conceptRewardLine, fundedLine, promiseLine, sponsorOf } from "@/drops/clarity";
 import { isDemoConcept } from "@/drops/types/shared/credits";
+import { AiTag } from "@/drops/types/shared/ui";
+import { artStyleVars, coverArtOf } from "@/drops/cover-art";
 import { useDialogFocus } from "@/components/ui/Sheet";
 import { fillHandle } from "@/drops/components/credit";
 import { buildTerms } from "@/drops/rules";
@@ -159,13 +161,15 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
     return () => { document.body.style.overflow = prev; };
   }, []);
 
+  // The Drop's own palette (cover.art from /open), as on its card and page.
+  const ownArt = coverArtOf(drop);
   return (
     <>
     <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="fixed inset-0 z-[70] hidden bg-dim lg:block" />
     <div ref={dialog} role="dialog" aria-modal="true" aria-label={`Rules: ${drop.title}`} data-testid="drop-rules"
       className="fixed inset-0 z-[70] mx-auto flex w-full max-w-app flex-col bg-paper lg:inset-y-6 lg:max-w-[560px] lg:animate-modal lg:overflow-hidden lg:rounded-sheet lg:shadow-2">
       <div ref={scroller} tabIndex={0} role="region" aria-label="The rules, scroll to read them all" data-testid="drop-rules-scroll" className="min-h-0 flex-1 overflow-y-auto outline-none">
-        <header className="art relative flex min-h-[260px] flex-col justify-between">
+        <header className="art relative flex min-h-[260px] flex-col justify-between" style={ownArt ? (artStyleVars(ownArt) as CSSProperties) : undefined}>
           <svg aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[55%] w-full" viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
             <defs>
               <linearGradient id="rules-sun" x1="0" y1="0" x2="0" y2="1">
@@ -201,6 +205,13 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
             </p>
           ) : null}
 
+          {drop.rules.ai_drafted ? (
+            <p data-testid="rules-ai-drafted" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2">
+              <AiTag>AI-drafted</AiTag>
+              <span>{drop.owner.display_name} drafted this Drop with the AI helper from one sentence, then reviewed and opened it.</span>
+            </p>
+          ) : null}
+
           <Section title="What you get" icon={<Gift size={18} strokeWidth={1.75} aria-hidden />}>
             {rules.rewards.length === 0 ? (
               <p className="text-body">The credit and the moment: your name on the result, no prize.</p>
@@ -208,7 +219,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
               <ul className="flex flex-col gap-2">
                 {rules.rewards.map((r, i) => (
                   <li key={i} className="flex items-start justify-between gap-3">
-                    <span className="text-body">{fillHandle(r.label, viewerHandle)}{r.amount ? ` (${r.amount})` : ""}</span>
+                    <span className="text-body">{fillHandle(r.label, viewerHandle)}{r.amount && !r.label.toLowerCase().includes(String(r.amount).toLowerCase()) ? ` (${r.amount})` : ""}</span>
                     <span className="mt-0.5 shrink-0 rounded-tag px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase leading-4 text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]">{r.shared_along_chain ? "Chain" : "Winner"}</span>
                   </li>
                 ))}
@@ -250,7 +261,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-body text-ink-2 marker:text-ink-3">
               {terms.split(/(?<=\.)\s+(?=[A-Z])/).map((sentence) => <li key={sentence}>{sentence}</li>)}
               <li>Every entry is checked automatically before it goes live; anything held goes live after a quick human check.</li>
-              <li><Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px]" />If you use Spark, the AI helper, your entry is tagged &ldquo;AI-assisted&rdquo;. Spark suggests; it never posts for you.</li>
+              <li><Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px]" />If you use an AI helper (title ideas, Spark), your entry is tagged &ldquo;AI-assisted&rdquo;. AI suggests; it never posts for you.</li>
             </ul>
           </Section>
           {mode === "read" && accepted ? <p className="text-center text-caption text-ink-2">You accepted these rules for this Drop.</p> : null}

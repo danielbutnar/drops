@@ -535,7 +535,7 @@ body {
     inset: var(--art-photo-inset, 0);
     background:
       linear-gradient(180deg, transparent 60%, rgb(0 0 0 / 0.6) 100%),
-      var(--art-photo) center 30% / cover no-repeat;
+      var(--art-photo) var(--art-photo-pos, center 30%) / cover no-repeat;
     mask-image: var(--art-photo-mask, none);
     mix-blend-mode: luminosity;
     filter: brightness(0.7) contrast(1.1);
@@ -564,6 +564,20 @@ body {
     opacity: 0.55;
     pointer-events: none;
   }
+}
+/* A Drop's own art motion (cover.art.motion, src/drops/cover-art.ts): the light leak drifts, or
+   breathes for a night/party ask. Off when the person asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .art[data-art-motion="drift"] { background-size: 170% 170%, 100% 100%; animation: art-drift 16s ease-in-out infinite alternate; }
+  .art[data-art-motion="pulse"] { background-size: 150% 150%, 100% 100%; animation: art-pulse 5s ease-in-out infinite alternate; }
+}
+@keyframes art-drift {
+  from { background-position: 100% 0%, 0 0; }
+  to { background-position: 10% 45%, 0 0; }
+}
+@keyframes art-pulse {
+  from { background-position: 80% 10%, 0 0; background-size: 150% 150%, 100% 100%; }
+  to { background-position: 60% 20%, 0 0; background-size: 120% 120%, 100% 100%; }
 }
 @utility scrim-b {
   background-image: var(--scrim-b);

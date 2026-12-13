@@ -118,6 +118,8 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
   const hours = drop.status === "live" ? burstHours(drop.closes_at, now) : null;
   const text = lead ? entryText(drop.type, lead.payload) : null;
   const noun = nounOf(drop.type);
+  // The Drop's own palette (cover.art) holds on the sleeve too; its photo stays on the card behind.
+  const sleeveArt = artProps(drop);
   const swapped: CSSProperties = {
     width: size, height: size,
     background: "radial-gradient(60% 45% at 30% 24%, var(--art-glow) 0%, transparent 70%), linear-gradient(160deg, var(--art-b) 0%, var(--art-a) 100%)",
@@ -126,7 +128,7 @@ export function Sleeve({ drop, lead, label, real = false, ended = false, animate
     <div className="relative" style={{ width: size, height: size }}>
       {/* A flow column: the label row on top (the rank chip wraps under the label when both don't fit
           side by side), the printed slot at the bottom; only the ENDED ribbon is laid over the art. */}
-      <div {...artProps(drop)} data-art-photo={undefined} className="art relative flex -rotate-2 flex-col overflow-hidden rounded-card shadow-art" style={ended ? { ...swapped, filter: "saturate(0.4) brightness(0.8)" } : swapped}>
+      <div {...sleeveArt} data-art-photo={undefined} className="art relative flex -rotate-2 flex-col overflow-hidden rounded-card shadow-art" style={ended ? { ...sleeveArt.style, ...swapped, filter: "saturate(0.4) brightness(0.8)" } : { ...sleeveArt.style, ...swapped }}>
         <div className="flex flex-wrap items-start gap-1.5 px-3 pt-3">
           <span className="rounded-tag bg-ink px-2 py-1 font-sans text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-paper">{typeLabel(drop.type)}</span>
           {lead && !real && !ended && hours === null ? (

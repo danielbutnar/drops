@@ -29,7 +29,9 @@ import {
   dealServerSnapshot, dealSnapshot, endLabel, formatExample, formatName, fromLocalInput, hasPrize, hoursFrom, newId, prizeProblems, rulesOf, rulesProblems,
   saveDeal, stepIndex, subscribeDeal, toLocalInput, withSuggestion, type Audience, type Deal, type DraftRewardKind, type StepKey,
 } from "./model";
-import { PreviewDropTop, PreviewFeedCard, previewOwner } from "./Preview";
+import { ForYouPreview, PreviewDropTop, previewOwner, type PreviewOwner } from "./Preview";
+import { preparePhoto, uploadCoverPhoto, useDealArt } from "./art";
+import type { CoverArt } from "@/drops/cover-art";
 import "./open.css";
 
 /**
@@ -297,8 +299,8 @@ function HelpMeWrite({ onDrafted, audience }: { onDrafted: (t: RegisteredDropTyp
   const ready = sentence.trim().length >= 8;
   const example = audience === "artist" ? "Fans name my next single; I pick from the top 3."
     : audience === "event" ? "Our crowd picks who closes Sunday on the main stage; the winner gets 2 VIP passes."
-    : audience === "club" ? "Supporters design the derby tee; the winner's name goes on the banner."
-    : "Fans name our new summer flavour; the winner gets a year of it and their name on the can.";
+    : audience === "club" ? "Supporters design the derby banner; the winner's name goes on it."
+    : "Fans design our limited-edition summer can; the winner's name is printed on the first batch.";
   const submit = () => {
     if (!ready || draft.isPending) return;
     draft.mutate(
@@ -435,9 +437,9 @@ function AskStep({ type, deal, setDeal, audience, onBack, onNext }: BodyProps) {
 }
 
 function PostStep({ deal, setDeal, profile, audience, onBack, onNext }: BodyProps) {
-  const now = useNow(30_000);
   const [busy, setBusy] = useState(false);
   const owner = previewOwner(profile, kindFor(audience));
+  const art = useDealArt(deal, profile);
   const audio = deal.config.audio as { title?: unknown; artist?: unknown } | undefined;
   const track = audio && typeof audio.title === "string" ? { title: audio.title, artist: typeof audio.artist === "string" ? audio.artist : "" } : null;
   return (
@@ -445,7 +447,7 @@ function PostStep({ deal, setDeal, profile, audience, onBack, onNext }: BodyProp
       <p className="text-body text-ink-2">Your Drop goes in the feed as a post, like this. Your ask, the prize and the end date are on it, in your colours.</p>
       <CoverSlot value={deal.cover} onChange={(cover) => setDeal({ ...deal, cover })} track={track} texts={[deal.title, deal.brief]}
         onBusyChange={setBusy} initialMode={deal.cover.kind}
-        postPreview={<PreviewFeedCard deal={deal} owner={owner} now={now} compact className="mx-auto w-full max-w-[380px] lg:hidden" />} />
+        postPreview={<CardArt deal={deal} setDeal={setDeal} owner={owner} art={art} signedIn={profile !== null} onBusy={setBusy} />} />
       <Section title="Sound" hint="What plays while fans scroll past your Drop in the feed." testId="open-sound">
         <SoundPicker value={chosenSound(deal.config)} suggested={dealMood(deal)} onChange={(sound) => setDeal({ ...deal, config: { ...deal.config, sound } })} />
       </Section>
@@ -654,6 +656,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
   const [held, setHeld] = useState<string | null>(null);
   const draftable = held !== null && held !== "blocklist";
   const owner = previewOwner(profile, kindFor(audience));
+  const art = useDealArt(deal, profile);
   const rules = rulesOf(deal);
   const full = parseRules(rules);
   const config = type.configSchema.safeParse(deal.config);
@@ -668,7 +671,8 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
       {
         type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), rules,
         config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "open", sound: chosenSound(deal.config) ?? defaultSound(dealMood(deal)) },
-        cover: deal.cover.kind === "video" ? { ...artCover, ...deal.cover } : artCover,
+        // The For You art made for this Drop (src/drops/cover-art.ts): every card draws it.
+        cover: deal.cover.kind === "video" ? { ...artCover, ...deal.cover, art } : { ...artCover, art },
         closesAt: deal.closesAt, ownerTerms: deal.ownerTerms, asDraft,
       },
       {
@@ -699,7 +703,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         <div className="flex flex-col gap-2">
           <span className="text-micro uppercase text-ink-2">In the feed</span>
-          <PreviewFeedCard deal={deal} owner={owner} now={now} compact className="mx-auto w-full max-w-[400px]" />
+          <ForYouPreview deal={deal} owner={owner} art={art} className="mx-auto max-w-[400px]" />
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-micro uppercase text-ink-2">On your Drop page</span>
@@ -744,11 +748,81 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
   );
 }
 
+const ART_FROM: Record<CoverArt["from"], string> = {
+  mark: "your logo's colours",
+  photo: "your photo's colours",
+  ask: "your ask and the format",
+};
+const PHOTO_ERRORS: Record<string, string> = {
+  photo_held: "That photo needs a second look, so it isn't used. Try another one.",
+  photo_too_big: "That photo is too big. Try a smaller one.",
+  photo_type: "Use a JPEG, PNG or WebP photo.",
+  not_authenticated: "Sign in to add a photo.",
+  rate_limited: "Too many photos at once. Try again in a minute.",
+};
+
+/**
+ * Step 3, the art (Daniel 13 Dec): the For You card exactly as it will look, made automatically
+ * from the owner's mark, the format and the ask; an optional photo is shrunk, checked and focused
+ * on its subject. Nothing to design.
+ */
+function CardArt({ deal, setDeal, owner, art, signedIn, onBusy }: {
+  deal: Deal; setDeal: (d: Deal) => void; owner: PreviewOwner; art: CoverArt; signedIn: boolean; onBusy: (busy: boolean) => void;
+}) {
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+  const input = useRef<HTMLInputElement>(null);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setState({ busy: true, error: null });
+    onBusy(true);
+    try {
+      const ready = await preparePhoto(file);
+      const up = await uploadCoverPhoto(ready.blob);
+      if (!up.ok) { setState({ busy: false, error: PHOTO_ERRORS[up.error] ?? "The photo didn't upload. Try again." }); return; }
+      setDeal({ ...deal, photo: { path: up.path, focus: ready.focus, colors: ready.colors } });
+      setState({ busy: false, error: null });
+    } catch {
+      setState({ busy: false, error: "That photo can't be read. Try a JPEG or PNG." });
+    } finally {
+      onBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+  return (
+    <div data-testid="open-card-art" className="flex flex-col gap-3">
+      <ForYouPreview deal={deal} owner={owner} art={art} className="mx-auto max-w-[380px] lg:hidden" />
+      <div className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1">
+        <p data-testid="open-art-made" className="flex flex-wrap items-center gap-2 text-caption text-ink-2">
+          <span className="flex overflow-hidden rounded-pill shadow-[inset_0_0_0_1px_var(--line-2)]" aria-hidden>
+            {[art.a, art.b, art.glow].map((c) => <span key={c} className="h-4 w-4" style={{ background: c }} />)}
+          </span>
+          <span><b className="text-ink">Your card&rsquo;s art is made for you</b> from {ART_FROM[art.from]}{art.motion === "still" ? "" : art.motion === "pulse" ? ", with a slow pulse" : ", with a slow drift"}{art.wordmark ? ", and your name as the mark" : ""}.</span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" data-testid="open-photo-input" aria-label="Add a photo to your card"
+            onChange={(e) => void pick(e.target.files?.[0])} disabled={!signedIn || state.busy} />
+          <Button size="sm" variant="secondary" loading={state.busy} disabled={!signedIn} onClick={() => input.current?.click()} data-testid="open-photo">
+            {deal.photo ? "Change photo" : "Add a photo (optional)"}
+          </Button>
+          {deal.photo ? (
+            <Button size="sm" variant="tertiary" onClick={() => setDeal({ ...deal, photo: null })} data-testid="open-photo-remove">Remove photo</Button>
+          ) : null}
+          <span className="min-w-0 flex-1 text-caption text-ink-3">
+            {signedIn ? "We crop it around its subject and take its colours. It's checked before anyone sees it." : "Sign in to add a photo."}
+          </span>
+        </div>
+        {state.error ? <p role="alert" data-testid="open-photo-error" className="text-caption text-warn">{state.error}</p> : null}
+      </div>
+    </div>
+  );
+}
+
 /** Desktop: the card and the Drop page top beside the form, updating as you type (audit #24). */
 function LivePreview({ deal, profile, audience }: { deal: Deal; profile: Profile | null; audience: Audience }) {
   const now = useNow(30_000);
   const [view, setView] = useState<"card" | "page">("card");
   const owner = previewOwner(profile, kindFor(audience));
+  const art = useDealArt(deal, profile);
   return (
     <div data-testid="open-live-preview" className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -756,7 +830,7 @@ function LivePreview({ deal, profile, audience }: { deal: Deal; profile: Profile
         <span className="text-caption text-ink-3">updates as you type</span>
       </div>
       <Segmented label="Preview" value={view} onChange={setView} options={[{ value: "card", label: "Feed card" }, { value: "page", label: "Drop page" }]} />
-      {view === "card" ? <PreviewFeedCard deal={deal} owner={owner} now={now} compact /> : <PreviewDropTop deal={deal} owner={owner} now={now} />}
+      {view === "card" ? <ForYouPreview deal={deal} owner={owner} art={art} testId="open-live-foryou" /> : <PreviewDropTop deal={deal} owner={owner} now={now} />}
     </div>
   );
 }

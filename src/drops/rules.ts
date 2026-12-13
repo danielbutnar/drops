@@ -31,6 +31,8 @@ export const rulesSchema = z.object({
   commission_pct: z.number().min(0).max(100).optional(),
   promo_clip: z.boolean().default(true),
   terms: z.string().max(2000).optional(),
+  /** The owner started from the AI helper's draft (/open "Help me write it"): the Rules page says so. */
+  ai_drafted: z.boolean().default(false),
 });
 export type DropRules = z.infer<typeof rulesSchema>;
 
