@@ -226,7 +226,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
   return (
     <div data-testid="merch-reco" className="flex flex-col gap-3">
       {tabs.length > 0 ? (
-        <section aria-labelledby="merch-reco-title" className="overflow-hidden rounded-card bg-paper shadow-1">
+        <section aria-labelledby="merch-reco-title" className="overflow-clip rounded-card bg-paper shadow-1">
           <header className="flex items-center gap-2 px-3.5 pb-2 pt-3">
             <h3 id="merch-reco-title" className="text-micro uppercase text-ink-2">Make it land</h3>
             <span className="ml-auto text-caption text-ink-3">Your design</span>
@@ -234,7 +234,7 @@ export function RecommendPanel({ drop, design, onApply, parent = null, ai, brand
           </header>
 
           {saved ? (
-            <div data-testid="merch-reco-trying" className="flex flex-wrap items-center gap-x-2 border-t border-line bg-sunken/60 px-3.5 py-1.5">
+            <div data-testid="merch-reco-trying" className="sticky top-0 z-10 flex flex-wrap items-center gap-x-2 border-y border-line bg-sunken px-3.5 py-1.5">
               <p className="min-w-0 basis-full truncate pt-1.5 text-caption text-ink-2 sm:basis-0 sm:flex-1 sm:pt-0" title={tried?.title}>
                 {tried ? <>Trying: <span className="font-semibold text-ink">{tried.title}</span></> : "Edited from a suggestion"}
               </p>
