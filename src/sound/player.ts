@@ -68,6 +68,20 @@ function ensureContext(): AudioContext | null {
     bus = ctx.createGain();
     bus.gain.value = 0.8;
     bus.connect(ctx.destination);
+    // Read-only probe for checks: what plays and how loud the output is right now.
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    bus.connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    (window as unknown as { __dropsSound?: unknown }).__dropsSound = {
+      state: () => ({ ...state, context: ctx?.state ?? null, voice: voice?.key ?? null, buffers: buffers.size }),
+      level: () => {
+        analyser.getFloatTimeDomainData(samples);
+        let sum = 0;
+        for (const x of samples) sum += x * x;
+        return Math.sqrt(sum / samples.length);
+      },
+    };
   }
   if (ctx.state === "suspended" && !document.hidden) void ctx.resume().catch(() => {});
   return ctx;
