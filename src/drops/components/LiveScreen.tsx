@@ -12,6 +12,7 @@ import { SourceBadge, formatCount } from "@/components/ui/Bits";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { Stamp } from "@/components/ui/Stamp";
+import { DropMissing } from "@/components/routes/DropMissing";
 import { EmptyState, ErrorState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { entryText } from "@/drops/registry";
@@ -113,7 +114,7 @@ export function LiveScreen({ dropId, initialState = null }: { dropId: string; in
   if (isLoading) return <ScreenSkeleton />;
   if (failed) return <div className="px-gutter py-6"><ErrorState message="Couldn't reach the Drop. Check your connection." onRetry={() => void refetch()} /></div>;
   if (notFound || !state) {
-    return <div className="px-gutter py-6"><EmptyState title="This Drop isn't here" body="Scan the code again, or ask for the link." /></div>;
+    return <DropMissing />;
   }
 
   const total = inFinal ? state.final_votes_count : state.votes_count;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { assertChecked, precheck } from "@/ai/precheck";
 import { ensureAccount } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
@@ -154,9 +154,31 @@ export function useAddComment(kind: CommentTarget, targetId: string) {
       if (error) throw error;
       return { held: data.status !== "published" };
     },
-    onSuccess: () => {
+    onSuccess: ({ held }) => {
       void queryClient.invalidateQueries({ queryKey: qk.comments(kind, targetId) });
+      if (!held) bumpFeedComments(queryClient, targetId);
     },
+  });
+}
+
+/**
+ * A published comment counts on the feed rail at once: the feed (cached 30 s, every tab) carries
+ * comments_count on its raw rows, so the matching Drop or entry row is bumped in place. Pages
+ * without that id keep their identity.
+ */
+function bumpFeedComments(queryClient: QueryClient, targetId: string) {
+  type Row = Record<string, unknown>;
+  const bump = (value: unknown): unknown => {
+    const row = value as { id?: unknown; comments_count?: unknown } | null;
+    return row && typeof row === "object" && row.id === targetId && typeof row.comments_count === "number"
+      ? { ...row, comments_count: row.comments_count + 1 } : value;
+  };
+  queryClient.setQueriesData<{ pages: Row[]; pageParams: unknown[] }>({ queryKey: ["feed"] }, (data) => !data || !Array.isArray(data.pages) ? data : {
+    ...data,
+    pages: data.pages.map((page) => (!JSON.stringify(page).includes(targetId) ? page : Object.fromEntries(Object.entries(page).map(([key, list]) => [
+      key,
+      Array.isArray(list) ? list.map((item: Row) => Object.fromEntries(Object.entries(item).map(([field, value]) => [field, bump(value)]))) : list,
+    ])))),
   });
 }
 

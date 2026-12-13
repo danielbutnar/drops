@@ -6,7 +6,7 @@ import { ScreenSkeleton } from "@/components/ui/States";
 
 export async function generateMetadata({ params }: PageProps<"/d/[id]">): Promise<Metadata> {
   const { id } = await params;
-  return dropMetadata(decodeURIComponent(id));
+  return dropMetadata(decodeURIComponent(id), true);
 }
 
 export default function DropPage({ params }: PageProps<"/d/[id]">) {

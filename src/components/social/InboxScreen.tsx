@@ -194,7 +194,7 @@ export function InboxScreen() {
         {status === "loading" || (status === "signed_in" && list.isLoading) ? <SkeletonRows rows={5} /> : status === "signed_out" ? (
           <EmptyState title="Nothing yet" body="Join, then vote or enter: remixes, wins and the made-real moment arrive here." action={<Button variant="secondary" size="sm" onClick={() => sheet.open("choose")}>Join Drops</Button>} />
         ) : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : items.length === 0 ? (
-          <EmptyState title="Nothing yet" body="Vote, enter or remix: what happens next arrives here." />
+          <EmptyState title="Nothing yet" body="Vote, enter or remix: what happens next arrives here." action={<Link href="/discover" className={buttonClass({ variant: "secondary", size: "sm" })} data-testid="inbox-find-drop">Find a Drop</Link>} />
         ) : (
           groups.map((group) => (
             <section key={group.label} aria-label={group.label} className="flex flex-col gap-2">
