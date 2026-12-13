@@ -277,7 +277,10 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
           {peek && selPin ? (
             <div className="absolute inset-x-0 bottom-0 flex h-[52px] items-center gap-2 bg-surface px-3 shadow-[inset_0_1px_0_var(--line-2)] @[880px]:hidden">
               <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-pill" style={{ background: selPin.color }} />
-              <span className="min-w-0 flex-1 truncate text-chip text-ink">{selPin.city} · {selPin.tie ? "Tied" : `${selPin.lead?.name ?? "–"} leads`} · {formatCount(selPin.fans)} fans</span>
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="text-chip font-semibold text-ink [overflow-wrap:anywhere]">{selPin.city}</span>
+                <span className="text-caption text-ink-2 [overflow-wrap:anywhere]">{selPin.tie ? "Tied" : `${selPin.lead?.name ?? "–"} leads`} · {formatCount(selPin.fans)} fans</span>
+              </span>
               <button type="button" onClick={() => document.getElementById("tm-place")?.scrollIntoView({ behavior: "smooth", block: "start" })}
                 className="inline-flex h-11 shrink-0 items-center gap-1 rounded-pill px-3 text-chip text-ink">Details<ChevronDown size={16} aria-hidden /></button>
             </div>
@@ -457,9 +460,9 @@ const ActList = memo(function ActList({ groups, act, onFocus }: { groups: ActGro
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 text-body font-semibold text-ink">
                     <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-pill" style={{ background: color }} />
-                    <span className="min-w-0 truncate">{g.name}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{g.name}</span>
                   </span>
-                  <span className="block truncate text-caption text-ink-2">{g.cities.slice(0, 3).map((p) => p.city).join(", ")}{g.cities.length > 3 ? ` +${g.cities.length - 3}` : ""}</span>
+                  <span className="block text-caption text-ink-2">{g.cities.slice(0, 3).map((p) => p.city).join(", ")}{g.cities.length > 3 ? ` +${g.cities.length - 3}` : ""}</span>
                   <span className="block text-caption text-ink">{actAction(g)}</span>
                 </span>
                 <span className={clsx("text-right text-chip font-semibold tabular-nums", m ? m.count : "text-ink")}>
@@ -553,6 +556,7 @@ function CityCard({ pin, pins, k, filters, onClose, onFocusAct, onCity }: {
   pin: Pin; pins: Pin[]; k: number; filters: InsightFilters; onClose: () => void; onFocusAct: (name: string | null) => void; onCity: (p: Pin) => void;
 }) {
   const at = pins.findIndex((p) => p.key === pin.key);
+  const oneDrop = filters.drop !== null;
   const prev = at > 0 ? pins[at - 1] : null, next = at >= 0 && at < pins.length - 1 ? pins[at + 1] : null;
   const own = pin.src.top5;
   // an older database has no top 5 in the payload: read the city's list (dimmed while it loads)
@@ -609,8 +613,8 @@ function CityCard({ pin, pins, k, filters, onClose, onFocusAct, onCity }: {
             <Link href={`/e/${e.id}`} className="grid min-h-12 grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-field bg-sunken px-2.5 py-1.5">
               <span className="text-center font-mono text-chip text-rank-n">{i + 1}</span>
               <span className="min-w-0">
-                <span className="block truncate text-chip text-ink">{actName(e.label, e.type)}</span>
-                <span className="block truncate text-caption text-ink-2">{e.author_handle ? `@${e.author_handle} · ` : ""}{e.drop_title}</span>
+                <span className="block text-chip text-ink [overflow-wrap:anywhere]">{actName(e.label, e.type)}</span>
+                <span className="block text-caption text-ink-2 [overflow-wrap:anywhere]">{[e.author_handle ? `@${e.author_handle}` : null, oneDrop ? null : e.drop_title].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="text-right text-chip tabular-nums text-ink">{pct(e.votes, pin.votes)}<span className="block text-caption text-ink-3">{formatCount(e.votes)} votes</span></span>
             </Link>
@@ -626,13 +630,14 @@ function CityCard({ pin, pins, k, filters, onClose, onFocusAct, onCity }: {
         {topId ? <Link href={`/e/${topId}`} className="inline-flex h-11 items-center rounded-pill bg-ink px-4 text-chip text-paper">Open top entry</Link> : null}
       </div>
       {pins.length > 1 ? (
-        <nav aria-label="Other cities, by fans" className="flex items-center justify-between gap-2 text-chip">
-          <button type="button" disabled={!prev} onClick={() => prev && onCity(prev)} className="inline-flex h-11 min-w-0 items-center gap-1 rounded-pill px-3 text-ink disabled:text-ink-3">
-            <ChevronLeft size={16} aria-hidden className="shrink-0" /><span className="truncate">{prev ? prev.city : "Biggest city"}</span>
+        <nav aria-label={`City ${at + 1} of ${pins.length}, by fans`} className="grid grid-cols-2 gap-2 text-chip">
+          <button type="button" disabled={!prev} onClick={() => prev && onCity(prev)} aria-label={prev ? `Previous: ${prev.city}` : "No bigger city"}
+            className="inline-flex min-h-11 min-w-0 items-center gap-1 justify-self-start rounded-pill px-2 text-left text-ink disabled:invisible">
+            <ChevronLeft size={16} aria-hidden className="shrink-0" /><span className="[overflow-wrap:anywhere]">{prev?.city}</span>
           </button>
-          <span className="shrink-0 text-caption tabular-nums text-ink-2">{at + 1} of {pins.length}</span>
-          <button type="button" disabled={!next} onClick={() => next && onCity(next)} className="inline-flex h-11 min-w-0 items-center gap-1 rounded-pill px-3 text-ink disabled:text-ink-3">
-            <span className="truncate">{next ? next.city : "Smallest city"}</span><ChevronRight size={16} aria-hidden className="shrink-0" />
+          <button type="button" disabled={!next} onClick={() => next && onCity(next)} aria-label={next ? `Next: ${next.city}` : "No smaller city"}
+            className="inline-flex min-h-11 min-w-0 items-center gap-1 justify-self-end rounded-pill px-2 text-right text-ink disabled:invisible">
+            <span className="[overflow-wrap:anywhere]">{next?.city}</span><ChevronRight size={16} aria-hidden className="shrink-0" />
           </button>
         </nav>
       ) : null}
@@ -662,7 +667,7 @@ function CountryCard({ cc, pins, k, onClose, onCity }: { cc: string; pins: Pin[]
             <li key={p.key}>
               <button type="button" onClick={() => onCity(p)} className="grid min-h-12 w-full grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-field bg-sunken px-3 py-1.5 text-left">
                 <span aria-hidden className="h-2.5 w-2.5 rounded-pill" style={{ background: p.color }} />
-                <span className="min-w-0"><span className="block text-chip text-ink">{p.city}</span><span className="block truncate text-caption text-ink-2">{p.tie ? "Tied" : p.lead?.name ?? "–"}</span></span>
+                <span className="min-w-0"><span className="block text-chip text-ink">{p.city}</span><span className="block text-caption text-ink-2 [overflow-wrap:anywhere]">{p.tie ? "Tied" : p.lead?.name ?? "–"}</span></span>
                 <span className="text-caption tabular-nums text-ink-2">{formatCount(p.fans)} fans</span>
               </button>
             </li>
