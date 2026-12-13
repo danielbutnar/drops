@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { callClaude, type AiResult } from "@/ai/client";
 import { payloadTexts } from "@/ai/precheck";
 import { MAX_TOKENS, MODELS } from "@/ai/pricing";
-import { normalize, redact } from "@/ai/redact";
+import { normalize, nothingToJudge, redact } from "@/ai/redact";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -156,18 +156,22 @@ function cacheTable() {
  * (an entry's fields and caption, a comment, a bio, a Drop's title and brief).
  */
 export async function moderate(userId: string, kind: ModerationKind, rawTexts: string[]): Promise<ModerationResult> {
-  const texts = [...new Set(rawTexts.map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
-  if (texts.length === 0) return { verdict: "ok", category: null, source: "empty" };
+  const all = [...new Set(rawTexts.map((t) => t.trim()).filter((t) => t.length > 0))].slice(0, 8);
+  if (all.length === 0) return { verdict: "ok", category: null, source: "empty" };
 
   // 1. Blocklist: instant and free. The database will hold these anyway.
   const list = await blockedTerms();
-  if (texts.some((text) => list.some((term) => normalize(text).includes(term)))) {
+  if (all.some((text) => list.some((term) => normalize(text).includes(term)))) {
     return { verdict: "hold", category: "blocklist", source: "blocklist" };
   }
 
   // 2. Cache by text: identical text, identical verdict, no second call.
   // @mentions of people on Drops are how comments talk to each other, never spam: the model
   // reads "a fan" instead (UX audit #14), so a mention alone never holds a comment.
+  // A text that redacts to placeholders only (a bare link, an email, a mention) has no words to
+  // judge: it is neither sent nor cached, so one guess on "[link]" can never hold every link.
+  const texts = all.filter((text) => !nothingToJudge(redact(text.replace(MENTION, "$1a fan"), 600)));
+  if (texts.length === 0) return { verdict: "ok", category: null, source: "empty" };
   const redacted = texts.map((text) => redact(text.replace(MENTION, "$1a fan"), 600));
   const hashes = redacted.map((text) => hash(normalize(text)));
   const cached = new Map<string, CacheRow>();
