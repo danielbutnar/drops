@@ -11,6 +11,7 @@ import { LegalLine } from "@/components/auth/LegalLine";
 import { PhotoPicker } from "@/components/auth/PhotoPicker";
 import { AuthHeading, AuthPage, InlineError, inputClass, linkClass } from "@/components/auth/ui";
 import { Avatar } from "@/components/ui/Bits";
+import { pickerSeeds } from "@/components/ui/avatarArt";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { ScreenSkeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
@@ -43,8 +44,8 @@ const FAN_STEPS = ["look", "interests", "follow", "city"] as const;
 const ORGANISER_STEPS = ["page", "first-drop"] as const;
 type Step = (typeof FAN_STEPS)[number] | (typeof ORGANISER_STEPS)[number];
 
-/** Six illustrated faces to choose from, all derived from the handle (stable across visits). */
-const faceSeeds = (handle: string) => [handle, `${handle}·2`, `${handle}·3`, `${handle}·4`, `${handle}·5`, `${handle}·6`];
+/** Six illustrated faces to choose from, balanced (avatarArt pickerSeeds), stable across visits. */
+const faceSeeds = (handle: string) => pickerSeeds(handle);
 
 type Suggestion = ProfileLite & { followers_count: number };
 
@@ -206,7 +207,7 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
   const titles: Record<Step, { title: string; caption: string }> = {
     look: { title: "Your name and look", caption: "How you appear on entries, votes and credits. Add a photo, or pick a face." },
     page: { title: "Your page", caption: "Fans see this on every Drop you open: your name, your photo or logo, one line about you." },
-    "first-drop": { title: "Open your first Drop", caption: "Ask your fans for a line, a song title, a design or a video. They create, everyone votes, the winner is made real with every author credited." },
+    "first-drop": { title: "Open your first Drop", caption: "Ask your fans for a song title, a design, a tee or a call to make. They create, everyone votes, the winner is made real with every author credited." },
     interests: { title: "What are you into?", caption: "Pick a few. Next, choose whose Drops you want to see first." },
     follow: { title: "Follow a few", caption: "Their new Drops land in your feed first." },
     city: { title: "Where are you?", caption: "Optional. It helps artists see where their fans are." },
@@ -264,7 +265,7 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
         ) : step === "first-drop" ? (
           <div className="flex flex-col gap-3" data-testid="onboarding-first-drop">
             {[
-              ["1", "You ask", "Write the missing line, name the song, design the merch, film your moment."],
+              ["1", "You ask", "Name the song, design the merch, call the shot, book the lineup."],
               ["2", "Fans make it and vote", "Share the link or the QR code. Entries come in, everyone votes."],
               ["3", "The winner is made real", "Sung live, printed or released, with everyone who helped credited."],
             ].map(([n, title, body]) => (
