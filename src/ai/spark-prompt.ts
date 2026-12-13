@@ -37,6 +37,20 @@ function textField(record: Record<string, unknown> | null, field: string | null)
 
 const SKIP_KEY = /(_account|_link|_url|_note|^_|official|_check)/i;
 
+/** A named item with the owner's own facts about it (a lineup act: tags, set, home, real or fictional), so the model
+ * leans on what the owner supplied rather than on what it believes about a real artist. */
+function describeItem(item: Record<string, unknown>): string {
+  const name = String(item.name ?? item.label ?? "");
+  if (name === "") return "";
+  const facts = [
+    Array.isArray(item.tags) ? item.tags.filter((t) => typeof t === "string").join(", ") : "",
+    typeof item.set === "string" ? item.set : "",
+    typeof item.home === "string" ? item.home : "",
+    item.fictional === true ? "fictional act" : item.fictional === false ? "real roster artist" : "",
+  ].filter((f) => f !== "");
+  return facts.length ? `${name} (${facts.join("; ")})` : name;
+}
+
 /** The type settings worth showing Claude, flattened to "key: value" lines. */
 function configLines(config: Record<string, unknown>): string[] {
   const lines: string[] = [];
@@ -48,7 +62,7 @@ function configLines(config: Record<string, unknown>): string[] {
     } else if (Array.isArray(value)) {
       const items = value
         .map((item) => (typeof item === "string" || typeof item === "number" ? String(item)
-          : item && typeof item === "object" ? String((item as Record<string, unknown>).name ?? (item as Record<string, unknown>).label ?? "") : ""))
+          : item && typeof item === "object" ? describeItem(item as Record<string, unknown>) : ""))
         .filter((item) => item !== "")
         .slice(0, 12)
         .map((item) => redact(item, 120));

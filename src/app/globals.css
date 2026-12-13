@@ -265,6 +265,7 @@
   --font-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
   --font-poster: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-voice: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
   --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-hand: var(--font-caveat), "Segoe Print", cursive;
 

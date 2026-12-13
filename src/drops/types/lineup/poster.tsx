@@ -181,10 +181,12 @@ export function PosterArt({ config, poster, artist, author, demo, className, com
             </Ink>
           ))}
         </div>
-        <div className="mt-auto flex w-full items-end justify-between gap-2 @max-[220px]:hidden">
-          <span className="border-[0.4cqmin] px-[1.4cqmin] py-[0.6cqmin] font-display uppercase leading-none" style={{ ...fs(3.2), borderColor: ink, color: ink }}>Picked by the fans</span>
-          <span className="flex flex-col items-end gap-[0.6cqmin]">
-            {demo ? <span className="font-mono uppercase leading-none tracking-[0.06em]" style={{ ...fs(2.6), color: ink }}>Demo concept</span> : null}
+        {/* On a demo concept the fans'-vote mark stays at every size, thumbnails included: with a real
+            festival's name on it, a poster must never pass for its billing. */}
+        <div className={clsx("mt-auto flex w-full items-end justify-between gap-2", !demo && "@max-[220px]:hidden")}>
+          <span data-testid={demo ? "lineup-vote-mark" : undefined} className="border-[0.4cqmin] px-[1.4cqmin] py-[0.6cqmin] font-display uppercase leading-none @max-[220px]:hidden" style={{ ...fs(3.2), borderColor: ink, color: ink }}>{demo ? "Fans' vote · not a booking" : "Picked by the fans"}</span>
+          {demo ? <span data-testid="lineup-vote-mark" className="hidden border-[0.4cqmin] px-[1.4cqmin] py-[0.6cqmin] font-display uppercase leading-none @max-[220px]:inline-block" style={{ ...fs(3.2, 10), borderColor: ink, color: ink }}>Fans&rsquo; vote</span> : null}
+          <span className="flex flex-col items-end gap-[0.6cqmin] @max-[220px]:hidden">
             {author ? <span className="font-mono leading-none" style={{ ...fs(2.6), color: ink }}>@{author}</span> : null}
           </span>
         </div>
