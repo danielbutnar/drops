@@ -5,12 +5,12 @@
 // drop.json: { title, brief, allowed, config, palette, entries: [{ payload, votes }] } (a SELECT on staging).
 import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "node:fs";
-import { MERCH_SPARK_SYSTEM, merchSparkPrompt, merchSparkSchema, parseMerchSpark } from "../src/ai/merch-prompt.ts";
-import { MAX_TOKENS, MODELS } from "../src/ai/pricing.ts";
-import { inkByName } from "../src/drops/types/merch/inks.ts";
-import { AREA_LABEL, configSchema, entrySchema, feedback, type MerchEntry } from "../src/drops/types/merch/model.ts";
-import { KEEP, applyChoice, readability } from "../src/drops/types/merch/recommend.ts";
-import { merchFacts } from "../src/drops/types/merch/spark-facts.ts";
+import { MERCH_SPARK_SYSTEM, merchSparkPrompt, merchSparkSchema, parseMerchSpark } from "@/ai/merch-prompt";
+import { MAX_TOKENS, MODELS } from "@/ai/pricing";
+import { inkByName } from "@/drops/types/merch/inks";
+import { AREA_LABEL, configSchema, entrySchema, feedback, type MerchEntry } from "@/drops/types/merch/model";
+import { KEEP, applyChoice, readability } from "@/drops/types/merch/recommend";
+import { merchFacts } from "@/drops/types/merch/spark-facts";
 
 process.loadEnvFile(".env.local");
 const [file, n = "20"] = process.argv.slice(2);
