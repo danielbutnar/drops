@@ -17,7 +17,7 @@ const POOL = [
   { name: "ZETA 21", fictional: true, tags: ["electronic", "drum & bass", "high-energy"], home: "Bucharest", set: "DJ + MC", pitch: "Fast, loud and made for a crowd that refuses to go home." },
   { name: "Ceață pe Someș", fictional: true, tags: ["indie", "dream pop", "singalong"], home: "Cluj-Napoca", set: "Live band", pitch: "Guitars, fog and a chorus the whole field already knows." },
   { name: "Nora Vânt", fictional: true, tags: ["electronic", "vocal", "sunrise"], home: "Iași", set: "Live A/V", pitch: "A live voice over synths, with visuals for the big screens." },
-  { name: "Luna Vega", fictional: true, tags: ["house", "sunrise", "warm-up"], home: "Timișoara", set: "DJ set", pitch: "Warm, rolling house that lifts a room without rushing it." },
+  { name: "Mareea Lentă", fictional: true, tags: ["house", "sunrise", "warm-up"], home: "Timișoara", set: "DJ set", pitch: "Warm, rolling house that lifts a room without rushing it." },
   { name: "Neon Dacia", fictional: true, tags: ["synth-pop", "singalong", "big finish"], home: "Brașov", set: "Live", pitch: "Retro synths and hooks made for a last chorus." },
 ];
 

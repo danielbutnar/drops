@@ -2,7 +2,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 /** Fits `text` (shown as „text”) into min(--lines, the room left in its tile) lines, cutting only at a word
- *  boundary, with the ellipsis inside the closing quote. Measures on a hidden shallow clone. */
+ *  boundary, with the ellipsis inside the closing quote. Measures on a hidden shallow clone.
+ *  The picture band can reserve a share of the tile (`--pic-min` on [data-slot=tile-pic], a fraction):
+ *  the words then clamp earlier instead of squeezing the picture away. */
 export function useWordClamp<T extends HTMLElement>(text: string) {
   const ref = useRef<T>(null);
   const [shown, setShown] = useState(text);
@@ -19,7 +21,9 @@ export function useWordClamp<T extends HTMLElement>(text: string) {
       const cs = getComputedStyle(el);
       const lh = parseFloat(cs.lineHeight), pad = parseFloat(cs.paddingTop) || 0;
       const slot = (name: string) => tile.querySelector<HTMLElement>(`[data-slot="${name}"]`)?.offsetHeight ?? 0;
-      const room = tile.clientHeight - slot("tile-src") - slot("tile-foot") - (band.offsetHeight - el.offsetHeight) - pad;
+      const pic = tile.querySelector<HTMLElement>('[data-slot="tile-pic"]');
+      const picMin = pic ? parseFloat(getComputedStyle(pic).getPropertyValue("--pic-min")) || 0 : 0;
+      const room = tile.clientHeight * (1 - picMin) - slot("tile-src") - slot("tile-foot") - (band.offsetHeight - el.offsetHeight) - pad;
       const lines = Math.max(1, Math.min(parseInt(cs.getPropertyValue("--lines"), 10) || 4, Math.floor(room / lh)));
       const probe = el.cloneNode(false) as HTMLElement;
       probe.removeAttribute("data-slot");

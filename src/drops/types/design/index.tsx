@@ -9,7 +9,7 @@ import { Shapes } from "lucide-react";
 import { defineDropType } from "@/drops/types/types";
 import { ConfigEditor, Create } from "./create";
 import { clip, configSchema, designFor, differs, entrySchema, feedback, lookEntry, PINK_GLOBE, type DesignConfig, type DesignEntry } from "./model";
-import { Full, Preview, RealView } from "./views";
+import { Full, Preview, RealView, Showcase } from "./views";
 
 export default defineDropType<DesignConfig, DesignEntry>({
   key: "design",
@@ -58,6 +58,7 @@ export default defineDropType<DesignConfig, DesignEntry>({
 
   Create,
   Preview,
+  Showcase,
   Full,
   RealView,
   studio: true,

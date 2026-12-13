@@ -90,6 +90,20 @@ export type CreateProps<Config, Payload> = {
   parent: Payload | null;
   /** A type's own AI helper shaped this draft (e.g. a pick made from an AI ranking): tag it AI-assisted. */
   onAiAssist?: () => void;
+  /**
+   * For a type with its own AI helper (`ownAi`): Try puts an idea in the draft through the sheet,
+   * which keeps the fan's own draft one tap away (`back`) and tags the entry AI-assisted.
+   */
+  assist?: { tryIdea: (payload: Payload) => void; back: (() => void) | null };
+};
+
+/** The Drop page's showcase: the Drop and its leading entry (validated), if any. */
+export type ShowcaseProps<Config, Payload> = {
+  drop: Drop<Config>;
+  /** The winner once decided, else the entry leading the votes; null before the first entry. */
+  lead: { id: string; payload: Payload; author: ProfileLite | null; winner: boolean } | null;
+  /** Another live view is open over the page (the create sheet): show the still picture instead. */
+  still?: boolean;
 };
 
 export type EntryViewProps<Config, Payload> = {
@@ -160,6 +174,13 @@ export interface DropTypeDef<Config, Payload> {
   previewAfter?: boolean;
   /** Studio layout: the live preview is pinned above the editor on phones and fills the left of a wide sheet from lg; one-row footer. */
   studio?: boolean;
+  /**
+   * Shown once on the Drop page, first under the ask: the type's one real-time view (the design
+   * type's object in 3D, wearing the leading entry). Optional; the Drop page never shows two.
+   */
+  Showcase?: ComponentType<ShowcaseProps<Config, Payload>>;
+  /** The type brings its own AI helper inside Create (song_title's title ideas): the sheet hides Spark. */
+  ownAi?: boolean;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */

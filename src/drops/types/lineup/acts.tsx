@@ -10,7 +10,7 @@ import clsx from "clsx";
 import { Check, Columns2, X } from "lucide-react";
 import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { Avatar } from "@/components/ui/Bits";
-import { slotFit, type LineupConfig } from "./model";
+import { actKind, slotFit, type LineupConfig } from "./model";
 import { pct, type ActSignal } from "./signals";
 
 const fmt = (n: number) => n.toLocaleString("en");
@@ -48,7 +48,9 @@ export function signalTiles(act: ActSignal, config: LineupConfig, loading: boole
   const fit = slotFit(config, act.candidate);
   const overlapShare = act.fans !== null && act.overlap !== null && act.fans > 0 ? act.overlap / act.fans : null;
   return [
-    { key: "votes", label: "Fan votes", value: loading ? "…" : fmt(act.votes), sub: loading ? "Counting" : act.picks === 0 ? "Not picked yet" : `${pct(act.share)} · ${act.picks} pick${act.picks === 1 ? "" : "s"}`, muted: !loading && act.picks === 0 },
+    // Fans first: different people (each fan has 3 votes), shown from 10 up; votes and share underneath.
+    { key: "votes", label: "Fans", value: loading ? "…" : act.picks === 0 ? "0" : act.voters !== null ? fmt(act.voters) : act.votes > 0 ? "<10" : "0",
+      sub: loading ? "Counting" : act.picks === 0 ? "Not picked yet" : `${fmt(act.votes)} vote${act.votes === 1 ? "" : "s"} · ${pct(act.share)}`, muted: !loading && act.picks === 0 },
     ...(fit.of > 0 ? [{ key: "fit", label: "Slot fit", value: `${fit.met.length}/${fit.of}`, sub: fit.met.length ? fit.met.join(", ") : "No slot tags", muted: fit.met.length === 0 }] : []),
     { key: "overlap", label: "Overlap", value: loading ? "…" : overlapShare === null ? "—" : pct(overlapShare), sub: loading ? "Counting" : overlapShare === null ? "No data yet" : `${fmt(act.overlap ?? 0)} of ${fmt(act.fans ?? 0)} fans`, muted: overlapShare === null },
   ];
@@ -74,6 +76,7 @@ export function ActCard({ act, config, picked, comparing, loading, onPick, onCom
               <span className="min-w-0 break-words font-display text-[1.375rem] uppercase leading-[1.1]">{act.name}</span>
               <RankMark rank={loading ? null : act.rank} />
             </span>
+            <span data-testid="lineup-act-kind" className="text-caption text-ink-2">{actKind(c)}</span>
             {facts ? <span className="font-mono text-mono uppercase text-ink-2">{facts}</span> : null}
             {c?.pitch ? <span className="break-words text-[0.8125rem] leading-[1.125rem] text-ink-2">{c.pitch}</span> : null}
           </span>
@@ -156,7 +159,7 @@ export function ActDetail({ act, config, festival, demo }: { act: ActSignal; con
         )}
       </div>
       <p className="border-t border-line pt-2.5 text-[0.6875rem] leading-4 text-ink-3">
-        {demo ? "Demo data. " : ""}Tags, home and pitch are {festival}&rsquo;s. Numbers are Drops activity only: votes on fans&rsquo; picks, consenting voters&rsquo; cities (10+ per city) and people active on both sides&rsquo; Drops. No streaming or chart data.
+        {demo ? <><b className="font-semibold text-ink-2">Demo data and demo notes.</b> Tags, set and pitch were written by Drops for this concept, not by the acts or {festival}.</> : <>Tags, home and pitch are {festival}&rsquo;s.</>} Numbers are Drops activity only: votes on fans&rsquo; picks, consenting voters&rsquo; cities (10+ per city) and people active on both sides&rsquo; Drops. No streaming or chart data.
       </p>
     </section>
   );
@@ -177,13 +180,13 @@ export function ComparePanel({ acts, config, festival, picked, onPick, onClose }
   const fa = slotFit(config, a.candidate);
   const fb = slotFit(config, b.candidate);
   const share = (x: ActSignal) => (x.fans !== null && x.overlap !== null && x.fans > 0 ? x.overlap / x.fans : null);
-  const top = (x: ActSignal) => (x.cities && x.cities[0] && x.geoVoters ? `${x.cities[0].city} ${pct(x.cities[0].n / x.geoVoters)}` : x.cities === null ? "Owner view" : "Not enough data");
+  const top = (x: ActSignal) => (x.cities && x.cities[0] && x.geoVoters ? `${x.cities[0].city} ${pct(x.cities[0].n / x.geoVoters)}` : x.cities === null ? "Festival only" : "Not enough data");
   const rows: Row[] = [
     { label: "Set", a: a.candidate?.set ?? "—", b: b.candidate?.set ?? "—" },
     { label: "Home", a: a.candidate?.home ?? "—", b: b.candidate?.home ?? "—" },
     ...(config.wants.length ? [{ label: "Slot fit", a: `${fa.met.length}/${fa.of}`, b: `${fb.met.length}/${fb.of}`, better: better(fa.met.length, fb.met.length) }] : []),
-    { label: "Fan votes", a: `${fmt(a.votes)} · ${pct(a.share)}`, b: `${fmt(b.votes)} · ${pct(b.share)}`, better: better(a.votes, b.votes) },
-    { label: "Picks", a: fmt(a.picks), b: fmt(b.picks), better: better(a.picks, b.picks) },
+    { label: "Fans", a: a.voters !== null ? fmt(a.voters) : a.votes > 0 ? "<10" : "0", b: b.voters !== null ? fmt(b.voters) : b.votes > 0 ? "<10" : "0", better: better(a.voters ?? (a.votes > 0 ? 1 : 0), b.voters ?? (b.votes > 0 ? 1 : 0)) },
+    { label: "Votes", a: `${fmt(a.votes)} · ${pct(a.share)}`, b: `${fmt(b.votes)} · ${pct(b.share)}`, better: better(a.votes, b.votes) },
     { label: "Top fan city", a: top(a), b: top(b) },
     { label: "Overlap", a: share(a) === null ? "No data yet" : pct(share(a) ?? 0), b: share(b) === null ? "No data yet" : pct(share(b) ?? 0), better: better(share(a), share(b)) },
     { label: "New to festival", a: a.fans === null || a.overlap === null ? "—" : fmt(a.fans - a.overlap), b: b.fans === null || b.overlap === null ? "—" : fmt(b.fans - b.overlap), better: better(a.fans !== null && a.overlap !== null ? a.fans - a.overlap : null, b.fans !== null && b.overlap !== null ? b.fans - b.overlap : null) },
@@ -200,6 +203,7 @@ export function ComparePanel({ acts, config, festival, picked, onPick, onClose }
           <div key={x.name} className="flex min-w-0 flex-col items-start gap-1.5 border-l border-line px-2.5 py-3">
             <ActImage act={x} size={40} />
             <span className="w-full break-words font-display text-[1.125rem] uppercase leading-5">{x.name}</span>
+            <span data-testid="lineup-act-kind" className="text-[0.6875rem] leading-4 text-ink-2">{actKind(x.candidate)}</span>
           </div>
         ))}
         {rows.map((r) => (

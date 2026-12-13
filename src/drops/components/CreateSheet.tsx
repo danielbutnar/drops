@@ -168,14 +168,15 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
       <div className="flex flex-col gap-4">
         {studio || type.previewAfter ? null : preview}
 
-        <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload} onAiAssist={() => setAiAssisted(true)} />
+        <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload}
+          assist={{ tryIdea, back: ownDraft ? backToMine : null }} onAiAssist={() => setAiAssisted(true)} />
 
         {!studio && type.previewAfter ? preview : null}
 
         <Checklist checks={feedback.checks} />
         {studio ? creditLine : null}
 
-        {type.spark === false ? null : <div className="flex flex-col gap-3">
+        {type.ownAi || type.spark === false ? null : <div className="flex flex-col gap-3">
           {/* Spark: a quiet row, not a button that competes with Post. */}
           <button type="button" data-testid="spark-button" disabled={spark.loading} onClick={onSpark}
             className="flex min-h-12 w-full items-center gap-2.5 rounded-field bg-paper px-3.5 text-left shadow-1 transition-colors hover:bg-sunken disabled:opacity-70">

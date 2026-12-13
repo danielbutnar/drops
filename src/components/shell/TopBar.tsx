@@ -135,9 +135,10 @@ export function TopSearch() {
   );
 }
 
-/** PRODUCT_MODEL v2 §6.7: the one demo notice of the page, in the header of Home, Discover and profiles. */
+/** PRODUCT_MODEL v2 §6.7: the one demo notice of the page, in the header of Home, Discover, profiles and entry pages. */
 const DEMO_NOTE = "Seeded demo people and activity, except Drops marked Real people. Global Records artists, Beach, Please! and NIBIRU appear as demo concepts with the organisers' permission.";
-const demoPage = (path: string | null) => !!path && (path === "/" || path.startsWith("/discover") || path.startsWith("/u/"));
+// an entry page (/e/) is reached from shared links, so it carries the notice too (Q23)
+const demoPage = (path: string | null) => !!path && (path === "/" || path.startsWith("/discover") || path.startsWith("/u/") || path.startsWith("/e/"));
 
 /**
  * The grey DEMO pill, in the header at every width (on a phone next to the wordmark); a click or
