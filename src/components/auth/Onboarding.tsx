@@ -11,7 +11,7 @@ import { LegalLine } from "@/components/auth/LegalLine";
 import { PhotoPicker } from "@/components/auth/PhotoPicker";
 import { AuthHeading, AuthPage, InlineError, inputClass, linkClass } from "@/components/auth/ui";
 import { Avatar } from "@/components/ui/Bits";
-import { pickerSeeds } from "@/components/ui/avatarArt";
+import { FacePicker } from "@/components/auth/FacePicker";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { ScreenSkeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
@@ -44,8 +44,6 @@ const FAN_STEPS = ["look", "interests", "follow", "city"] as const;
 const ORGANISER_STEPS = ["page", "first-drop"] as const;
 type Step = (typeof FAN_STEPS)[number] | (typeof ORGANISER_STEPS)[number];
 
-/** Six illustrated faces to choose from, balanced (avatarArt pickerSeeds), stable across visits. */
-const faceSeeds = (handle: string) => pickerSeeds(handle);
 
 type Suggestion = ProfileLite & { followers_count: number };
 
@@ -107,8 +105,8 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
   const [avatar, setAvatar] = useState<AvatarParams | null>(savedAvatar);
   const savedPalette = Array.isArray(savedAvatar?.palette) ? (savedAvatar.palette as unknown[]).join(",") : "";
   const [look, setLook] = useState<string>(() => LOOKS.find((l) => l.palette.join(",") === savedPalette)?.key ?? LOOKS[0].key);
-  const seeds = faceSeeds(handle);
-  const [face, setFace] = useState<string>(() => (typeof savedAvatar?.seed === "string" && seeds.includes(savedAvatar.seed) ? savedAvatar.seed : handle));
+  // A face picked before (any of the picker's seeds for this handle) stays picked.
+  const [face, setFace] = useState<string>(() => (typeof savedAvatar?.seed === "string" && savedAvatar.seed.startsWith(handle) ? savedAvatar.seed : handle));
   const [picked, setPicked] = useState<string[]>([]);
   const [city, setCity] = useState("");
   const [consent, setConsent] = useState(false);
@@ -225,14 +223,7 @@ function OnboardingSteps({ userId, handle, kind, savedName, savedBio, savedAvata
           <div className="flex flex-col items-center gap-6">
             <PhotoPicker name={name || handle} avatar={{ ...(avatar ?? {}), seed: face }} size={112} onChange={setAvatar} />
             {typeof avatar?.photo === "string" ? null : (
-              <div role="radiogroup" aria-label="Pick a face" className="grid grid-cols-6 gap-2">
-                {seeds.map((seed, i) => (
-                  <button key={seed} type="button" role="radio" aria-checked={face === seed} aria-label={`Face ${i + 1}`} onClick={() => setFace(seed)}
-                    data-testid="onboarding-look" className={clsx("flex h-12 w-12 items-center justify-center rounded-pill transition-shadow duration-[120ms]", face === seed && "shadow-[0_0_0_2px_var(--ink)]")}>
-                    <Avatar name={name || handle} avatar={{ seed }} size={42} />
-                  </button>
-                ))}
-              </div>
+              <FacePicker handle={handle} name={name} value={face} onChange={setFace} testId="onboarding-look" />
             )}
             <label className="flex w-full flex-col gap-2">
               <span className="text-label text-ink-2">Your name</span>

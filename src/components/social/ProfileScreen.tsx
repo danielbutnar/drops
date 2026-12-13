@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AccountFooter, SecureNudge, SecureRow } from "@/components/auth/AccountNotices";
+import { FacePicker } from "@/components/auth/FacePicker";
 import { goBack } from "@/components/auth/back";
 import { PhotoPicker } from "@/components/auth/PhotoPicker";
 import { useAuthSheet } from "@/components/shell/AuthSheet";
@@ -165,9 +166,14 @@ function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () 
   const [bio, setBio] = useState(profile.bio ?? "");
   const [city, setCity] = useState(profile.city ?? "");
   const [held, setHeld] = useState(false);
+  // Fans without a photo pick an illustrated face here too (same picker as onboarding).
+  const savedSeed = typeof profile.avatar?.seed === "string" ? profile.avatar.seed : profile.handle;
+  const [face, setFace] = useState<string>(savedSeed);
+  const pickFace = profile.kind === "fan" && typeof avatar?.photo !== "string";
   const save = () => {
     setHeld(false);
-    update.mutate({ id: profile.id, handle: profile.handle, display_name: name, bio, city }, {
+    const nextAvatar = pickFace && face !== savedSeed ? { ...(avatar ?? {}), seed: face } : undefined;
+    update.mutate({ id: profile.id, handle: profile.handle, display_name: name, bio, city, avatar: nextAvatar }, {
       onSuccess: (result) => {
         if (result.held) { setHeld(true); return; }
         toast("Profile saved.");
@@ -181,13 +187,14 @@ function EditProfileSheet({ profile, onClose }: { profile: Profile; onClose: () 
       footer={<Button block loading={update.isPending} onClick={save} data-testid="edit-profile-save">Save</Button>}>
       <div className="flex flex-col gap-4">
         {/* The photo saves on its own (after the AI check); the fields below save with Save. */}
-        <PhotoPicker name={name || profile.handle} avatar={avatar} kind={profile.kind} size={88}
+        <PhotoPicker name={name || profile.handle} avatar={pickFace ? { ...(avatar ?? {}), seed: face } : avatar} kind={profile.kind} size={88}
           label={profile.kind === "fan" ? "Add a photo" : "Add a photo or logo"}
           onChange={(next) => {
             setAvatar(next);
             void queryClient.invalidateQueries({ queryKey: qk.profile(profile.handle) });
             void queryClient.invalidateQueries({ queryKey: ["me"] });
           }} />
+        {pickFace ? <FacePicker handle={profile.handle} name={name} value={face} onChange={setFace} testId="edit-profile-face" /> : null}
         <label className="flex flex-col gap-1.5">
           <span className="text-label">Name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} data-testid="edit-profile-name" className={clsx(fieldClass, "h-12")} />
