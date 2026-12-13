@@ -33,6 +33,10 @@ export type FeedbackCheck = {
   pair?: { yours: string; target: string; sound?: string };
   /** Originality against the other entries: false when someone already made the same. */
   fresh?: boolean;
+  /** The one-line words for a studio footer ("Name it to post"). */
+  short?: string;
+  /** A fix-this problem (amber triangle) rather than a step still to do (dashed ring). */
+  warn?: boolean;
 };
 export type FeedbackResult = { score?: number; checks: FeedbackCheck[] };
 
@@ -145,6 +149,8 @@ export interface DropTypeDef<Config, Payload> {
   Preview: ComponentType<EntryViewProps<Config, Payload>>;
   /** Height of the create preview box; default "h-56". Merch's 3D garment needs more room. */
   createPreviewClass?: string;
+  /** Studio layout: the live preview is pinned above the editor on phones and fills the left of a wide sheet from lg; one-row footer. */
+  studio?: boolean;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */

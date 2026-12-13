@@ -71,11 +71,11 @@ function WelcomeSignedOut({ next }: { next: string }) {
   const q = `?next=${encodeURIComponent(next)}`;
   return (
     <div className="flex min-h-dvh flex-col px-gutter pb-[calc(env(safe-area-inset-bottom)+24px)] pt-[calc(env(safe-area-inset-top)+24px)]" data-testid="welcome-signed-out">
-      <span className="font-display text-title">Drops</span>
+      <span className="font-wordmark text-[1.5rem] leading-[1.625rem]">Drops</span>
       <div className="flex flex-1 flex-col justify-center gap-4 py-10">
         <h1 className="font-display text-display [text-wrap:balance]">Make it real with the artists you love</h1>
         {/* PRODUCT_MODEL §1, the one sentence. */}
-        <p className="text-body text-ink-2">Artists and brands post a challenge, a Drop. Fans answer it with a line, a title, a design or a video. Everyone votes. The winner is made real, and everyone who helped is credited.</p>
+        <p className="text-body text-ink-2">Artists and brands post a challenge, a Drop. Fans answer it with a title, a pick, a design or a video. Everyone votes. The winner is made real, and everyone who helped is credited.</p>
       </div>
       <div className="flex flex-col gap-3">
         <LinkButton href={`/signup${q}`} block data-testid="signup-open">Sign up</LinkButton>

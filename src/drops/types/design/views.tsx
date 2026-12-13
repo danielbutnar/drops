@@ -6,8 +6,10 @@ import { Stamp } from "@/components/ui/Stamp";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
 import { CreditList, FullPanel, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps } from "@/drops/types/types";
+import { GLOBE_PATTERN } from "./globe";
 import { realLabel, type DesignConfig, type DesignEntry } from "./model";
-import { SignAtDusk, SignPoster, Wristband } from "./sign";
+import { GlobeAtNight, SignAtDusk, SignPoster, Wristband } from "./sign";
+import { DesignStage } from "./stage";
 
 const LABEL: Record<string, string> = {
   ellipse_ring: "Planet ring", wave_line: "Wave line", arrow: "Motel arrow", none: "None",
@@ -17,19 +19,27 @@ const LABEL: Record<string, string> = {
 };
 export const label = (k: string) => LABEL[k] ?? k.replace(/_/g, " ");
 
-export function Preview({ drop, payload, author, stamped }: EntryViewProps<DesignConfig, DesignEntry>) {
+/** The 2D art for a design on its object: the lattice globe, or the sign at dusk. */
+function Flat({ drop, payload, className }: { drop: EntryViewProps<DesignConfig, DesignEntry>["drop"]; payload: DesignEntry; className?: string }) {
+  const Art = drop.config.model === "globe" ? GlobeAtNight : SignAtDusk;
+  return <Art design={payload} text={drop.config.locked.text} aspect={drop.config.locked.aspect} className={className} />;
+}
+
+export function Preview({ drop, payload, author, stamped, live }: EntryViewProps<DesignConfig, DesignEntry>) {
+  // The create preview: the design on its real object in 3D, with the studio's camera and light.
+  if (live) return <DesignStage drop={drop} design={payload} name={payload.name.trim()} className="h-full w-full" />;
   const demo = isDemoConcept(drop);
   return (
     <div className="@container relative h-full min-h-40 w-full overflow-hidden rounded-[inherit]">
-      {/* The sign is the picture; its lettering is drawn art (the ring passes over it), named by the labels below. */}
-      <div aria-hidden className="absolute inset-0"><SignAtDusk design={payload} text={drop.config.locked.text} aspect={drop.config.locked.aspect} className="h-full w-full" /></div>
+      {/* The object is the picture; its lettering is drawn art, named by the labels below. */}
+      <div aria-hidden className="absolute inset-0"><Flat drop={drop} payload={payload} className="h-full w-full" /></div>
       <div className={clsx("absolute inset-x-3 top-3 flex flex-wrap items-start gap-1.5 @max-[220px]:hidden", stamped ? STAMP_ZONE : "pr-16")}>
-        <span className="truncate rounded-tag bg-cream px-2 py-1 font-display text-[0.8125rem] uppercase leading-4 tracking-[0.04em] text-paper">{drop.config.object.split(",")[0]}</span>
+        <span className="truncate rounded-tag bg-cream px-2 py-1 font-sans text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-paper">{drop.config.object.split(",")[0]}</span>
         {demo ? <span className="shrink-0 rounded-tag bg-art-chip px-2 py-1 text-micro uppercase text-cream">Demo concept</span> : null}
       </div>
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 pb-3 @min-[300px]:px-4 @min-[300px]:pb-4">
         <div className="min-w-0">
-          <p className="truncate font-display text-[1.5rem] uppercase leading-6 text-cream @max-[220px]:text-[1.0625rem] @max-[220px]:leading-5 @min-[300px]:text-display-m">{payload.name.trim() || "Your design"}</p>
+          <p className="truncate font-sans text-[1.5rem] font-semibold normal-case leading-7 tracking-[-0.01em] text-cream @max-[220px]:text-[1.0625rem] @max-[220px]:leading-5 @min-[300px]:text-display-m">{payload.name.trim() ? `„${payload.name.trim()}”` : "Your design"}</p>
           {author ? <p className="truncate text-caption text-cream/80 @max-[220px]:hidden">designed by @{author.handle}</p> : null}
         </div>
         {payload.animation.kind !== "none" ? (
@@ -42,11 +52,11 @@ export function Preview({ drop, payload, author, stamped }: EntryViewProps<Desig
   );
 }
 
-function Specs({ payload }: { payload: DesignEntry }) {
+function Specs({ payload, globe }: { payload: DesignEntry; globe: boolean }) {
   const rows: [string, string][] = [
-    ["Shape", label(payload.shape.kind)],
+    [globe ? "Ring" : "Shape", label(payload.shape.kind)],
     ["Lettering", `${label(payload.lettering.style)}${payload.lettering.outline ? ", outline" : ""}`],
-    ["Pattern", label(payload.pattern.kind)],
+    [globe ? "Lattice" : "Pattern", globe ? GLOBE_PATTERN[payload.pattern.kind] ?? label(payload.pattern.kind) : label(payload.pattern.kind)],
     ["Light", payload.animation.kind === "none" ? "Steady" : payload.animation.audio_reactive ? "Follows the music live" : `${label(payload.animation.kind)}${payload.animation.bpm ? ` at ${payload.animation.bpm} BPM` : ""}`],
   ];
   return (
@@ -63,11 +73,19 @@ function Specs({ payload }: { payload: DesignEntry }) {
 }
 
 export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
-  const { drop, payload } = props;
+  const { drop, payload, author } = props;
   const { text, aspect } = drop.config.locked;
   return (
     <div className="flex flex-col gap-3">
-      <div className="aspect-[4/5] w-full overflow-hidden rounded-card shadow-art"><Preview {...props} /></div>
+      {/* The entry page: the one live 3D view on it, at night, switching on once. */}
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-card shadow-art">
+        <DesignStage drop={drop} design={payload} name={payload.name.trim()} mode="view" className="h-full w-full">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-4 pt-10">
+            <p className="truncate font-sans text-display-m font-semibold normal-case tracking-[-0.01em] text-cream">{payload.name.trim() ? `„${payload.name.trim()}”` : "Your design"}</p>
+            {author ? <p className="truncate text-caption text-cream/80">designed by @{author.handle}</p> : null}
+          </div>
+        </DesignStage>
+      </div>
       <FullPanel>
       <div className="grid grid-cols-2 gap-3">
         <figure className="flex flex-col gap-1.5">
@@ -82,7 +100,7 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
       {payload.animation.effect || payload.lettering.cut ? (
         <p className="text-quote text-ink-2">&ldquo;{[payload.lettering.cut, payload.animation.effect].filter(Boolean).join("; ")}&rdquo;</p>
       ) : null}
-      <Specs payload={payload} />
+      <Specs payload={payload} globe={drop.config.model === "globe"} />
       </FullPanel>
     </div>
   );
@@ -95,12 +113,12 @@ export function RealView({ drop, payload, chain }: RealViewProps<DesignConfig, D
   return (
     <div data-testid="design-real" className="relative overflow-hidden rounded-card bg-surface shadow-1">
       <div className="relative aspect-[4/5] w-full">
-        <div className="absolute inset-0"><SignAtDusk design={payload} text={drop.config.locked.text} aspect={drop.config.locked.aspect} className="h-full w-full" /></div>
+        <div className="absolute inset-0"><Flat drop={drop} payload={payload} className="h-full w-full" /></div>
         {artistDemo ? null : <div className="absolute right-3 top-3 rounded-pill bg-paper p-1"><Stamp size={80} /></div>}
-        <p className="absolute inset-x-0 bottom-0 px-4 pb-4 font-display text-display-m uppercase text-cream">{payload.name}</p>
+        <p className="absolute inset-x-0 bottom-0 px-4 pb-4 font-serif text-display-m italic normal-case text-cream">„{payload.name}”</p>
       </div>
       <div className="flex flex-col gap-3 p-4">
-        <span className="text-micro uppercase text-volt">{artistDemo ? "Demo concept" : realLabel(drop)}</span>
+        <span className={clsx("text-micro uppercase", artistDemo ? "text-ink-2" : "text-win")}>{artistDemo ? "Demo concept" : realLabel(drop)}</span>
         <p className="text-body">{artistDemo ? "The fans' design for a demo concept. Nothing here claims it was installed." : proofText(drop) ?? realLabel(drop)}</p>
         {proof?.demo_disclaimer ? <p className="rounded-field bg-sunken px-3 py-2 text-caption text-ink-2">{proof.demo_disclaimer}</p> : null}
         <CreditList chain={chain} by="designed by" />

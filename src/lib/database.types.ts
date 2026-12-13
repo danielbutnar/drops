@@ -205,6 +205,16 @@ type FollowRow = { follower_id: string; followee_id: string; created_at: string 
 
 type BlockedTermRow = { term: string; created_at: string };
 
+/** Released song titles only (20261212232012_artist_catalogue.sql). */
+type ArtistCatalogueRow = {
+  artist_id: string;
+  titles: Json;
+  source_url: string;
+  source_name: string;
+  checked_on: string;
+  updated_at: string;
+};
+
 type TableOf<Row extends Record<string, unknown>, Required extends keyof Row, Rels extends unknown[]> = {
   Row: Row;
   Insert: Pick<Row, Required> & Partial<Omit<Row, Required>>;
@@ -309,6 +319,11 @@ export type Database = {
         ]
       >;
       blocked_terms: TableOf<BlockedTermRow, "term", []>;
+      artist_catalogue: TableOf<
+        ArtistCatalogueRow,
+        "artist_id" | "source_url" | "checked_on",
+        [Rel<"artist_catalogue_artist_id_fkey", "artist_id", "profiles", true>]
+      >;
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -349,6 +364,7 @@ export type Database = {
         Returns: CommentRow;
       };
       hide_entry: { Args: { p_entry_id: string; p_hidden?: boolean }; Returns: EntryRow };
+      set_drop_quality_bar: { Args: { p_drop_id: string; p_bar: string }; Returns: DropRow };
       start_final: { Args: { p_drop_id: string; p_duration_seconds?: number | null }; Returns: DropRow };
       lock_entries: { Args: { p_drop_id: string; p_at?: string | null }; Returns: DropRow };
       close_drop: { Args: { p_drop_id: string; p_winner_entry_id?: string | null }; Returns: DropRow };

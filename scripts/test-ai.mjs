@@ -4,20 +4,10 @@
 //
 //   node scripts/test-ai.mjs
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { stripTypeScriptTypes } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadTs } from "./load-ts.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const out = fs.mkdtempSync(path.join(os.tmpdir(), "drops-ai-test-"));
-for (const name of ["redact", "spark-prompt", "pricing", "precheck"]) {
-  const js = stripTypeScriptTypes(fs.readFileSync(path.join(root, "src", "ai", `${name}.ts`), "utf8"))
-    .replace('from "./redact"', 'from "./redact.mjs"');
-  fs.writeFileSync(path.join(out, `${name}.mjs`), js);
-}
-const load = (name) => import(pathToFileURL(path.join(out, `${name}.mjs`)).href);
+// The modules as they are (Node strips the types; load-ts resolves "@/" and "./x" imports).
+const load = (name) => loadTs(`src/ai/${name}.ts`);
 const { redact, normalize } = await load("redact");
 const spark = await load("spark-prompt");
 const pricing = await load("pricing");
@@ -100,8 +90,7 @@ test("prices and reservations", () => {
   const reserve = pricing.reserveUsd("claude-sonnet-5-5", 4000, 400);
   assert.ok(reserve > pricing.costUsd("claude-sonnet-5-5", 1100, 300), "reservation covers a typical Spark call");
   assert.ok(reserve < 0.02);
-  assert.deepEqual(pricing.MAX_TOKENS, { spark: 400, draft: 900, moderation: 50, verdict: 600 });
+  assert.deepEqual(pricing.MAX_TOKENS, { spark: 400, draft: 900, moderation: 220, verdict: 600, titles: 900 });
 });
 
-fs.rmSync(out, { recursive: true, force: true });
 console.log(`\n${passed} AI tests passed.`);
