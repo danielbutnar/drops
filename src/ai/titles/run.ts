@@ -3,8 +3,8 @@ import "server-only";
 import { aiEnabled, callClaude } from "@/ai/client";
 import { MAX_TOKENS, MODELS } from "@/ai/pricing";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { recommendTitles, type TitlesAiCall, type TitlesResult } from "./recommend";
-import type { TitleMode } from "./prompt";
+import { recommendTitles, type TitleIdea, type TitlesAiCall, type TitlesResult, type TitlesStart } from "./recommend";
+import { completedIdeas, parseTitles, type TitleMode } from "./prompt";
 import type { Catalogue, CatalogueTitle } from "./style";
 
 /**
@@ -12,9 +12,10 @@ import type { Catalogue, CatalogueTitle } from "./style";
  * titles already posted, then asks Claude through the spend guard (src/ai/client.ts) or, when
  * the AI is off, lets the labelled rules answer.
  *
- * Sonnet 5.5: catching an artist's habits from 60 titles (Romanian diacritics, language mix,
- * shape) and keeping clear of the titles themselves is the hard part, the kind Haiku missed on
- * Romanian rhyme in slice 4. Five ideas cost about a cent.
+ * Sonnet 5.5, streamed. Measured on the INNA and Irina Rimes Drops (13 Dec): Sonnet's first idea
+ * lands in 1.1–1.9 s and all eight in 4.8–5.4 s; Haiku 5.5 is no faster to the first idea
+ * (1.3–2.6 s, 3.8–4.9 s in all) and clearly worse: three-word padding ("Moonlit Shoreline Bar"),
+ * Title Case Romanian ("Cu O Stație"), a why citing one title twice. Five ideas cost about a cent.
  */
 const MODEL = MODELS.sonnet;
 
@@ -46,6 +47,16 @@ async function loadCatalogue(ownerId: string, fallbackName: string): Promise<Cat
   };
 }
 
+/** Every catalogue artist's released titles (8 small rows), kept for 10 minutes per server. */
+let everyTitle: { at: number; rows: { artist_id: string; titles: string[] }[] } | null = null;
+async function catalogueTitles(): Promise<{ artist_id: string; titles: string[] }[]> {
+  if (everyTitle && Date.now() - everyTitle.at < 600_000) return everyTitle.rows;
+  const { data } = await getSupabaseAdmin().from("artist_catalogue").select("artist_id, titles");
+  const rows = (data ?? []).map((row) => ({ artist_id: row.artist_id as string, titles: titlesOf(row.titles).map((t) => t.title) }));
+  everyTitle = { at: Date.now(), rows };
+  return rows;
+}
+
 async function postedTitles(dropId: string): Promise<string[]> {
   const { data } = await getSupabaseAdmin()
     .from("entries")
@@ -65,9 +76,17 @@ export async function runTitles(input: {
   drop: { id: string; owner_id: string; title: string; brief: string; config: Record<string, unknown> };
   mode: TitleMode;
   draft: string;
+  /** Ideas already shown to the fan ("New ideas"). */
+  avoid?: string[];
+  onStart?: (start: TitlesStart) => void;
+  onIdea?: (idea: TitleIdea) => void;
 }): Promise<TitlesResult> {
   const artistName = typeof input.drop.config.artist === "string" ? input.drop.config.artist.trim() : "";
-  const [catalogue, posted] = await Promise.all([loadCatalogue(input.drop.owner_id, artistName), postedTitles(input.drop.id)]);
+  const [catalogue, posted, every] = await Promise.all([
+    loadCatalogue(input.drop.owner_id, artistName),
+    postedTitles(input.drop.id),
+    catalogueTitles().catch(() => []),
+  ]);
 
   const ai: TitlesAiCall | null = aiEnabled()
     ? async (request) => {
@@ -81,6 +100,12 @@ export async function runTitles(input: {
         schema: request.schema,
         parse: request.parse,
         timeoutMs: 30_000,
+        onText: request.onIdeas
+          ? (text) => {
+            const ideas = parseTitles({ ideas: completedIdeas(text) });
+            if (ideas) request.onIdeas?.(ideas);
+          }
+          : undefined,
       });
       return result.ok ? { ok: true, data: result.data, model: result.model } : { ok: false, reason: result.reason };
     }
@@ -92,6 +117,10 @@ export async function runTitles(input: {
     catalogue,
     draft: input.draft,
     posted,
+    avoid: input.avoid,
+    otherTitles: every.filter((row) => row.artist_id !== input.drop.owner_id).flatMap((row) => row.titles),
     ai,
+    onStart: input.onStart,
+    onIdea: input.onIdea,
   });
 }

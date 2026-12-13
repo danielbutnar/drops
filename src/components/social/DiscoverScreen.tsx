@@ -196,7 +196,7 @@ export function DiscoverScreen() {
 
           <section aria-label="Entries" className="flex flex-col gap-3 px-gutter">
             <h2 className="font-serif text-title lg:font-display lg:text-[length:var(--d-2)] lg:font-black lg:uppercase lg:leading-[0.95]">What fans made</h2>
-            <p className="-mt-1 text-caption text-ink-2">„Demo” marks a demo concept, shown with the organisers’ permission. No release is claimed.</p>
+            <p className="-mt-1 text-caption text-ink-2">„Demo” marks a demo concept with a real name, shown with the organisers’ permission. „Demo scenario” marks a made-real result staged for this demo. No release is claimed.</p>
             {grid.isLoading ? <SleeveWallSkeleton /> : grid.isError ? <ErrorState error={grid.error} onRetry={() => void grid.refetch()} /> : (grid.data ?? []).length === 0 ? (
               <EmptyState title="No entries yet" body="When fans create, their work shows up here." />
             ) : (
