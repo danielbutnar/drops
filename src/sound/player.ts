@@ -111,6 +111,8 @@ function install() {
     // The speaker handles its own tap.
     if (target?.closest("[data-sound-control]")) return;
     for (const type of WAKE) window.removeEventListener(type, wake, true);
+    // M is the mute key: its own handler turns the sound on (no on-then-off).
+    if (e instanceof KeyboardEvent && (e.key === "m" || e.key === "M")) return;
     if (state.muted || state.on) return;
     turnSoundOn();
   };

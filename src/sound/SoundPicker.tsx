@@ -245,7 +245,7 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
                   <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} data-testid={`${testId}-rights`} className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--ink)]" />
                   <span className="text-label">I own or control the rights to this audio</span>
                 </label>
-                <Button size="sm" loading={busy} disabled={!rights || !title.trim()} onClick={() => void upload()} data-testid={`${testId}-upload`} icon={<Upload aria-hidden className="size-4" />}>
+                <Button size="sm" loading={busy} disabled={!rights || !title.trim()} onClick={() => void upload()} data-testid={`${testId}-upload-go`} icon={<Upload aria-hidden className="size-4" />}>
                   Upload and use it
                 </Button>
               </>
