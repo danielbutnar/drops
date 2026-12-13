@@ -20,6 +20,8 @@ import { usePublishOpenDrop } from "@/lib/api/open";
 import { useSession } from "@/lib/auth/session";
 import type { Profile } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
+import { chosenSound, suggestMood } from "@/sound/model";
+import { SoundPicker, defaultSound, soundSummary } from "@/sound/SoundPicker";
 import { CoverSlot } from "./CoverSlot";
 import { DoneStep } from "./DoneStep";
 import {
@@ -444,9 +446,17 @@ function PostStep({ deal, setDeal, profile, audience, onBack, onNext }: BodyProp
       <CoverSlot value={deal.cover} onChange={(cover) => setDeal({ ...deal, cover })} track={track} texts={[deal.title, deal.brief]}
         onBusyChange={setBusy} initialMode={deal.cover.kind}
         postPreview={<PreviewFeedCard deal={deal} owner={owner} now={now} compact className="mx-auto w-full max-w-[380px] lg:hidden" />} />
+      <Section title="Sound" hint="What plays while fans scroll past your Drop in the feed." testId="open-sound">
+        <SoundPicker value={chosenSound(deal.config)} suggested={dealMood(deal)} onChange={(sound) => setDeal({ ...deal, config: { ...deal.config, sound } })} />
+      </Section>
       <Bar onBack={onBack} next={{ label: busy ? "Uploading…" : "Next: Prize", disabled: busy, onClick: onNext, testId: "open-next" }} />
     </div>
   );
+}
+
+/** The beat a new Drop gets unless the owner picks another (or none): from its format and words. */
+function dealMood(deal: Deal) {
+  return suggestMood({ type: deal.type, title: deal.title, brief: deal.brief, palette: (deal.cover as { palette?: unknown }).palette });
 }
 
 function PrizeStep({ deal, setDeal, audience, profile, onBack, onNext }: BodyProps) {
@@ -657,7 +667,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
     publish.mutate(
       {
         type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), rules,
-        config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "open" },
+        config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "open", sound: chosenSound(deal.config) === undefined ? defaultSound(dealMood(deal)) : chosenSound(deal.config) },
         cover: deal.cover.kind === "video" ? { ...artCover, ...deal.cover } : artCover,
         closesAt: deal.closesAt, ownerTerms: deal.ownerTerms, asDraft,
       },
@@ -675,6 +685,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
   const summary: { k: string; v: string; step: StepKey; testId?: string }[] = [
     { k: "Fans make", v: formatName(type), step: "ask" },
     { k: "Posted as", v: deal.cover.kind === "video" ? "A short video" : "A post (art card)", step: "post" },
+    { k: "Sound", v: soundSummary(chosenSound(deal.config), dealMood(deal)), step: "post", testId: "open-preview-sound" },
     { k: "Winner gets", v: full.rewards.length === 0 ? "Credit in the clip" : full.rewards.map((r) => r.label).join(" · "), step: "prize", testId: "open-preview-rewards" },
     { k: "Credit", v: full.credit, step: "prize" },
     { k: "Ends", v: `${endLabel(deal.closesAt)} · Bucharest time`, step: "prize" },

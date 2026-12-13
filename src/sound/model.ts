@@ -112,27 +112,21 @@ type MoodHints = { type?: string | null; tags?: unknown; palette?: unknown; titl
 export function suggestMood(drop: MoodHints): MoodId {
   const words = [drop.title ?? "", drop.brief ?? "", ...(Array.isArray(drop.tags) ? drop.tags.map(String) : [])].join(" ").toLowerCase();
   const has = (...w: string[]) => w.some((x) => words.includes(x));
-  if (has("festival", "untold", "neversea", "electric castle", "stage", "rave", "dj", "techno", "house")) return has("techno", "dark", "night", "club", "underground") ? "afterhours" : "festival";
+  if (has("festival", "untold", "neversea", "electric castle", "rave", " dj", "techno", "house music", "club")) return has("techno", "dark", "club", "underground") ? "afterhours" : "festival";
   if (has("hype", "trap", "drill", "rap", "hip hop", "hip-hop", "fight", "sport", "game", "match")) return "hype";
   if (has("chill", "lofi", "lo-fi", "acoustic", "coffee", "cafe", "café", "morning", "jazz", "unplugged")) return "chill";
   if (has("dream", "winter", "snow", "slow", "ballad", "love", "moon", "sky", "ambient")) return "dreamy";
-  if (has("anthem", "tour", "arena", "concert", "single", "album", "release")) return "anthem";
+  if (has("anthem", "tour", "arena", "concert")) return "anthem";
+  // No telling words: the format and the palette, varied by the title so neighbours differ.
   const dark = paletteIsDark(drop.palette);
-  switch (drop.type) {
-    case "design":
-    case "merch":
-      return dark ? "afterhours" : "chill";
-    case "choice":
-      return dark ? "festival" : "dreamy";
-    case "song_title":
-      return dark ? "dreamy" : "anthem";
-    case "video":
-      return "hype";
-    case "lineup":
-      return "festival";
-    default:
-      return dark ? "festival" : "anthem";
-  }
+  const options: MoodId[] =
+    drop.type === "design" || drop.type === "merch" ? (dark ? ["afterhours", "chill"] : ["chill", "dreamy"])
+    : drop.type === "choice" ? ["festival", "dreamy", "hype"]
+    : drop.type === "song_title" ? (dark ? ["dreamy", "anthem", "festival"] : ["anthem", "hype", "festival"])
+    : drop.type === "video" ? ["hype"]
+    : drop.type === "lineup" ? ["festival"]
+    : dark ? ["festival", "afterhours"] : ["anthem", "chill"];
+  return options[hashSeed(drop.title ?? "") % options.length];
 }
 
 function paletteIsDark(palette: unknown): boolean {
