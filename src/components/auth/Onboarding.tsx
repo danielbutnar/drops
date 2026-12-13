@@ -11,6 +11,7 @@ import { LegalLine } from "@/components/auth/LegalLine";
 import { PhotoPicker } from "@/components/auth/PhotoPicker";
 import { AuthHeading, AuthPage, InlineError, inputClass, linkClass } from "@/components/auth/ui";
 import { Avatar } from "@/components/ui/Bits";
+import { pickerSeeds } from "@/components/ui/avatarArt";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { ScreenSkeleton, SkeletonRows } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
@@ -43,8 +44,8 @@ const FAN_STEPS = ["look", "interests", "follow", "city"] as const;
 const ORGANISER_STEPS = ["page", "first-drop"] as const;
 type Step = (typeof FAN_STEPS)[number] | (typeof ORGANISER_STEPS)[number];
 
-/** Six illustrated faces to choose from, all derived from the handle (stable across visits). */
-const faceSeeds = (handle: string) => [handle, `${handle}·2`, `${handle}·3`, `${handle}·4`, `${handle}·5`, `${handle}·6`];
+/** Six illustrated faces to choose from, balanced (avatarArt pickerSeeds), stable across visits. */
+const faceSeeds = (handle: string) => pickerSeeds(handle);
 
 type Suggestion = ProfileLite & { followers_count: number };
 
