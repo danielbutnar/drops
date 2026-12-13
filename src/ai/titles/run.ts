@@ -1,10 +1,11 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { aiEnabled, callClaude } from "@/ai/client";
 import { MAX_TOKENS, MODELS } from "@/ai/pricing";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { recommendTitles, type TitleIdea, type TitlesAiCall, type TitlesResult, type TitlesStart } from "./recommend";
-import { completedIdeas, parseTitles, type TitleMode } from "./prompt";
+import { completedIdeas, parseTitles, type ModelIdea, type TitleMode } from "./prompt";
 import type { Catalogue, CatalogueTitle } from "./style";
 
 /**
@@ -18,6 +19,70 @@ import type { Catalogue, CatalogueTitle } from "./style";
  * Title Case Romanian ("Cu O Stație"), a why citing one title twice. Five ideas cost about a cent.
  */
 const MODEL = MODELS.sonnet;
+/** Bump when the prompt or the schema changes: cached answers of the old prompt are not reused. */
+const PROMPT_VERSION = 2;
+
+/**
+ * The model's ideas for the same Drop, mode and draft are kept (ai_titles_cache, 6 hours, and in
+ * memory per instance) and replayed through the same checks, so a second fan or a mode switch
+ * gets the real answer at once and spends no AI call; titles posted since then are still
+ * filtered out. "New ideas" (ideas to avoid) always asks the model. Only real answers are kept.
+ */
+const TTL_MS = 6 * 3600_000;
+const memory = new Map<string, { at: number; ideas: ModelIdea[]; model: string }>();
+type Table = {
+  select: (columns: string) => { eq: (column: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { result: { ideas?: ModelIdea[] }; model: string; created_at: string } | null; error: unknown }> } };
+  upsert: (rows: Record<string, unknown> | Record<string, unknown>[], options: { onConflict: string; ignoreDuplicates?: boolean }) => PromiseLike<{ error: { message: string } | null }>;
+  delete: () => { lt: (column: string, value: string) => PromiseLike<{ error: unknown }> };
+};
+const table = (name: string) => (getSupabaseAdmin() as unknown as { from: (table: string) => Table }).from(name);
+
+export function titlesCacheKey(drop: { id: string; title: string; brief: string; config: Record<string, unknown> }, mode: TitleMode, draft: string): string {
+  return createHash("sha256").update(JSON.stringify([PROMPT_VERSION, MODEL, drop.id, mode, titleKey(draft), drop.title, drop.brief, drop.config])).digest("hex");
+}
+
+/** The same normalisation as app_private.title_key in SQL. */
+export const titleKey = (title: string) => title.trim().replace(/\s+/g, " ").toLowerCase();
+
+async function cachedIdeas(key: string): Promise<{ ideas: ModelIdea[]; model: string } | null> {
+  const hit = memory.get(key);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit;
+  try {
+    const { data, error } = await table("ai_titles_cache").select("result, model, created_at").eq("key", key).maybeSingle();
+    if (error || !data || Date.now() - Date.parse(data.created_at) > TTL_MS) return null;
+    const ideas = parseTitles(data.result);
+    if (!ideas || ideas.length === 0) return null;
+    const found = { at: Date.now(), ideas, model: data.model };
+    memory.set(key, found);
+    return found;
+  } catch {
+    return null;
+  }
+}
+
+async function rememberIdeas(key: string, dropId: string, mode: TitleMode, ideas: ModelIdea[], model: string): Promise<void> {
+  memory.set(key, { at: Date.now(), ideas, model });
+  if (memory.size > 200) for (const [k, v] of memory) if (Date.now() - v.at > TTL_MS || memory.size > 200) memory.delete(k);
+  try {
+    const { error } = await table("ai_titles_cache").upsert({ key, drop_id: dropId, mode, model, result: { ideas }, created_at: new Date().toISOString() }, { onConflict: "key" });
+    if (error) console.error("ai_titles_cache upsert failed", error.message);
+  } catch {
+    // Served anyway; only the next instance misses it.
+  }
+}
+
+/** The AI ideas this fan was shown on this Drop: posting one makes the entry AI-assisted (SQL trigger). */
+async function recordServed(userId: string, dropId: string, ideas: TitleIdea[]): Promise<void> {
+  const rows = ideas.filter((i) => i.source === "ai").map((i) => ({ user_id: userId, drop_id: dropId, title_key: titleKey(i.title).slice(0, 120) }));
+  if (rows.length === 0) return;
+  try {
+    const { error } = await table("ai_ideas_served").upsert(rows, { onConflict: "user_id,drop_id,title_key" });
+    if (error) console.error("ai_ideas_served upsert failed", error.message);
+    if (Math.random() < 0.05) await table("ai_ideas_served").delete().lt("created_at", new Date(Date.now() - 24 * 3600_000).toISOString());
+  } catch {
+    // The client still tags the entry when Try was used.
+  }
+}
 
 function titlesOf(raw: unknown): CatalogueTitle[] {
   if (!Array.isArray(raw)) return [];
@@ -88,8 +153,16 @@ export async function runTitles(input: {
     catalogueTitles().catch(() => []),
   ]);
 
+  const avoid = (input.avoid ?? []).filter((t) => t.trim() !== "");
+  const key = titlesCacheKey(input.drop, input.mode, input.draft);
   const ai: TitlesAiCall | null = aiEnabled()
     ? async (request) => {
+      // A kept answer replays through the same checks, at once.
+      const kept = avoid.length === 0 ? await cachedIdeas(key) : null;
+      if (kept) {
+        request.onIdeas?.(kept.ideas);
+        return { ok: true, data: kept.ideas, model: kept.model };
+      }
       const result = await callClaude({
         feature: "titles",
         model: MODEL,
@@ -107,11 +180,13 @@ export async function runTitles(input: {
           }
           : undefined,
       });
-      return result.ok ? { ok: true, data: result.data, model: result.model } : { ok: false, reason: result.reason };
+      if (!result.ok) return { ok: false, reason: result.reason };
+      if (avoid.length === 0 && result.data.length >= 5) await rememberIdeas(key, input.drop.id, input.mode, result.data, result.model);
+      return { ok: true, data: result.data, model: result.model };
     }
     : null;
 
-  return recommendTitles({
+  const answer = await recommendTitles({
     mode: input.mode,
     drop: { title: input.drop.title, brief: input.drop.brief, config: input.drop.config },
     catalogue,
@@ -123,4 +198,6 @@ export async function runTitles(input: {
     onStart: input.onStart,
     onIdea: input.onIdea,
   });
+  await recordServed(input.userId, input.drop.id, answer.ideas);
+  return answer;
 }

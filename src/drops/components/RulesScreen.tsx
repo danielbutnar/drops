@@ -13,6 +13,7 @@ import { Avatar, VerifiedTick, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { conceptRewardLine, fundedLine, promiseLine, sponsorOf } from "@/drops/clarity";
 import { isDemoConcept } from "@/drops/types/shared/credits";
+import { AiTag } from "@/drops/types/shared/ui";
 import { useDialogFocus } from "@/components/ui/Sheet";
 import { fillHandle } from "@/drops/components/credit";
 import { buildTerms } from "@/drops/rules";
@@ -139,6 +140,13 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
             </p>
           ) : null}
 
+          {drop.rules.ai_drafted ? (
+            <p data-testid="rules-ai-drafted" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2">
+              <AiTag>AI-drafted</AiTag>
+              <span>{drop.owner.display_name} drafted this Drop with the AI helper from one sentence, then reviewed and opened it.</span>
+            </p>
+          ) : null}
+
           <Section title="What you get" icon={<Gift size={18} strokeWidth={1.75} aria-hidden />}>
             {rules.rewards.length === 0 ? (
               <p className="text-body">The credit and the moment: your name on the result, no prize.</p>
@@ -188,7 +196,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-body text-ink-2 marker:text-ink-3">
               {terms.split(/(?<=\.)\s+(?=[A-Z])/).map((sentence) => <li key={sentence}>{sentence}</li>)}
               <li>Every entry is checked automatically before it goes live; anything held goes live after a quick human check.</li>
-              <li><Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px]" />If you use Spark, the AI helper, your entry is tagged &ldquo;AI-assisted&rdquo;. Spark suggests; it never posts for you.</li>
+              <li><Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px]" />If you use an AI helper (title ideas, Spark), your entry is tagged &ldquo;AI-assisted&rdquo;. AI suggests; it never posts for you.</li>
             </ul>
           </Section>
           {mode === "read" && accepted ? <p className="text-center text-caption text-ink-2">You accepted these rules for this Drop.</p> : null}

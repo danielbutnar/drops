@@ -64,10 +64,6 @@ type Format = { name: string; examples: Record<Audience, string> };
  * build (the "video" type lands with slice 11). Each example is a real ask in the imperative.
  */
 export const FORMATS: Record<string, Format> = {
-  line: { name: "Write a line", examples: {
-    artist: "Write the missing line in verse 2", event: "Write this year's festival chant", club: "Write the new stadium chant",
-    brand: "Write the line for our summer ad", fan: "Write the last line of our fan anthem",
-  } },
   song_title: { name: "Name it", examples: {
     artist: "Name my new single", event: "Name our new stage", club: "Name the new home kit",
     brand: "Name our new flavour", fan: "Name our fan-club mixtape",
@@ -94,7 +90,7 @@ export const FORMATS: Record<string, Format> = {
   } },
 };
 
-export const FORMAT_ORDER = ["line", "song_title", "design", "choice", "video", "merch", "lineup"];
+export const FORMAT_ORDER = ["song_title", "design", "choice", "video", "merch", "lineup"];
 
 export function formatName(type: Pick<RegisteredDropType, "key" | "label">): string {
   return FORMATS[type.key]?.name ?? type.label;
@@ -120,7 +116,7 @@ export const REWARD_CHIPS: { kind: DraftRewardKind; chip: string; label: Record<
 ];
 
 export const CREDIT_OPTIONS: Record<Audience, string[]> = {
-  artist: ["Credited as @handle", "Additional lyric by @handle", "Title by @handle"],
+  artist: ["Credited as @handle", "Title by @handle", "Cover by @handle"],
   event: ["Credited as @handle", "Picked by @handle and the crowd", "Name on the poster: @handle"],
   club: ["Credited as @handle", "Written by @handle and the stands", "Name on the banner: @handle"],
   brand: ["Credited as @handle", "Created by @handle with our fans", "Idea by @handle"],
@@ -153,6 +149,8 @@ export type Deal = {
   quality?: QualityBar;
   /** From the one-sentence helper. */
   aiNote: string | null;
+  /** The form started from the AI helper's draft: stored as rules.ai_drafted ("AI-drafted"). */
+  aiDrafted?: boolean;
   unofficial: boolean;
 };
 
@@ -215,7 +213,7 @@ export function dealFromDraft(type: RegisteredDropType, draft: DropDraft, now: n
     config, cover: { kind: "post" }, closesAt: hoursFrom(now, hours),
     votes: snapVotes(draft.votes_per_user), decision: draft.decision, threshold: String(draft.vote_threshold), allowed: draft.allowed,
     rewards: draft.rewards.map((r) => ({ id: newId(), label: r.label, kind: r.kind as DraftRewardKind, amount: r.amount ?? "", shared: r.shared_along_chain })),
-    credit: draft.credit || DEFAULT_RULES.credit, remix: true, ownerTerms: false, aiNote: draft.why || null, unofficial: draft.names_real_people,
+    credit: draft.credit || DEFAULT_RULES.credit, remix: true, ownerTerms: false, aiNote: draft.why || null, aiDrafted: true, unofficial: draft.names_real_people,
   };
 }
 
@@ -230,6 +228,7 @@ export function rulesOf(deal: Deal): Partial<DropRules> {
     remix_allowed: deal.remix,
     allowed: deal.allowed.trim(),
     credit: deal.credit.trim() === "" ? DEFAULT_RULES.credit : deal.credit.trim(),
+    ...(deal.aiDrafted ? { ai_drafted: true } : {}),
     rewards: deal.rewards
       .filter((r) => r.label.trim() !== "")
       .map((r) => ({

@@ -658,6 +658,48 @@ console.log("\ntitle ideas");
   }
 }
 
+// --- 11. event caps, the titles cache, AI-assisted set by the server (slice 13) ---------------------
+console.log("event AI caps, titles cache, server AI-assisted");
+{
+  const guest = await mkUser("caps_guest");
+  await q(`update public.profiles set is_guest = true where id = $1`, [guest]);
+  const reserve = async (uid, feature) => (await one(`select public.ai_reserve($1, $2, 'claude-sonnet-5-5', 0.01) as r`, [uid, feature])).r;
+  const backdate = (uid) => q(`update public.ai_calls set created_at = now() - interval '2 minutes' where user_id = $1`, [uid]);
+  const firstTen = [];
+  for (let i = 0; i < 10; i += 1) firstTen.push((await reserve(guest, i % 2 ? "mood" : "titles")).ok);
+  eq(firstTen.every(Boolean), true, "caps: 10 mood and title calls in a minute are fine for one person");
+  eq((await reserve(guest, "mood")).reason, "user_minute", "caps: the 11th in the same minute rests");
+  eq((await reserve(guest, "moderation")).ok, true, "caps: moderation is on its own line, so posting still works right after");
+  await backdate(guest);
+  for (let i = 0; i < 10; i += 1) await reserve(guest, "titles");
+  await backdate(guest);
+  eq((await reserve(guest, "titles")).reason, "user_day", "caps: a guest gets 20 AI calls a day for the event, then rests");
+  eq((await reserve(guest, "moderation")).ok, true, "caps: a guest past the daily allowance can still post (moderation)");
+  const account = await mkUser("caps_account");
+  for (let i = 0; i < 20; i += 1) { if (i % 10 === 0) await backdate(account); await reserve(account, "spark"); }
+  await backdate(account);
+  eq((await reserve(account, "spark")).ok, true, "caps: an account goes past 20 (40 a day)");
+
+  await fails(as(guest, () => q(`select * from public.ai_ideas_served`)), "permission denied", "ai_ideas_served: not readable from the app");
+  await fails(as(guest, () => q(`select * from public.ai_titles_cache`)), "permission denied", "ai_titles_cache: not readable from the app");
+
+  const drop = "5eed0000-0000-4000-8000-0000000000d1";
+  await q(`insert into public.ai_ideas_served (user_id, drop_id, title_key) values ($1, $2, 'neon tide')`, [guest, drop]);
+  const insertEntry = async (uid, title, ai = false) => one(
+    `insert into public.entries (drop_id, author_id, payload, ai_assisted) values ($1, $2, $3, $4) returning ai_assisted`,
+    [drop, uid, JSON.stringify({ title, lang: "en", cover: {} }), ai],
+  );
+  eq((await insertEntry(guest, "  Neon   TIDE ")).ai_assisted, true, "AI-assisted: posting a title the server showed you as an AI idea sets it, whatever the client says");
+  const other = await mkUser("caps_other");
+  eq((await insertEntry(other, "Neon Tide")).ai_assisted, false, "AI-assisted: the same title by someone who was never shown it stays unassisted");
+  eq((await insertEntry(guest, "Neon Tide Forever")).ai_assisted, false, "AI-assisted: the fan's own title is not tagged");
+  eq((await insertEntry(other, "My own", true)).ai_assisted, true, "AI-assisted: the client's own true is kept (Try then edit)");
+  await q(`insert into public.ai_ideas_served (user_id, drop_id, title_key, created_at) values ($1, $2, 'old idea', now() - interval '7 hours')`, [other, drop]);
+  eq((await insertEntry(other, "Old Idea")).ai_assisted, false, "AI-assisted: an idea shown more than 6 hours ago no longer counts");
+  eq((await one(`select app_private.title_key('  Salt   on the MIRROR ') as k`)).k, "salt on the mirror", "title_key: the same normalisation as the server's titleKey");
+  await q(`delete from public.entries where drop_id = $1 and author_id in ($2, $3)`, [drop, guest, other]);
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {
   for (const f of failures) console.log(`  FAILED: ${f}`);

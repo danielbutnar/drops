@@ -45,6 +45,9 @@ export default defineDropType<ChoiceConfig, ChoiceEntry>({
 
   entrySchema,
   emptyEntry: () => ({ option_id: "", option_label: "", why: "", fan_added: false }),
+  // No generic Spark row: it would write the fan's "why", which stays in their own words; the
+  // mood helper is this type's one AI (QUALITY_BAR Q26).
+  ownAi: true,
   entryText: (payload) => payload.option_label,
   termsContext: (drop) => `the announcement of ${drop.config.moment || "the call"}`,
 

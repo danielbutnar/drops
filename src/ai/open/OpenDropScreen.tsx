@@ -293,10 +293,10 @@ function HelpMeWrite({ onDrafted, audience }: { onDrafted: (t: RegisteredDropTyp
   const draft = useDraftDrop();
   const error = draft.error instanceof AiRouteError ? draft.error.friendly : draft.error ? "The helper is resting. Pick a format above and fill it in yourself." : null;
   const ready = sentence.trim().length >= 8;
-  const example = audience === "artist" ? "Fans write the last line of verse 2 of my new ballad; I pick from the top 3."
+  const example = audience === "artist" ? "Fans name my next single; I pick from the top 3."
     : audience === "event" ? "Our crowd picks who closes Sunday on the main stage; the winner gets 2 VIP passes."
-    : audience === "club" ? "Supporters write the new chant for the derby; the winner's name goes on the banner."
-    : "Fans name our new summer flavour; the winner gets a year of it and their name on the can.";
+    : audience === "club" ? "Supporters design the derby banner; the winner's name goes on it."
+    : "Fans design our limited-edition summer can; the winner's name is printed on the first batch.";
   const submit = () => {
     if (!ready || draft.isPending) return;
     draft.mutate(
