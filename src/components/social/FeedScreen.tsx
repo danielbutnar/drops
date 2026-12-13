@@ -3,11 +3,12 @@
 import clsx from "clsx";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useFeedNavigation } from "@/components/shell/useFeedNavigation";
+import { stepFeed, useFeedNavigation } from "@/components/shell/useFeedNavigation";
 import { DESKTOP, useMedia } from "@/components/shell/useMedia";
-import { DeskHome } from "@/components/social/DeskLead";
 import { CommentsSheet } from "@/components/social/Comments";
+import { DeskFeedAside } from "@/components/social/DeskFeedAside";
 import { FeedCard, type OpenComments } from "@/components/social/FeedCards";
+import { artProps } from "@/components/social/social-utils";
 import { ONE_SENTENCE } from "@/drops/clarity";
 import { LinkButton } from "@/components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
@@ -29,7 +30,7 @@ function FeedTabs({ tab, onArt, onChange }: { tab: FeedTab; onArt: boolean; onCh
   return (
     // Phones: the account row (droplet, For artists, Log in) floats over the feed's first 60 px, so the
     // tabs sit on their own row under it; desktop keeps them on top of the card.
-    <div className="pointer-events-none absolute inset-x-0 top-[60px] z-30 flex h-12 justify-center lg:top-0 lg:h-14 lg:pt-2">
+    <div className="pointer-events-none absolute inset-x-0 top-[60px] z-30 flex h-12 justify-center lg:col-start-1 lg:row-start-1 lg:top-0 lg:h-14 lg:pt-2">
       <div role="tablist" aria-label="Feed" className="pointer-events-auto flex h-11 items-center gap-6">
         {TABS.map((t) => {
           const active = t.value === tab;
@@ -97,17 +98,77 @@ export function FeedScreen() {
   };
   const openComments = useCallback<OpenComments>((target) => setComments(target), []);
   const closeComments = useCallback(() => setComments(null), []);
-  // From 1024 px Home is the desktop programme (DeskLead.tsx); everything below is the phone feed.
+
+  // Desktop (TikTok web's For you): the same feed, one card in the centre with its rail beside it and
+  // the card's context in a column on the right. The card in view is tracked here: it is marked
+  // data-active (globals.css §7 settles it in and dims the next one peeking under it) and its Drop
+  // fills the context column. Phones never track: their feed is exactly as it was.
   const desktop = useMedia(DESKTOP);
-  if (desktop) return <DeskHome tab={tab} />;
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (!desktop || !root) return;
+    let raf = 0;
+    const track = () => {
+      raf = 0;
+      const cards = Array.from(root.querySelectorAll<HTMLElement>(':scope > [data-testid="feed-card"]'));
+      if (cards.length === 0) return;
+      const box = root.getBoundingClientRect();
+      const mid = box.top + box.height / 2;
+      let best = 0;
+      let bestDist = Infinity;
+      cards.forEach((card, i) => {
+        const r = card.getBoundingClientRect();
+        const d = Math.abs(r.top + r.height / 2 - mid);
+        if (d < bestDist) { best = i; bestDist = d; }
+      });
+      cards.forEach((card, i) => card.toggleAttribute("data-active", i === best));
+      setActive(best);
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(track); };
+    onScroll();
+    root.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      root.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+      root.querySelectorAll("[data-active]").forEach((el) => el.removeAttribute("data-active"));
+    };
+  }, [desktop, items.length]);
+  // L likes the card in view (never un-likes), as the double-click does.
+  useEffect(() => {
+    if (!desktop) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "l" || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const like = scrollerRef.current?.querySelector<HTMLButtonElement>('[data-active] [data-testid="like-button"][aria-pressed="false"]:not(:disabled)');
+      if (!like) return;
+      e.preventDefault();
+      like.click();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [desktop]);
+  const shown = items[Math.min(active, Math.max(items.length - 1, 0))];
+  const upNext = items[Math.min(active, Math.max(items.length - 1, 0)) + 1];
+  const goNext = useCallback(() => { if (scrollerRef.current) stepFeed(scrollerRef.current, 1); }, []);
 
   const onArt = items.length > 0;
   return (
-    <div ref={wrapRef} data-testid="feed" className="relative -mb-4 overflow-hidden"
+    <div ref={wrapRef} data-testid="feed" data-tracking={desktop && items.length > 0 ? "" : undefined}
+      className="relative -mb-4 overflow-hidden lg:isolate lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(320px,24vw,400px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-[clamp(24px,3vw,56px)]"
       style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
       <h1 className="sr-only">Drops: what fans are making now</h1>
+      {/* Desktop ambient light: the card in view's own art, blurred far behind the stage (YouTube's ambient mode). */}
+      {desktop && shown ? (
+        <div key={shown.drop.id} aria-hidden {...artProps(shown.drop)} data-slot="feed-ambient"
+          className="art pointer-events-none absolute! inset-[8%_14%] -z-1 col-start-1 row-start-1 animate-[fade_700ms_var(--ease-drop)_both] rounded-full opacity-35 blur-[80px]" />
+      ) : null}
       <FeedTabs tab={tab} onArt={onArt} onChange={setTab} />
-      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [container-type:size] [scrollbar-width:none] lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
+      <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [container-type:size] [scrollbar-width:none] lg:col-start-1 lg:row-start-1 lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
         {feed.isPending ? (
           <div role="status" aria-label="Loading" className="flex h-full flex-col gap-4 px-gutter pt-16">
             <Skeleton className="mx-auto h-[232px] w-[232px] rounded-field" />
@@ -154,6 +215,7 @@ export function FeedScreen() {
           </>
         )}
       </div>
+      {desktop && items.length > 0 ? <DeskFeedAside item={shown} next={upNext} onNext={goNext} /> : null}
       {comments ? <CommentsSheet kind={comments.kind} targetId={comments.id} title={comments.title} ownerId={comments.ownerId} authorId={comments.authorId} onClose={closeComments} /> : null}
     </div>
   );

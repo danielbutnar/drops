@@ -10,12 +10,14 @@ const POLL_MS = 1500;
  * Polls the public, edge-cached state of a Drop (GET /api/drops/[id]/state, s-maxage=1). This
  * is what /live phones and the stage read: no session, no realtime connection, the same bytes
  * for everyone. `fresh` is false after a failed poll (show "Reconnecting", keep the last state).
- * The stage passes `origin` (one client per room) and polls every second.
+ * The stage passes `origin` (one client per room) and polls every second. `enabled: false` stops
+ * polling (a feed card that is off screen).
  */
-export function useDropState(dropId: string, options: { intervalMs?: number; origin?: boolean } = {}) {
+export function useDropState(dropId: string, options: { intervalMs?: number; origin?: boolean; enabled?: boolean } = {}) {
   const origin = options.origin === true;
   const query = useQuery({
     queryKey: qk.dropState(dropId),
+    enabled: options.enabled ?? true,
     refetchInterval: options.intervalMs ?? POLL_MS,
     refetchIntervalInBackground: false,
     staleTime: 0,

@@ -807,10 +807,34 @@ body {
   [data-slot="app-column"]:has([data-slot="insights"]) > main {
     max-width: 1120px;
   }
-  /* Home is DeskHome from 1024 px (FeedScreen switches after hydration): the phone feed that the
-     server renders first stays invisible, so a desktop never flashes it. */
-  [data-testid="feed"] {
-    visibility: hidden;
+  /* Home For you (Daniel 13 Dec 03:00: "the desktop home at the level of the phone"): the phone feed
+     itself, one card at a time like TikTok web. The card takes the height of the screen at 9:16 and
+     leaves a sliver of the next card peeking under it; the rail sits beside it (FeedCards), the
+     card's context in the right column (DeskFeedAside). FeedScreen marks the card in view
+     data-active once it tracks (data-tracking): that card settles in at full size and its words
+     rise again, the one peeking waits dimmed and a touch smaller. Reduced motion: §6 makes the
+     rise a fade and drops the scale transition. */
+  [data-testid="feed"] [data-testid="feed-card"] {
+    --peek: clamp(16px, 4cqh, 44px);
+    min-height: calc(100cqh - var(--peek));
+    width: clamp(400px, calc((100cqh - var(--peek)) * 0.5625), 580px);
+  }
+  [data-testid="feed"][data-tracking] [data-testid="feed-card"] {
+    transition: opacity 420ms var(--ease-drop), scale 560ms var(--ease-drop);
+  }
+  [data-testid="feed"][data-tracking] [data-testid="feed-card"]:not([data-active]) {
+    opacity: 0.45;
+    scale: 0.96;
+  }
+  [data-testid="feed"][data-tracking] [data-testid="feed-card"]:not([data-active]) > :is([data-fit], [data-rail]) {
+    animation: none;
+  }
+  [data-testid="feed"][data-tracking] [data-testid="feed-card"][data-active] > [data-fit="info"] {
+    animation-delay: 80ms;
+  }
+  [data-testid="feed"][data-tracking] [data-testid="feed-card"][data-active] > [data-rail] {
+    animation: var(--animate-rise);
+    animation-delay: 160ms;
   }
   /* PageFrame (account pages, /live): a screen built as a full-height phone page shrinks to
      its content inside the centred card, so "New here? Sign up" sits under the form. */
