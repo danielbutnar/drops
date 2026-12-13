@@ -141,7 +141,7 @@ export function BookingBrief({ acts, s, festival }: { acts: ActSignal[]; s: Line
   const newShare = (a: ActSignal) => (a.newVoters !== null && a.voters ? a.newVoters / a.voters : -1);
   const fresh = [...top].sort((a, b) => newShare(b) - newShare(a))[0];
   return (
-    <section data-testid="lineup-brief" aria-label="Booking brief" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)] sm:p-5">
+    <section data-testid="lineup-brief" aria-label="Booking brief" className="@container flex flex-col gap-3 rounded-card bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line)] sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="font-serif text-title">Booking brief</h3>
         <span className="text-caption text-ink-2">{s.demo ? `What ${festival} sees` : "Only you see this"}</span>
@@ -154,7 +154,8 @@ export function BookingBrief({ acts, s, festival }: { acts: ActSignal[]; s: Line
         </p>
       ) : null}
       <p className="text-caption text-ink-2">Top {top.length} acts by fans, counted once each (a fan has 3 votes). Cities from 10 voters each.</p>
-      <ol className="grid gap-3 lg:grid-cols-3">
+      {/* Three columns only when the brief itself is wide: on desktop it often sits in a narrow side column. */}
+      <ol className="grid gap-3 @3xl:grid-cols-3">
         {top.map((a, i) => {
           const geo = a.geoVoters ?? 0;
           return (
@@ -180,9 +181,10 @@ export function BookingBrief({ acts, s, festival }: { acts: ActSignal[]; s: Line
               </div>
               <div className="flex flex-col gap-1.5">
                 <span className="text-micro uppercase text-ink-2">The fans&rsquo; best reasons</span>
-                {a.reasons.length ? (
+                {/* "Best" means voted for: a reason nobody has voted on yet stays in Entries. */}
+                {a.reasons.some((r) => r.votes > 0) ? (
                   <ul className="flex flex-col gap-2">
-                    {a.reasons.map((r) => (
+                    {a.reasons.filter((r) => r.votes > 0).map((r) => (
                       <li key={r.id}>
                         <Link href={`/e/${r.id}`} data-testid="lineup-brief-reason" data-entry={r.id} className="block rounded-field text-[0.8125rem] leading-5 hover:text-ink">
                           <span className="break-words">&ldquo;{r.reason}&rdquo;</span>
@@ -191,7 +193,7 @@ export function BookingBrief({ acts, s, festival }: { acts: ActSignal[]; s: Line
                       </li>
                     ))}
                   </ul>
-                ) : <p className="text-caption text-ink-2">No reasons yet.</p>}
+                ) : <p className="text-caption text-ink-2">No voted reasons yet.</p>}
               </div>
             </li>
           );

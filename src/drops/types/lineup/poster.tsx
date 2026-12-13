@@ -98,7 +98,7 @@ export function PosterArt({ config, poster, artist, author, demo, className, com
           ) : null}
         </div>
         <div className="mt-auto flex w-full items-end justify-between gap-2 @max-[220px]:hidden">
-          <span data-testid={demo ? "lineup-vote-mark" : undefined} className="border-[0.4cqmin] px-[1.4cqmin] py-[0.6cqmin] font-sans font-bold uppercase leading-none tracking-[0.04em]" style={{ ...fs(2.8), borderColor: ink, color: ink }}>{demo ? "Fans' vote" : "Picked by the fans"}</span>
+          <span data-testid={demo ? "lineup-vote-mark" : undefined} className="border-[1.5px] px-[1.4cqmin] py-[0.6cqmin] font-sans font-bold uppercase leading-none tracking-[0.04em]" style={{ fontSize: "clamp(10px, 2.4cqmin, 14px)", borderColor: ink, color: ink }}>{demo ? "Fans' vote" : "Picked by the fans"}</span>
           <span className="flex flex-col items-end gap-[0.6cqmin]">
             {author ? <span className="font-[family-name:var(--font-jetbrains-mono)] leading-none" style={{ ...fs(2.6), color: ink }}>@{author}</span> : null}
           </span>
