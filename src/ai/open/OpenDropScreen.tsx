@@ -670,7 +670,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
     publish.mutate(
       {
         type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), rules,
-        config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "checked", sound: chosenSound(deal.config) ?? defaultSound(dealMood(deal)) },
+        config: { ...(config.data as Record<string, unknown>), ...(deal.quality ? { quality_bar: deal.quality } : {}), sound: chosenSound(deal.config) ?? defaultSound(dealMood(deal)) },
         // The For You art made for this Drop (src/drops/cover-art.ts): every card draws it.
         cover: deal.cover.kind === "video" ? { ...artCover, ...deal.cover, art } : { ...artCover, art },
         closesAt: deal.closesAt, ownerTerms: deal.ownerTerms, asDraft,

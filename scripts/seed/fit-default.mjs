@@ -1,10 +1,11 @@
 // "Every entry is checked to fit the Drop" becomes the default (13 Dec, src/ai/fit.ts): a Drop with
 // no quality bar already reads as "checked" in the app; this script moves the Drops that carry an
-// explicit "open" (the old default of the open flow) to "checked", so the fit check runs on them
-// too. Owners can switch back in the Run panel. One bounded UPDATE per Drop, ids listed first.
+// explicit "open" (the old default of the open flow) to the default (the key is removed: fit is
+// judged, the type's stricter rules stay off as before). Owners can switch back in the Run panel.
+// One bounded UPDATE per Drop, ids listed first; --undo puts "open" back on the marked ones.
 //
 //   node scripts/seed/fit-default.mjs [--env=drops|drops-staging]            dry run: lists what changes
-//   node scripts/seed/fit-default.mjs [--env=drops|drops-staging] --apply    sets quality_bar "checked"
+//   node scripts/seed/fit-default.mjs [--env=drops|drops-staging] --apply    removes the explicit "open" (fit judged)
 //   node scripts/seed/fit-default.mjs [--env=...] --undo --apply             back to "open" (marked ones only)
 //   --env=X  the database of ops/.env.X (drops = prod); default DATABASE_URL, else .env.local
 import fs from "node:fs";
@@ -45,16 +46,16 @@ try {
                 where d.config->>'quality_bar' = 'open' and d.hidden_at is null and d.status in ('draft', 'scheduled', 'live')
                 order by d.created_at`;
   const [none] = await sql`select count(*)::int n from drops where hidden_at is null and status in ('draft', 'scheduled', 'live') and not (config ? 'quality_bar')`;
-  console.log(`fit-default · ${REF} · ${UNDO ? "UNDO" : "open → checked"} · ${APPLY ? "APPLY" : "DRY RUN"}`);
+  console.log(`fit-default · ${REF} · ${UNDO ? "UNDO" : "explicit open → default"} · ${APPLY ? "APPLY" : "DRY RUN"}`);
   console.log(`${none.n} accepting Drops have no quality bar: they already read as "checked" (fit judged).`);
   for (const r of rows) console.log(`  ${r.id}  ${r.type.padEnd(10)} ${r.status.padEnd(9)} @${r.handle ?? "?"}  ${r.title}`);
-  console.log(`${rows.length} Drop(s) ${UNDO ? "go back to open" : "explicitly open: move to checked"}.`);
+  console.log(`${rows.length} Drop(s) ${UNDO ? "go back to open" : "explicitly open: move to the default (fit judged)"}.`);
   if (APPLY) {
     let n = 0;
     for (const r of rows) {
       const done = UNDO
         ? await sql`update drops set config = (config - 'fit_default') || jsonb_build_object('quality_bar', 'open') where id = ${r.id} and config->>'fit_default' = ${MARK} returning id`
-        : await sql`update drops set config = config || jsonb_build_object('quality_bar', 'checked', 'fit_default', ${MARK}::text) where id = ${r.id} and config->>'quality_bar' = 'open' returning id`;
+        : await sql`update drops set config = (config - 'quality_bar') || jsonb_build_object('fit_default', ${MARK}::text) where id = ${r.id} and config->>'quality_bar' = 'open' returning id`;
       n += done.length;
     }
     console.log(`updated ${n}.`);

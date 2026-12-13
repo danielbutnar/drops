@@ -1,6 +1,6 @@
 "use client";
 
-import { qualityBar, qualityFailure, QualityBarError, type QualityBar } from "@/drops/quality";
+import { qualityFailure, QualityBarError, rulesChecked, type QualityBar } from "@/drops/quality";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { assertChecked, payloadTexts, precheck } from "@/ai/precheck";
 import { ensureAccount } from "@/lib/auth/actions";
@@ -267,7 +267,7 @@ export async function assertQualityBar(
 ): Promise<void> {
   const drop = queryClient.getQueryData<DropWithOwner | null>(qk.drop(dropId))
     ?? (await getSupabase().from("drops").select("type, config").eq("id", dropId).maybeSingle()).data;
-  if (!drop || qualityBar(drop.config) !== "checked") return;
+  if (!drop || !rulesChecked(drop.config)) return;
   const parent = parentId
     ? (await getSupabase().from("entries").select("payload").eq("id", parentId).maybeSingle()).data?.payload ?? null
     : null;

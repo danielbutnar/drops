@@ -28,6 +28,14 @@ export function qualityBar(config: unknown): QualityBar {
   return qualityBarSchema.parse(raw);
 }
 
+/**
+ * The type's own rules are enforced only where the owner picked "checked" (as before 13 Dec): a
+ * Drop with no bar gets the fit check by default, not stricter rules it never asked for.
+ */
+export function rulesChecked(config: unknown): boolean {
+  return config !== null && typeof config === "object" && (config as Record<string, unknown>).quality_bar === "checked";
+}
+
 /** Every bar but an explicit "open" judges whether an entry fits the Drop (src/ai/fit.ts). */
 export function fitChecked(config: unknown): boolean {
   return qualityBar(config) !== "open";
@@ -50,7 +58,7 @@ export class QualityBarError extends Error {
  * no feedback rules pass.
  */
 export function qualityFailure(drop: Pick<Drop, "type" | "config"> & Partial<Drop>, payload: unknown, parent: unknown = null): string | null {
-  if (qualityBar(drop.config) !== "checked") return null;
+  if (!rulesChecked(drop.config)) return null;
   const type = getDropType(drop.type);
   if (!type) return null;
   const config = parseConfig(type, drop.config);
