@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { avatarPhotoUrl } from "@/components/ui/avatarArt";
+import { artStyleVars, coverArtOf, wordmarkUrl, type ArtMotion } from "@/drops/cover-art";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { DropWithOwner, ProfileLite } from "@/lib/types";
 
@@ -36,8 +37,26 @@ export function artPhotoProps(owner: Pick<ProfileLite, "avatar"> | null | undefi
 }
 
 /** Art attributes for anything drawn in a Drop's colours (with the owner's photo in it). */
-export function artProps(drop: Pick<DropWithOwner, "type" | "owner">) {
-  return { "data-type": drop.type, "data-owner": ownerPalette(drop.owner), ...artPhotoProps(drop.owner) };
+export function artProps(drop: Pick<DropWithOwner, "type" | "owner"> & { cover?: unknown; owner_id?: string | null }): {
+  "data-type": string; "data-owner"?: string; "data-art-photo"?: "" | "logo"; "data-art-motion"?: ArtMotion; style?: CSSProperties;
+} {
+  const base = { "data-type": drop.type, "data-owner": ownerPalette(drop.owner), ...artPhotoProps(drop.owner) };
+  // The Drop's own art (src/drops/cover-art.ts, made by /open): its palette, then its photo, or the
+  // owner's photo or mark, or the owner's name as a wordmark. Seeded Drops have none: unchanged.
+  const art = coverArtOf(drop);
+  if (!art) return base;
+  const style: Record<string, string> = { ...(base.style as Record<string, string> | undefined), ...artStyleVars(art) };
+  const photo = art.photo ? avatarPhotoUrl({ photo: art.photo }) : null;
+  if (photo) {
+    style["--art-photo"] = `url("${photo}")`;
+    style["--art-photo-pos"] = art.focus ? `${art.focus[0]}% ${art.focus[1]}%` : "center 30%";
+    return { ...base, "data-art-photo": "", "data-art-motion": art.motion, style: style as CSSProperties };
+  }
+  if (!base["data-art-photo"] && art.wordmark) {
+    style["--art-photo"] = wordmarkUrl(drop.owner?.display_name ?? "");
+    return { ...base, "data-art-photo": "logo", "data-art-motion": art.motion, style: style as CSSProperties };
+  }
+  return { ...base, "data-art-motion": art.motion, style: style as CSSProperties };
 }
 
 /** Real artists' Drops are concepts made for the demo (DESIGN rule 8). */

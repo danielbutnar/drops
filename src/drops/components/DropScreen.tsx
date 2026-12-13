@@ -8,8 +8,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { DeskHeroSleeve } from "@/components/social/DeskLead";
-import { artPhotoProps, demoScenario } from "@/components/social/social-utils";
-import { avatarPhotoUrl } from "@/components/ui/avatarArt";
+import { artProps, demoScenario } from "@/components/social/social-utils";
 import { Avatar, Segmented, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -528,6 +527,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
     else if (step === "share") shareDrop();
   };
 
+  // The Drop's own art (cover.art from /open) or the owner's photo; the page keeps the type palette otherwise.
+  const heroArt = { ...artProps(drop), "data-owner": undefined };
   return (
     <article className="pb-28 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)] lg:gap-x-[clamp(32px,3vw,56px)] lg:px-(--gutter) lg:pb-10 lg:pt-2" data-type={drop.type} data-testid="drop-page" data-status={status}>
       <header data-testid="drop-header" data-cover-kind={coverKind} data-cover={coverVideo ? "video" : "post"}
@@ -536,8 +537,8 @@ export function DropScreen({ dropId }: { dropId: string }) {
         <div data-slot="drop-hero" className="contents"><div data-slot="drop-hero-panel" className="contents">
         {/* Cover slot: art, or the owner's short video (slice 11) when cleared. Ended art is desaturated. */}
         <div aria-hidden className={clsx("pointer-events-none absolute inset-0", clarity.state === "ended" && ENDED_ART)}>
-          <div className="art h-full w-full max-lg:[--art-logo-inset:6px_30%_calc(100%_-_58px)] lg:[--art-logo-inset:3%_30%_75%]" {...artPhotoProps(drop.owner)}>
-            <svg className={clsx("absolute inset-x-0 top-0 h-[46%] w-full", (coverVideo || avatarPhotoUrl(drop.owner?.avatar)) && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
+          <div className="art h-full w-full max-lg:[--art-logo-inset:6px_30%_calc(100%_-_58px)] lg:[--art-logo-inset:3%_30%_75%]" {...heroArt}>
+            <svg className={clsx("absolute inset-x-0 top-0 h-[46%] w-full", (coverVideo || heroArt["data-art-photo"] !== undefined) && "hidden")} viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
               <defs>
                 <linearGradient id="drop-sun" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="var(--cream)" stopOpacity=".95" />

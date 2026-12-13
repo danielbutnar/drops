@@ -151,6 +151,8 @@ export type Deal = {
   aiNote: string | null;
   /** The form started from the AI helper's draft: stored as rules.ai_drafted ("AI-drafted"). */
   aiDrafted?: boolean;
+  /** An optional photo for the For You card (src/ai/open/art.ts): its path, focus and colours. */
+  photo?: { path: string; focus: [number, number]; colors: string[] } | null;
   unofficial: boolean;
 };
 
