@@ -13,7 +13,7 @@ import type { Drop, ProfileKind } from "@/lib/types";
 
 /** The one sentence (PRODUCT_MODEL §1): /welcome, the empty feed, the pitch. */
 export const ONE_SENTENCE =
-  "Artists and brands post a challenge, a Drop. Fans answer it with a line, a title, a design or a video. Everyone votes. The winner is made real, and everyone who helped is credited.";
+  "Artists and brands post a challenge, a Drop. Fans answer it with a title, a pick, a design or a video. Everyone votes. The winner is made real, and everyone who helped is credited.";
 
 export type DropState = "draft" | "open" | "final" | "ended" | "made_real";
 /** volt = open (you can act now), heat = final vote, grey = ended (or not open yet), cream = made real. */
@@ -85,6 +85,18 @@ export function timeLeft(ms: number): string {
  * then an open Drop shows no time left rather than a guess. Pass the winner's handle when you
  * have it for "Ended · winner @x".
  */
+/**
+ * Entries stop at entries_lock_at, like the create RPCs (`entries_lock_at <= now()`): a lock set
+ * for later still takes entries. `now` is null on the server and during hydration: a Drop with a
+ * lock is shown as locked until the clock is known, so nothing offers an entry that would fail.
+ */
+export function isEntriesLocked(lockAt: string | null | undefined, now: number | null): boolean {
+  if (!lockAt) return false;
+  if (now === null) return true;
+  const at = Date.parse(lockAt);
+  return Number.isFinite(at) && at <= now;
+}
+
 export function dropStatus(drop: StatusInput, now: number | null, opts: { winnerHandle?: string | null } = {}): DropStatusInfo {
   const demo = !drop.is_live_real;
   const insights = { label: "See insights", step: "insights" as const };
@@ -118,7 +130,7 @@ export function dropStatus(drop: StatusInput, now: number | null, opts: { winner
   }
   if (drop.status === "live" && !pastClose) {
     const left = now !== null && Number.isFinite(closesAt) ? ` · ${timeLeft(closesAt - now)}` : "";
-    const locked = Boolean(drop.entries_lock_at) && (now === null || Date.parse(drop.entries_lock_at ?? "") <= now);
+    const locked = isEntriesLocked(drop.entries_lock_at, now);
     const verb = getDropType(drop.type)?.verb;
     const room = drop.rules !== undefined && parseRules(drop.rules).decision === "live_final";
     const owner = {

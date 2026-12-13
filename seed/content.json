@@ -886,19 +886,31 @@
         "festival": "Beach, Please! 2027", "festival_account": "acc_beachplease", "location": "NIBIRU, Costinești", "dates": "7–11 July 2027",
         "stage": "Main Stage", "slot": "Sunday 11 July 2027, closing set, 01:30–03:00",
         "candidates": [
-          {"name": "KOSMA", "account": "acc_kosma", "fictional": true},
-          {"name": "ZETA 21", "account": "acc_zeta21", "fictional": true},
-          {"name": "Ceață pe Someș", "account": "acc_ceata", "fictional": true},
-          {"name": "Nora Vânt", "account": "acc_nora", "fictional": true},
-          {"name": "INNA", "account": "acc_inna"},
-          {"name": "Carla's Dreams", "account": "acc_carlasdreams"},
-          {"name": "Irina Rimes", "account": "acc_irinarimes"},
-          {"name": "Holy Molly", "account": "acc_holymolly"},
-          {"name": "Antonia", "account": "acc_antonia"},
-          {"name": "Alina Eremia", "account": "acc_alinaeremia"},
-          {"name": "Minelli", "account": "acc_minelli"}
+          {"name": "KOSMA", "account": "acc_kosma", "fictional": true, "tags": ["electronic", "melodic techno", "late-night"], "home": "Constanța", "set": "DJ set",
+           "pitch": "Builds for 90 minutes and lands the last drop at first light over the sea."},
+          {"name": "ZETA 21", "account": "acc_zeta21", "fictional": true, "tags": ["electronic", "drum & bass", "high-energy"], "home": "Bucharest", "set": "DJ + MC",
+           "pitch": "Fast, loud and made for a crowd that refuses to go home."},
+          {"name": "Ceață pe Someș", "account": "acc_ceata", "fictional": true, "tags": ["indie", "dream pop", "singalong"], "home": "Cluj-Napoca", "set": "Live band",
+           "pitch": "Guitars, fog machines and a chorus the whole field already knows."},
+          {"name": "Nora Vânt", "account": "acc_nora", "fictional": true, "tags": ["electronic", "vocal", "late-night"], "home": "Iași", "set": "Live A/V",
+           "pitch": "A live voice over modular synths, with visuals made for the big screens."},
+          {"name": "INNA", "account": "acc_inna", "tags": ["dance-pop", "house", "big finish"], "home": "Bucharest", "set": "Live show",
+           "pitch": "Dance-pop built for a beach at night."},
+          {"name": "Carla's Dreams", "account": "acc_carlasdreams", "tags": ["pop", "electronic", "singalong"], "home": "Chișinău", "set": "Live show",
+           "pitch": "A live show the crowd sings back from the first line."},
+          {"name": "Irina Rimes", "account": "acc_irinarimes", "tags": ["pop", "ballads", "singalong"], "home": "Bucharest", "set": "Live band",
+           "pitch": "A big voice and a slow-burn finale."},
+          {"name": "Holy Molly", "account": "acc_holymolly", "tags": ["dance-pop", "summer", "big finish"], "home": "Bucharest", "set": "Live show",
+           "pitch": "Summer anthems for the last hour of the weekend."},
+          {"name": "Antonia", "account": "acc_antonia", "tags": ["pop", "dance", "summer"], "home": "Bucharest", "set": "Live show",
+           "pitch": "Pop hooks and a high-energy close."},
+          {"name": "Alina Eremia", "account": "acc_alinaeremia", "tags": ["pop", "soul"], "home": "Bucharest", "set": "Live band",
+           "pitch": "Soulful pop with a full live band."},
+          {"name": "Minelli", "account": "acc_minelli", "tags": ["electro-pop", "late-night"], "home": "Bucharest", "set": "Live show",
+           "pitch": "Moody electro-pop for the hour after midnight."}
         ],
         "candidate_rule": "Global Records roster or fictional acts only (rule 9.1). The Motans is excluded (juror).",
+        "wants": ["electronic", "late-night", "big finish"],
         "open_suggestions": false,
         "poster_styles": ["riso", "sunset-gradient", "brutalist", "chrome-y2k", "halftone"]
       },
@@ -988,6 +1000,94 @@
         {"entry": "e_sign_g3", "user": "acc_yuki_t", "role": "chain", "position": "middle", "share_pct": 8.334, "rewards": {"cash_eur": 166.66}}
       ],
       "tags": ["design", "venue", "nibiru", "remix-showcase"]
+    },
+    {
+      "id": "drop_nibiru_globe",
+      "owner": "acc_nibiru",
+      "type": "design",
+      "status": "live",
+      "demo_data": true,
+      "demo_concept": true,
+      "title": "Design the NIBIRU globe",
+      "brief": "The lattice globe in the middle of the field, 18 metres of light. Colours, lettering, the ring, the pattern and the light are open; the name stays. Most votes wins.",
+      "timing": {
+        "opened_hours_ago": 6,
+        "closes_in_hours": 60
+      },
+      "cover": {
+        "style": "neon-night",
+        "palette": [
+          "#0B0B2B",
+          "#7A5CFF",
+          "#FFD166"
+        ],
+        "motif": "lattice-globe"
+      },
+      "config": {
+        "object": "Lattice globe, 18 m, the festival centrepiece",
+        "model": "globe",
+        "locked": {
+          "text": "NIBIRU",
+          "aspect": "5:1"
+        },
+        "open": [
+          "shape",
+          "colors",
+          "lettering",
+          "pattern",
+          "animation"
+        ],
+        "palette_limit": 4,
+        "animation_options": [
+          "none",
+          "pulse",
+          "orbit",
+          "scan",
+          "wave",
+          "bpm_sync"
+        ],
+        "mockups": []
+      },
+      "rules": {
+        "votes_per_user": 3,
+        "vote_threshold": 500,
+        "decision": "artist_pick",
+        "shortlist_size": 3,
+        "allowed": "Parametric designs only. The word NIBIRU stays readable across the field.",
+        "remix_allowed": true,
+        "max_entries_per_user": 3,
+        "rewards": [
+          {
+            "label": "€2,000 design fee, shared along the remix chain",
+            "kind": "cash",
+            "amount": 2000,
+            "currency": "EUR",
+            "shared_along_chain": true
+          },
+          {
+            "label": "Credit + the Moment: every chain author named on the plaque under the globe",
+            "kind": "credit",
+            "shared_along_chain": true
+          },
+          {
+            "label": "NIBIRU 2027 season pass",
+            "kind": "tickets",
+            "amount": 1,
+            "shared_along_chain": false
+          }
+        ],
+        "credit": "Globe designed by @handle, with @chain",
+        "commission_pct": null,
+        "promo_clip": true,
+        "license_context": "the festival globe, its reproductions and the festival's promotion"
+      },
+      "tags": [
+        "design",
+        "venue",
+        "nibiru",
+        "globe",
+        "3d"
+      ]
     },
     {
       "id": "drop_bp_tee", "owner": "acc_beachplease", "type": "merch", "status": "live", "demo_data": true, "demo_concept": true,
@@ -1470,6 +1570,15 @@
     {"id": "e_sign_minimal", "drop": "drop_nibiru_sign", "author": "acc_vlad_o", "parent": null, "root": "e_sign_minimal", "generation": 0, "at_hours_after_open": 30,
      "payload": {"name": "Just Light", "shape": {"kind": "none"}, "colors": {"background": "#000000", "primary": "#FFFFFF", "accent": "#FFFFFF", "glow": "#F0F0F0"}, "lettering": {"style": "grotesk", "weight": 900, "tracking": 0.08, "case": "upper", "outline": false}, "pattern": {"kind": "none", "density": 0}, "animation": {"kind": "none", "speed_s": null, "bpm": null}},
      "caption": "White light, no tricks. The festival is the show."},
+    {"id": "e_globe_pink", "drop": "drop_nibiru_globe", "author": "acc_bianca_t", "parent": null, "root": "e_globe_pink", "generation": 0, "at_hours_after_open": 1,
+     "payload": {"name": "Pink Planet", "shape": {"kind": "ellipse_ring", "tilt_deg": 12, "stroke": 6}, "colors": {"background": "#14061A", "primary": "#FFF1F7", "accent": "#FF4FA3", "glow": "#FF9ACB"}, "lettering": {"style": "wide_geometric", "tracking": 0.12, "outline": false}, "pattern": {"kind": "bulbs", "density": 0.6}, "animation": {"kind": "orbit", "bpm": null}},
+     "caption": "A pink planet in the middle of the field. Bulbs on every joint, a ring that turns slowly."},
+    {"id": "e_globe_ice", "drop": "drop_nibiru_globe", "author": "acc_yuki_t", "parent": null, "root": "e_globe_ice", "generation": 0, "at_hours_after_open": 2,
+     "payload": {"name": "Night Lattice", "shape": {"kind": "ellipse_ring", "tilt_deg": -8, "stroke": 4}, "colors": {"background": "#061226", "primary": "#2EE6D6", "accent": "#F6F6F1", "glow": "#9AF4EC"}, "lettering": {"style": "neon_tube", "tracking": 0.14, "outline": true}, "pattern": {"kind": "starfield", "density": 0.55}, "animation": {"kind": "scan", "bpm": null}},
+     "caption": "Cold light, a diagrid you can see from the beach. The scan sweeps the band like a lighthouse."},
+    {"id": "e_globe_gold", "drop": "drop_nibiru_globe", "author": "acc_andrei_d", "parent": "e_globe_pink", "root": "e_globe_pink", "generation": 1, "at_hours_after_open": 4,
+     "payload": {"name": "Saturn Gate", "shape": {"kind": "ellipse_ring", "tilt_deg": 24, "stroke": 8}, "colors": {"background": "#140B05", "primary": "#FFB224", "accent": "#FF2E7E", "glow": "#FFD98A"}, "lettering": {"style": "grotesk", "tracking": 0.1, "outline": false}, "pattern": {"kind": "bulbs", "density": 0.75}, "animation": {"kind": "bpm_sync", "bpm": 124}},
+     "caption": "Remixed @bianca.toma: steeper ring, gold, and it flashes on every beat of the opening set."},
 
     {"id": "e_tee_1", "drop": "drop_bp_tee", "author": "acc_alexia_g", "parent": null, "root": "e_tee_1", "generation": 0, "at_hours_after_open": 3,
      "payload": {"garment": "oversized tee", "color": {"name": "Sand", "hex": "#E8D8B8"}, "print": {"kind": "text", "lines": ["43.95° N, 28.64° E", "COSTINEȘTI · 7–11.07.2027"], "font": "Mono", "colors": ["#111111"]}, "placement": ["back_full"], "scale": 0.7},

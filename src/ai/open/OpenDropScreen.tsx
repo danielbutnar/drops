@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState, ScreenSkeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { winnerGets } from "@/drops/clarity";
-import { dropTypes, getDropType } from "@/drops/registry";
+import { RETIRED_TYPES, dropTypes, getDropType } from "@/drops/registry";
 import { QUALITY_BARS, QUALITY_COPY } from "@/drops/quality";
 import { DEFAULT_RULES, buildTerms, parseRules, type Decision } from "@/drops/rules";
 import type { RegisteredDropType } from "@/drops/types/types";
@@ -53,7 +53,7 @@ const kindFor = (a: Audience) => (a === "artist" ? "artist" : a === "event" ? "f
 
 /** Formats in the brief's order; a type this build lacks has no card. */
 function formats(): RegisteredDropType[] {
-  const known = FORMAT_ORDER.map((k) => getDropType(k)).filter((t): t is RegisteredDropType => Boolean(t));
+  const known = FORMAT_ORDER.filter((k) => !RETIRED_TYPES.has(k)).map((k) => getDropType(k)).filter((t): t is RegisteredDropType => Boolean(t));
   return [...known, ...dropTypes.filter((t) => !FORMAT_ORDER.includes(t.key))];
 }
 
@@ -569,7 +569,7 @@ function RulesStep({ deal, setDeal, profile, onBack, onNext }: BodyProps) {
   const terms = buildTerms({ ownerName, context: "the result of this Drop", rules });
   return (
     <div data-testid="open-rules" className="flex flex-col gap-5">
-      <Section title="Quality bar" hint="What it takes for an entry to go live. You can't change it for entries already in." testId="open-quality-section">
+      <Section title="Quality bar" hint="What it takes for an entry to go live. You can switch it later in the Run panel; a switch applies to new entries." testId="open-quality-section">
         <div role="radiogroup" aria-label="Quality bar" className="flex flex-col gap-2">
           {QUALITY_BARS.map((q) => {
             const on = (deal.quality ?? "open") === q;

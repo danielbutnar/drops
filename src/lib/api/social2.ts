@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { assertChecked, precheck } from "@/ai/precheck";
+import { assertQualityBar } from "@/lib/api/drops";
 import { ensureAccount } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
 import { AppError } from "@/lib/errors";
@@ -94,20 +95,23 @@ export function useDeleteEntry() {
   });
 }
 
-export type EditResult = { held: boolean };
+/** held: the safety check stopped it; review: saved, and back in the owner's review (Curated). */
+export type EditResult = { held: boolean; review: boolean };
 
 /** Edit the words of your entry. The AI precheck runs first: a hold saves nothing. */
 export function useEditEntry() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { entryId: string; dropId: string; payload: Record<string, unknown>; caption: string | null; texts: string[] }): Promise<EditResult> => {
+    mutationFn: async (input: { entryId: string; dropId: string; parentId: string | null; payload: Record<string, unknown>; caption: string | null; texts: string[] }): Promise<EditResult> => {
       await ensureAccount();
+      await assertQualityBar(queryClient, input.dropId, input.payload, input.parentId, true);
       const check = await precheck("entry", input.texts.filter((t) => t.trim() !== ""));
       assertChecked(check);
-      if (check.verdict === "hold") return { held: true };
-      const row = await rpc<{ status: string } | null>("edit_entry", { p_entry_id: input.entryId, p_payload: input.payload, p_caption: input.caption });
+      if (check.verdict === "hold") return { held: true, review: false };
+      const row = await rpc<{ status: string; moderation?: { held_by?: string } | null } | null>("edit_entry", { p_entry_id: input.entryId, p_payload: input.payload, p_caption: input.caption });
       if (!row) throw new AppError("unknown");
-      return { held: row.status !== "published" };
+      const review = row.status === "pending" && row.moderation?.held_by === "owner_review";
+      return { held: row.status !== "published" && !review, review };
     },
     onSuccess: (_data, input) => {
       void queryClient.invalidateQueries({ queryKey: qk.entry(input.entryId) });

@@ -1,5 +1,7 @@
 "use client";
 
+import type { CSSProperties } from "react";
+import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { DropWithOwner, ProfileLite } from "@/lib/types";
 
@@ -11,9 +13,31 @@ export function ownerPalette(owner: Pick<ProfileLite, "handle"> | null | undefin
   return undefined;
 }
 
-/** Art attributes for anything drawn in a Drop's colours. */
+/**
+ * Logos and marks, not portraits: the fictional owners' marks (scripts/seed/logos.mjs names them
+ * "<handle>-<md5 8>.webp") and the real labels and festivals among ops/brand-avatars.mjs. An
+ * explicit `avatar.logo` boolean wins over the file name.
+ */
+const LOGO_PHOTO = /(?:-[0-9a-f]{8}|\/(?:beachplease|globalrecords|nibiru))\.webp$/i;
+export function photoIsLogo(avatar: ProfileLite["avatar"] | null | undefined): boolean {
+  if (typeof avatar?.logo === "boolean") return avatar.logo;
+  return typeof avatar?.photo === "string" && LOGO_PHOTO.test(avatar.photo);
+}
+
+/**
+ * The owner's picture drawn inside a Drop's art (globals.css @utility art), so every account
+ * brings one: a portrait cover-cropped in the type's duotone, a logo shown whole (never cropped);
+ * without a photo the art draws the type's motif. Spread on the element with the `art` class.
+ */
+export function artPhotoProps(owner: Pick<ProfileLite, "avatar"> | null | undefined): { "data-art-photo"?: "" | "logo"; style?: CSSProperties } {
+  const photo = avatarPhotoUrl(owner?.avatar);
+  if (!photo) return {};
+  return { "data-art-photo": photoIsLogo(owner?.avatar) ? "logo" : "", style: { "--art-photo": `url("${photo}")` } as CSSProperties };
+}
+
+/** Art attributes for anything drawn in a Drop's colours (with the owner's photo in it). */
 export function artProps(drop: Pick<DropWithOwner, "type" | "owner">) {
-  return { "data-type": drop.type, "data-owner": ownerPalette(drop.owner) };
+  return { "data-type": drop.type, "data-owner": ownerPalette(drop.owner), ...artPhotoProps(drop.owner) };
 }
 
 /** Real artists' Drops are concepts made for the demo (DESIGN rule 8). */
