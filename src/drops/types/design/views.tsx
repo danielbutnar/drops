@@ -6,6 +6,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { isDemoConcept, proofText } from "@/drops/types/shared/credits";
 import { CreditList, FullPanel, STAMP_ZONE } from "@/drops/types/shared/ui";
 import type { EntryViewProps, RealViewProps, ShowcaseProps } from "@/drops/types/types";
+import { WearIt } from "./wear";
 import { GLOBE_PATTERN } from "./globe";
 import { designFor, lookEntry, PINK_GLOBE, realLabel, type DesignConfig, type DesignEntry } from "./model";
 import { GlobeAtNight, SignAtDusk, SignPoster, Wristband } from "./sign";
@@ -73,7 +74,7 @@ function Specs({ payload, globe }: { payload: DesignEntry; globe: boolean }) {
 }
 
 export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
-  const { drop, payload, author } = props;
+  const { drop, payload, author, entryId } = props;
   const { text, aspect } = drop.config.locked;
   return (
     <div className="flex flex-col gap-3">
@@ -101,6 +102,7 @@ export function Full(props: EntryViewProps<DesignConfig, DesignEntry>) {
         <p className="text-quote text-ink-2">&ldquo;{[payload.lettering.cut, payload.animation.effect].filter(Boolean).join("; ")}&rdquo;</p>
       ) : null}
       <Specs payload={payload} globe={drop.config.model === "globe"} />
+      {entryId ? <WearIt dropId={drop.id} entryId={entryId} /> : null}
       </FullPanel>
     </div>
   );
