@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, Minus, Plus, RefreshCw, X } from "lucide-react";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { formatCount } from "@/components/ui/Bits";
 import { ScrollRow } from "@/components/ui/ScrollRow";
 import { useNow } from "@/lib/useNow";
@@ -63,7 +63,9 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
 
   // ---------- pins: the lens set, then the country filter ----------
   const built = useMemo(() => buildPins(data?.cities ?? EMPTY), [data]);
-  const [country, setCountry] = useState<string | null>(initialCountry);
+  const [chip, setChip] = useState<string | null>(initialCountry);
+  // §10.2 rule 7: the chip lights up at once; the map, lists and headline follow in an interruptible render.
+  const country = useDeferredValue(chip);
   const pins = useMemo(() => (country ? built.pins.filter((p) => inFilter(p, country)) : built.pins), [built, country]);
   const groups = useMemo(() => leaders(pins), [pins]);
   const chips = useMemo(() => {
@@ -161,6 +163,9 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
   const maxFans = built.maxFans;
   const selPin = sel?.kind === "city" ? pins.find((p) => p.key === sel.key) ?? null : null;
   const peek = stacked && selPin !== null;
+  // §10.2 rule 7: the ring and the peek strip follow a tap at once; the panel follows in an interruptible render.
+  const panelSel = useDeferredValue(sel);
+  const panelPin = panelSel?.kind === "city" ? pins.find((p) => p.key === panelSel.key) ?? null : null;
 
   const bringIntoView = useCallback((p: Pin) => {
     const c = camRef.current, s = sizeRef.current;
@@ -211,7 +216,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const pickCountry = useCallback((value: string | null) => { setCountry(value); onCountry(value); }, [onCountry]);
+  const pickCountry = useCallback((value: string | null) => { setChip(value); onCountry(value); }, [onCountry]);
   const pickLens = useCallback((next: "drop" | "all") => setLens(next), []);
   const goView = useCallback((key: ViewKey) => { setFraming(key); void engineRef.current?.fly(fit(VIEWS[key].box, sizeRef.current)); }, []);
   const zoom = useCallback((f: number) => { setFraming(null); engineRef.current?.zoomAt(f); }, []);
@@ -253,7 +258,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
             ))}
           </div>
         ) : null}
-        <CountryChips chips={chips} country={country} onPick={pickCountry} />
+        <CountryChips chips={chips} country={chip} onPick={pickCountry} />
       </div>
 
       <div className="flex min-w-0 flex-col gap-3 @[880px]:grid @[880px]:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] @[880px]:gap-5">
@@ -312,10 +317,10 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 @[880px]:h-[clamp(420px,calc(100svh-300px),620px)] @[880px]:overflow-y-auto @[880px]:overscroll-contain @[880px]:pr-1">
-          {selPin ? (
-            <CityCard key={selPin.key} pin={selPin} pins={pins} k={k} filters={mapFilters} onClose={close} onFocusAct={focusAct} onCity={selectCity} />
-          ) : sel?.kind === "country" ? (
-            <CountryCard cc={sel.cc} pins={pins.filter((p) => p.cc === sel.cc)} k={k} onClose={close} onCity={selectCity} />
+          {panelPin ? (
+            <CityCard key={panelPin.key} pin={panelPin} pins={pins} k={k} filters={mapFilters} onClose={close} onFocusAct={focusAct} onCity={selectCity} />
+          ) : panelSel?.kind === "country" ? (
+            <CountryCard cc={panelSel.cc} pins={pins.filter((p) => p.cc === panelSel.cc)} k={k} onClose={close} onCity={selectCity} />
           ) : (
             <>
               {pins.length > 0 && pins.length <= 4 ? (
