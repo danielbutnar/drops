@@ -23,7 +23,7 @@ const EARLY_FETCH = `(function(){try{
 var s=new URLSearchParams(location.search),a=(s.get("as")||"").toLowerCase(),w=s.get("window");
 if(w&&w!=="all")return;if(!a&&s.get("view")!=="all")return;
 var d=s.get("drop"),t=s.get("type"),store=window.__insightsEarly={};
-["overview","cards","map"].concat(a?["contributors"]:[]).forEach(function(fn){
+["overview","pulse","cards","map"].concat(a?["contributors"]:[]).forEach(function(fn){
 var q=new URLSearchParams({fn:fn});if(a)q.set("owner",a);if(d)q.set("drop",d);if(t)q.set("type",t);
 var u="/api/insights?"+q.toString();
 store[u]=fetch(u).then(function(r){return r.json().then(function(b){return{ok:r.ok,body:b}},function(){return{ok:false,body:null}})});

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { SourceBadge, formatCount } from "@/components/ui/Bits";
 import { LinkButton } from "@/components/ui/Button";
 import { ScrollRow } from "@/components/ui/ScrollRow";
@@ -13,10 +13,14 @@ import { ownerPalette } from "@/components/social/social-utils";
 import { useDrops } from "@/lib/api/drops";
 import { useSession } from "@/lib/auth/session";
 import {
-  WINDOWS, contributorsOptions, insightCardsOptions, tasteMapOptions, useInsightCards, useInsightsOverview,
-  type InsightFilters, type Overview, type TimeWindow,
+  WINDOWS, contributorsOptions, insightCardsOptions, pulseOptions, tasteMapOptions, useInsightCards, useInsightsOverview, usePulse,
+  type InsightFilters, type Overview, type Pulse, type TimeWindow,
 } from "@/insights/api";
-import { BarList, TimeCurve } from "@/insights/charts";
+import {
+  Colourways, DemandPerDrop, DemoTag, DropsTable, ExportBar, Funnel, MadeReal, MovingNow, Overlap, PulseEmpty, PulseKpis,
+  SeededNote, Trend, usePulseHeadlines,
+} from "@/insights/Pulse";
+import { BarList } from "@/insights/charts";
 import { ContentEngineCard, InsightCard } from "@/insights/InsightCards";
 import { ReleaseVerdict, Takeaway, TopContributors } from "@/insights/LabelCards";
 import { MyImpact } from "@/insights/MyImpact";
@@ -66,6 +70,7 @@ export function InsightsScreen() {
   // after it (PERF RC1). On a cold load the page has usually started them already (EARLY_FETCH).
   useEffect(() => {
     if (!ready) return;
+    void queryClient.prefetchQuery(pulseOptions(filters));
     void queryClient.prefetchQuery(tasteMapOptions(filters));
     void queryClient.prefetchQuery(insightCardsOptions(filters));
     if (filters.owner !== null) void queryClient.prefetchQuery(contributorsOptions(filters));
@@ -138,7 +143,7 @@ export function InsightsScreen() {
         <>
           <Filters data={data} filters={filters} setParams={setParams} />
           <Dashboard data={data} filters={filters} owner={owner} scopeName={scopeName} ready={ready}
-            initialCountry={initialCountry} setParams={setParams} onCountry={onCountry} />
+            initialCountry={initialCountry} setParams={setParams} onCountry={onCountry} layout={params.get("layout") === "b" ? "b" : "a"} />
         </>
       )}
     </div>
@@ -148,69 +153,177 @@ export function InsightsScreen() {
 type DashboardProps = {
   data: Overview; filters: InsightFilters; owner: string | null; scopeName: string; ready: boolean;
   initialCountry: string | null; setParams: (p: Record<string, string | null>) => void; onCountry: (c: string | null) => void;
+  layout: "a" | "b";
 };
 
 /** Everything under the filters. Memoised: its props change only when the data or the filters do. */
-const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, ready, initialCountry, setParams, onCountry }: DashboardProps) {
+const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, ready, initialCountry, setParams, onCountry, layout }: DashboardProps) {
   const cards = useInsightCards(filters, ready);
+  const pulseQ = usePulse(filters, ready);
+  const pulse = pulseQ.data;
   const live = data.source === "live";
+  const demo = !live;
   // "Worth releasing?" reads one Drop: the one picked, else the scope's most-voted Drop.
   const verdictDrop = data.drops.find((d) => d.id === filters.drop) ?? (filters.drop ? null : data.drops[0] ?? null);
   const palette = useMemo(() => ownerPalette(data.scope ? { handle: data.scope.handle } : null), [data.scope]);
   const showAllTime = useCallback(() => setParams({ window: null }), [setParams]);
+  const isOwnerScope = owner !== null;
   if (data.kpis.votes === 0 && data.kpis.entries === 0) {
     return (
-      <div className="px-gutter">
-        <EmptyState title="No votes in this view yet" body="Widen the time window or pick another Drop. Every entry, remix and vote shows up here."
-          action={<button type="button" className="text-chip underline underline-offset-4" onClick={() => setParams({ drop: null, type: null, window: null, country: null })}>Clear filters</button>} />
+      <div className="flex flex-col gap-4 px-gutter lg:px-6">
+        {isOwnerScope && filters.window === "all" && !filters.drop && !filters.type ? <PulseEmpty owner /> : (
+          <EmptyState title="No votes in this view yet" body="Widen the time window or pick another Drop. Every entry, remix and vote shows up here."
+            action={<button type="button" className="text-chip underline underline-offset-4" onClick={() => setParams({ drop: null, type: null, window: null, country: null })}>Clear filters</button>} />
+        )}
       </div>
     );
   }
+  const map = (
+    <TasteMap filters={filters} initialCountry={initialCountry} live={live} onCountry={onCountry} drops={data.drops}
+      scopeKind={data.scope?.kind === "owner" || filters.self ? "owner" : "platform"} source={data.source} onShowAllTime={showAllTime} />
+  );
+  const whatItMeans = (
+    <section aria-label="What it means" className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
+      <div className="lg:col-span-2">
+        <p className="text-micro uppercase text-ink-2">What it means</p>
+        <h2 className="font-display text-title">Read it, then act</h2>
+      </div>
+      {cards.isLoading ? <Skeleton className="h-48 rounded-card" /> : cards.isError ? (
+        <ErrorState error={cards.error} onRetry={() => void cards.refetch()} />
+      ) : (cards.data ?? []).length === 0 ? (
+        <EmptyState testId="insight-card-empty" title="Not enough signal yet" body="Insights appear once a Drop has a few hundred votes from enough cities." />
+      ) : (
+        (cards.data ?? []).map((card, i) => (
+          <InsightCard key={`${card.key}-${i}`} card={card} live={live} scopeDropHref={data.drops[0] ? `/d/${data.drops[0].id}` : "/discover"} />
+        ))
+      )}
+    </section>
+  );
+  const footnote = (
+    <div className="flex flex-col gap-1 lg:col-span-2">
+      {pulse ? <SeededNote pulse={pulse} /> : null}
+      <p className="text-caption text-ink-2">
+        {live ? "Real people: every number comes from real people." : "Demo data: these numbers were planted for the HACKSTAGE demo and describe no real audience."}
+        {" "}Aggregates only; individual votes are never shown. Cities and audiences appear with at least {data.k} consenting voters. Test accounts and hidden Drops are left out.
+        {data.scope?.demo_note ? ` ${data.scope.demo_note}.` : ""}
+      </p>
+    </div>
+  );
+  const pulseBlock = (render: (p: Pulse) => ReactNode) =>
+    pulse ? render(pulse) : pulseQ.isError ? <ErrorState error={pulseQ.error} onRetry={() => void pulseQ.refetch()} /> : <Skeleton className="h-40 rounded-card lg:col-span-2" />;
+
+  if (layout === "b") {
+    return <RoleLayout data={data} pulse={pulse} filters={filters} owner={owner} demo={demo} map={map} whatItMeans={whatItMeans} footnote={footnote}
+      scopeName={scopeName} verdictDrop={verdictDrop} pulseBlock={pulseBlock} />;
+  }
   return (
-    <>
-      <Wrapped data={data} scopeName={scopeName} ownerPalette={palette} />
-      <div className="flex flex-col gap-4 px-gutter lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-5 lg:px-6 lg:*:min-w-0">
-        <Kpis data={data} />
-        <ContentEngineCard data={data} />
-        {owner !== null && verdictDrop ? (
+    <div className="flex flex-col gap-4 px-gutter lg:gap-5 lg:px-6">
+      {pulse ? <ExecSummary pulse={pulse} overview={data} scopeName={scopeName} window={filters.window} demo={demo} /> : <Skeleton className="h-28 rounded-card" />}
+      {pulse ? <PulseKpis pulse={pulse} window={filters.window} owner={isOwnerScope} /> : <Skeleton className="h-32 rounded-card" />}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:*:min-w-0">
+        {pulseBlock((p) => <Trend pulse={p} demo={demo} />)}
+        {pulse ? <div className="lg:col-span-2"><DemandPerDrop pulse={pulse} demo={demo} /></div> : null}
+        {pulse ? <MovingNow pulse={pulse} demo={demo} /> : null}
+        {pulse ? <Funnel pulse={pulse} demo={demo} /> : null}
+        {pulse?.overlap ? <Overlap pulse={pulse} demo={demo} /> : null}
+        {pulse && pulse.attributes.length > 0 ? <Colourways pulse={pulse} demo={demo} /> : pulse ? <MadeReal pulse={pulse} demo={demo} /> : null}
+        {map}
+        <Audience data={data} />
+        {pulse ? <DropsTable pulse={pulse} demo={demo} /> : null}
+        {isOwnerScope ? <TopContributors filters={filters} /> : null}
+        {isOwnerScope && verdictDrop ? (
           <ReleaseVerdict key={verdictDrop.id} drop={verdictDrop} picked={filters.drop === verdictDrop.id} only={data.drops.length === 1} />
         ) : null}
-        {owner !== null ? <TopContributors filters={filters} /> : null}
-        {owner !== null && verdictDrop ? <Takeaway drop={verdictDrop} /> : null}
-        <section aria-label="Votes over time" className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-1 lg:-order-1 lg:col-span-2 lg:p-6">
-          <p className="text-micro uppercase text-ink-2">Trend</p>
-          <h2 className="font-display text-title">Votes over time</h2>
-          <TimeCurve points={data.curve.points} bucket={data.curve.bucket} />
-        </section>
-        <TasteMap filters={filters} initialCountry={initialCountry} live={live} onCountry={onCountry} drops={data.drops}
-          scopeKind={data.scope?.kind === "owner" || filters.self ? "owner" : "platform"} source={data.source} onShowAllTime={showAllTime} />
-        <Audience data={data} />
-        <section aria-label="What it means" className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
-          <div className="lg:col-span-2">
-            <p className="text-micro uppercase text-ink-2">What it means</p>
-            <h2 className="font-display text-title">Read it, then act</h2>
-          </div>
-          {cards.isLoading ? <Skeleton className="h-48 rounded-card" /> : cards.isError ? (
-            <ErrorState error={cards.error} onRetry={() => void cards.refetch()} />
-          ) : (cards.data ?? []).length === 0 ? (
-            <EmptyState testId="insight-card-empty" title="Not enough signal yet" body="Insights appear once a Drop has a few hundred votes from enough cities." />
-          ) : (
-            (cards.data ?? []).map((card, i) => (
-              <InsightCard key={`${card.key}-${i}`} card={card} live={live} scopeDropHref={data.drops[0] ? `/d/${data.drops[0].id}` : "/discover"} />
-            ))
-          )}
-        </section>
-        <p className="text-caption text-ink-2 lg:col-span-2">
-          {live
-            ? "Real people: every number comes from real people."
-            : "Demo data: these numbers were planted for the HACKSTAGE demo and describe no real audience."}
-          {" "}Aggregates only; individual votes are never shown. Cities and audiences appear with at least {data.k} consenting voters.
-          {data.scope?.demo_note ? ` ${data.scope.demo_note}.` : ""}
-        </p>
+        <ContentEngineCard data={data} />
+        {isOwnerScope && verdictDrop ? <Takeaway drop={verdictDrop} /> : null}
+        {pulse && pulse.attributes.length > 0 ? <MadeReal pulse={pulse} demo={demo} /> : null}
+        {whatItMeans}
+        <div className="lg:col-span-2"><Wrapped data={data} scopeName={scopeName} ownerPalette={palette} /></div>
+        {footnote}
       </div>
-    </>
+    </div>
   );
 });
+
+/** Layout A's top: three sentences templated from the numbers below, the export, and where the data comes from. */
+function ExecSummary({ pulse, overview, scopeName, window, demo }: { pulse: Pulse; overview: Overview; scopeName: string; window: TimeWindow; demo: boolean }) {
+  const lines = usePulseHeadlines(pulse, window);
+  return (
+    <section aria-label="Summary" data-testid="insights-summary" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1 lg:flex-row lg:items-start lg:justify-between lg:gap-6 lg:p-5">
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-micro uppercase text-ink-2">The read · computed from the numbers below</p>
+          <DemoTag demo={demo} />
+        </div>
+        <ul className="flex flex-col gap-1.5">
+          {lines.map((l) => <li key={l} className="text-body text-ink [text-wrap:pretty]"><span aria-hidden className="mr-2 text-ink-2">→</span>{l}</li>)}
+        </ul>
+      </div>
+      <ExportBar pulse={pulse} overview={overview} scopeName={scopeName} />
+    </section>
+  );
+}
+
+type Role = "booking" | "merch" | "growth";
+
+/** Layout B: decision cards per buyer role (the alternative rendered for the layout verdict). */
+function RoleLayout({ data, pulse, filters, owner, demo, map, whatItMeans, footnote, scopeName, verdictDrop, pulseBlock }: {
+  data: Overview; pulse: Pulse | undefined; filters: InsightFilters; owner: string | null; demo: boolean; map: ReactNode;
+  whatItMeans: ReactNode; footnote: ReactNode; scopeName: string; verdictDrop: Overview["drops"][number] | null;
+  pulseBlock: (render: (p: Pulse) => ReactNode) => ReactNode;
+}) {
+  const [role, setRole] = useState<Role>(data.scope?.owner_kind === "artist" ? "growth" : "booking");
+  const roles: { value: Role; label: string; q: string }[] = [
+    { value: "booking", label: "Booking", q: "Who to book, where to promote" },
+    { value: "merch", label: "Merch", q: "What to make, in which colourway" },
+    { value: "growth", label: "Growth", q: "Is the audience growing and coming back?" },
+  ];
+  const lineupLike = pulse ? { ...pulse, drops: pulse.drops.filter((d) => ["lineup", "choice", "song_title"].includes(d.type)) } : undefined;
+  const merchLike = pulse ? { ...pulse, drops: pulse.drops.filter((d) => ["merch", "design"].includes(d.type)) } : undefined;
+  return (
+    <div className="flex flex-col gap-4 px-gutter lg:gap-5 lg:px-6">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <div role="tablist" aria-label="Decision" className="flex rounded-pill bg-sunken p-1 lg:w-[420px]">
+          {roles.map((r) => (
+            <button key={r.value} type="button" role="tab" aria-selected={role === r.value} onClick={() => setRole(r.value)}
+              className={clsx("h-9 flex-1 rounded-pill text-chip", role === r.value ? "bg-surface text-ink shadow-1" : "text-ink-2")}>{r.label}</button>
+          ))}
+        </div>
+        {pulse ? <ExportBar pulse={pulse} overview={data} scopeName={scopeName} /> : null}
+      </div>
+      <p className="font-display text-title">{roles.find((r) => r.value === role)?.q}</p>
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:*:min-w-0">
+        {role === "booking" ? (
+          <>
+            {lineupLike && lineupLike.drops.length ? <div className="lg:col-span-2"><DemandPerDrop pulse={lineupLike} demo={demo} /></div> : null}
+            {pulse?.overlap ? <Overlap pulse={pulse} demo={demo} /> : null}
+            {pulse ? <MovingNow pulse={pulse} demo={demo} /> : null}
+            {map}
+            <Audience data={data} />
+          </>
+        ) : role === "merch" ? (
+          <>
+            {merchLike && merchLike.drops.length ? <div className="lg:col-span-2"><DemandPerDrop pulse={merchLike} demo={demo} /></div> : null}
+            {pulse && pulse.attributes.length ? <Colourways pulse={pulse} demo={demo} /> : null}
+            {owner !== null ? <TopContributors filters={filters} /> : null}
+            {owner !== null && verdictDrop ? <ReleaseVerdict key={verdictDrop.id} drop={verdictDrop} picked={filters.drop === verdictDrop.id} only={data.drops.length === 1} /> : null}
+            <ContentEngineCard data={data} />
+          </>
+        ) : (
+          <>
+            <div className="lg:col-span-2">{pulse ? <PulseKpis pulse={pulse} window={filters.window} owner={owner !== null} /> : null}</div>
+            {pulseBlock((p) => <Trend pulse={p} demo={demo} />)}
+            {pulse ? <Funnel pulse={pulse} demo={demo} /> : null}
+            {pulse ? <MadeReal pulse={pulse} demo={demo} /> : null}
+            {pulse ? <DropsTable pulse={pulse} demo={demo} /> : null}
+          </>
+        )}
+        {whatItMeans}
+        {footnote}
+      </div>
+    </div>
+  );
+}
 
 function ScreenSkeleton() {
   return (
@@ -260,31 +373,6 @@ function Filters({ data, filters, setParams }: { data: Overview; filters: Insigh
         ) : null}
       </ScrollRow>
     </section>
-  );
-}
-
-function Kpis({ data }: { data: Overview }) {
-  const k = data.kpis;
-  const tiles = [
-    { label: "Fans taking part", value: formatCount(k.participants), sub: `${formatCount(k.returning)} in 2+ Drops` },
-    { label: "Entries", value: formatCount(k.entries), sub: `${formatCount(k.drops)} ${k.drops === 1 ? "Drop" : "Drops"} · ${formatCount(k.made_real)} made real` },
-    { label: "Remixes", value: formatCount(k.remixes), sub: `${pct(k.remixes, k.entries)} of entries` },
-    { label: "Votes", value: formatCount(k.votes), sub: `${pct(k.remix_votes, k.votes)} on remixes` },
-    { label: "Shares", value: formatCount(k.shares), sub: `${formatCount(k.clipped_entries)} entries shared` },
-    { label: "Joins from shares", value: formatCount(k.joins), sub: "new members via fans" },
-    { label: "Share → join", value: k.shares > 0 ? (k.joins / k.shares).toFixed(1) : "–", sub: "new members per share" },
-    { label: "Votes via shares", value: formatCount(k.ref_votes), sub: `${pct(k.ref_votes, k.votes)} of votes` },
-  ];
-  return (
-    <dl data-testid="insights-kpis" className="grid grid-cols-2 gap-3 lg:-order-2 lg:col-span-2 lg:grid-cols-4 lg:gap-4">
-      {tiles.map((t) => (
-        <div key={t.label} data-testid="insights-kpi" className="flex flex-col gap-1 rounded-card bg-surface p-4 shadow-1">
-          <dt className="text-caption text-ink-2">{t.label}</dt>
-          <dd className="nums font-serif text-kpi">{t.value}</dd>
-          <dd className="text-caption text-ink-2">{t.sub}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 

@@ -44,7 +44,7 @@ function sinceOf(window: TimeWindow): string | null {
  * Overview, cards, map and city go through the same-origin route /api/insights (no second TLS
  * handshake or CORS preflight; public scopes are CDN-cached for 30 s). It calls the same RPCs.
  */
-async function read<T>(fn: "overview" | "cards" | "map" | "city" | "contributors", f: InsightFilters, extra: Record<string, string | null> = {}): Promise<T> {
+async function read<T>(fn: "overview" | "cards" | "map" | "city" | "contributors" | "pulse", f: InsightFilters, extra: Record<string, string | null> = {}): Promise<T> {
   const q = new URLSearchParams({ fn });
   const since = sinceOf(f.window);
   for (const [key, value] of Object.entries({ owner: f.owner, drop: f.drop, type: f.type, since, ...extra })) {
@@ -278,4 +278,46 @@ export function useVerdict(dropId: string | null) {
       return body;
     },
   });
+}
+
+// --- pulse (the decision layer: INSIGHTS_SPEC.md) ----------------------------------------------
+
+/** One count in four windows: the chosen period, the equal period before it, the last 24 h and the 24 h before. */
+export type Windowed = { cur: number; prev: number; d1: number; d0: number };
+export type PulseDrop = {
+  id: string; title: string; type: string; status: string; is_live_real: boolean;
+  opens_at: string | null; closes_at: string | null; created_at: string;
+  fans: number; votes: number; votes_d1: number; votes_d0: number; entries: number; remixes: number; shares: number;
+  top: { id: string; label: string; votes: number; share: number }[];
+  /** Two-proportion z of leader vs runner-up; >= 1.96 is a clear lead. */
+  lead_z: number | null;
+  made_real: Record<string, unknown> | null;
+};
+export type Pulse = {
+  period: { since: string | null; prev_since: string | null; now: string };
+  kpis: { fans: Windowed; new_fans: Windowed; votes: Windowed; entries: Windowed; remixes: Windowed; shares: Windowed; joins: Windowed; follows: Windowed | null };
+  /** [bucket start, votes, entries, first-time fans] */
+  series: { bucket: number | null; points: [string, number, number, number][] };
+  funnel: { joined: number; voted: number; created: number; returned: number; followed: number | null };
+  rising: { id: string; drop_id: string; drop_title: string; type: string; label: string; d1: number; d0: number; author_handle: string }[];
+  cities_rising: { city: string; country_code: string; d1: number; d0: number; voters: number }[];
+  drops: PulseDrop[];
+  attributes: { attr: "color" | "garment"; value: string; hex: string | null; votes: number; share: number }[];
+  overlap: { fans: number; owners: { handle: string; display_name: string; kind: string; shared: number }[] } | null;
+  seeded: { rows: number; seeded_rows: number };
+  source: Source;
+  k: number;
+  generated_at: string;
+};
+
+export function pulseOptions(f: InsightFilters) {
+  return queryOptions({
+    queryKey: insightsKey.pulse(f),
+    staleTime: 30_000,
+    queryFn: () => read<Pulse>("pulse", f),
+  });
+}
+
+export function usePulse(f: InsightFilters, enabled = true) {
+  return useQuery({ ...pulseOptions(f), enabled, placeholderData: keepPreviousData });
 }
