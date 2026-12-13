@@ -116,6 +116,12 @@ export type DropTally = {
   result: DropResult | null;
   entries_count: number;
   participants_count: number;
+  /**
+   * People who voted, either round (accounts + phones not kept on a profile); the final round only.
+   * From the room read (get_room_state) only: absent on the plain read, and then never shown.
+   */
+  voters_count?: number;
+  final_voters_count?: number;
   /** Open-phase votes per entry id. */
   entry_votes: Record<string, number>;
   winner_entry_id: string | null;

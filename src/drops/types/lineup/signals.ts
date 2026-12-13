@@ -14,7 +14,12 @@ import type { AvatarParams } from "@/lib/types";
 import type { Candidate, LineupConfig } from "./model";
 
 type City = { city: string; country_code: string; n: number };
-type ActRow = { key: string; name: string; picks: number; pickers: number; votes: number; geo_voters: number | null; cities: City[] | null };
+export type Reason = { id: string; handle: string; reason: string; votes: number };
+type ActRow = {
+  key: string; name: string; picks: number; pickers: number; votes: number; geo_voters: number | null; cities: City[] | null;
+  /** v2 (20261213011540): different people who voted for this act's picks (k >= 10, else null), and its best reasons. */
+  voters?: number | null; new_voters?: number | null; top_reasons?: Reason[];
+};
 type PoolRow = {
   key: string; name: string; fans: number | null; overlap: number | null;
   account: { handle: string; display_name: string; kind: string; avatar: AvatarParams | null; verified: boolean; city: string | null } | null;
@@ -23,6 +28,8 @@ export type LineupSignals = {
   k: number; demo: boolean; cities_visible: boolean; platform_fans: number;
   festival: { handle: string; display_name: string; fans: number } | null;
   total_votes: number; acts: ActRow[]; pool: PoolRow[]; generated_at: string;
+  /** The Drop's leading entry: its rule picks an entry, the board ranks acts. */
+  top_entry?: { id: string; artist: string; handle: string; votes: number } | null;
 };
 
 /** Everything one act card shows, merged by name. Nulls mean "not ours to show" or "not enough". */
@@ -32,6 +39,12 @@ export type ActSignal = {
   account: PoolRow["account"];
   picks: number;
   votes: number;
+  /** Different people who voted for this act's picks (each fan has 3 votes); null under k or unknown. */
+  voters: number | null;
+  /** Of those voters, people who never joined the festival's other Drops (null under k). */
+  newVoters: number | null;
+  /** The 3 most-voted published picks of this act, with the fan's reason. */
+  reasons: Reason[];
   /** Share of all votes in this Drop that went to picks of this act, 0..1. */
   share: number;
   /** Rank by votes among picked acts (1 = leading); null when nobody picked the act yet. */
@@ -83,6 +96,9 @@ export function actSignals(config: LineupConfig, s: LineupSignals | undefined): 
       account: p?.account ?? null,
       picks: a?.picks ?? 0,
       votes: a?.votes ?? 0,
+      voters: a?.voters ?? null,
+      newVoters: a?.new_voters ?? null,
+      reasons: a?.top_reasons ?? [],
       share: total > 0 ? (a?.votes ?? 0) / total : 0,
       rank: rank >= 0 ? rank + 1 : null,
       geoVoters: s?.cities_visible ? a?.geo_voters ?? 0 : null,
@@ -96,9 +112,17 @@ export function actSignals(config: LineupConfig, s: LineupSignals | undefined): 
 
 /** An act nobody's numbers cover yet (a pick outside the pool, or before the signals load). */
 export const bareAct = (name: string, candidate?: Candidate): ActSignal =>
-  ({ name, candidate, account: null, picks: 0, votes: 0, share: 0, rank: null, geoVoters: null, cities: null, fans: null, overlap: null });
+  ({ name, candidate, account: null, picks: 0, votes: 0, voters: null, newVoters: null, reasons: [], share: 0, rank: null, geoVoters: null, cities: null, fans: null, overlap: null });
 
 /** The leading acts by votes on their picks, for the lineup poster. */
 export const leadingActs = (acts: ActSignal[]) => acts.filter((a) => a.rank !== null).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** How old the numbers are, from the server's own timestamp (they sit behind a 60 s cache). */
+export function freshness(generatedAt: string | undefined, now = Date.now()): string {
+  const t = generatedAt ? Date.parse(generatedAt) : NaN;
+  if (!Number.isFinite(t)) return "updating";
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  return s < 10 ? "updated just now" : s < 120 ? `updated ${s} s ago` : `updated ${Math.round(s / 60)} min ago`;
+}

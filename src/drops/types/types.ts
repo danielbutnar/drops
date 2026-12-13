@@ -88,6 +88,13 @@ export type CreateProps<Config, Payload> = {
   onChange: (next: Payload) => void;
   /** Set when remixing: the parent's payload. */
   parent: Payload | null;
+  /** A type's own AI helper shaped this draft (e.g. a pick made from an AI ranking): tag it AI-assisted. */
+  onAiAssist?: () => void;
+  /**
+   * For a type with its own AI helper (`ownAi`): Try puts an idea in the draft through the sheet,
+   * which keeps the fan's own draft one tap away (`back`) and tags the entry AI-assisted.
+   */
+  assist?: { tryIdea: (payload: Payload) => void; back: (() => void) | null };
 };
 
 /** The Drop page's showcase: the Drop and its leading entry (validated), if any. */
@@ -160,6 +167,13 @@ export interface DropTypeDef<Config, Payload> {
   Preview: ComponentType<EntryViewProps<Config, Payload>>;
   /** Height of the create preview box; default "h-56". Merch's 3D garment needs more room. */
   createPreviewClass?: string;
+  /**
+   * false: the create sheet shows no generic Spark row, because the type has its own AI helper
+   * (one AI entry point per tool: choice ranks the options by mood and the fan writes the why).
+   */
+  spark?: boolean;
+  /** true: the live preview comes after the type's tool (its tool must open the sheet, e.g. choice's mood picker). */
+  previewAfter?: boolean;
   /** Studio layout: the live preview is pinned above the editor on phones and fills the left of a wide sheet from lg; one-row footer. */
   studio?: boolean;
   /**
@@ -172,6 +186,8 @@ export interface DropTypeDef<Config, Payload> {
    * inspired by NIBIRU's globe. Not NIBIRU's plan."): shown with the showcase and in the studio header.
    */
   notice?: (drop: Drop<Config>, owner: Pick<ProfileLite, "display_name" | "demo_note">) => string | null;
+  /** The type brings its own AI helper inside Create (song_title's title ideas): the sheet hides Spark. */
+  ownAi?: boolean;
   /** The entry page render. */
   Full: ComponentType<EntryViewProps<Config, Payload>>;
   /** How the winner looks once made real. */

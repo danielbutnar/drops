@@ -117,6 +117,11 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
     return (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0);
   });
   const pair = compare.map((n) => all.find((a) => a.name === n)).filter((a): a is ActSignal => a !== undefined);
+  // Long pools open on the first five (plus your pick and the acts you compare); the rest is one tap away.
+  const [showAll, setShowAll] = useState(false);
+  const FIRST = 5;
+  const visible = showAll || sorted.length <= FIRST + 1 ? sorted
+    : sorted.filter((a, i) => i < FIRST || a.name === value.artist || compare.includes(a.name));
 
   const pick = (name: string) => {
     const c = findCandidate(config, name);
@@ -149,6 +154,11 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
           {signals.isError ? "Fan numbers are unavailable right now; the owner's facts still show. " : ""}
           Tap an act to pick it. Tap <span className="font-semibold text-ink">Vs</span> on two acts to see them side by side.
         </p>
+        {signals.data?.demo ? (
+          <p data-testid="lineup-demo-note" className="rounded-field bg-sunken px-3.5 py-2.5 text-caption text-ink-2">
+            <b className="font-semibold text-ink">Demo concept, demo data.</b> {festival} has not promised this slot to anyone. The numbers are fans&rsquo; activity on Drops, seeded for the demo; no streaming or chart data.
+          </p>
+        ) : null}
         <div ref={compareRef} className="scroll-mt-4">
           {pair.length === 2 ? (
             <ComparePanel acts={[pair[0], pair[1]]} config={config} festival={festival} picked={value.artist}
@@ -160,7 +170,7 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
           ) : null}
         </div>
         <div role="radiogroup" aria-label="Pick an act" className="flex flex-col gap-2">
-          {sorted.map((act) => {
+          {visible.map((act) => {
             const on = value.artist !== "" && value.artist === act.name;
             return (
               <Fragment key={act.name}>
@@ -171,6 +181,12 @@ export function Create({ drop, value, onChange, parent }: CreateProps<LineupConf
             );
           })}
         </div>
+        {visible.length < sorted.length ? (
+          <button type="button" data-testid="lineup-show-all" onClick={() => setShowAll(true)}
+            className="flex h-12 items-center justify-center rounded-pill text-chip text-ink shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-raised">
+            Show all {sorted.length} acts
+          </button>
+        ) : null}
         {config.open_suggestions || config.candidates.length === 0 ? (
           <label className="flex flex-col gap-1.5">
             <span className="text-caption text-ink-2">{config.candidates.length ? "Or someone else" : "Your pick"}</span>
@@ -279,7 +295,7 @@ export function ConfigEditor({ value, onChange }: ConfigEditorProps<LineupConfig
   const [wants, setWants] = useState(v.wants.join(", "));
   const add = () => {
     const n = name.trim();
-    if (n !== "" && v.candidates.length < 24 && !findCandidate(v, n)) set({ candidates: [...v.candidates, { name: n, fictional: true, tags: [] }] });
+    if (n !== "" && v.candidates.length < 24 && !findCandidate(v, n)) set({ candidates: [...v.candidates, { name: n, fictional: null, tags: [] }] });
     setName("");
   };
   const field = (label: string, key: "festival" | "location" | "dates" | "stage" | "slot", max: number) => (

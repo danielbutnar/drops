@@ -8,7 +8,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ClipButton } from "@/clip/ClipButton";
 import { StickyBar } from "@/components/shell/AppFrame";
 import { DeskHeroSleeve } from "@/components/social/DeskLead";
-import { artPhotoProps } from "@/components/social/social-utils";
+import { artPhotoProps, demoScenario } from "@/components/social/social-utils";
 import { avatarPhotoUrl } from "@/components/ui/avatarArt";
 import { Avatar, Segmented, formatCount, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
@@ -250,12 +250,13 @@ function RewardsCard({ drop, onReadAll, credit, creditSub, handle }: {
   );
 }
 
-export function MadeRealSheet({ dropId, onClose }: { dropId: string; onClose: () => void }) {
+/** `defaultUrl`: a proof link to start from (the stage offers the winner's page, which anyone can open). */
+export function MadeRealSheet({ dropId, onClose, defaultUrl = "" }: { dropId: string; onClose: () => void; defaultUrl?: string }) {
   const owner = useOwnerAction(dropId);
   const { toast, toastError } = useToast();
   const [kind, setKind] = useState<ProofKind>("release");
   const [text, setText] = useState("");
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(defaultUrl);
   const urlOk = url.trim() === "" || /^https?:\/\/\S+$/.test(url.trim());
   const [checking, setChecking] = useState(false);
   const [held, setHeld] = useState(false);
@@ -680,6 +681,7 @@ export function DropScreen({ dropId }: { dropId: string }) {
                 <p className="animate-write font-hand text-hand text-cream">we did that</p>
                 <p className="text-chip">{plural(drop.participants_count + room.devices, "fan")} shaped it</p>
                 <p data-testid="made-real-claim" className="text-caption text-ink-2">{proofLine(drop.owner)}</p>
+                {demoScenario(drop) ? <p data-testid="demo-scenario" className="rounded-field bg-sunken px-3 py-2 text-caption text-ink-2">{demoScenario(drop)}</p> : null}
                 {drop.made_real?.url ? <a href={drop.made_real.url} target="_blank" rel="noreferrer noopener" className="text-chip underline">See the proof</a> : null}
               </div>
             ) : null}

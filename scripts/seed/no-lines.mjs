@@ -20,7 +20,8 @@
 //    (PRODUCT_MODEL §3.6); and ZORMAR's (fictional) open "Name my winter track" for the AI title
 //    demo. Each comes with a few fans' entries, votes and likes from seeded fans, like the seed.
 //    No lyrics anywhere. Fixed ids (dc0ce975-…): a second run changes nothing.
-// 3. Prints every Global Records artist's open Drops after the change (each needs one).
+// 3. Prints every Global Records artist's open Drops after the change (each needs one), and every
+//    made-real proof still visible (the Impact story).
 //
 // Never prints a secret: only the project ref of the database it writes to.
 import fs from "node:fs";
@@ -390,6 +391,18 @@ try {
       const planned = APPLY ? [] : made.filter((d) => d.owner.id === a.id).map((d) => ({ title: d.title, type: d.type }));
       const all = [...open, ...planned];
       say(`  ${all.length ? "ok " : "GAP"}  @${a.handle}: ${all.map((d) => `${d.title} (${d.type})`).join("; ") || "no open Drop"}`);
+    }
+    // 4. The made-real proofs still on show (the Impact story): every visible made_real Drop.
+    const proofs = await tx`
+      select d.type, d.title, o.handle, o.demo_note is not null as demo, o.is_guest, d.is_live_real, d.id::text like '5eed5eed%' as seeded,
+             d.votes_count, (select count(*) from public.credits c where c.drop_id = d.id)::int as credits, left(d.made_real->>'text', 70) as proof
+      from public.drops d join public.profiles o on o.id = d.owner_id
+      where d.status = 'made_real' and d.hidden_at is null and d.type <> 'line' and not o.is_test
+      order by seeded desc, d.is_live_real, d.type`;
+    say(`made-real proofs visible after the change: ${proofs.length}`);
+    for (const p of proofs) {
+      const who = p.demo ? "REAL artist, demo concept (must never be made real)" : p.seeded ? "fictional (seed)" : p.is_guest ? "guest account, live" : p.is_live_real ? "real account, live" : "other";
+      say(`  ${p.type} · ${p.title} · @${p.handle} · ${who} · ${p.votes_count} votes · ${p.credits} credits · ${p.proof ?? ""}`);
     }
     say(`retire: ${hide.length} line Drops hidden · replace: ${made.length} Drops opened${APPLY ? "" : " (dry run: nothing changed)"}`);
   });

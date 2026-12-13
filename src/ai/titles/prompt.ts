@@ -2,11 +2,11 @@
  * "Name the song" (the HACKSTAGE judges' ask: title ideas "in the artist's style" or in
  * general): the prompt, the output schema and the parser. Pure, so scripts/test-titles.mjs
  * tests it without a network. What reaches Claude: the Drop's own words (title, brief, mood
- * tags, our demo lyric lines, never real lyrics), the artist's released TITLES (public facts)
- * and titles already posted on the Drop, never who posted them.
+ * tags; no lyric lines at all since lyrics left the product), the artist's released TITLES
+ * (public facts) and titles already posted on the Drop, never who posted them.
  */
 import { redact } from "@/ai/redact";
-import { snippetLines, type SongConfig } from "@/drops/types/song_title/model";
+import type { SongConfig } from "@/drops/types/song_title/model";
 import { langName, type StyleProfile } from "./style";
 
 export type TitleMode = "style" | "general";
@@ -23,6 +23,8 @@ export type TitlesInput = {
   draft: string;
   /** Titles already posted on this Drop (ideas must differ). */
   posted: string[];
+  /** Ideas already shown to the fan ("New ideas"): the model gives different ones. */
+  avoid?: string[];
   /** How many ideas to ask for (a few more than shown, the guard drops near-copies). */
   ask: number;
 };
@@ -39,7 +41,7 @@ export const TITLES_SYSTEM = [
   "In general mode, ignore any artist style: fit the brief and the mood, varied and catchy.",
   "Respect the Drop's limits: at most the given number of words and 40 characters. Use the language the Drop asks for; in style mode, mix languages the way the artist does.",
   "The five ideas should differ from each other in shape: not five variations of one phrase.",
-  "'why' is one sharp line in English, under 18 words, specific to THIS artist and THIS idea: in style mode name the habit and one or two of their released titles that show it (for example: \"A one-word Romanian noun, the shape of 'Molii' and 'Opium'\"); in general mode name the brief or mood detail it picks up. Never a generic line like 'catchy and memorable'. 'cues' lists the cue kinds it uses.",
+  "'why' is one sharp line in English, under 18 words, specific to THIS artist and THIS idea: in style mode name the habit and one or two of their released titles that show it (for example: \"A one-word Romanian noun, the shape of 'Title A' and 'Title B'\", with their real titles in place of Title A and Title B); in general mode name the brief or mood detail it picks up. Never a generic line like 'catchy and memorable'. 'cues' lists the cue kinds it uses.",
   "When a why names the artist's titles, copy them exactly as listed, in single quotes. Never name a title that is not in the list.",
   "Write correct Romanian when you write Romanian (gender agreement, articles, diacritics ă â î ș ț), and natural English or Spanish.",
   "The title is only the title: no quotation marks, no numbering, no artist name, no explanation.",
@@ -63,7 +65,6 @@ export function titlesPrompt(input: TitlesInput): string {
     `Brief: ${redact(drop.brief, 500)}`,
     c.artist ? `Artist (demo concept): ${redact(c.artist, 80)}` : "",
     c.mood_tags.length ? `Mood tags: ${c.mood_tags.map((t) => redact(t, 30)).join(", ")}` : "",
-    snippetLines(c).length ? `Our demo lyric lines (written for this Drop, not a real song): ${snippetLines(c).map((l) => redact(l, 200)).join(" / ")}` : "",
     c.working_title ? `Working title (do not reuse it): ${redact(c.working_title, 80)}` : "",
     `Language: ${LANGUAGE_ASK[c.language] ?? langName(c.language)}`,
     `Limits: at most ${c.title_max_words} words and 40 characters.`,
@@ -77,6 +78,7 @@ export function titlesPrompt(input: TitlesInput): string {
     );
   }
   if (input.posted.length) lines.push("", `Titles fans already posted on this Drop (be different): ${input.posted.slice(0, 30).map((t) => redact(t, 60)).join(" | ")}`);
+  if (input.avoid?.length) lines.push("", `Ideas the fan has already seen (give different ones, not variations): ${input.avoid.slice(0, 20).map((t) => redact(t, 60)).join(" | ")}`);
   lines.push("", input.draft.trim() ? `The fan's current title (ideas may build on it, not repeat it): ${redact(input.draft, 60)}` : "The fan has no title yet.");
   lines.push("", `Task: give ${input.ask} title ideas.`);
   return lines.filter((line, index, all) => line !== "" || (index > 0 && all[index - 1] !== "")).join("\n");
@@ -120,6 +122,36 @@ function cleanWhy(value: unknown): string {
   const cut = text.slice(0, 140);
   const space = cut.lastIndexOf(" ");
   return `${(space > 60 ? cut.slice(0, space) : cut).replace(/[\s,;:–-]+$/u, "")}…`;
+}
+
+/**
+ * The idea objects already complete in a streamed answer ({"ideas":[{…},{…},{…), so each can be
+ * shown the moment its closing brace arrives. String-aware: braces inside a why don't count.
+ */
+export function completedIdeas(text: string): unknown[] {
+  const open = text.indexOf("[", text.indexOf('"ideas"'));
+  if (open < 0) return [];
+  const out: unknown[] = [];
+  let depth = 0, start = -1, inString = false, escaped = false;
+  for (let i = open + 1; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{") { if (depth === 0) start = i; depth += 1; }
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        try { out.push(JSON.parse(text.slice(start, i + 1))); } catch { /* not an idea */ }
+        start = -1;
+      }
+    } else if (ch === "]" && depth === 0) break;
+  }
+  return out;
 }
 
 export function parseTitles(value: unknown): ModelIdea[] | null {

@@ -16,8 +16,9 @@ import { useSession } from "@/lib/auth/session";
  * sees three swipeable cards once: who asks, you create and vote, the winner becomes real and
  * you're credited. Skip or Start stores drops.firstRun=done and the feed shows. Never for
  * signed-in people, never over a shared link (only on "/").
- * Content is real seed content (Beach, Please!, Carla's Dreams entries, FC Cometa's made-real
- * chant: real artists and partners are never shown as made real, DESIGN rule 8).
+ * Content is real seed content (Beach, Please!, fans' title entries, and the made-real title
+ * „5:04 (Primul tren)” of the fictional Ceață pe Someș: real artists and partners are never shown
+ * as made real, DESIGN rule 8; no lyric Drops since 13 Dec).
  */
 const KEY = "drops.firstRun";
 const listeners = new Set<() => void>();
@@ -47,7 +48,7 @@ function markDone() {
 }
 
 const BEACH = { seed: "beachplease", palette: ["#6B2E5A", "#F4F1EA", "#1A0F2E"], mark: true };
-const COMETA = { seed: "fccometa", palette: ["#27457E", "#F4F1EA", "#0A1530"], mark: true };
+const CEATA = { seed: "ceatapesomes", palette: ["#1D3557", "#A8DADC", "#F1FAEE"], mark: true };
 
 export function FirstRun() {
   const session = useSession();
@@ -195,10 +196,11 @@ function AskVisual() {
   );
 }
 
+// Real seed entries of Irina Rimes's "Name my next single" (demo concept), with their vote rows.
 const ENTRIES = [
-  { line: "O stație mai târziu", who: "ioana_mrc", meta: "your title", state: "mine" },
-  { line: "Missed You by a Minute", who: "ana_botnari", meta: "286 votes", state: "cast" },
-  { line: "Ultimul metrou", who: "mihai_sarbu", meta: "225 votes", state: "idle" },
+  { line: "Mai stai o stație", who: "mihai_sarbu", meta: "your title", state: "mine" },
+  { line: "O stație mai târziu", who: "ioana_mrc", meta: "565 votes", state: "cast" },
+  { line: "Ultimul metrou", who: "daria_neagu", meta: "121 votes", state: "idle" },
 ] as const;
 
 /** Card 2: entries with an idle vote disc and a cast one. */
@@ -226,24 +228,26 @@ function VoteVisual() {
 
 /** Card 3: the made-real proof with the credit chain and shares. */
 function RealVisual() {
-  const owner = useProfile("fccometa").data;
+  // The seed's made-real title Drop (Ceață pe Someș, fictional): status made_real, winner entry,
+  // credits 50/25/25 along the remix chain, 1,500 vote rows from 695 participants.
+  const owner = useProfile("ceatapesomes").data;
   return (
-    <div data-type="line" {...artPhotoProps(owner)} className="art relative flex h-full flex-col justify-end p-5">
+    <div data-type="song_title" {...artPhotoProps(owner)} className="art relative flex h-full flex-col justify-end p-5">
       <Stamp size={84} className="absolute right-4 top-4 text-win" />
       <div className="rounded-[20px] bg-art-chip p-4">
         <span className="inline-flex items-center gap-1 rounded-pill bg-win px-2.5 py-1 text-micro text-win-ink"><Check size={12} strokeWidth={3} aria-hidden />Made real</span>
-        <p className="mt-2 font-display text-display-m uppercase leading-[0.95] text-cream">Peluza Sud nu e mută!</p>
-        <p className="mt-1 flex items-center gap-1.5 text-caption text-cream/80"><Avatar name="FC Cometa" avatar={owner?.avatar ?? COMETA} kind="club" size={18} />Sung by 11,000 at minute 22 · FC Cometa</p>
-        <ul className="mt-3 flex flex-col gap-2">
-          {[["raluca_ilie", "Original", "50%"], ["tudor_pavel", "Winner · remix", "50%"]].map(([who, role, share]) => (
+        <p className="mt-2 font-display text-display-m uppercase leading-[0.95] text-cream">5:04 (Primul tren)</p>
+        <p className="mt-1 flex items-center gap-1.5 text-caption text-cream/80"><Avatar name="Ceață pe Someș" avatar={owner?.avatar ?? CEATA} kind="artist" size={18} />Out now · Ceață pe Someș</p>
+        <ul className="mt-3 flex flex-col gap-1.5">
+          {[["radu_enache", "Original", "25%"], ["bianca_toma", "Remix", "25%"], ["ilinca_dobre", "Winner · remix", "50%"]].map(([who, role, share]) => (
             <li key={who} className="flex items-center gap-2.5">
-              <Avatar name={who} avatar={{ seed: who }} size={30} />
+              <Avatar name={who} avatar={{ seed: who }} size={28} />
               <span className="min-w-0 flex-1"><span className="block text-label text-cream">@{who}</span><span className="block text-micro text-cream/70">{role}</span></span>
               <span className="nums font-mono text-label text-cream">{share}</span>
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-caption text-cream/85"><span className="font-hand text-[20px] text-cream">we did that</span> · 1,173 fans shaped it</p>
+        <p className="mt-3 text-caption text-cream/85"><span className="font-hand text-[20px] text-cream">we did that</span> · 695 fans shaped it</p>
       </div>
     </div>
   );
