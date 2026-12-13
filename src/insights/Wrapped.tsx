@@ -1,8 +1,10 @@
 "use client";
 
+import clsx from "clsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatCount } from "@/components/ui/Bits";
+import { Rail, RAIL_ITEM } from "@/components/ui/ScrollRow";
 import type { Overview } from "@/insights/api";
 import { SEGMENT_LABEL, pct, times } from "@/insights/format";
 
@@ -17,7 +19,7 @@ type SlideProps = { palette: { type?: string; owner?: string }; poster: string; 
 
 function Slide({ palette, poster, index, total, children, label }: SlideProps) {
   return (
-    <li className="w-[84%] max-w-[340px] shrink-0 snap-center lg:w-auto lg:max-w-none" aria-roledescription="slide" aria-label={`${index} of ${total}: ${label}`}>
+    <li className={clsx(RAIL_ITEM, "max-w-[340px] lg:w-auto lg:max-w-none")} aria-roledescription="slide" aria-label={`${index} of ${total}: ${label}`}>
       <div data-type={palette.type} data-owner={palette.owner} className="art flex h-[452px] flex-col justify-between rounded-card p-4 shadow-art">
         <div className="flex items-start justify-between">
           <span className="rounded-pill bg-art-chip px-2.5 py-1 text-micro uppercase">Wrapped · {index}/{total}</span>
@@ -151,11 +153,11 @@ export function Wrapped({ data, scopeName, ownerPalette }: { data: Overview; sco
         <h2 className="font-display text-title">Wrapped</h2>
         <span className="text-caption text-ink-2 lg:hidden">Swipe · {slides.length} cards</span>
       </div>
-      <ol className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-gutter pb-2 [scrollbar-width:none] lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-6">
+      <Rail as="ol" label={`${scopeName} wrapped cards`} className="pb-2 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-6" chromeClassName="lg:hidden">
         {slides.map((s, i) => (
           <Slide key={s.key} palette={s.palette} poster={s.poster} index={i + 1} total={slides.length} label={s.label}>{s.body}</Slide>
         ))}
-      </ol>
+      </Rail>
     </section>
   );
 }
