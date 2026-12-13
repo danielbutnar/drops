@@ -73,8 +73,6 @@ export function useDialogFocus(ref: React.RefObject<HTMLElement | null>, onEscap
  * `wide`, from 1024 px the sheet becomes a wide dialog with the hero on the left.
  * `heroInBody` (with `wide`): on a phone the hero scrolls with the body as its first item instead of
  * being pinned; from 1024 px it is the same desktop studio (hero left, the body scrolling on its own).
- * `heroAfter` (with `heroInBody`): on a phone the hero comes after the body (a type that shows its result
- * under the controls); the desktop studio is the same.
  */
 export function Sheet({ title, caption, onClose, children, footer, testId, tall = false, hero, wide = false, heroInBody = false, heroAfter = false }: {
   title: string;
@@ -88,6 +86,7 @@ export function Sheet({ title, caption, onClose, children, footer, testId, tall 
   hero?: ReactNode;
   wide?: boolean;
   heroInBody?: boolean;
+  /** with heroInBody: on a phone the hero follows the controls (a type whose preview reads best after the inputs). */
   heroAfter?: boolean;
 }) {
   const grid = Boolean(hero) && wide;
@@ -130,7 +129,7 @@ export function Sheet({ title, caption, onClose, children, footer, testId, tall 
             <>
               {heroAfter ? null : <div className="pb-4 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:pb-6 lg:pl-6">{hero}</div>}
               <div data-slot="sheet-controls" className="lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:px-6 lg:pb-5">{children}</div>
-              {heroAfter ? <div className="pt-4 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:pb-6 lg:pl-6 lg:pt-0">{hero}</div> : null}
+              {heroAfter ? <div className="pt-4 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:pt-0 lg:pb-6 lg:pl-6">{hero}</div> : null}
             </>
           ) : children}
         </div>

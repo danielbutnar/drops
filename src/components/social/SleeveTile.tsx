@@ -101,7 +101,7 @@ export function SleeveTile({ entry }: { entry: EntryWithDrop }) {
           // not `compact`: its 1.25x headliner overruns the poster's own fit (a grotesk "ZORMAR" broke mid-word at 1280)
           <div aria-hidden data-layout-ignore className="flex h-full items-center justify-center pt-2">
             <div className="aspect-[4/5] h-full max-w-full overflow-hidden rounded-[8px] shadow-[0_12px_28px_rgba(0,0,0,0.45),0_0_0_1px_rgba(244,241,234,0.08)]">
-              <PosterArt config={typed!.drop.config as LineupConfig} poster={{ ...(payload as LineupEntry).poster, palette: (payload as LineupEntry).poster.palette.map((h) => muteHex(h)) }} artist={(payload as LineupEntry).artist} className="h-full w-full" />
+              <PosterArt config={typed!.drop.config as LineupConfig} poster={{ ...(payload as LineupEntry).poster, palette: (payload as LineupEntry).poster.palette.map((h) => muteHex(h)) }} artist={(payload as LineupEntry).artist} demo={demo} className="h-full w-full" />
             </div>
           </div>
         ) : kind === "design" ? (

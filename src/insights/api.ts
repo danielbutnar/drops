@@ -1,7 +1,8 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { qk } from "@/lib/query/keys";
+import { insightsKey, type InsightFilters, type TimeWindow } from "@/insights/keys";
 import { getSupabase } from "@/lib/supabase/browser";
 import type { AvatarParams } from "@/lib/types";
 
@@ -23,7 +24,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 
 // --- filters (URL-driven) ---------------------------------------------------------------------
 
-export type TimeWindow = "24h" | "7d" | "30d" | "all";
+export type { InsightFilters, TimeWindow };
 export const WINDOWS: { value: TimeWindow; label: string }[] = [
   { value: "24h", label: "24 h" },
   { value: "7d", label: "7 days" },
@@ -31,9 +32,6 @@ export const WINDOWS: { value: TimeWindow; label: string }[] = [
   { value: "all", label: "All time" },
 ];
 const WINDOW_MS: Record<TimeWindow, number | null> = { "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000, all: null };
-
-/** `self`: the owner's own view (includes their live Drops; never served from the public cache). */
-export type InsightFilters = { owner: string | null; drop: string | null; type: string | null; window: TimeWindow; self?: boolean };
 
 /** Read inside queryFn only (never in render): the start of the time window. */
 function sinceOf(window: TimeWindow): string | null {
@@ -53,13 +51,34 @@ async function read<T>(fn: "overview" | "cards" | "map" | "city" | "contributors
     if (value) q.set(key, value);
   }
   if (f.self) q.set("self", "1");
-  const res = await fetch(`/api/insights?${q.toString()}`);
+  const url = `/api/insights?${q.toString()}`;
+  const early = takeEarly(url);
+  if (early) {
+    const r = await early.catch(() => null);
+    if (r && r.ok && r.body !== null) return r.body as T;
+  }
+  const res = await fetch(url);
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!res.ok || body === null) throw new Error(body?.error ?? "unknown");
   return body;
 }
 
-const keyOf = (f: InsightFilters) => `${f.owner ?? "*"}|${f.drop ?? "*"}|${f.type ?? "*"}|${f.window}${f.self ? "|self" : ""}`;
+/**
+ * Reads the page started before the JS arrived (INSIGHTS_EARLY_FETCH in the insights page): the
+ * same URLs `read` builds, fetched while the bundles download and parse. Each is used once; later
+ * reads go to the network.
+ */
+type Early = Promise<{ ok: boolean; body: unknown }>;
+function takeEarly(url: string): Early | null {
+  // Only on the page's first reads: a refetch minutes later must not get the load-time answer.
+  if (typeof window === "undefined" || performance.now() > 20_000) return null;
+  const store = (window as unknown as { __insightsEarly?: Record<string, Early> }).__insightsEarly;
+  const hit = store?.[url];
+  if (!store || !hit) return null;
+  delete store[url];
+  return hit;
+}
+
 
 // --- types ------------------------------------------------------------------------------------
 
@@ -98,9 +117,20 @@ export type Overview = {
   generated_at: string;
 };
 
+/** An act: one entry label within one Drop (an original and its remixes count together). */
+export type MapAct = { label: string; type: string; drop_id?: string; drop_title?: string; votes: number; share?: number };
+export type MapEntry = {
+  id: string; label: string; type: string; drop_id: string; drop_title: string; votes: number; share: number; author_handle: string;
+};
 export type MapCity = CityStat & {
   category: string | null;
   top: { id: string; label: string; type: string; drop_title: string; votes: number } | null;
+  /** Since migration 20261213022000 (absent on an older database): the leading act, the next one, the top 5 entries. */
+  lead?: MapAct | null;
+  runner_up?: MapAct | null;
+  top5?: MapEntry[];
+  /** The city's share of all consenting fans with a city: the platform base rate for over-index. */
+  fans_share?: number | null;
 };
 export type TasteMapData = {
   cities: MapCity[];
@@ -138,7 +168,7 @@ export type MyImpact = {
 
 export function useInsightsOverview(f: InsightFilters, enabled = true) {
   return useQuery({
-    queryKey: qk.insights(`overview|${keyOf(f)}`),
+    queryKey: insightsKey.overview(f),
     enabled,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -146,34 +176,53 @@ export function useInsightsOverview(f: InsightFilters, enabled = true) {
   });
 }
 
-export function useInsightCards(f: InsightFilters, enabled = true) {
-  return useQuery({
-    queryKey: qk.insights(`cards|${keyOf(f)}`),
-    enabled,
+export function insightCardsOptions(f: InsightFilters) {
+  return queryOptions({
+    queryKey: insightsKey.cards(f),
     staleTime: 60_000,
-    placeholderData: keepPreviousData,
     queryFn: async () => (await read<{ cards: InsightCardData[] }>("cards", f)).cards,
   });
 }
 
-/** The taste map re-reads every 60 s (R127) while the screen is open. */
-export function useTasteMap(f: InsightFilters, country: string | null, enabled = true) {
-  return useQuery({
-    queryKey: qk.insights(`map|${keyOf(f)}|${country ?? "*"}`),
-    enabled,
-    refetchInterval: 60_000,
-    placeholderData: keepPreviousData,
-    queryFn: () => read<TasteMapData>("map", f, { country }),
+export function useInsightCards(f: InsightFilters, enabled = true) {
+  return useQuery({ ...insightCardsOptions(f), enabled, placeholderData: keepPreviousData });
+}
+
+/**
+ * The taste map is read once per filter set, for every country: the country and segment chips
+ * filter it in the browser (a chip's payload is an exact subset of this one), so a chip costs no
+ * request. Started next to the overview (InsightsScreen), not when the map mounts.
+ */
+export function tasteMapOptions(f: InsightFilters) {
+  return queryOptions({
+    queryKey: insightsKey.map(f),
+    staleTime: 30_000,
+    queryFn: () => read<TasteMapData>("map", f),
   });
 }
 
-export function useCityTop(f: InsightFilters, city: { city: string; country_code: string } | null) {
+/** Re-reads every 60 s (R127) only while the data is live; demo data never changes. */
+export function useTasteMap(f: InsightFilters, live = false, enabled = true) {
   return useQuery({
-    queryKey: qk.insights(`city|${keyOf(f)}|${city?.country_code ?? ""}|${city?.city ?? ""}`),
-    enabled: city !== null,
+    ...tasteMapOptions(f),
+    enabled,
+    refetchInterval: live ? 60_000 : false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+type CityRef = { city: string; country_code: string };
+export function cityTopOptions(f: InsightFilters, city: CityRef | null) {
+  return queryOptions({
+    queryKey: insightsKey.city(f, city),
     staleTime: 60_000,
     queryFn: () => read<CityTop>("city", f, { city: city?.city ?? null, country: city?.country_code ?? null }),
   });
+}
+
+/** Keeps the last city on screen (dimmed by the caller) while the next one loads: no skeleton flash. */
+export function useCityTop(f: InsightFilters, city: CityRef | null) {
+  return useQuery({ ...cityTopOptions(f, city), enabled: city !== null, placeholderData: keepPreviousData });
 }
 
 export function useMyImpact(userId: string | null) {
@@ -194,14 +243,16 @@ export type Contributor = {
 export type Contributors = { fans: Contributor[]; total: number; generated_at: string };
 
 /** Top 10 fans of an owner's Drops by public actions (insights_contributors). */
-export function useContributors(f: InsightFilters, enabled = true) {
-  return useQuery({
-    queryKey: qk.insights(`contributors|${keyOf(f)}`),
-    enabled: enabled && f.owner !== null,
+export function contributorsOptions(f: InsightFilters) {
+  return queryOptions({
+    queryKey: insightsKey.contributors(f),
     staleTime: 60_000,
-    placeholderData: keepPreviousData,
     queryFn: () => read<Contributors>("contributors", f),
   });
+}
+
+export function useContributors(f: InsightFilters, enabled = true) {
+  return useQuery({ ...contributorsOptions(f), enabled: enabled && f.owner !== null, placeholderData: keepPreviousData });
 }
 
 export type Verdict = {

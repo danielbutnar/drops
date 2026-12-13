@@ -71,8 +71,9 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     if (ownDraft === null) setOwnDraft({ draft, ai: aiAssisted });
     setDraft(payload);
     setAiAssisted(true);
-    // Back to the editor, where the idea is now the draft to rework.
-    requestAnimationFrame(() => (document.querySelector('[data-testid="create-sheet"] [data-testid="line-input"]')
+    // Back to the editor, where the idea is now the draft to rework. A studio's stage is pinned
+    // in view already: the fan stays at the ideas to compare the next one.
+    if (type.studio !== true) requestAnimationFrame(() => (document.querySelector('[data-testid="create-sheet"] [data-testid="line-input"]')
       ?? document.querySelector('[data-testid="create-sheet"] [data-testid="create-preview"]'))?.scrollIntoView({ block: "center", behavior: "smooth" }));
   };
   const backToMine = () => {
@@ -138,7 +139,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   // preview at the top of the one scrolling sheet.
   const studio = type.studio === true;
   const preview = (
-    <div data-testid="create-preview" className={clsx(studio ? "h-[clamp(200px,36dvh,380px)]" : clsx(type.createPreviewClass ?? "h-56", "rounded-card"),
+    <div data-testid="create-preview" className={clsx(studio ? clsx(type.createPreviewClass ?? "h-[clamp(200px,36dvh,380px)]") : clsx(type.createPreviewClass ?? "h-56", "rounded-card"),
       "overflow-hidden lg:h-full lg:rounded-card", DESK_STAGE[type.key])}>
       <type.Preview drop={drop} payload={draft} author={profile} live />
     </div>
@@ -155,7 +156,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     <Sheet tall testId="create-sheet" onClose={requestClose}
       title={parent ? `Remix @${parent.author.handle}` : studio ? drop.title : type.label}
       caption={studio ? `${type.label} · ${drop.owner.display_name}` : `${drop.owner.display_name} · ${drop.title}`}
-      hero={preview} wide heroInBody={!studio} heroAfter={!studio && Boolean(type.previewAfter)}
+      hero={preview} wide heroInBody={!studio} heroAfter={!studio && type.previewAfter === true}
       footer={studio ? (
         <div className="flex items-center gap-3">
           <p aria-live="polite" data-testid="create-status" className="flex min-w-0 flex-1 items-center gap-2 text-[0.875rem] leading-5">
@@ -175,7 +176,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
         </div>
       )}>
       <div className="flex flex-col gap-4">
-        <type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload}
+<type.Create drop={drop} value={draft} onChange={setDraft} parent={parentPayload}
           assist={{ tryIdea, back: ownDraft ? backToMine : null }} onAiAssist={() => setAiAssisted(true)} />
 
         <Checklist checks={feedback.checks} />

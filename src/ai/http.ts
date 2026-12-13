@@ -16,6 +16,23 @@ export function json(body: Record<string, unknown>, status = 200): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+/**
+ * The two halves of aiCaller, for a route that can answer from a cache: who is asking (401 when
+ * nobody), then a token from the tap bucket only when a model call is actually coming.
+ */
+export async function aiSignedIn(): Promise<{ userId: string } | Response> {
+  let claims: Awaited<ReturnType<typeof getServerClaims>> = null;
+  try {
+    claims = await getServerClaims();
+  } catch {
+    claims = null;
+  }
+  return claims ? { userId: claims.userId } : json({ error: "not_authenticated" }, 401);
+}
+export function aiTapAllowed(feature: string, userId: string, burst: number, perSecond: number): boolean {
+  return takeToken(`ai:${feature}:${userId}`, burst, perSecond);
+}
+
 /** AI routes need a signed-in caller (guests included): no unauthenticated AI endpoint. */
 export async function aiCaller(feature: string, burst: number, perSecond: number): Promise<{ userId: string } | Response> {
   let claims: Awaited<ReturnType<typeof getServerClaims>> = null;

@@ -77,7 +77,8 @@ export function coverFromDrop(drop: { id: string; cover?: unknown }): Cover {
     : /calendar|grid|board/.test(motif) ? "grid" : /vinyl|record|ring/.test(motif) ? "ring" : /burst|star|spark|light/.test(motif) ? "burst" : base.shape;
   const style = /chrome/.test(finish) ? "chrome" : /confetti/.test(finish) ? "confetti" : /gradient|sunset|sunrise|sun/.test(finish) ? "gradient"
     : /fog|mist|grain/.test(finish) ? "fog" : /split/.test(finish) ? "split" : base.style;
-  return { ...base, palette, shape, style };
+  const type_style = style === "chrome" || style === "confetti" ? "condensed" : style === "fog" ? "serif-italic" : style === "split" ? "mono" : "grotesk-bold";
+  return { ...base, palette, shape, style, type_style };
 }
 
 const NAMED: Record<string, [string, string, string]> = {
@@ -201,6 +202,8 @@ export const differs = (parent: SongEntry, draft: SongEntry) => draft.title.trim
 
 export function releaseLabel(drop: Drop<SongConfig>, title: string): string {
   if (isDemoConcept(drop)) return "Demo concept · the fans' pick";
+  // Only a made-real Drop says it is out: closed, the clip says what is true, the room picked it.
+  if (drop.status !== "made_real") return "The room's pick";
   const proof = drop.made_real as (Drop["made_real"] & { real_view?: string }) | null;
   return proof?.real_view ?? `Out now as ${q(title)}`;
 }
@@ -218,7 +221,7 @@ export function clip(drop: Drop<SongConfig>, entry: Entry<SongEntry>, chain: Cha
     return [
       intro,
       { ...scene, label: releaseLabel(drop, title) },
-      { kind: "credits", durationMs: 4000, label: isDemoConcept(drop) ? "Demo concept" : "Made real", lines: [...creditRoll(chain, "title by"), `with ${drop.participants_count} fans`] },
+      { kind: "credits", durationMs: 4000, label: isDemoConcept(drop) ? "Demo concept" : drop.status === "made_real" ? "Made real" : "The winner", lines: [...creditRoll(chain, "title by"), `with ${drop.participants_count} fans`] },
     ];
   }
   return [intro, scene, { kind: "cta", durationMs: 3000, text: "Vote for mine", lines: [drop.title] }];
