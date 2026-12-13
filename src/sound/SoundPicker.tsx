@@ -155,9 +155,9 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
   };
 
   const option = (key: Choice, label: string, hint: string) => (
-    <label className={clsx("flex min-h-11 cursor-pointer items-start gap-3 rounded-field p-3", choice === key ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--ink-2)]" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")}>
+    <label className={clsx("flex min-h-11 min-w-0 cursor-pointer items-start gap-3 rounded-field p-3", choice === key ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--ink-2)]" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")}>
       <input type="radio" name={name} value={key} checked={choice === key} disabled={disabled} onChange={() => pick(key)} data-testid={`${testId}-${key}`} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--ink)]" />
-      <span className="flex flex-col">
+      <span className="flex min-w-0 flex-col">
         <span className="text-label font-semibold">{label}</span>
         <span className="text-caption text-ink-2">{hint}</span>
       </span>
@@ -165,21 +165,21 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
   );
 
   return (
-    <div data-testid={testId} data-choice={choice} className="flex flex-col gap-3">
+    <div data-testid={testId} data-choice={choice} className="flex min-w-0 flex-col gap-3">
       <div role="radiogroup" aria-label="Sound" className="flex flex-col gap-2">
         {option("beat", "Drops beat", "Our own beat, made in the browser for your Drop. Original and royalty-free.")}
         {choice === "beat" ? (
-          <div role="radiogroup" aria-label="Mood" className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+          <div role="radiogroup" aria-label="Mood" className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 lg:grid-cols-[repeat(3,minmax(0,1fr))]">
             {MOODS.map((m) => {
               const on = mood === m.id;
               const isPlaying = previewOn === `mood:${m.id}` && sound.status !== "error";
               return (
-                <div key={m.id} className={clsx("flex items-center gap-1 rounded-field", on ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--ink-2)]" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")}>
+                <div key={m.id} className={clsx("flex min-w-0 items-center gap-1 overflow-hidden rounded-field", on ? "bg-raised shadow-[inset_0_0_0_1.5px_var(--ink-2)]" : "bg-sunken shadow-[inset_0_0_0_1px_var(--line-2)]")}>
                   <button type="button" role="radio" aria-checked={on} disabled={disabled} data-testid={`${testId}-mood-${m.id}`}
                     onClick={() => onChange(defaultSound(m.id))}
-                    className="flex min-h-11 min-w-0 grow flex-col items-start px-3 py-2 text-left">
-                    <span className="text-label font-semibold">{m.label}</span>
-                    <span className="truncate text-[11px] text-ink-2">{m.bpm} bpm · {m.blurb}</span>
+                    className="flex min-h-11 min-w-0 flex-1 flex-col items-stretch px-3 py-2 text-left">
+                    <span className="break-words text-label font-semibold leading-tight">{m.label}</span>
+                    <span className="mt-0.5 line-clamp-2 break-words text-[11px] leading-snug text-ink-2">{m.bpm} bpm · {m.blurb}</span>
                   </button>
                   <button type="button" aria-label={isPlaying ? `Stop ${m.label}` : `Preview ${m.label}`} data-testid={`${testId}-preview-${m.id}`}
                     onClick={() => playMood(m.id)} className="mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper">
@@ -207,7 +207,7 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
             <label className="flex flex-col gap-1">
               <span className="text-label font-semibold">{current?.kind === "upload" ? "Replace the audio" : "Audio file"}</span>
               <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/ogg,audio/webm,.mp3,.m4a,.wav,.ogg,.webm" disabled={disabled || busy}
-                data-testid={`${testId}-file`} onChange={(e) => void onFile(e.target.files?.[0] ?? null)} className="text-caption" />
+                data-testid={`${testId}-file`} onChange={(e) => void onFile(e.target.files?.[0] ?? null)} className="w-full min-w-0 max-w-full text-caption" />
             </label>
             {file && trim ? (
               <div className="flex flex-col gap-2" data-testid={`${testId}-trim`}>
