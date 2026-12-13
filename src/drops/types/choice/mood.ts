@@ -215,21 +215,36 @@ export function rulesFit(option: OptionFacts, mood: MoodDef): { fit: number; bes
   // The option names the mood itself (in a tag or its words): a small, explainable nudge.
   const text = ` ${plain([option.label, option.note ?? "", ...(option.tags ?? [])].join(" "))} `;
   if ([mood.key, ...mood.words].some((w) => text.includes(` ${w} `))) fit += 0.06;
-  const best = closeness.filter((x) => x.c >= 0.75 && x.w >= 0.4).sort((a, b) => b.c * b.w - a.c * a.w).map((x) => x.trait).slice(0, 2);
-  const worst = closeness.filter((x) => x.c < 0.5 && x.w >= 0.3).sort((a, b) => a.c * b.w - b.c * a.w)[0]?.trait ?? null;
-  return { fit: Math.round(clamp01(fit) * 100), best, worst, traits };
+  // Only traits the option clearly has (away from the neutral middle) are named in the why.
+  const marked = (t: Trait) => Math.abs(traits[t] - 0.5) >= 0.15;
+  const best = closeness.filter((x) => x.c >= 0.75 && x.w >= 0.4 && marked(x.trait)).sort((a, b) => b.c * b.w - a.c * a.w).map((x) => x.trait).slice(0, 2);
+  const worst = closeness.filter((x) => x.c < 0.5 && x.w >= 0.3 && marked(x.trait)).sort((a, b) => a.c * b.w - b.c * a.w)[0]?.trait ?? null;
+  // Calibrated to the AI's bands: a neutral option (every trait 0.5) lands near 50, a perfect one at
+  // 100, and below 60 means "not this mood", as in the AI answer (FITS_MOOD).
+  return { fit: Math.round(clamp01((fit - 0.3) / 0.7) * 100), best, worst, traits };
 }
 
-/** One line in words: which of the option's traits meet the mood and which pull away from it. */
-function rulesWhy(mood: MoodDef, r: ReturnType<typeof rulesFit>): string {
+/**
+ * One line in words, led by the option's own tags: which of its traits meet the mood and which
+ * pull away from it ("Silence, ice: stillness and darkness, right on eerie.").
+ */
+function rulesWhy(mood: MoodDef, r: ReturnType<typeof rulesFit>, option: OptionFacts): string {
   const name = mood.label.toLowerCase();
   const good = r.best.map((t) => traitWord(t, r.traits[t]));
   const bad = r.worst ? traitWord(r.worst, r.traits[r.worst]) : null;
-  if (r.fit >= 70 && good.length > 0) return `${cap(good.join(" and "))}: right on ${name}.`;
-  if (good.length > 0 && bad) return `${cap(good[0])} fits ${name}; ${bad} pulls away from it.`;
-  if (good.length > 0) return `${cap(good[0])} leans ${name}.`;
-  if (bad) return `${cap(bad)} works against ${name}.`;
-  return `Neither for nor against ${name}.`;
+  const body = r.fit >= 70 && good.length > 0 ? `${good.join(" and ")}, right on ${name}.`
+    : good.length > 0 && bad ? `${good[0]} fits ${name}; ${bad} pulls away.`
+      : good.length > 0 ? `${good[0]} leans ${name}.`
+        : bad ? `${bad} works against ${name}.`
+          : `neither for nor against ${name}.`;
+  const tags = (option.tags ?? []).map((t) => t.trim()).filter(Boolean);
+  let lead = "";
+  for (const tag of tags.slice(0, 2)) {
+    const next = lead ? `${lead}, ${tag}` : tag;
+    if (next.length + body.length + 2 > 88) break;
+    lead = next;
+  }
+  return lead ? `${cap(lead)}: ${body}` : cap(body);
 }
 
 /** The rules ranking: every option, best fit first (ties keep the owner's order). */
@@ -237,7 +252,7 @@ export function rankByRules(options: OptionFacts[], mood: MoodDef): Ranked[] {
   return options
     .map((o, i) => {
       const r = rulesFit(o, mood);
-      return { id: o.id, fit: r.fit, why: rulesWhy(mood, r), i };
+      return { id: o.id, fit: r.fit, why: rulesWhy(mood, r, o), i };
     })
     .sort((a, b) => b.fit - a.fit || a.i - b.i)
     .map(({ id, fit, why }) => ({ id, fit, why }));
@@ -275,6 +290,11 @@ export function fittedMoods(options: OptionFacts[], configured?: string[] | null
     if (picked.some((p) => p.order === s.order)) continue;
     picked.push(s);
   }
+  // Few or look-alike options: fill up with the next best moods anyway.
+  for (const s of scored) {
+    if (picked.length >= count) break;
+    if (!picked.includes(s)) picked.push(s);
+  }
   return picked.map(({ mood }) => ({ key: mood.key, label: mood.label, gloss: mood.gloss }));
 }
 
@@ -306,6 +326,10 @@ export type MoodResult = {
   /** One line: what this mood asks of this moment. */
   read: string;
   ranking: Ranked[];
+  /** True when no option reaches 60 (FITS_MOOD): the sheet says so and drops "AI suggests". */
+  none_fits?: boolean;
+  /** AI only, when none_fits: the direction an option would need to be this mood. */
+  alternative?: string;
   model?: string;
   cached?: boolean;
   /** Why the rules ranked it instead of the AI: disabled, resting, error, signin, offline… */
@@ -316,5 +340,6 @@ export type MoodResult = {
 export function rulesResult(options: OptionFacts[], input: string, reason: string): MoodResult {
   const mood = moodByKey(plain(input)) ?? resolveMood(input);
   if (!mood) return { source: "rules", mood: { key: null, label: input.trim().slice(0, 40) }, understood: false, read: "", ranking: [], reason };
-  return { source: "rules", mood: { key: mood.key, label: mood.label }, understood: true, read: `${mood.label}: ${mood.gloss}.`, ranking: rankByRules(options, mood), reason };
+  const ranking = rankByRules(options, mood);
+  return { source: "rules", mood: { key: mood.key, label: mood.label }, understood: true, read: `${mood.label}: ${mood.gloss}.`, ranking, none_fits: (ranking[0]?.fit ?? 0) < 60, reason };
 }
