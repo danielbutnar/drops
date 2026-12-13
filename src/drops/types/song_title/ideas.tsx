@@ -37,7 +37,7 @@ function Why({ text, cites }: { text: string; cites: string[] }) {
   return <>{parts.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</>;
 }
 
-function IdeaRow({ idea, index, inDraft, onTry }: { idea: TitleIdea; index: number; inDraft: boolean; onTry: () => void }) {
+function IdeaRow({ idea, index, inDraft, onTry, onBack }: { idea: TitleIdea; index: number; inDraft: boolean; onTry: () => void; onBack: (() => void) | null }) {
   const passing = idea.checks.filter((c) => c.ok).length;
   const all = passing === idea.checks.length;
   return (
@@ -46,11 +46,16 @@ function IdeaRow({ idea, index, inDraft, onTry }: { idea: TitleIdea; index: numb
         idea.source === "ai" ? "shadow-[inset_2px_0_0_var(--ai)]" : "shadow-[inset_2px_0_0_var(--line-2)]")}>
       <span aria-hidden className="nums mt-0.5 w-4 shrink-0 text-right font-mono text-mono text-ink-3">{index + 1}</span>
       <div className="min-w-0 flex-1">
-        <p data-testid="title-idea-title" className="break-words text-[1.0625rem] font-semibold leading-6 text-ink">„{idea.title}”</p>
+        <p className="flex flex-wrap items-center gap-x-2">
+          <span data-testid="title-idea-title" className="break-words text-[1.0625rem] font-semibold leading-6 text-ink">„{idea.title}”</span>
+          {idea.source === "ai" ? <AiTag>AI</AiTag> : (
+            <span className="rounded-tag bg-sunken px-1.5 text-[11px] font-semibold leading-5 text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]">RULES · NOT AI</span>
+          )}
+        </p>
         {idea.why ? <p className="mt-0.5 text-caption text-ink-2"><Why text={idea.why} cites={idea.cites} /></p> : null}
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span data-testid="title-idea-score" className={clsx("nums font-mono text-mono", all ? "text-ok" : "text-ink-2")}>
-            {passing}/{idea.checks.length} CHECKS
+            {passing}/{idea.checks.length}<span className="sr-only"> checks pass</span>
           </span>
           {idea.checks.map((c) => (
             <span key={c.label} title={c.hint} className={clsx("inline-flex items-center gap-0.5 text-[12px] leading-5", c.ok ? "text-ink-2" : "text-ink-3")}>
@@ -58,15 +63,20 @@ function IdeaRow({ idea, index, inDraft, onTry }: { idea: TitleIdea; index: numb
               {c.label}<span className="sr-only">{c.ok ? " passes" : ` not yet: ${c.hint}`}</span>
             </span>
           ))}
-          {idea.source === "ai" ? <AiTag>AI</AiTag> : (
-            <span className="rounded-tag bg-sunken px-1.5 text-[11px] font-semibold leading-5 text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]">RULES</span>
-          )}
           {idea.fixes.length > 0 ? <span className="text-[11px] leading-5 text-ink-3">Spelling fixed: {idea.fixes.join(", ")}</span> : null}
         </p>
       </div>
-      {inDraft
-        ? <span className="shrink-0 self-center font-mono text-mono text-ink-3">IN YOUR TITLE</span>
-        : <Button size="sm" variant="secondary" className="shrink-0" data-testid="title-idea-try" onClick={onTry}>Try</Button>}
+      {inDraft ? (
+        <div className="flex w-[5.5rem] shrink-0 flex-col items-center gap-1 text-center">
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] leading-3 text-ok"><Check size={12} strokeWidth={2.5} aria-hidden />IN YOUR TITLE</span>
+          {onBack ? (
+            <button type="button" data-testid="title-ideas-back" onClick={onBack}
+              className="flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-field px-1 py-1 text-[0.75rem] font-semibold leading-4 text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] hover:text-ink">
+              <Undo2 size={14} aria-hidden /> Back to my title
+            </button>
+          ) : null}
+        </div>
+      ) : <Button size="sm" variant="secondary" className="shrink-0" data-testid="title-idea-try" onClick={onTry}>Try</Button>}
     </li>
   );
 }
@@ -114,6 +124,9 @@ export function TitleIdeas({ drop, value, onChange, assist }: Pick<CreateProps<S
   // Every idea shown came from the rules (AI off, resting or no answer): no lilac tag on top.
   const fromRules = ideas.result ? ideas.result.source === "rules" : ideas.start ? !ideas.start.ai : false;
   const shown = ideas.ideas.map((i) => i.title);
+  const isTried = (idea: TitleIdea) => value.title.trim().toLowerCase() === idea.title.trim().toLowerCase();
+  // Back to the fan's own title sits on the tried row; once they edit it, it moves to the top.
+  const backOnTop = assist?.back && !ideas.ideas.some(isTried) ? assist.back : null;
   const onTry = (idea: TitleIdea) => {
     const next = tryIdea(value, idea);
     if (assist) assist.tryIdea(next);
@@ -124,7 +137,8 @@ export function TitleIdeas({ drop, value, onChange, assist }: Pick<CreateProps<S
     ? ideas.ideas.length === 0
       ? ideas.start?.catalogue && ideas.mode === "style"
         ? `Reading ${possessive(ideas.start.catalogue.artist)} ${ideas.start.catalogue.count} released titles… ${seconds(elapsed)}`
-        : ideas.start && !ideas.start.ai ? "Building ideas from the brief…" : `Reading the brief… ${seconds(elapsed)}`
+        : ideas.start && !ideas.start.ai ? "Building ideas from the brief…"
+          : ideas.mode === "style" && artist ? `Reading ${possessive(artist)} released titles… ${seconds(elapsed)}` : `Reading the brief… ${seconds(elapsed)}`
       : `${ideas.ideas.length} of ${IDEAS} ideas · ${seconds(elapsed)}`
     : ideas.status === "done"
       ? ideas.timing?.done ? `${ideas.ideas.length} ideas in ${seconds(ideas.timing.done)}` : `${ideas.ideas.length} ideas`
@@ -189,6 +203,12 @@ export function TitleIdeas({ drop, value, onChange, assist }: Pick<CreateProps<S
             ) : null}
           </p>
         ) : null}
+        {backOnTop ? (
+          <button type="button" data-testid="title-ideas-back" onClick={backOnTop}
+            className="inline-flex min-h-11 items-center gap-2 self-start text-[0.875rem] font-semibold text-ink-2 hover:text-ink">
+            <Undo2 size={16} aria-hidden /> Back to my title
+          </button>
+        ) : null}
         {notice ? (
           <p data-testid="title-ideas-notice" className="flex items-start gap-2 rounded-field bg-sunken px-3 py-2.5 text-caption text-ink-2">
             <Coffee size={16} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0" />{notice}
@@ -205,21 +225,15 @@ export function TitleIdeas({ drop, value, onChange, assist }: Pick<CreateProps<S
         <ol aria-label="Ideas" aria-busy={loading} data-testid="title-ideas-list">
           {ideas.ideas.map((idea, i) => (
             <IdeaRow key={`${idea.source}:${idea.title}`} idea={idea} index={i}
-              inDraft={value.title.trim().toLowerCase() === idea.title.trim().toLowerCase()} onTry={() => onTry(idea)} />
+              inDraft={isTried(idea)} onTry={() => onTry(idea)} onBack={assist?.back ?? null} />
           ))}
           {loading ? Array.from({ length: Math.max(0, IDEAS - ideas.ideas.length) }, (_, i) => <SkeletonRow key={i} index={ideas.ideas.length + i} />) : null}
         </ol>
       ) : null}
 
-      {ideas.ideas.length > 0 || assist?.back ? (
+      {ideas.ideas.length > 0 ? (
         <div className="border-t border-line">
-          {assist?.back ? (
-            <button type="button" data-testid="title-ideas-back" onClick={assist.back}
-              className="flex min-h-11 w-full items-center gap-2 px-3.5 text-[0.875rem] font-semibold text-ink-2 hover:text-ink">
-              <Undo2 size={16} aria-hidden /> Back to my title
-            </button>
-          ) : null}
-          <p className={clsx("px-3.5 py-2.5 text-caption text-ink-3", assist?.back && "border-t border-line")}>
+          <p className="px-3.5 py-2.5 text-caption text-ink-3">
             Try puts it in your title to edit. Posting an idea tags your entry AI-assisted.
             {ideas.mode === "style" && catalogue ? (
               <> {fromRules ? "Rules" : "AI ideas"} from {possessive(catalogue.artist)} {catalogue.count} released titles (titles only, never lyrics), not from {catalogue.artist}. Source:{" "}

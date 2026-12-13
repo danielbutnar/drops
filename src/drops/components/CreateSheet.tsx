@@ -65,8 +65,9 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
     if (ownDraft === null) setOwnDraft({ draft, ai: aiAssisted });
     setDraft(payload);
     setAiAssisted(true);
-    // Back to the editor, where the idea is now the draft to rework.
-    requestAnimationFrame(() => (document.querySelector('[data-testid="create-sheet"] [data-testid="line-input"]')
+    // Back to the editor, where the idea is now the draft to rework. A studio's stage is pinned
+    // in view already: the fan stays at the ideas to compare the next one.
+    if (type.studio !== true) requestAnimationFrame(() => (document.querySelector('[data-testid="create-sheet"] [data-testid="line-input"]')
       ?? document.querySelector('[data-testid="create-sheet"] [data-testid="create-preview"]'))?.scrollIntoView({ block: "center", behavior: "smooth" }));
   };
   const backToMine = () => {

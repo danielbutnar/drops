@@ -184,6 +184,9 @@ test("scores use the song_title checks: length, unique, mood, working title", ()
 
 const RO_CASES = [
   // [the model's title, what a Romanian fan expects]
+  ["Wade In", "Wade In"],
+  ["Come In", "Come In"],
+  ["Sare in mare", "Sare în mare"],
   ["Ultima vagon", "Ultimul vagon"],
   ["Un stație", "O stație"],
   ["Încă o tren", "Încă un tren"],
