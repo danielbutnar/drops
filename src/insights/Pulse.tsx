@@ -73,7 +73,7 @@ function Spark({ values }: { values: number[] }) {
 
 // --- KPI strip ----------------------------------------------------------------------------------
 
-type Tile = { key: string; label: string; w: Windowed; sub?: string; spark?: number[] };
+type Tile = { key: string; label: string; w: Windowed; sub?: string; spark?: number[]; d24?: boolean };
 
 export const PulseKpis = memo(function PulseKpis({ pulse, window, owner }: { pulse: Pulse; window: TimeWindow; owner: boolean }) {
   const k = pulse.kpis;
@@ -82,7 +82,9 @@ export const PulseKpis = memo(function PulseKpis({ pulse, window, owner }: { pul
   const tiles: Tile[] = [
     { key: "fans", label: "Fans taking part", w: k.fans,
       sub: window === "all" ? `${pct(pulse.funnel.returned, pulse.funnel.joined)} came back` : `${formatCount(k.fans.cur - k.new_fans.cur)} returning from before` },
-    { key: "new", label: "New fans", w: k.new_fans, sub: "first action with you", spark: tail.map((p) => p[3]) },
+    window === "all"
+      ? { key: "new", label: "New fans · last 24 h", w: { cur: k.new_fans.d1, prev: k.new_fans.d0, d1: k.new_fans.d1, d0: k.new_fans.d0 }, sub: "first action with you", spark: tail.map((p) => p[3]), d24: true }
+      : { key: "new", label: "New fans", w: k.new_fans, sub: "first action with you", spark: tail.map((p) => p[3]) },
     { key: "votes", label: "Votes", w: k.votes, sub: k.fans.cur ? `${(k.votes.cur / k.fans.cur).toFixed(1)} per fan` : undefined, spark: tail.map((p) => p[1]) },
     { key: "entries", label: "Entries", w: k.entries, sub: `${formatCount(k.remixes.cur)} remixes`, spark: tail.map((p) => p[2]) },
     { key: "joins", label: "Joined via shares", w: k.joins, sub: `from ${formatCount(k.shares.cur)} shares` },
@@ -90,16 +92,20 @@ export const PulseKpis = memo(function PulseKpis({ pulse, window, owner }: { pul
   ];
   const all = window === "all";
   return (
+    <div className="flex flex-col gap-2">
+    <p className="text-micro uppercase text-ink-2">{all ? "Totals to date · change = last 24 h vs the 24 h before" : `This window · change ${WINDOW_PREV[window]}`}</p>
     <dl data-testid="insights-kpis" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       {tiles.map((t) => (
-        <div key={t.key} data-testid="insights-kpi" className="flex min-w-0 flex-col gap-1 rounded-card bg-surface p-4 shadow-1">
-          <dt className="text-caption text-ink-2">{t.label}</dt>
+        <div key={t.key} data-testid="insights-kpi" className="flex min-w-0 flex-col gap-1 rounded-card bg-surface p-3 shadow-1 lg:p-4">
+          <dt className="truncate text-caption text-ink-2">{t.label}</dt>
           <dd className="flex items-end justify-between gap-2">
-            <span className="nums font-serif text-kpi leading-none">{formatCount(t.w.cur)}</span>
+            <span className="nums font-serif text-[1.875rem] leading-none lg:text-kpi">{formatCount(t.w.cur)}</span>
             {t.spark ? <span className="hidden sm:block"><Spark values={t.spark} /></span> : null}
           </dd>
           <dd className="flex flex-col gap-0.5">
-            {all
+            {t.d24
+              ? <Delta cur={t.w.d1} prev={t.w.d0} suffix="vs 24 h before" />
+              : all
               ? <span className="text-caption text-ink-2"><span className="nums font-semibold text-ink">+{formatCount(t.w.d1)}</span> in 24 h · <Delta cur={t.w.d1} prev={t.w.d0} /></span>
               : <Delta cur={t.w.cur} prev={t.w.prev} suffix={WINDOW_PREV[window]} />}
             {t.sub ? <span className="truncate text-caption text-ink-2">{t.sub}</span> : null}
@@ -107,6 +113,7 @@ export const PulseKpis = memo(function PulseKpis({ pulse, window, owner }: { pul
         </div>
       ))}
     </dl>
+    </div>
   );
 });
 
@@ -262,9 +269,6 @@ export const Funnel = memo(function Funnel({ pulse, demo, className }: { pulse: 
   return (
     <Card eyebrow="Engagement funnel" title="From joining to coming back" aside={<DemoTag demo={demo} />} testId="insights-funnel" className={className}>
       <ol className="flex flex-col gap-2.5">
-        <li className="flex items-baseline justify-between gap-2 rounded-field border border-dashed border-line-2 px-2.5 py-1.5 text-caption text-ink-2">
-          <span>Saw a Drop (views)</span><span>not tracked yet</span>
-        </li>
         {steps.map((s) => {
           const share = s.n / f.joined;
           return (
@@ -281,7 +285,7 @@ export const Funnel = memo(function Funnel({ pulse, demo, className }: { pulse: 
         })}
       </ol>
       <p className="text-caption text-ink-2">
-        Share of the {formatCount(f.joined)} accounts that joined a Drop in this window. Weakest step: <span className="font-semibold text-ink">{weakest.label.toLowerCase()}</span> ({pct(weakest.n, f.joined)}).
+        Share of the {formatCount(f.joined)} accounts that joined a Drop in this window. Weakest step: <span className="font-semibold text-ink">{weakest.label.toLowerCase()}</span> ({pct(weakest.n, f.joined)}). Page views are not tracked yet, so the funnel starts at joining.
       </p>
     </Card>
   );
@@ -619,7 +623,7 @@ const ACT_EYEBROW: Record<string, string> = {
 };
 
 type Decision = {
-  key: string; eyebrow: string; answer: string | null; evidence: ReactNode; foot?: ReactNode;
+  key: string; eyebrow: string; answer: string | null; action?: string; evidence: ReactNode; foot?: ReactNode;
   chip?: { text: string; tone: "clear" | "close" | "early" | "info" }; href?: string; empty: string;
 };
 
@@ -640,6 +644,7 @@ function DecisionCard({ d }: { d: Decision }) {
           {d.href ? (
             <Link href={d.href} className="line-clamp-2 font-display text-[1.375rem] leading-tight hover:underline [text-wrap:balance] lg:text-title">{d.answer}</Link>
           ) : <p className="line-clamp-2 font-display text-[1.375rem] leading-tight [text-wrap:balance] lg:text-title">{d.answer}</p>}
+          {d.action ? <p className="text-label text-ink"><span aria-hidden className="mr-1">→</span>{d.action}</p> : null}
           <div className="text-caption text-ink-2">{d.evidence}</div>
           {d.foot ? <div className="mt-auto text-caption text-ink-2">{d.foot}</div> : null}
         </>
@@ -658,6 +663,9 @@ export function decisions(pulse: Pulse, overview: Overview): Decision[] {
     const second = act.top[1];
     out.push({
       key: "act", eyebrow: ACT_EYEBROW[act.type] ?? "Fans' pick", answer: act.top[0].label, href: `/d/${act.id}`, chip: { text: lead.text, tone: lead.tone },
+      action: lead.tone === "clear"
+        ? ({ lineup: `Book ${act.top[0].label} for the slot`, song_title: `Release it as “${act.top[0].label}”`, line: "Use this line" } as Record<string, string>)[act.type] ?? `Go with ${act.top[0].label}`
+        : second ? `Run-off: ${act.top[0].label} vs ${second.label}` : "Keep voting open",
       evidence: <>{pct(act.top[0].share)} of {formatCount(act.votes)} votes in “{act.title}”{second ? <>; next: {second.label} {pct(second.share)}</> : null}.</>,
       foot: <>24 h: <span className="nums font-semibold text-ink">{formatCount(act.votes_d1)}</span> votes <Delta cur={act.votes_d1} prev={act.votes_d0} /></>,
       empty: "",
@@ -670,6 +678,9 @@ export function decisions(pulse: Pulse, overview: Overview): Decision[] {
     const lead = leadLabel(merch);
     out.push({
       key: "merch", eyebrow: merch.type === "merch" ? "Merch to make" : "Design to make", answer: merch.top[0].label, href: `/d/${merch.id}`, chip: { text: lead.text, tone: lead.tone },
+      action: lead.tone === "clear"
+        ? `Produce it${colour ? ` in ${colour.value}` : ""}`
+        : merch.top[1] ? `Run-off between the top 2${colour ? `; ${colour.value} leads colour` : ""}` : "Keep voting open",
       evidence: <>{pct(merch.top[0].share)} of {formatCount(merch.votes)} votes in “{merch.title}”.</>,
       foot: colour ? <>Colourway: <span className="font-semibold text-ink">{colour.value}</span> {pct(colour.share)} of merch votes.</> : undefined,
       empty: "",
@@ -682,7 +693,8 @@ export function decisions(pulse: Pulse, overview: Overview): Decision[] {
   if (home) {
     const r = pulse.cities_rising.find((c) => c.city === home.city && c.country_code === home.country_code);
     out.push({
-      key: "city", eyebrow: "City to tour or promote", answer: home.city, chip: { text: `k ≥ ${overview.k}`, tone: "info" },
+      key: "city", eyebrow: "City to tour or promote", answer: home.city, chip: { text: `${overview.k}+ voters per city`, tone: "info" },
+      action: abroad ? `Promote in ${home.city}; test ${abroad.city} abroad` : `Promote in ${home.city}`,
       evidence: <>{formatCount(home.voters)} voters, {formatCount(home.votes)} votes{r ? <>; 24 h <Delta cur={r.d1} prev={r.d0} /></> : null}.</>,
       foot: abroad ? <>Abroad: <span className="font-semibold text-ink">{abroad.city}</span>, {countryName(abroad.country_code)} · {formatCount(abroad.voters)} voters.</> : undefined,
       empty: "",
@@ -693,6 +705,7 @@ export function decisions(pulse: Pulse, overview: Overview): Decision[] {
     const o = pulse.overlap.owners.find((x) => x.kind === "artist") ?? pulse.overlap.owners[0];
     out.push(o ? {
       key: "book", eyebrow: o.kind === "artist" ? "Artist to book or collab" : "Partner to team up with", answer: o.display_name, href: `/u/${o.handle}`,
+      action: o.kind === "artist" ? `Shortlist ${o.display_name} for a booking or collab` : `Pitch a joint Drop to ${o.display_name}`,
       chip: { text: `${formatCount(o.shared)} shared fans`, tone: "info" },
       evidence: <>{pct(o.shared, pulse.overlap.fans)} of your {formatCount(pulse.overlap.fans)} fans also take part in their Drops.</>,
       empty: "",
@@ -712,6 +725,7 @@ export function decisions(pulse: Pulse, overview: Overview): Decision[] {
     const next = formats[1];
     out.push({
       key: "next", eyebrow: "What to drop next", answer: `Another ${FORMAT[best.type] ?? best.type} Drop`,
+      action: `Open it while ${formatCount(pulse.kpis.fans.d1)} fans were active in the last 24 h`,
       evidence: <>{best.vpf.toFixed(1)} votes per fan{next ? <> vs {next.vpf.toFixed(1)} for {FORMAT[next.type] ?? next.type}</> : null}; {best.spf.toFixed(1)} shares per 100 fans.</>,
       foot: <>From {best.n} {best.n === 1 ? "Drop" : "Drops"} of this format in view.</>,
       empty: "",
@@ -729,6 +743,7 @@ export function decisions(pulse: Pulse, overview: Overview): Decision[] {
     const weak = steps.reduce((w, x) => (x.n < w.n ? x : w), steps[0]);
     out.push({
       key: "fix", eyebrow: "What to fix next", answer: weak.label, chip: { text: "weakest step", tone: "info" },
+      action: ({ voted: "Pin the Drop on your profile and posts", "created an entry or remix": "Invite remixes of the top 3 in your next post", "shared a Drop or entry": "Ask voters to share their pick in your next post", "came back another day": "Post the standings midweek to bring voters back" } as Record<string, string>)[weak.how],
       evidence: <>Only {pct(weak.n, f.joined)} of the {formatCount(f.joined)} fans who joined {weak.how}.</>,
       foot: weak.how.startsWith("shared") ? <>Each share brought {(pulse.kpis.joins.cur / Math.max(1, pulse.kpis.shares.cur)).toFixed(1)} new members.</> : undefined,
       empty: "",
@@ -737,7 +752,9 @@ export function decisions(pulse: Pulse, overview: Overview): Decision[] {
   return out;
 }
 
-export function ExecutiveSummary({ pulse, overview, scopeName, window, demo }: { pulse: Pulse; overview: Overview; scopeName: string; window: TimeWindow; demo: boolean }) {
+export function ExecutiveSummary({ pulse, overview, scopeName, window, demo, children }: {
+  pulse: Pulse; overview: Overview; scopeName: string; window: TimeWindow; demo: boolean; children?: ReactNode;
+}) {
   const ds = useMemo(() => decisions(pulse, overview), [pulse, overview]);
   const lines = usePulseHeadlines(pulse, window);
   return (
@@ -752,9 +769,11 @@ export function ExecutiveSummary({ pulse, overview, scopeName, window, demo }: {
         </div>
         <ExportBar pulse={pulse} overview={overview} scopeName={scopeName} />
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
-        {ds.map((d) => <DecisionCard key={d.key} d={d} />)}
+      {children}
+      <div className="-mx-gutter flex snap-x snap-mandatory gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 lg:gap-4">
+        {ds.map((d) => <div key={d.key} className="flex w-[84%] shrink-0 snap-start sm:w-auto *:flex-1"><DecisionCard d={d} /></div>)}
       </div>
+      <p className="text-caption text-ink-2 sm:hidden">Swipe for all {ds.length} decisions.</p>
     </section>
   );
 }

@@ -212,9 +212,11 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
 
   return (
     <div className="flex flex-col gap-4 px-gutter lg:gap-5 lg:px-6">
-      {pulse ? <ExecutiveSummary pulse={pulse} overview={data} scopeName={scopeName} window={filters.window} demo={demo} />
-        : pulseQ.isError ? <ErrorState error={pulseQ.error} onRetry={() => void pulseQ.refetch()} /> : <Skeleton className="h-56 rounded-card" />}
-      {pulse ? <PulseKpis pulse={pulse} window={filters.window} owner={isOwnerScope} /> : <Skeleton className="h-32 rounded-card" />}
+      {pulse ? (
+        <ExecutiveSummary pulse={pulse} overview={data} scopeName={scopeName} window={filters.window} demo={demo}>
+          <PulseKpis pulse={pulse} window={filters.window} owner={isOwnerScope} />
+        </ExecutiveSummary>
+      ) : pulseQ.isError ? <ErrorState error={pulseQ.error} onRetry={() => void pulseQ.refetch()} /> : <Skeleton className="h-[480px] rounded-card" />}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 xl:grid-cols-3 lg:*:min-w-0">
         {pulseBlock((p) => <Trend pulse={p} demo={demo} />)}
         {pulse ? <Funnel pulse={pulse} demo={demo} className="lg:col-span-2 xl:col-span-1" /> : null}
