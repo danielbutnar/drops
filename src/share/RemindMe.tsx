@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { ensureAccount } from "@/lib/auth/actions";
 import { useSession } from "@/lib/auth/session";
+import { useNow } from "@/lib/useNow";
 import { getSupabase } from "@/lib/supabase/browser";
 import { googleCalendarUrl, icsOf, type CalendarEvent } from "@/share/calendar";
 
@@ -35,7 +36,8 @@ export function RemindMe({ drop, className }: { drop: DropLite; className?: stri
     },
   });
   const on = mine.data === true;
-  const when = drop.closes_at && Date.parse(drop.closes_at) > Date.now() ? drop.closes_at : null;
+  const now = useNow(60_000);
+  const when = drop.closes_at && now !== null && Date.parse(drop.closes_at) > now ? drop.closes_at : null;
 
   const toggle = async () => {
     setBusy(true);
