@@ -9,7 +9,7 @@ import { ASK_FIT, ASK_FIT_COMPACT, Ask, PresentedBy, SLOT_FIT, fitStyle, useFit,
 import { CtaButton, Deal, EndedRibbon, FansIn, OwnerRow, StatusChip } from "@/drops/components/Clarity";
 import { dropStatus, isEntriesLocked, type DropStatusInfo } from "@/drops/clarity";
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
-import { artProps, burstHours, isDemoConcept, isDemoData, langOf, statusLabel } from "@/components/social/social-utils";
+import { artProps, burstHours, demoScenario, isDemoConcept, isDemoData, langOf, statusLabel } from "@/components/social/social-utils";
 import { Avatar, RealPeopleChip, formatCount } from "@/components/ui/Bits";
 import { Stamp } from "@/components/ui/Stamp";
 import { EntryPreview } from "@/drops/components/EntryRender";
@@ -433,6 +433,12 @@ function MomentFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: 
       <TopRows>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <CardHeader kind="moment" />
+          {demoScenario(drop) ? (
+            // a made-real result staged for the demo says so beside the claim (Q23); the full sentence for screen readers and on hover
+            <span data-testid="demo-scenario" title={demoScenario(drop) ?? undefined} className="rounded-tag bg-art-chip px-2 py-1 font-sans text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-cream">
+              Demo scenario<span className="sr-only">: {demoScenario(drop)}</span>
+            </span>
+          ) : null}
           {lead ? (
             <Link href={`/e/${lead.id}`} data-testid="drop-winner" className={clsx("pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-pill bg-art-chip py-1 pl-1 pr-3 text-[12px] font-semibold", TINY_HIDDEN)}>
               <Avatar name={lead.author.display_name} avatar={lead.author.avatar} size={24} />
