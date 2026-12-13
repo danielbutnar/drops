@@ -142,9 +142,12 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
   }, []);
 
   // the real size arrived: re-fit what is framed, unless the user has moved the map
+  // compared with the last size asked for, not the last one rendered: a quick A→B→A resize must end at A
+  const askedRef = useRef<Size | null>(null);
   useLayoutEffect(() => {
     refitRef.current = (s: Size) => {
-      if (s.w === sizeRef.current.w && s.h === sizeRef.current.h && ready) return;
+      if (askedRef.current && s.w === askedRef.current.w && s.h === askedRef.current.h) return;
+      askedRef.current = s;
       setSize(s);
       if (framing !== null) setCam(frame(framing, pins, s));
       setReady(true);
