@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { Droplet, GitFork, Heart, Info, MessageCircle, Share2 } from "lucide-react";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatCount } from "@/components/ui/Bits";
 import { isEntriesLocked } from "@/drops/clarity";
 import { useToast } from "@/components/ui/Toast";
@@ -30,6 +30,41 @@ function Count({ children, testId }: { children: ReactNode; testId?: string }) {
 }
 
 /** One ripple ring out of a disc (like burst, vote pulse). Keyed so each tap replays it. */
+/**
+ * The vote lands: droplets splash out of the button's drop (QUICK_WINS #2). A one-shot WAAPI
+ * animation per vote; nothing under reduced motion (the count still rolls, as a fade).
+ */
+const SPLASH = [-150, -110, -70, -30, 10, 50, 190, 230];
+function DropletSplash() {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    const host = ref.current;
+    if (!host || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const ease = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+    const animations = [...host.children].map((drop, i) => {
+      const angle = (SPLASH[i] * Math.PI) / 180;
+      const far = 30 + (i % 3) * 8;
+      const x = Math.cos(angle) * far;
+      const y = Math.sin(angle) * far;
+      return (drop as HTMLElement).animate([
+        { transform: "translate(0, 0) scale(0.3)", opacity: 0 },
+        { transform: `translate(${x * 0.6}px, ${y * 0.6}px) scale(1)`, opacity: 1, offset: 0.35, easing: ease },
+        { transform: `translate(${x}px, ${y + 10}px) scale(0.5)`, opacity: 0 },
+      ], { duration: 620, delay: (i % 2) * 40, easing: ease, fill: "forwards" });
+    });
+    return () => animations.forEach((a) => a.cancel());
+  }, []);
+  return (
+    <span ref={ref} aria-hidden data-testid="vote-splash" className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0">
+      {SPLASH.map((deg) => (
+        <span key={deg} className="absolute -left-[5px] -top-[6px] text-action opacity-0">
+          <Droplet size={10 + (Math.abs(deg) % 3) * 2} fill="currentColor" strokeWidth={1.5} className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]" />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function Burst({ id, className }: { id: number; className?: string }) {
   if (id === 0) return null;
   return <span key={id} aria-hidden className={clsx("pointer-events-none absolute inset-0 animate-ripple rounded-pill border-2", className)} style={{ animationDelay: "0ms" }} />;
@@ -240,7 +275,7 @@ export function VotesLeftHint({ left, per, voted, className }: { left: number; p
  * The vote as a full button on a fan-entry card: "Vote for it", with the votes left spelled out
  * under it. Same rules as VoteDisc (own entry, none left, the live final on the Drop page).
  */
-export function VoteCta({ drop, entry, className }: { drop: DropWithOwner; entry: EntryWithAuthor; className?: string }) {
+export function VoteCta({ drop, entry, className, onVoted }: { drop: DropWithOwner; entry: EntryWithAuthor; className?: string; onVoted?: (votes: number) => void }) {
   const { userId } = useSession();
   const myVotes = useMyVotes(drop.id);
   const vote = useVote(drop.id);
@@ -273,7 +308,11 @@ export function VoteCta({ drop, entry, className }: { drop: DropWithOwner; entry
       navigator.vibrate?.(10);
     }
     vote.mutate({ entryId: entry.id, action }, {
-      onSuccess: (result) => toast(action === "vote" ? `Vote counted. ${result.votes_left} left on this Drop.` : `Vote taken back. ${result.votes_left} left on this Drop.`),
+      onSuccess: (result) => {
+        // The card's count shows the server's real number for this entry, up or down (QUICK_WINS #2).
+        if (result.entry_votes !== null) onVoted?.(result.entry_votes);
+        toast(action === "vote" ? `Vote counted. ${result.votes_left} left on this Drop.` : `Vote taken back. ${result.votes_left} left on this Drop.`);
+      },
       onError: toastError,
     });
   };
@@ -281,8 +320,9 @@ export function VoteCta({ drop, entry, className }: { drop: DropWithOwner; entry
     <span className={clsx("flex flex-col gap-1.5", className)}>
       <button type="button" data-testid="vote-button" aria-pressed={voted} disabled={vote.isPending} onClick={onClick}
         className={clsx(big, "relative", empty ? "bg-sunken text-ink-2" : voted ? "bg-art-chip text-action shadow-[inset_0_0_0_1.5px_var(--action)]" : "bg-action text-action-ink")}>
-        <span key={pulse} className={clsx("flex", pulse > 0 && "animate-vote")}>
+        <span key={pulse} className={clsx("relative flex", pulse > 0 && "animate-vote")}>
           <Droplet size={20} strokeWidth={2} fill={voted ? "currentColor" : "none"} aria-hidden />
+          {pulse > 0 ? <DropletSplash /> : null}
         </span>
         {voted ? "Voted · take it back" : "Vote for it"}
         <Burst id={voted ? pulse : 0} className="border-action" />
