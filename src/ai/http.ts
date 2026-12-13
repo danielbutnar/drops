@@ -9,7 +9,7 @@ export const RESTING: Record<"spark" | "draft" | "titles" | "mood", string> = {
   spark: "Spark is resting — you can keep creating.",
   titles: "Title ideas are resting — you can keep writing your own.",
   draft: "The drafting helper is resting — pick a type below and fill it in yourself.",
-  mood: "The AI is resting, so this is a quick match on each option's tags, not AI.",
+  mood: "The AI is resting, so this is a quick match on each option's details, not AI.",
 };
 
 export function json(body: Record<string, unknown>, status = 200): Response {

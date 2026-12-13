@@ -142,6 +142,16 @@ export async function shareLink(input: {
  * Only seeded Drops are demo data: they carry cover.demo_data = true. Everything people open
  * through the app, and every entry in it, is real ("Real people").
  */
+/**
+ * A seeded made-real result staged for the demo carries `made_real.demo_disclaimer` ("Demo scenario: …"). Every
+ * surface that shows the proof shows it too (Q23): the full sentence where there is room, "Demo scenario" on tiles.
+ */
+export function demoScenario(drop: { status?: string; made_real?: unknown } | null | undefined): string | null {
+  if (drop?.status !== "made_real") return null;
+  const d = (drop.made_real as { demo_disclaimer?: unknown } | null)?.demo_disclaimer;
+  return typeof d === "string" && d.trim() !== "" ? d.trim() : null;
+}
+
 export function isDemoData(drop: { is_live_real: boolean; cover: unknown }): boolean {
   const cover = drop.cover as { demo_data?: unknown } | null;
   return cover?.demo_data === true;

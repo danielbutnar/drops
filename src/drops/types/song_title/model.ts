@@ -62,6 +62,24 @@ export function coverFor(title: string, salt = 0): Cover {
   };
 }
 
+/**
+ * The first cover of a new title: the Drop's own art (its palette, its motif and finish), so the
+ * fan's title lands on the single's sleeve in the owner's style. Falls back to coverFor.
+ */
+export function coverFromDrop(drop: { id: string; cover?: unknown }): Cover {
+  const base = coverFor(drop.id);
+  const art = drop.cover && typeof drop.cover === "object" ? (drop.cover as Record<string, unknown>) : {};
+  const palette = Array.isArray(art.palette) && art.palette.length >= 2 && art.palette.every((c) => typeof c === "string" && HEX.test(c))
+    ? (art.palette as string[]).slice(0, 3) : base.palette;
+  const motif = typeof art.motif === "string" ? art.motif.toLowerCase() : "";
+  const finish = typeof art.style === "string" ? art.style.toLowerCase() : "";
+  const shape = /sea|wave|horizon|water/.test(motif) ? "wave" : /sun|arch/.test(motif) ? "arch" : /metro|line|road|rail|train|platform/.test(motif) ? "line"
+    : /calendar|grid|board/.test(motif) ? "grid" : /vinyl|record|ring/.test(motif) ? "ring" : /burst|star|spark|light/.test(motif) ? "burst" : base.shape;
+  const style = /chrome/.test(finish) ? "chrome" : /confetti/.test(finish) ? "confetti" : /gradient|sunset|sunrise|sun/.test(finish) ? "gradient"
+    : /fog|mist|grain/.test(finish) ? "fog" : /split/.test(finish) ? "split" : base.style;
+  return { ...base, palette, shape, style };
+}
+
 const NAMED: Record<string, [string, string, string]> = {
   dusk: ["#2A0B5E", "#FF2E7E", "#FFB224"],
   neon: ["#0B0420", "#FF2E7E", "#2EE6D6"],

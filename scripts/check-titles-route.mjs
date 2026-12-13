@@ -6,7 +6,9 @@
 //
 //   node scripts/check-titles-route.mjs [base=http://localhost:3011] [--ai-off]
 //
-// With AI on it makes 3 Sonnet calls (about 3 cents, through the spend guard).
+// Then the stream the tool uses (Accept: application/x-ndjson): start at once, each idea as it is
+// checked, the final list; and "New ideas", which must not repeat the ideas shown.
+// With AI on it makes 5 Sonnet calls (about 5 cents, through the spend guard).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -36,9 +38,9 @@ const check = (cond, label) => {
 // The route allows a burst of 3, then one call every 5 s per person: pace the calls the same way.
 let sent = 0;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const post = async (body, cookie) => (cookie && (sent += 1) > 3 ? pause(5200) : Promise.resolve()).then(() => fetch(`${base}/api/ai/titles`, {
+const post = async (body, cookie, accept = "application/json") => (cookie && (sent += 1) > 3 ? pause(5200) : Promise.resolve()).then(() => fetch(`${base}/api/ai/titles`, {
   method: "POST",
-  headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+  headers: { "Content-Type": "application/json", Accept: accept, ...(cookie ? { Cookie: cookie } : {}) },
   body: typeof body === "string" ? body : JSON.stringify(body),
 }));
 
@@ -116,6 +118,55 @@ try {
     for (const idea of body.ideas) console.log(`    ${idea.source === "ai" ? "AI   " : "RULES"} ${idea.title}  [${idea.score}${idea.passes ? ", passes" : ""}]  ${idea.why}${idea.cites?.length ? `  (cites ${idea.cites.join(", ")})` : ""}`);
     if (run.mode === "style" && !aiOff) check(body.ideas.filter((i) => i.cites.length > 0).length >= 3, `${run.handle}: most whys name the artist's real released titles`);
   }
+
+  // The stream: what the tool reads. Times are from the request to each event.
+  const quoted = (why) => [...why.matchAll(/(?<![\p{L}\p{N}])['‘“"„]([^'’”"‘“„]{1,60}?)['’”"](?![\p{L}\p{N}])/gu)].map((m) => m[1]);
+  const stream = async (body) => {
+    const t0 = performance.now();
+    const response = await post(body, cookie, "application/x-ndjson");
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type") ?? "", /ndjson/);
+    const events = [];
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, nl).trim();
+        buffer = buffer.slice(nl + 1);
+        if (line) events.push({ ms: Math.round(performance.now() - t0), ...JSON.parse(line) });
+      }
+    }
+    return events;
+  };
+  const first = await stream({ drop_id: DROPS.inna, mode: "style", draft: "" });
+  const ideaEvents = first.filter((e) => e.type === "idea");
+  const done = first.find((e) => e.type === "done");
+  check(first[0].type === "start" && first[0].mode === "style" && first[0].catalogue?.recent?.length === 8,
+    `stream: "start" first (${first[0].ms} ms), with the catalogue and its 8 newest titles`);
+  check(done && first.at(-1) === done && done.result.ideas.length === 5, `stream: "done" last (${done?.ms} ms) with 5 ideas`);
+  if (!aiOff) {
+    check(ideaEvents.length >= 3 && ideaEvents[0].ms < done.ms - 1000,
+      `stream: ${ideaEvents.length} ideas streamed, the first at ${ideaEvents[0]?.ms} ms, before the end at ${done.ms} ms`);
+    check(JSON.stringify(done.result.ideas.slice(0, ideaEvents.length).map((i) => i.title)) === JSON.stringify(ideaEvents.map((e) => e.idea.title)),
+      "stream: the final list starts with the streamed ideas, in the same order (nothing jumps)");
+  }
+  const inna = catalogue.artists.find((a) => a.handle === "inna").titles.map((t) => t.title.toLowerCase());
+  for (const idea of done.result.ideas.filter((i) => i.source === "ai")) {
+    for (const q of quoted(idea.why)) assert.ok(inna.includes(q.toLowerCase()) || q.toLowerCase() === idea.title.toLowerCase(), `${idea.title}: why quotes '${q}', not an INNA title`);
+  }
+  check(true, "stream: every title quoted in a why is a real INNA release");
+  for (const e of ideaEvents) console.log(`    ${String(e.ms).padStart(5)} ms  ${e.idea.title}  — ${e.idea.why}`);
+
+  const shown = done.result.ideas.map((i) => i.title);
+  const again = await stream({ drop_id: DROPS.inna, mode: "style", draft: "", avoid: shown });
+  const second = again.find((e) => e.type === "done").result.ideas.map((i) => i.title);
+  check(second.length === 5 && second.every((t) => !shown.some((s) => s.toLowerCase() === t.toLowerCase())),
+    `New ideas: 5 more, none repeats the 5 shown (${second.join(" · ")})`);
 
   const entriesAfter = (await admin.from("entries").select("id", { count: "exact", head: true }).in("drop_id", Object.values(DROPS))).count;
   check(entriesAfter === entriesBefore, "nothing was posted: ideas only enter a draft when the fan taps Try");
