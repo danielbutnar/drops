@@ -46,6 +46,10 @@ export const candidateSchema = z.object({
 });
 export type Candidate = z.infer<typeof candidateSchema>;
 
+/** Real or not, on every act: a juror from the label must see which names are their artists. */
+export const actKind = (c: Candidate | undefined) =>
+  c?.fictional === true ? "Fictional act" : c?.fictional === false ? "Global Records roster" : "Owner's pool";
+
 export const configSchema = z.object({
   festival: text(80).default(""),
   festival_account: z.string().nullish(),
@@ -162,11 +166,11 @@ export function feedback(payload: LineupEntry, drop: Drop<LineupConfig>, { other
   // Specific: the reason ties the act to this slot (the owner's words for the act or the slot, the day or the hour).
   const c = findCandidate(config, artist);
   const { day, time, label } = slotParts(config.slot);
-  const hooks = [...config.wants, ...(c?.tags ?? []), c?.set, c?.home, day, label.split(" ")[0], config.stage, ...time.split(/[–-]/)]
+  const hooks = [...config.wants, ...(c?.tags ?? []), c?.set, day, label.split(" ")[0], config.stage, ...time.split(/[–-]/)]
     .filter((h): h is string => typeof h === "string" && squash(h).length >= 3);
   const folded = squash(reason);
   const named = hooks.filter((h) => folded.includes(squash(h)));
-  const suggest = [...new Set([...config.wants, day, c?.home].filter((h): h is string => !!h))].slice(0, 3).join(", ");
+  const suggest = [...new Set([...config.wants, day].filter((h): h is string => !!h))].slice(0, 3).join(", ");
   checks.push({
     label: "Specific",
     ok: named.length > 0,
@@ -203,7 +207,7 @@ export function clip(drop: Drop<LineupConfig>, entry: Entry<LineupEntry>, chain:
   const p = entry.payload;
   const data = { renderer: "lineup-poster", poster: p.poster, artist: p.artist, festival: config.festival, stage: config.stage, slot: config.slot, acts: supportingActs(config, p.artist, 8) };
   if (kind === "helped_card") {
-    return [{ kind: "stat", durationMs: 4000, label: "I helped book this", text: p.artist, lines: [config.festival, config.stage].filter(Boolean), data }];
+    return [{ kind: "stat", durationMs: 4000, label: isDemoConcept(drop) ? "I helped pick this · fans' vote" : "I helped book this", text: p.artist, lines: [config.festival, config.stage].filter(Boolean), data }];
   }
   const intro: ClipScene = { kind: "title", durationMs: 2000, label: config.festival || drop.title, text: config.slot || drop.title, lines: [config.stage, config.location].filter(Boolean) };
   const scene: ClipScene = { kind: "entry", durationMs: 4500, label: p.poster.headline || "Fan pick", text: p.artist, lines: p.reason ? [p.reason] : [], data };
