@@ -139,7 +139,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   // preview at the top of the one scrolling sheet.
   const studio = type.studio === true;
   const preview = (
-    <div data-testid="create-preview" className={clsx(studio ? "h-[clamp(200px,36dvh,380px)]" : clsx(type.createPreviewClass ?? "h-56", "rounded-card"),
+    <div data-testid="create-preview" className={clsx(studio ? clsx(type.createPreviewClass ?? "h-[clamp(200px,36dvh,380px)]") : clsx(type.createPreviewClass ?? "h-56", "rounded-card"),
       "overflow-hidden lg:h-full lg:rounded-card", DESK_STAGE[type.key])}>
       <type.Preview drop={drop} payload={draft} author={profile} live />
     </div>

@@ -22,7 +22,9 @@ export default defineDropType<MerchConfig, MerchEntry>({
   icon: Shirt,
   category: "merch",
   tier: 2,
-  createPreviewClass: "h-[22rem]",
+  createPreviewClass: "h-[clamp(240px,42dvh,400px)]",
+  // The garment is the hero: pinned above the controls on phones, the left of a wide sheet from lg.
+  studio: true,
 
   suggestions: [
     {
@@ -53,14 +55,15 @@ export default defineDropType<MerchConfig, MerchEntry>({
     const color = drop.config.colors_allowed[0];
     const kinds = drop.config.print_kinds;
     return {
-      garment: drop.config.garments[0],
+      // The garment the Drop is about ("Design our winter hoodie" opens on the hoodie), else the first.
+      garment: drop.config.garments.find((g) => drop.title.toLowerCase().includes(g)) ?? drop.config.garments[0],
       color,
       print: {
         kind: kinds.includes("pattern") ? "pattern" : "text", lines: [], font: drop.config.fonts[0] ?? "Grotesk Black",
         colors: inksFor(color.hex).slice(1, 3).reverse(), pattern: "Sunrise gull", design_entry_ref: null, glow_in_dark: false, personalised: false, example: null,
       },
       placement: [drop.config.print_areas.includes("front_center") ? "front_center" : drop.config.print_areas[0]],
-      scale: 0.7,
+      scale: 0.85,
     };
   },
   entryText: (payload) => printLabel(payload),

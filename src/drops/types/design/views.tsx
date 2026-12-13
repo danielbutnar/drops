@@ -146,12 +146,14 @@ export function Showcase({ drop, lead, still }: ShowcaseProps<DesignConfig, Desi
     </div>
   );
   return (
-    <section data-testid="drop-showcase" aria-label={`${drop.config.object.split(",")[0]} in 3D`} className="relative aspect-[4/3] w-full overflow-hidden rounded-card shadow-art lg:aspect-[16/10]">
-      {still ? (
-        <div className="absolute inset-0"><Flat drop={drop} payload={design} className="h-full w-full" />{caption}</div>
-      ) : (
-        <DesignStage drop={drop} design={design} name={name} mode="view" className="h-full w-full">{caption}</DesignStage>
-      )}
+    <section data-testid="drop-showcase" aria-label={`${drop.config.object.split(",")[0]} in 3D`} className="flex flex-col gap-2">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-card shadow-art lg:aspect-[16/10]">
+        {still ? (
+          <div className="absolute inset-0"><Flat drop={drop} payload={design} className="h-full w-full" />{caption}</div>
+        ) : (
+          <DesignStage drop={drop} design={design} name={name} mode="view" className="h-full w-full">{caption}</DesignStage>
+        )}
+      </div>
     </section>
   );
 }
