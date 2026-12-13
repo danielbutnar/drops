@@ -667,7 +667,7 @@ function PreviewStep({ type, deal, profile, audience, onBack, onEdit, onPublishe
     publish.mutate(
       {
         type: type.key, title: deal.title.trim(), brief: deal.brief.trim(), rules,
-        config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "open", sound: chosenSound(deal.config) === undefined ? defaultSound(dealMood(deal)) : chosenSound(deal.config) },
+        config: { ...(config.data as Record<string, unknown>), quality_bar: deal.quality ?? "open", sound: chosenSound(deal.config) ?? defaultSound(dealMood(deal)) },
         cover: deal.cover.kind === "video" ? { ...artCover, ...deal.cover } : artCover,
         closesAt: deal.closesAt, ownerTerms: deal.ownerTerms, asDraft,
       },

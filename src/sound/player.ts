@@ -95,25 +95,19 @@ function install() {
   } catch {
     // Storage blocked: start unmuted.
   }
-  // Said yes earlier in this session: the first tap or key anywhere turns the sound back on.
-  let armed = false;
-  try {
-    armed = sessionStorage.getItem(SESSION_KEY) === "1";
-  } catch {
-    // Storage blocked.
-  }
-  if (armed) {
-    const wake = (e: Event) => {
-      window.removeEventListener("pointerdown", wake, true);
-      window.removeEventListener("keydown", wake, true);
-      // A sound control handles its own tap; a muted feed stays muted.
-      const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest("[data-sound-control]") || state.muted || state.on) return;
-      turnSoundOn();
-    };
-    window.addEventListener("pointerdown", wake, true);
-    window.addEventListener("keydown", wake, true);
-  }
+  // Reels / TikTok web: the feed starts muted (browsers refuse sound before a gesture), and the
+  // first tap, click or key anywhere on the page turns the sound on for the session. A person who
+  // muted (remembered) stays muted until they tap the speaker.
+  const WAKE = ["pointerup", "touchend", "click", "keydown"] as const;
+  const wake = (e: Event) => {
+    const target = e.target instanceof Element ? e.target : null;
+    // The speaker handles its own tap.
+    if (target?.closest("[data-sound-control]")) return;
+    for (const type of WAKE) window.removeEventListener(type, wake, true);
+    if (state.muted || state.on) return;
+    turnSoundOn();
+  };
+  for (const type of WAKE) window.addEventListener(type, wake, true);
   document.addEventListener("visibilitychange", () => {
     if (!ctx) return;
     if (document.hidden) void ctx.suspend().catch(() => {});

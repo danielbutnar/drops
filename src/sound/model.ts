@@ -8,7 +8,7 @@ import { audioSchema } from "@/drops/types/shared/audio";
  *                                                     browser (no samples, royalty-free)
  *   { kind: "upload", path, title, owner_rights }     the owner's own audio, at most 30 s, in the
  *                                                     public `drop-sound` bucket under their folder
- *   null                                              no sound
+ * There is no "no sound": a Drop without a choice plays the beat the wizard suggests for it.
  * A Drop that already plays an artist's official excerpt (config.audio, organisers' OK) keeps it.
  */
 export const MOODS = [
@@ -91,8 +91,8 @@ export function beatCredit(mood: string): string {
 
 /** What to play for a Drop in the feed, or null (no sound). */
 export function playableOf(drop: SoundDrop): Playable | null {
-  const sound = chosenSound(drop.config);
-  if (sound === null) return null;
+  // Every Drop has sound (Daniel 13 Dec): an old "no sound" (null) gets the suggested beat too.
+  const sound = chosenSound(drop.config) ?? undefined;
   const owner = drop.owner?.display_name || (drop.owner?.handle ? `@${drop.owner.handle}` : "");
   if (sound?.kind === "beat") {
     return { kind: "beat", key: `beat:${sound.mood}:${sound.bpm}:${drop.id}`, mood: sound.mood, bpm: sound.bpm, seed: hashSeed(drop.id), credit: beatCredit(sound.mood) };
@@ -107,8 +107,8 @@ export function playableOf(drop: SoundDrop): Playable | null {
     return { kind: "file", key: `track:${track.data.path}`, url: mediaUrl(track.data.path), startS: track.data.start_s, credit: [track.data.title, track.data.artist].filter(Boolean).join(" · ") || "Official audio", remote: true };
   }
   // Never chosen (a Drop opened before sound existed, or by a script): the beat the wizard would
-  // suggest for it. An owner who picked "No sound" (null) never gets one.
-  if (sound === undefined && drop.type) {
+  // suggest for it.
+  if (sound === undefined) {
     const mood = suggestMood({ type: drop.type, title: drop.title, brief: drop.brief, palette: (drop.cover as { palette?: unknown } | null | undefined)?.palette });
     return { kind: "beat", key: `beat:${mood}:${moodOf(mood).bpm}:${drop.id}`, mood, bpm: moodOf(mood).bpm, seed: hashSeed(drop.id), credit: beatCredit(mood) };
   }

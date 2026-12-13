@@ -3,8 +3,8 @@
 /**
  * The owner's sound choice for a Drop (the /open wizard's Post step and "Run your Drop"):
  * - a Drops beat in one of six moods, previewable, original and royalty-free;
- * - their own audio, at most 30 s, with the rights confirmation ticked;
- * - no sound.
+ * - their own audio, at most 30 s, with the rights confirmation ticked.
+ * Every Drop has sound: there is no "no sound" (Daniel 13 Dec).
  */
 import clsx from "clsx";
 import { Music2, Pause, Play, Upload } from "lucide-react";
@@ -16,7 +16,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_S, MOODS, SOUND_BUCKET, UPLOAD_EXT, hashSe
 import { useSoundState } from "./CardSound";
 import { previewSound } from "./player";
 
-type Choice = "beat" | "upload" | "none";
+type Choice = "beat" | "upload";
 
 export function defaultSound(mood: MoodId): DropSound {
   return { kind: "beat", mood, bpm: moodOf(mood).bpm };
@@ -24,7 +24,6 @@ export function defaultSound(mood: MoodId): DropSound {
 
 /** The sound as words (the wizard's summary, the owner's panel). */
 export function soundSummary(sound: DropSound | null | undefined, suggested: MoodId): string {
-  if (sound === null) return "No sound";
   if (!sound) return `Drops beat · ${moodOf(suggested).label}`;
   return sound.kind === "beat" ? `Drops beat · ${moodOf(sound.mood).label}` : `Your audio · ${sound.title}`;
 }
@@ -58,14 +57,15 @@ async function durationOf(file: File): Promise<number> {
 export function SoundPicker({ value, onChange, suggested, disabled = false, testId = "sound-picker" }: {
   /** undefined = not chosen yet (the suggested beat is shown selected and used). */
   value: DropSound | null | undefined;
-  onChange: (sound: DropSound | null) => void;
+  onChange: (sound: DropSound) => void;
   suggested: MoodId;
   disabled?: boolean;
   testId?: string;
 }) {
   const name = useId();
-  const current: DropSound | null = value === undefined ? defaultSound(suggested) : value;
-  const [choice, setChoice] = useState<Choice>(current === null ? "none" : current.kind);
+  // Every Drop has sound (Daniel 13 Dec): nothing chosen, or an old "none", shows the suggested beat.
+  const current: DropSound = value ?? defaultSound(suggested);
+  const [choice, setChoice] = useState<Choice>(current?.kind === "upload" ? "upload" : "beat");
   const [previewing, setPreviewing] = useState<string | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
   const sound = useSoundState();
@@ -99,7 +99,6 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
     setChoice(next);
     stop();
     if (next === "beat") onChange(defaultSound(mood));
-    else if (next === "none") onChange(null);
     // "upload" changes the Drop's sound only once the file is up and the rights are ticked.
   };
 
@@ -219,7 +218,6 @@ export function SoundPicker({ value, onChange, suggested, disabled = false, test
           </div>
         ) : null}
 
-        {option("none", "No sound", "The post scrolls silently.")}
       </div>
     </div>
   );
