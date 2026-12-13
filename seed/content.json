@@ -878,13 +878,13 @@
     },
     {
       "id": "drop_bp_sunday_close", "owner": "acc_beachplease", "type": "lineup", "status": "live", "demo_data": true, "demo_concept": true,
-      "title": "Pick who closes Sunday on the Main Stage",
-      "brief": "Beach, Please! 2027, Sunday night, the last set of the festival. Pick who closes the Main Stage, say why, choose the poster. The festival picks from the top 3.",
+      "title": "Pick who closes the Beach Stage on Sunday night",
+      "brief": "Beach, Please! 2027, Sunday night: the last set on the Beach Stage. Pick who closes it, say why, choose the poster. A fans' vote, not a booking. Most votes wins.",
       "timing": {"opened_hours_ago": 70, "closes_in_hours": 40},
       "cover": {"style": "festival-poster", "palette": ["#FF3D7F", "#FFD23F", "#111111"], "motif": "main-stage-sunrise"},
       "config": {
         "festival": "Beach, Please! 2027", "festival_account": "acc_beachplease", "location": "NIBIRU, Costinești", "dates": "7–11 July 2027",
-        "stage": "Main Stage", "slot": "Sunday 11 July 2027, closing set, 01:30–03:00",
+        "stage": "Beach Stage", "slot": "Sunday 11 July 2027, beach closing set, 01:30–03:00",
         "candidates": [
           {"name": "KOSMA", "account": "acc_kosma", "fictional": true, "tags": ["electronic", "melodic techno", "late-night"], "home": "Constanța", "set": "DJ set",
            "pitch": "Builds for 90 minutes and lands the last drop at first light over the sea."},
@@ -903,7 +903,7 @@
           {"name": "Minelli", "account": "acc_minelli", "fictional": false, "tags": ["electro-pop", "late-night"], "set": "Live show"}
         ],
         "candidate_rule": "Global Records roster or fictional acts only (rule 9.1). The Motans is excluded (juror).",
-        "wants": ["electronic", "late-night", "big finish"],
+        "wants": ["singalong", "big finish", "late-night"],
         "open_suggestions": false,
         "poster_styles": ["riso", "sunset-gradient", "brutalist", "chrome-y2k", "halftone"]
       },
@@ -1423,7 +1423,7 @@
      "payload": {"artist": "Antonia", "artist_account": "acc_antonia", "reason": "A Latin-summer closing for a beach festival: warm, danceable, sunrise-friendly.", "poster": {"style": "sunset-gradient", "palette": ["#FF6B3D", "#FFF1E0", "#1F6F8B"], "headline": "ANTONIA / DOMINGO", "type": "script"}},
      "caption": "Desde Madrid: closing with sun, not smoke."},
     {"id": "e_bp_12", "drop": "drop_bp_sunday_close", "author": "acc_daria_n", "parent": null, "root": "e_bp_12", "generation": 0, "at_hours_after_open": 26,
-     "payload": {"artist": "Nora Vânt", "artist_account": "acc_nora", "reason": "A piano on the Main Stage at 2 am. Everyone thinks it's a mistake until the first chorus.", "poster": {"style": "riso", "palette": ["#1B1F3B", "#F4A261", "#F1FAEE"], "headline": "NORA VÂNT / PIAN PE PLAJĂ", "type": "serif"}},
+     "payload": {"artist": "Nora Vânt", "artist_account": "acc_nora", "reason": "A piano on the Beach Stage at 2 am. Everyone thinks it's a mistake until the first chorus.", "poster": {"style": "riso", "palette": ["#1B1F3B", "#F4A261", "#F1FAEE"], "headline": "NORA VÂNT / PIAN PE PLAJĂ", "type": "serif"}},
      "caption": "Iașiul are o propunere curajoasă."},
 
     {"id": "e_ny_1", "drop": "drop_nibiru_nye_encore", "author": "acc_teo_b", "parent": null, "root": "e_ny_1", "generation": 0, "at_hours_after_open": 1,
