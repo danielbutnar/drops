@@ -13,7 +13,7 @@ import {
   type Entry, type EntryWithAuthor, type MadeRealProof, type ProfileLite, type Reward, type VoteResult,
 } from "@/lib/types";
 import type { DropRules } from "@/drops/rules";
-import { withRoom } from "@/lib/api/roomTotals";
+import { warmRoom, withRoom } from "@/lib/api/roomTotals";
 
 const DROP_SELECT = `*, owner:profiles!drops_owner_id_fkey(${PROFILE_LITE})`;
 const ENTRY_SELECT = `*, author:profiles!entries_author_id_fkey(${PROFILE_LITE})`;
@@ -38,6 +38,7 @@ export function useDrops(filter: DropFilter = "live", options: { ownerId?: strin
     queryKey: qk.drops(key),
     enabled: options.enabled ?? true,
     queryFn: async (): Promise<DropWithOwner[]> => {
+      warmRoom();
       let query = getSupabase().from("drops").select(DROP_SELECT).neq("status", "draft");
       if (filter === "live") query = query.in("status", ["live", "finalists"]);
       if (filter === "made_real") query = query.eq("status", "made_real");
@@ -86,6 +87,7 @@ export function useEntry(entryId: string) {
     queryKey: qk.entry(entryId),
     enabled: entryId !== "",
     queryFn: async (): Promise<EntryWithAuthor | null> => {
+      warmRoom();
       const { data, error } = await getSupabase().from("entries").select(ENTRY_SELECT).eq("id", entryId).maybeSingle();
       if (error) throw error;
       return data ? withRoom(withAuthor(data)) : null;
