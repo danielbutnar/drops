@@ -26,7 +26,7 @@ var d=s.get("drop"),t=s.get("type"),store=window.__insightsEarly={};
 ["overview","pulse","cards","map"].concat(a?["contributors"]:[]).forEach(function(fn){
 var q=new URLSearchParams({fn:fn});if(a)q.set("owner",a);if(d)q.set("drop",d);if(t)q.set("type",t);
 var u="/api/insights?"+q.toString();
-store[u]=fetch(u).then(function(r){return r.json().then(function(b){return{ok:r.ok,body:b}},function(){return{ok:false,body:null}})});
+store[u]=fetch(u).then(function(r){return r.status===503?fetch(u):r}).then(function(r){return r.json().then(function(b){return{ok:r.ok,body:b}},function(){return{ok:false,body:null}})});
 store[u].catch(function(){});
 });}catch(e){}})();`;
 

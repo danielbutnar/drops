@@ -165,18 +165,18 @@ export function DropCoverVideo({ drop, variant, className }: { drop: CoverDrop; 
         <button type="button" onClick={toggle} data-testid="cover-sound" aria-pressed={sound}
           aria-label={sound ? "Sound off" : track ? `Sound on: ${track.title}${track.artist ? `, ${track.artist}` : ""}` : "Sound on"}
           className={clsx("glass pointer-events-auto absolute right-3 z-30 flex h-11 items-center gap-1.5 rounded-pill px-3 text-chip text-cream",
-            variant === "feed" ? "top-16" : "top-16 lg:top-3")}>
+            variant === "feed" ? "top-[7.25rem]" : "top-16 lg:top-3")}>
           {sound ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}
           <span className="max-w-[9rem] truncate [@media(max-height:560px)]:sr-only">{sound ? (track ? track.title : "Sound on") : "Tap for sound"}</span>
         </button>
       ) : null}
-      {visible.mine && !cover.cleared ? <OwnerNote cover={cover} /> : null}
+      {visible.mine && !cover.cleared ? <OwnerNote cover={cover} feed={variant === "feed"} /> : null}
     </div>
   );
 }
 
 /** For the owner only, while the video is not cleared yet. */
-function OwnerNote({ cover }: { cover: VideoCover }) {
+function OwnerNote({ cover, feed }: { cover: VideoCover; feed: boolean }) {
   const check = useVideoCheck("drop-video", cover.video_path);
   const [busy, setBusy] = useState(false);
   const status = check.data?.status ?? "unchecked";
@@ -189,7 +189,8 @@ function OwnerNote({ cover }: { cover: VideoCover }) {
   return (
     <div data-testid="cover-video-note" data-status={status}
       className={clsx("glass pointer-events-auto absolute left-3 z-30 flex max-w-[calc(100%-1.5rem)] items-start gap-2 rounded-field px-3 py-2 text-caption text-cream",
-        "top-28")}>
+        // In the feed, under the tab row and the sound button (7.25rem + h-11 + a gap).
+        feed ? "top-[10.5rem]" : "top-28")}>
       {status === "hold" ? <ShieldAlert size={16} aria-hidden className="mt-px shrink-0" /> : <Clock3 size={16} aria-hidden className="mt-px shrink-0" />}
       <span>
         {status === "hold" ? "Held: this video can't be shown. Only you see it; everyone else sees the art cover." : "Only you see the video for now. It shows to everyone once it's checked."}
