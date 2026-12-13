@@ -7,6 +7,7 @@
  * preview, the entry page) highlights the same syllable.
  */
 import { useSyncExternalStore } from "react";
+import { unlockAudio } from "@/clip/audioUnlock";
 
 export type KaraokeSnapshot = {
   /** What is playing (a line, a title …), or null when idle. */
@@ -68,18 +69,13 @@ function loadTrack(c: AudioContext, url: string): Promise<AudioBuffer | null> {
 }
 
 function audio(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  // iOS: play through the ring/silent switch like a media app, not like a ringtone.
-  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-  if (session) {
-    try { session.type = "playback"; } catch { /* older Safari */ }
-  }
-  if (!ctx) {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return null;
-    ctx = new Ctor();
-  }
-  if (ctx.state === "suspended") void ctx.resume();
+  // The same tap unlock as the clips: one shared context resumed inside the tap, a silent buffer
+  // that unlocks iOS output, and the iOS "playback" session (navigator.audioSession plus a silent
+  // <audio> loop), so the beat is not muted by the ringer switch or left suspended/interrupted.
+  const c = unlockAudio();
+  if (!c) return null;
+  if (c !== ctx) noise = null;
+  ctx = c;
   if (!noise) {
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
