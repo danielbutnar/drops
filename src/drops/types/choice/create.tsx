@@ -33,7 +33,10 @@ function useMoods(dropId: string, config: ChoiceConfig, signedIn: boolean) {
     if (!moods.some((m) => m.key === mood)) setTyped(mood);
     setActive(mood);
     latest.current = mood;
-    if (!again && answers[key]) {
+    // An AI answer (or one from AI being off) is kept; a quick match given because the fan was
+    // signed out, too fast or offline is asked again, so AI answers once it can.
+    const kept = answers[key];
+    if (!again && kept && (kept.source === "ai" || !["signin", "busy", "offline"].includes(kept.reason ?? ""))) {
       setLoading(null);
       setShown(key);
       return;

@@ -19,7 +19,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 const MODEL: AiModel = MODELS.haiku;
 
 /** Bump when the prompt or the schema changes: cached answers of the old prompt are not reused. */
-const PROMPT_VERSION = 2;
+const PROMPT_VERSION = 4;
 
 /**
  * The same mood on the same options gives the same answer for everyone, so a real answer is kept:

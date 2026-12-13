@@ -220,7 +220,9 @@ const plainLabel = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0
 function readWithoutLabel(read: string, label: string): string {
   const head = read.slice(0, label.length);
   if (plainLabel(head) !== plainLabel(label)) return read;
-  const rest = read.slice(label.length).replace(/^\s*[:,.\u2014\u2013-]\s*/, "").trim();
+  const sep = read.slice(label.length).match(/^\s*[:\u2014\u2013]\s*/);
+  if (!sep) return read;
+  const rest = read.slice(label.length + sep[0].length).trim();
   return rest === "" ? read : rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 

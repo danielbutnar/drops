@@ -217,7 +217,7 @@ test("the prompt carries the Drop, every option's details and the mood; no ident
 });
 
 test("the system prompt asks for grounding, calibration and the fan's own decision", () => {
-  for (const must of ["EVERY option", "Ground each 'why'", "Add no setting", "reuse at least one", "0-100", "no two options share a score", "never tell them what to pick", "'understood' to false", "If no option reaches 60", "not a new act"]) {
+  for (const must of ["EVERY option", "Ground each 'why'", "Add no setting", "reuse at least one", "0-100", "at most 12 words", "never reuse their words", "No filler", "no two options share a score", "never tell them what to pick", "'understood' to false", "If no option reaches 60", "not a new act"]) {
     assert.ok(P.MOOD_SYSTEM.includes(must), `system prompt says: ${must}`);
   }
 });
@@ -286,9 +286,12 @@ test("parse: not a mood → understood false and no read", () => {
 });
 
 test("parse: a long why is cut back to whole words", () => {
-  const long = "The bell swings on its own in an empty church, and the dust hanging in the light makes the silence feel watched by something old";
+  const long = "The bell swings on its own in an empty church, and the dust hanging in the light makes the silence feel watched by something old and patient and cold";
   const r = P.parseMood({ understood: true, read: "x", ranking: [row("o1", 50, long), row("o2", 40), row("o3", 30)] }, IDS);
-  assert.ok(r.ranking[0].why.length <= 111, r.ranking[0].why);
+  assert.ok(r.ranking[0].why.length <= 141, r.ranking[0].why);
+  assert.ok(r.ranking[0].why.endsWith("…"), "a cut why says it was cut");
+  const usual = "Wolves closing in with every heartbeat build suspense step by step.";
+  assert.equal(P.parseMood({ understood: true, read: "x", ranking: [row("o1", 50, usual), row("o2", 40), row("o3", 30)] }, IDS).ranking[0].why, usual, "a why of the asked length is never cut");
   assert.ok(!/\s\S{1,2}$/.test(r.ranking[0].why.replace(/…$/, "")) || r.ranking[0].why.endsWith("…"));
 });
 

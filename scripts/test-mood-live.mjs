@@ -116,16 +116,18 @@ for (const r of results) {
   if (b.understood === false) continue;
   check(Array.isArray(b.ranking) && b.ranking.length === 5, `${tag}: ${b.ranking?.length} rows`);
   check(new Set((b.ranking ?? []).map((x) => x.fit)).size === (b.ranking ?? []).length, `${tag}: tied fits`);
-  for (const x of b.ranking ?? []) check(x.why.length >= 20 && x.why.length <= 110, `${tag}: why length ${x.why.length}`);
+  for (const x of b.ranking ?? []) check(x.why.length >= 20 && x.why.length <= 140 && !x.why.endsWith("…"), `${tag}: why length ${x.why.length}${x.why.endsWith("…") ? " (cut)" : ""}`);
   const top = Math.max(...(b.ranking ?? []).map((x) => x.fit));
   check(Boolean(b.none_fits) === top < 60, `${tag}: none_fits ${b.none_fits} with top fit ${top}`);
 }
 // Quality numbers (BAR M2 and the one-line rule): reported, judged by whoever reads them.
 const rows = results.filter((r) => r.body.source === "ai" && r.body.understood !== false).flatMap((r) => (r.body.ranking ?? []).map((x) => ({ ...x, dropId: r.dropId, mood: r.mood })));
 const grounded = rows.filter((x) => { const src = words(facts.get(x.dropId)?.get(x.id) ?? ""); return [...words(x.why)].some((w) => src.has(w)); });
-const short = rows.filter((x) => x.why.length <= 80);
+const short = rows.filter((x) => x.why.split(/\s+/).length <= 14);
+const echoes = rows.filter((x) => /trumpet|brass|empty stage/i.test(x.why));
 const lens = rows.map((x) => x.why.length).sort((a, b) => a - b);
-console.log(`whys: ${rows.length} · share a word with their option's label/note/tags ${grounded.length}/${rows.length} · at most 80 chars ${short.length}/${rows.length} · length p50 ${lens[Math.floor(lens.length / 2)] ?? "-"} max ${lens.at(-1) ?? "-"}`);
+console.log(`whys: ${rows.length} · share a word with their option's label/note/tags ${grounded.length}/${rows.length} · at most 14 words ${short.length}/${rows.length} · length p50 ${lens[Math.floor(lens.length / 2)] ?? "-"} max ${lens.at(-1) ?? "-"}`);
+console.log(`whys echoing the prompt's examples: ${echoes.length}`);
 for (const x of rows.filter((x) => !grounded.includes(x))) console.log(`   ungrounded? ${x.dropId.slice(-4)} "${x.mood}" ${x.id}: ${x.why}`);
 const tops = new Map();
 for (const r of results.filter((r) => r.body.source === "ai" && r.body.ranking?.length)) tops.set(r.dropId, [...(tops.get(r.dropId) ?? []), r.body.ranking[0].id]);
