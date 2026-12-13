@@ -25,14 +25,14 @@ function videoHasSound(cover: unknown): boolean {
 }
 
 /** What a card plays: null for no sound, or a video cover with its own sound. */
-export function useCardPlayable(drop: CardDrop) {
-  return useMemo(() => (videoHasSound(drop.cover) ? null : playableOf(drop)), [drop]);
+export function useCardPlayable(drop: CardDrop, showsVideo = true) {
+  return useMemo(() => (showsVideo && videoHasSound(drop.cover) ? null : playableOf(drop)), [drop, showsVideo]);
 }
 
-export function CardSound({ drop, mode = "feed", className, cardId }: { drop: CardDrop; mode?: "feed" | "lead"; className?: string; cardId?: string }) {
+export function CardSound({ drop, mode = "feed", className, cardId, showsVideo = true }: { drop: CardDrop; mode?: "feed" | "lead"; className?: string; cardId?: string; showsVideo?: boolean }) {
   const instance = useId();
   const ref = useRef<HTMLDivElement>(null);
-  const playable = useCardPlayable(drop);
+  const playable = useCardPlayable(drop, showsVideo);
   const id = cardId ?? `${instance}:${drop.id}`;
   const sound = useSoundState();
 
@@ -89,11 +89,12 @@ export function CardSound({ drop, mode = "feed", className, cardId }: { drop: Ca
 }
 
 /** The card's Drop and its sound id, for the sound line (end of Info) and the rail's disc (FeedCards' CardFrame). */
-const CardSoundContext = createContext<{ drop: CardDrop; id: string } | null>(null);
+const CardSoundContext = createContext<{ drop: CardDrop; id: string; showsVideo: boolean } | null>(null);
 
-export function CardSoundScope({ drop, children }: { drop: CardDrop; children: ReactNode }) {
+/** `showsVideo`: this card shows the Drop's video (its own sound button); an entry card of the same Drop plays the Drop's sound. */
+export function CardSoundScope({ drop, showsVideo = false, children }: { drop: CardDrop; showsVideo?: boolean; children: ReactNode }) {
   const instance = useId();
-  const value = useMemo(() => ({ drop, id: `${instance}:${drop.id}` }), [drop, instance]);
+  const value = useMemo(() => ({ drop, id: `${instance}:${drop.id}`, showsVideo }), [drop, instance, showsVideo]);
   return <CardSoundContext value={value}>{children}</CardSoundContext>;
 }
 
@@ -103,5 +104,5 @@ export function useCardSoundScope() {
 
 export function CardSoundSlot() {
   const scope = useContext(CardSoundContext);
-  return scope ? <CardSound drop={scope.drop} cardId={scope.id} /> : null;
+  return scope ? <CardSound drop={scope.drop} cardId={scope.id} showsVideo={scope.showsVideo} /> : null;
 }

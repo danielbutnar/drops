@@ -17,7 +17,7 @@ import { useCardPlayable, useCardSoundScope, useSoundState } from "@/sound/CardS
 export function SoundDisc({ item }: { item: FeedItem }) {
   const scope = useCardSoundScope();
   const drop = item.drop;
-  const playable = useCardPlayable(drop);
+  const playable = useCardPlayable(drop, scope?.showsVideo ?? false);
   const sound = useSoundState();
   const now = useNow(60_000);
   if (!playable) return null;

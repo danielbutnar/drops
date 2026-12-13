@@ -268,7 +268,7 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
       <Link href={href} aria-label={label} aria-hidden tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div aria-hidden className="scrim-b pointer-events-none relative z-0 col-span-2 row-start-3 -mt-16 lg:rounded-b-card" />
-      <CardSoundScope drop={item.drop}>
+      <CardSoundScope drop={item.drop} showsVideo={media != null}>
         {children}
         <div data-rail className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}<SoundDisc item={item} /></div>
       </CardSoundScope>
