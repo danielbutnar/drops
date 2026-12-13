@@ -130,9 +130,9 @@ export function aspectOf(aspect: string): number {
 
 /** Each real object: its size, how far it must read from, the lock words, the colour-well names. Our concept values, not a real spec. */
 export const MODELS = {
-  sign: { label: "Entrance sign", faceW: 14, bandH: null, distance: 100, from: "from the road", lock: "14 m LED", wells: ["Sky", "Letters", "Shape", "Glow"] },
-  globe: { label: "Lattice globe", faceW: null, bandH: 2.6, distance: 60, from: "across the festival field", lock: "18 m globe", wells: ["Band", "Letters", "Lattice", "Glow"] },
-  stage: { label: "Stage banner", faceW: 20, bandH: null, distance: 80, from: "from the back of the crowd", lock: "20 m banner", wells: ["Sky", "Letters", "Shape", "Glow"] },
+  sign: { label: "Entrance sign", noun: "sign", faceW: 14, bandH: null, distance: 100, from: "from the road", lock: "14 m LED", wells: ["Sky", "Letters", "Shape", "Glow"] },
+  globe: { label: "Lattice globe", noun: "globe", faceW: null, bandH: 2.6, distance: 60, from: "across the festival field", lock: "18 m globe", wells: ["Band", "Letters", "Lattice", "Glow"] },
+  stage: { label: "Stage banner", noun: "stage banner", faceW: 20, bandH: null, distance: 80, from: "from the back of the crowd", lock: "20 m banner", wells: ["Sky", "Letters", "Shape", "Glow"] },
 } as const;
 
 /** The face's real size in metres (the sign's panel, the globe's letter band). */

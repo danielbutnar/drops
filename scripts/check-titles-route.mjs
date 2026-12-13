@@ -37,12 +37,14 @@ const check = (cond, label) => {
 };
 // The route allows a burst of 3, then one call every 5 s per person: pace the calls the same way.
 let sent = 0;
+// When the last request actually left (after the pacing pause): timings start here.
+let sentAt = 0;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const post = async (body, cookie, accept = "application/json") => (cookie && (sent += 1) > 3 ? pause(5200) : Promise.resolve()).then(() => fetch(`${base}/api/ai/titles`, {
+const post = async (body, cookie, accept = "application/json") => (cookie && (sent += 1) > 3 ? pause(5200) : Promise.resolve()).then(() => (sentAt = performance.now(), fetch(`${base}/api/ai/titles`, {
   method: "POST",
   headers: { "Content-Type": "application/json", Accept: accept, ...(cookie ? { Cookie: cookie } : {}) },
   body: typeof body === "string" ? body : JSON.stringify(body),
-}));
+})));
 
 // The seeded Drops (owner handle → Drop id), and one live Drop of another type.
 const { data: drops } = await admin.from("drops").select("id, type, status, owner:profiles!drops_owner_id_fkey(handle)").in("status", ["live", "made_real"]);
@@ -86,11 +88,10 @@ try {
     { handle: "holymolly", mode: "general", draft: "" },
   ];
   for (const run of runs) {
-    const t0 = performance.now();
     const response = await post({ drop_id: DROPS[run.handle], mode: run.mode, draft: run.draft }, cookie);
-    const ms = Math.round(performance.now() - t0);
     const body = await response.json();
-    check(response.status === 200, `${run.handle} ${run.mode}: 200 in ${ms} ms`);
+    const ms = Math.round(performance.now() - sentAt);
+    check(response.status === 200, `${run.handle} ${run.mode}: 200 in ${ms} ms (whole answer, not streamed)`);
     check(body.ideas.length === 5, `${run.handle} ${run.mode}: 5 ideas`);
     const released = catalogue.artists.find((a) => a.handle === run.handle).titles.map((t) => t.title);
     for (const idea of body.ideas) {
@@ -122,8 +123,8 @@ try {
   // The stream: what the tool reads. Times are from the request to each event.
   const quoted = (why) => [...why.matchAll(/(?<![\p{L}\p{N}])['‘“"„]([^'’”"‘“„]{1,60}?)['’”"](?![\p{L}\p{N}])/gu)].map((m) => m[1]);
   const stream = async (body) => {
-    const t0 = performance.now();
     const response = await post(body, cookie, "application/x-ndjson");
+    const t0 = sentAt;
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /ndjson/);
     const events = [];

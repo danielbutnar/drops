@@ -7,8 +7,8 @@
  * user (localStorage; the create RPC still records it with every entry).
  */
 import { QUALITY_COPY, qualityBar } from "@/drops/quality";
-import { ArrowLeft, Clock, FileText, Gift, PenLine, Repeat2, ShieldCheck, Sparkles, Trophy, Vote } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowLeft, Clock, FileText, Gift, PenLine, Repeat2, ShieldCheck, Sparkles, Trophy, Vote } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Avatar, VerifiedTick, plural } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { conceptRewardLine, fundedLine, promiseLine, sponsorOf } from "@/drops/clarity";
@@ -26,6 +26,22 @@ export function hasAcceptedRules(dropId: string, userId: string | null): boolean
   } catch {
     return false;
   }
+}
+
+/** Read to the end once on this device: the tick is open right away next time (per Drop, Daniel 13 Dec). */
+const READ_KEY = (dropId: string) => `drops:rules-read:${dropId}`;
+const onStorage = (notify: () => void) => {
+  window.addEventListener("storage", notify);
+  return () => window.removeEventListener("storage", notify);
+};
+function useReadBefore(dropId: string): boolean {
+  return useSyncExternalStore(onStorage, () => {
+    try {
+      return window.localStorage.getItem(READ_KEY(dropId)) === "1";
+    } catch {
+      return false;
+    }
+  }, () => false);
 }
 
 export function rememberRules(dropId: string, userId: string | null): void {
@@ -82,6 +98,13 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
 }) {
   const [ticked, setTicked] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  // The tick opens only once the rules were scrolled to the very end (or fit without scrolling,
+  // or were read to the end before on this device): accepting means having seen all of it.
+  const end = useRef<HTMLDivElement>(null);
+  const readBefore = useReadBefore(drop.id);
+  const [reached, setReached] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const readAll = readBefore || reached;
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, onClose);
   const rules = { ...drop.rules, credit: fillHandle(drop.rules.credit, viewerHandle) };
@@ -89,6 +112,45 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
   const terms = buildTerms({ ownerName: drop.owner.display_name, context: termsContext, rules });
   const closes = drop.closes_at ? new Date(drop.closes_at) : null;
   const decision = (DECISION[rules.decision] ?? DECISION.crowd)(rules.shortlist_size, rules.vote_threshold);
+
+  useEffect(() => {
+    const box = scroller.current;
+    const mark = end.current;
+    if (!box || !mark) return;
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      setReached(true);
+      setProgress(1);
+      try {
+        window.localStorage.setItem(READ_KEY(drop.id), "1");
+      } catch {
+        // Private mode: they scroll again next time.
+      }
+    }, { root: box, threshold: 0 });
+    seen.observe(mark);
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const max = box.scrollHeight - box.clientHeight;
+        setProgress((p) => Math.max(p, max <= 0 ? 1 : Math.min(1, box.scrollTop / max)));
+      });
+    };
+    box.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      seen.disconnect();
+      box.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [drop.id]);
+
+  /** "Scroll to the end": one screen further, for keyboard, switch and screen-reader users too. */
+  const readOn = () => {
+    const box = scroller.current;
+    if (!box) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.scrollBy({ top: box.clientHeight * 0.85, behavior: reduce ? "auto" : "smooth" });
+  };
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -102,7 +164,7 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
     <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="fixed inset-0 z-[70] hidden bg-dim lg:block" />
     <div ref={dialog} role="dialog" aria-modal="true" aria-label={`Rules: ${drop.title}`} data-testid="drop-rules"
       className="fixed inset-0 z-[70] mx-auto flex w-full max-w-app flex-col bg-paper lg:inset-y-6 lg:max-w-[560px] lg:animate-modal lg:overflow-hidden lg:rounded-sheet lg:shadow-2">
-      <div ref={scroller} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
+      <div ref={scroller} tabIndex={0} role="region" aria-label="The rules, scroll to read them all" data-testid="drop-rules-scroll" className="min-h-0 flex-1 overflow-y-auto outline-none">
         <header className="art relative flex min-h-[260px] flex-col justify-between">
           <svg aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[55%] w-full" viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice">
             <defs>
@@ -193,16 +255,32 @@ export function RulesScreen({ drop, typeLabel, verb, termsContext, viewerHandle,
           </Section>
           {mode === "read" && accepted ? <p className="text-center text-caption text-ink-2">You accepted these rules for this Drop.</p> : null}
         </div>
+        {/* The very end of the rules: seeing it opens the tick. */}
+        <div ref={end} aria-hidden data-testid="drop-rules-end" className="h-px" />
       </div>
 
       <footer className="shrink-0 border-t border-line bg-surface px-gutter pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
         {mode === "accept" ? (
           <div className="flex flex-col gap-3">
+            {readAll ? null : (
+              <button type="button" onClick={readOn} data-testid="drop-rules-more" aria-describedby="rules-read-state"
+                className="relative flex min-h-11 items-center justify-center gap-2 overflow-hidden rounded-field bg-sunken px-4 text-caption text-ink-2 hover:text-ink">
+                <ArrowDown size={16} aria-hidden className="shrink-0" />
+                Scroll to the end to accept
+                <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-line">
+                  <span className="block h-full origin-left bg-ink-2 transition-transform duration-150" style={{ transform: `scaleX(${progress})` }} />
+                </span>
+              </button>
+            )}
             <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} data-testid="drop-terms-accept" className="h-6 w-6 shrink-0 accent-[var(--ink)]" />
-              <span className="text-body">I accept the rules and terms</span>
+              <input type="checkbox" checked={ticked && readAll} disabled={!readAll} aria-describedby="rules-read-state"
+                onChange={(e) => setTicked(e.target.checked)} data-testid="drop-terms-accept" className="h-6 w-6 shrink-0 accent-[var(--ink)] disabled:opacity-40" />
+              <span className={readAll ? "text-body" : "text-body text-ink-3"}>I accept the rules and terms</span>
             </label>
-            <Button block disabled={!ticked} onClick={onAccept} data-testid="drop-terms-continue">{startLabel(verb)}</Button>
+            <p id="rules-read-state" aria-live="polite" className="sr-only">
+              {readAll ? "You reached the end of the rules; you can accept them now." : "Scroll to the end of the rules to accept them."}
+            </p>
+            <Button block disabled={!ticked || !readAll} onClick={onAccept} data-testid="drop-terms-continue">{startLabel(verb)}</Button>
           </div>
         ) : (
           <Button block variant="secondary" onClick={onClose}>Back to the Drop</Button>

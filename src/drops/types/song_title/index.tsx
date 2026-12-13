@@ -59,6 +59,9 @@ export default defineDropType<SongConfig, SongEntry>({
   Create,
   // Title ideas in the artist's style live inside Create (ideas.tsx), so the sheet's Spark row is off.
   ownAi: true,
+  // The single's sleeve stays pinned above the editor (wide from 1024 px, cover on the left), so
+  // a tried idea shows on the cover without scrolling away from the ideas.
+  studio: true,
   Preview,
   Full,
   RealView,
