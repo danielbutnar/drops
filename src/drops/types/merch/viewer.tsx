@@ -223,6 +223,8 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
 
       // A turntable under fixed studio light: drag turns it, it coasts, then rests front or back.
       let facing: Side = sideRef.current;
+      // Where the turntable is heading: a turn in flight has not changed `facing` yet.
+      let aim: Side = facing;
       const home = angleOf(sideRef.current);
       const rig = createRig(e, {
         mode: "turntable", object: group, snap: Math.PI,
@@ -231,9 +233,11 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
         onTouched: () => setTouched(true),
         onChange: (pose) => {
           const now: Side = Math.cos(pose.yaw) >= 0 ? "front" : "back";
-          if (now !== facing) { facing = now; onSideRef.current?.(now); }
+          if (now !== facing) { facing = now; aim = now; onSideRef.current?.(now); }
         },
       });
+      // A touch cancels a turn in flight; the turntable then rests on the side it faces.
+      e.renderer.domElement.addEventListener("pointerdown", () => { aim = facing; });
       if (!e.reduced) rig.go({ yaw: home }, 1000);
 
       stage.current = {
@@ -250,7 +254,8 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
         },
         turnTo: (s) => {
           // The side a drag just brought round is reported back as a prop: don't fight the spin.
-          if (s === facing || rig.dragging()) return;
+          if (s === aim || rig.dragging()) return;
+          aim = s;
           const yaw = rig.pose().yaw;
           const want = angleOf(s);
           rig.go({ yaw: yaw + Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) }, 650);
