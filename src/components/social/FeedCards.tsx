@@ -11,6 +11,7 @@ import { dropStatus, isEntriesLocked, type DropStatusInfo } from "@/drops/clarit
 import { useDoubleTapCard, useHeartBursts, useLikeState, type LikeState } from "@/components/social/likes";
 import { artProps, burstHours, demoScenario, isDemoConcept, isDemoData, langOf, statusLabel } from "@/components/social/social-utils";
 import { Avatar, RealPeopleChip, formatCount } from "@/components/ui/Bits";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { Stamp } from "@/components/ui/Stamp";
 import { EntryPreview } from "@/drops/components/EntryRender";
 import { entryText, getDropType } from "@/drops/registry";
@@ -499,9 +500,24 @@ function EntryContext({ drop, now }: { drop: DropWithOwner; now: number | null }
   );
 }
 
+/**
+ * The entry's vote count on the card. After this fan votes (or takes it back) it shows the
+ * server's real count for the entry and the changed digits roll (QUICK_WINS #2); before that, the
+ * feed's own number, still.
+ */
+function EntryVotes({ votes, fallback, className }: { votes: number | null; fallback: number; className?: string }) {
+  const value = votes ?? fallback;
+  return (
+    <span data-testid="entry-votes" data-value={value} className={clsx("nums shrink-0 font-mono", className)}>
+      {votes === null ? formatCount(fallback, { compact: true }) : <RollingNumber value={votes} />} {value === 1 ? "vote" : "votes"}
+    </span>
+  );
+}
+
 function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "entry" }>; onComments: OpenComments }) {
   const now = useNow(60_000);
   const { drop, entry, parentAuthor } = item;
+  const [votes, setVotes] = useState<number | null>(null);
   const text = entryText(drop.type, entry.payload);
   const like = useLikeState("entry", entry.id, entry.likes_count);
   return (
@@ -519,7 +535,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         <p data-testid="entry-byline" className="flex min-w-0 items-center gap-2 pt-1 text-[13px] font-semibold">
           <Avatar name={entry.author.display_name} avatar={entry.author.avatar} size={28} />
           <span className="min-w-0 break-words">@{entry.author.handle}&rsquo;s {nounOf(drop.type)}{parentAuthor ? <span className="font-medium text-ink-2"> &middot; remix of @{parentAuthor.handle}</span> : null}</span>
-          <span className="nums shrink-0 font-mono text-cream">{formatCount(entry.votes_count, { compact: true })} votes</span>
+          <EntryVotes votes={votes} fallback={entry.votes_count} className="text-cream" />
         </p>
         <FitZoom min={0.45}>
           <Link href={`/e/${entry.id}`} aria-label={text} data-dbltap
@@ -530,7 +546,7 @@ function EntryFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       </TopRows>
       <Info>
         {entry.caption ? <p lang={langOf(entry.caption)} className={clsx("break-words text-body", TINY_HIDDEN)}>{entry.caption}</p> : null}
-        <VoteCta drop={drop} entry={entry} />
+        <VoteCta drop={drop} entry={entry} onVoted={setVotes} />
         <RemixLink drop={drop} entry={entry} />
       </Info>
     </CardFrame>
@@ -547,6 +563,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
   const text = entryText(drop.type, entry.payload);
   const authors = new Set(nodes.map((n) => n.author.id)).size;
   const like = useLikeState("entry", entry.id, entry.likes_count);
+  const [votes, setVotes] = useState<number | null>(null);
   return (
     <CardFrame item={item} variant="chain" href={`/e/${entry.id}`} label={`Remix chain: ${text}`} poster="Remix" like={like}
       rail={(
@@ -559,7 +576,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
       <TopRows>
         <CardHeader kind="chain" />
         <EntryContext drop={drop} now={now} />
-        <p data-testid="entry-byline" className={clsx("pt-1 text-[13px] font-semibold", TINY_HIDDEN)}>{authors} fans built this {nounOf(drop.type)} together, each on the one before</p>
+        <p data-testid="entry-byline" className={clsx("pt-1 text-[13px] font-semibold", TINY_HIDDEN)}>{authors} fans built this {nounOf(drop.type)} together, each on the one before &middot; <EntryVotes votes={votes} fallback={entry.votes_count} /></p>
         <FitZoom min={0.7}>
             <Link href={`/e/${entry.id}`} data-dbltap className="pointer-events-auto m-1.5 block w-[300px] rounded-card bg-art-chip p-3 shadow-art ring-[3px] ring-cream">
               <p className="text-micro uppercase">Remix chain &middot; {nodes.length} generations</p>
@@ -588,7 +605,7 @@ function ChainFeedCard({ item, onComments }: { item: Extract<FeedItem, { kind: "
         </FitZoom>
       </TopRows>
       <Info>
-        <VoteCta drop={drop} entry={entry} />
+        <VoteCta drop={drop} entry={entry} onVoted={setVotes} />
         <RemixLink drop={drop} entry={entry} />
       </Info>
     </CardFrame>
