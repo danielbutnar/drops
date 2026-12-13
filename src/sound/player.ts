@@ -191,7 +191,11 @@ export function prepareSound(playable: Playable | null) {
   next = playable;
   if (!playable || !state.on || state.muted) return;
   if (playable.kind === "file" && saveData() && !allowedRemote.has(playable.key)) return;
-  void load(playable);
+  // Ready it when the main thread is free, never in the middle of the swipe that is snapping now.
+  const later = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const run = () => { if (next?.key === playable.key) void load(playable); };
+  if (later) later(run, { timeout: 1500 });
+  else window.setTimeout(run, 200);
 }
 
 /** Owner preview (the wizard): plays one sound now, no card needed. Returns a stop(). */

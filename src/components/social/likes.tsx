@@ -41,7 +41,9 @@ export function useLikeState(kind: LikeTarget, targetId: string, count: number):
   return { liked, count: shown, pending: mutation.isPending, signedIn: userId !== null, toggle, like };
 }
 
-const DOUBLE_MS = 320;
+// The double-tap window: a single tap on a card opens it after this wait (250 ms, the usual
+// double-tap timeout; it was 320 ms, felt as a pause before every Drop opened).
+const DOUBLE_MS = 250;
 
 function reducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -131,6 +133,8 @@ export function useDoubleTapCard(onDouble: (x: number, y: number) => void, href:
       return;
     }
     const open = target.closest("a[data-dbltap]")?.getAttribute("href") ?? href;
+    // Fetch the Drop's page while the double-tap window runs, so the open itself does not wait.
+    router.prefetch(open);
     state.timer = window.setTimeout(() => {
       state.timer = null;
       router.push(open);
