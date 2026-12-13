@@ -9,7 +9,7 @@ import { ScreenHeader } from "@/components/shell/AppFrame";
 import { typeLabel } from "@/components/social/FeedCards";
 import { Avatar, VerifiedTick, formatCount, plural } from "@/components/ui/Bits";
 import { DeskDropGrid } from "@/components/ui/DeskDropCard";
-import { ScrollRow } from "@/components/ui/ScrollRow";
+import { Rail, RAIL_ITEM, ScrollRow } from "@/components/ui/ScrollRow";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/States";
 import { getDropType } from "@/drops/registry";
 import { SleeveTile, SleeveWallSkeleton, WALL } from "@/components/social/SleeveTile";
@@ -49,13 +49,13 @@ function DropShelves({ type }: { type: string | null }) {
         <section key={shelf.key} aria-label={shelf.title} data-testid={`discover-shelf-${shelf.key}`} className="flex flex-col gap-2">
           <h3 className="px-gutter text-micro uppercase text-ink-2 lg:font-display lg:text-[length:var(--d-2)] lg:font-normal lg:normal-case lg:leading-[0.95] lg:tracking-normal lg:text-ink">{shelf.title}</h3>
           <DeskDropGrid drops={shelf.items} testId="trending-drop">
-          <ul className="flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none]">
+          <Rail label={shelf.title}>
             {shelf.items.map((d) => (
-              <li key={d.id} className={clsx("shrink-0 snap-start", shelf.items.length === 1 ? "w-full" : "w-[200px]")}>
+              <li key={d.id} className={shelf.items.length === 1 ? "w-full shrink-0 snap-start" : RAIL_ITEM}>
                 <DropTile drop={d} now={now} testId="trending-drop" className="h-full" />
               </li>
             ))}
-          </ul>
+          </Rail>
           </DeskDropGrid>
         </section>
       ))}
