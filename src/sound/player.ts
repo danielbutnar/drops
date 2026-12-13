@@ -1,7 +1,7 @@
 /**
  * The feed's sound, TikTok-style: the card in view plays its Drop's sound and the next one takes
  * over with a crossfade as it snaps in.
- * - Browsers refuse sound before a tap, so the feed starts silent with "Tap for sound"; one tap
+ * - Browsers refuse sound before a tap, so the feed starts muted (a small speaker on each card); one tap
  *   (anywhere, once the person has said yes in this session) turns it on for the session.
  * - Mute is remembered (localStorage). M toggles it on a keyboard.
  * - The tab hidden: the AudioContext is suspended. Data saver: no audio file is fetched until its
@@ -9,7 +9,7 @@
  * - Light: one AudioContext, beats rendered lazily (only once sound is on), at most three decoded
  *   buffers (the card in view, the next one, the one fading out).
  */
-import { renderMoodLoop } from "./beats";
+import { LOOP_BARS, beatMeta, renderMoodLoop } from "./beats";
 import type { Playable } from "./model";
 
 export type SoundStatus = "off" | "loading" | "playing" | "saver" | "error" | "silent";
@@ -75,6 +75,11 @@ function ensureContext(): AudioContext | null {
     const samples = new Float32Array(analyser.fftSize);
     (window as unknown as { __dropsSound?: unknown }).__dropsSound = {
       state: () => ({ ...state, context: ctx?.state ?? null, voice: voice?.key ?? null, buffers: buffers.size }),
+      /** Renders a Drop's beat offline (no playback) for the distinctness check. */
+      render: async (p: { mood: Parameters<typeof renderMoodLoop>[0]; bpm: number; seed: number; palette?: string[]; type?: string }) => {
+        const buffer = await renderMoodLoop(p.mood, p.bpm, p.seed, { palette: p.palette, type: p.type });
+        return { buffer, meta: beatMeta(buffer) };
+      },
       level: () => {
         analyser.getFloatTimeDomainData(samples);
         let sum = 0;
@@ -211,7 +216,7 @@ function load(p: Playable): Promise<AudioBuffer | null> {
   if (!c) return Promise.resolve(null);
   const job = (async () => {
     try {
-      if (p.kind === "beat") return await renderMoodLoop(p.mood, p.bpm, p.seed);
+      if (p.kind === "beat") return await renderMoodLoop(p.mood, p.bpm, p.seed, { palette: p.palette, type: p.type });
       const res = await fetch(p.url);
       if (!res.ok) return null;
       return await c.decodeAudioData(await res.arrayBuffer());
@@ -268,6 +273,8 @@ async function sync() {
   src.buffer = buffer;
   src.loop = true;
   let offset = 0;
+  // A beat starts on its drop (its strongest bar), so it hits as the card settles.
+  if (p.kind === "beat") offset = ((beatMeta(buffer)?.dropBar ?? 0) * buffer.duration) / LOOP_BARS;
   if (p.kind === "file") {
     // Never more than 30 s of any file: an official excerpt plays from its start, an upload whole.
     offset = Math.min(Math.max(0, p.startS), Math.max(0, buffer.duration - 1));

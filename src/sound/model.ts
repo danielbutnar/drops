@@ -49,7 +49,7 @@ export type DropSound = z.infer<typeof dropSoundSchema>;
 
 /** What the feed plays for one Drop. */
 export type Playable =
-  | { kind: "beat"; key: string; mood: MoodId; bpm: number; seed: number; credit: string }
+  | { kind: "beat"; key: string; mood: MoodId; bpm: number; seed: number; credit: string; palette?: string[]; type?: string }
   | { kind: "file"; key: string; url: string; startS: number; credit: string; remote: true };
 
 type SoundDrop = {
@@ -93,9 +93,11 @@ export function beatCredit(mood: string): string {
 export function playableOf(drop: SoundDrop): Playable | null {
   // Every Drop has sound (Daniel 13 Dec): an old "no sound" (null) gets the suggested beat too.
   const sound = chosenSound(drop.config) ?? undefined;
+  const palette = (drop.cover as { palette?: unknown } | null | undefined)?.palette;
+  const sig = { palette: Array.isArray(palette) ? palette.map(String) : undefined, type: drop.type };
   const owner = drop.owner?.display_name || (drop.owner?.handle ? `@${drop.owner.handle}` : "");
   if (sound?.kind === "beat") {
-    return { kind: "beat", key: `beat:${sound.mood}:${sound.bpm}:${drop.id}`, mood: sound.mood, bpm: sound.bpm, seed: hashSeed(drop.id), credit: beatCredit(sound.mood) };
+    return { kind: "beat", key: `beat:${sound.mood}:${sound.bpm}:${drop.id}`, mood: sound.mood, bpm: sound.bpm, seed: hashSeed(drop.id), credit: beatCredit(sound.mood), ...sig };
   }
   // An upload is played only from its owner's own folder.
   if (sound?.kind === "upload" && sound.path.startsWith(`${drop.owner_id}/`)) {
@@ -110,7 +112,7 @@ export function playableOf(drop: SoundDrop): Playable | null {
   // suggest for it.
   if (sound === undefined) {
     const mood = suggestMood({ type: drop.type, title: drop.title, brief: drop.brief, palette: (drop.cover as { palette?: unknown } | null | undefined)?.palette });
-    return { kind: "beat", key: `beat:${mood}:${moodOf(mood).bpm}:${drop.id}`, mood, bpm: moodOf(mood).bpm, seed: hashSeed(drop.id), credit: beatCredit(mood) };
+    return { kind: "beat", key: `beat:${mood}:${moodOf(mood).bpm}:${drop.id}`, mood, bpm: moodOf(mood).bpm, seed: hashSeed(drop.id), credit: beatCredit(mood), ...sig };
   }
   return null;
 }

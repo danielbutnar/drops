@@ -50,16 +50,43 @@ export const LOOP_BARS = 4;
 const RATE = 24000;
 
 /** One mood's loop, rendered offline: 8 s at 120 bpm, mono, 24 kHz (under 1 MB in memory). */
-export async function renderMoodLoop(mood: MoodId, bpm: number, seed: number): Promise<AudioBuffer> {
+/** What makes one Drop's beat its own: the Drop's colours and format, next to its id (the seed). */
+export type BeatSignature = { palette?: readonly string[]; type?: string };
+
+/** Key, tempo, motif and lead of a rendered loop (for the credits and the distinctness check). */
+export type BeatMeta = { key: string; bpm: number; motif: string; lead: OscillatorType; dropBar: number };
+const metas = new WeakMap<AudioBuffer, BeatMeta>();
+export const beatMeta = (buffer: AudioBuffer) => metas.get(buffer) ?? null;
+
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+function hueOf(hex: string | undefined): { hue: number; light: number; sat: number } | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec((hex ?? "").trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const light = (max + min) / 2;
+  const d = max - min;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * light - 1));
+  let hue = 0;
+  if (d !== 0) hue = max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return { hue: (hue + 360) % 360, light, sat };
+}
+
+export async function renderMoodLoop(mood: MoodId, bpmIn: number, seed: number, sig: BeatSignature = {}): Promise<AudioBuffer> {
   const r = RECIPES[mood] ?? RECIPES.anthem;
-  const beat = 60 / Math.max(60, Math.min(180, bpm));
+  // Every Drop its own tempo inside the mood (±4 bpm from the seed), key and motif.
+  const bpm = Math.max(60, Math.min(180, Math.round(bpmIn) + (((seed >>> 4) % 9) - 4)));
+  const beat = 60 / bpm;
   const bar = beat * 4;
   const loop = bar * LOOP_BARS;
   const tail = 1.5;
   const Offline = window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
   const ctx = new Offline(1, Math.ceil((loop + tail) * RATE), RATE);
   const random = rng(seed);
-  const key = 45 + Math.floor(random() * 7);
+  const key = 40 + (seed % 12);
   const progs = r.major ? MAJOR_PROGRESSIONS : MINOR_PROGRESSIONS;
   const progression = progs[Math.floor(random() * progs.length)];
 
@@ -76,7 +103,12 @@ export async function renderMoodLoop(mood: MoodId, bpm: number, seed: number): P
   const delay = ctx.createDelay(2);
   delay.delayTime.value = beat * 0.75;
   const feedback = ctx.createGain();
-  feedback.gain.value = r.echo;
+  // The lead's voice from the Drop's accent colour: hue picks the wave, lightness the brightness.
+  const accent = hueOf(sig.palette?.[1]) ?? hueOf(sig.palette?.[2]) ?? { hue: (seed % 360), light: 0.5, sat: 0.5 };
+  const LEADS: OscillatorType[] = ["square", "sawtooth", "triangle", "sine"];
+  const lead: OscillatorType = LEADS[Math.floor(accent.hue / 90) % 4];
+  const leadCutoff = 1400 + accent.light * 2600;
+  feedback.gain.value = Math.min(0.55, r.echo + accent.sat * 0.12);
   const echoTone = ctx.createBiquadFilter();
   echoTone.type = "lowpass";
   echoTone.frequency.value = 2400;
@@ -160,19 +192,40 @@ export async function renderMoodLoop(mood: MoodId, bpm: number, seed: number): P
 
   const step = beat / 4;
   const arpShape = random() < 0.5 ? [0, 7, 12, r.major ? 16 : 15] : [0, r.major ? 4 : 3, 7, 12];
+  // The Drop's 2-bar motif: 16 eighth notes on the pentatonic scale, a seeded random walk with
+  // rests (sparser for art formats, busier for naming ones). It is the recognisable part.
+  const scale = r.major ? [0, 2, 4, 7, 9, 12, 14, 16] : [0, 3, 5, 7, 10, 12, 15, 17];
+  const density = sig.type === "design" || sig.type === "merch" ? 0.45 : sig.type === "song_title" ? 0.7 : 0.58;
+  const motif: (number | null)[] = [];
+  let degree = Math.floor(random() * 4);
+  for (let i = 0; i < 16; i += 1) {
+    if (i > 0 && random() > density) { motif.push(null); continue; }
+    degree = Math.max(0, Math.min(scale.length - 1, degree + Math.floor(random() * 5) - 2));
+    motif.push(scale[degree]);
+  }
+  // Drum variants from the seed: one extra kick, a ghost snare, hats straight or busier.
+  const extraKick = [3, 6, 11, 14][seed % 4];
+  const ghost = (seed >>> 3) % 2 === 0 ? 7 : 15;
+  const hatEvery = r.hats === 0 ? 0 : (seed >>> 5) % 3 === 0 ? Math.max(1, r.hats / 2) : r.hats;
   for (let b = 0; b < LOOP_BARS + 1; b += 1) {
     const t0 = b * bar;
     if (t0 >= loop + tail - 0.01) break;
     const root = key + progression[b % progression.length];
     const at = (s: number) => t0 + s * step + (s % 2 === 1 ? r.swing * step : 0);
     pad(t0, root, bar);
-    for (const s of r.kick) kick(at(s));
+    const bi = b % LOOP_BARS;
+    // Bar 3 builds (kick out for its last beat, a snare roll), bar 0 is the drop (crash, full kit):
+    // playback starts on the drop, so it hits as the card settles into view.
+    const build = bi === LOOP_BARS - 1;
+    for (const s of [...r.kick, ...(r.kick.length >= 3 ? [extraKick] : [])]) if (!(build && s >= 12)) kick(at(s));
+    if (r.snare.length) noiseHit(at(ghost), "bandpass", 2200, 0.12, 0.06);
+    if (build) for (let k = 0; k < 4; k += 1) noiseHit(at(12 + k), "bandpass", 1800 + k * 250, 0.12 + k * 0.06, 0.08);
     for (const s of r.snare) {
       noiseHit(at(s), "bandpass", mood === "hype" ? 1500 : 1900, 0.42, mood === "chill" ? 0.12 : 0.2);
       if (mood === "anthem" || mood === "festival") noiseHit(at(s) + 0.012, "bandpass", 1200, 0.25, 0.14);
     }
     if (r.hats > 0) {
-      for (let s = 0; s < 16; s += r.hats) noiseHit(at(s), "highpass", 7600, s % 4 === 2 ? 0.16 : 0.1, 0.04);
+      for (let s = 0; s < 16; s += hatEvery) noiseHit(at(s), "highpass", 7600, s % 4 === 2 ? 0.16 : 0.1, 0.04);
       // Hype: a hat roll at the end of every second bar.
       if (mood === "hype" && b % 2 === 1) for (let k = 0; k < 6; k += 1) noiseHit(t0 + 14 * step + (k * step) / 3, "highpass", 8000, 0.11, 0.03);
     }
@@ -181,14 +234,21 @@ export async function renderMoodLoop(mood: MoodId, bpm: number, seed: number): P
       const length = mood === "hype" ? step * 5 : mood === "dreamy" ? step * 7 : step * 1.6;
       tone(at(s), root - 12 + (mood === "hype" ? 0 : 12), length, r.bassWave, mood === "hype" ? 0.5 : 0.28, mood === "afterhours" ? 500 : 900);
     }
-    if (r.arp > 0 && b >= 1) {
+    // The mood's arp, quiet, under the motif.
+    if (r.arp > 0) {
       const n = r.arp;
       for (let i = 0; i < n; i += 1) {
         const t = t0 + (i * bar) / n;
-        tone(t, root + 24 + arpShape[i % arpShape.length], mood === "dreamy" ? 0.45 : 0.16, r.arpWave, mood === "dreamy" ? 0.07 : 0.04, r.cutoff, true);
+        tone(t, root + 24 + arpShape[i % arpShape.length], 0.14, r.arpWave, 0.022, r.cutoff, true);
       }
     }
-    if (b % 4 === 0) noiseHit(t0, "highpass", 4500, mood === "chill" || mood === "dreamy" ? 0.05 : 0.12, 1.4);
+    // The motif: two bars, again and again, in the Drop's lead voice.
+    for (let i = 0; i < 8; i += 1) {
+      const note = motif[(bi % 2) * 8 + i];
+      if (note === null) continue;
+      tone(t0 + i * 2 * step, key + 24 + note, mood === "dreamy" || mood === "chill" ? 0.4 : 0.2, lead, mood === "hype" ? 0.06 : 0.05, leadCutoff, true);
+    }
+    if (bi === 0) noiseHit(t0, "highpass", 4500, mood === "chill" || mood === "dreamy" ? 0.06 : 0.14, 1.4);
   }
 
   const out = await ctx.startRendering();
@@ -199,5 +259,16 @@ export async function renderMoodLoop(mood: MoodId, bpm: number, seed: number): P
   const dst = loopBuffer.getChannelData(0);
   dst.set(src.subarray(0, length));
   for (let i = length; i < src.length; i += 1) dst[i - length] += src[i];
+  // The strongest bar (the drop, by design bar 0): where playback starts.
+  const barLen = Math.floor(length / LOOP_BARS);
+  let dropBar = 0;
+  let best = -1;
+  for (let k = 0; k < LOOP_BARS; k += 1) {
+    let sum = 0;
+    for (let i = k * barLen; i < (k + 1) * barLen; i += 4) sum += dst[i] * dst[i];
+    if (sum > best) { best = sum; dropBar = k; }
+  }
+  const motifText = motif.map((n) => (n === null ? "-" : NOTE_NAMES[(key + n) % 12])).join(" ");
+  metas.set(loopBuffer, { key: `${NOTE_NAMES[key % 12]} ${r.major ? "major" : "minor"}`, bpm, motif: motifText, lead, dropBar });
   return loopBuffer;
 }

@@ -2,7 +2,7 @@
 
 /**
  * The sound line of a feed card (TikTok's "♪ original sound · @someone"): the mute toggle, the
- * "Tap for sound" chip while the feed is still silent, and the credit. In the feed it plays the
+ * small speaker (muted until the first tap anywhere on the page), and the credit. In the feed it plays the
  * card's Drop sound while the card fills most of the screen (≥ 60 %) and readies it when the card
  * is next; as `lead` (the desktop Home's one-at-a-time lead) it plays while it is shown.
  */
@@ -68,6 +68,7 @@ export function CardSound({ drop, mode = "feed", className, cardId }: { drop: Ca
   const label = sound.muted || silent ? "Turn sound on" : saver ? "Load this sound (data saver)" : "Mute";
   return (
     <div ref={ref} data-testid="card-sound" data-sound-kind={playable.kind} data-playing={playing || undefined}
+      data-beat={playable.kind === "beat" ? JSON.stringify({ mood: playable.mood, bpm: playable.bpm, seed: playable.seed, palette: playable.palette, type: playable.type }) : undefined}
       className={clsx("pointer-events-none flex min-w-0 items-center gap-2", className)}>
       {/* A small speaker, like Reels and TikTok web: muted until the first tap anywhere. */}
       <button type="button" data-testid="sound-toggle" data-sound-control aria-label={label} aria-pressed={sound.on && !sound.muted}
