@@ -114,12 +114,26 @@ export function deriveArt(input: { type: string; title: string; brief: string; h
   const h = hue > 48 && hue < 75 ? hue - 10 : hue;
   return {
     v: 1,
-    a: hslToHex({ h, s: 0.68, l: 0.1 }),
-    b: hslToHex({ h: h + 8, s: 0.52, l: 0.3 }),
-    glow: hslToHex({ h: h + 18, s: 0.48, l: 0.44 }),
+    a: readable({ h, s: 0.68, l: 0.1 }, 12),
+    b: readable({ h: h + 8, s: 0.52, l: 0.3 }, 5),
+    glow: readable({ h: h + 18, s: 0.48, l: 0.44 }, 2.6),
     motion: mood?.motion ?? "drift",
     from,
   };
+}
+
+/** WCAG relative luminance of a hex colour. */
+function luminance(hex: string): number {
+  const c = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+const CREAM_LUMINANCE = luminance("#F4F1EA");
+
+/** The colour, darkened until bone text on it reaches `min`:1 (yellows and greens are bright). */
+function readable(c: Hsl, min: number): string {
+  let hex = hslToHex(c);
+  for (let l = c.l; (CREAM_LUMINANCE + 0.05) / (luminance(hex) + 0.05) < min && l > 0.04; l -= 0.02) hex = hslToHex({ ...c, l });
+  return hex;
 }
 
 /** The art's CSS variables, inline (they win over the [data-type] palette on the same element). */

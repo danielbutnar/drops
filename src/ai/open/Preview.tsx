@@ -9,7 +9,7 @@ import { ownerPalette } from "@/components/social/social-utils";
 import { AskBlock, StepsStrip } from "@/drops/components/Clarity";
 import { dropStatus } from "@/drops/clarity";
 import { parseRules } from "@/drops/rules";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FeedCard } from "@/components/social/FeedCards";
 import type { CoverArt } from "@/drops/cover-art";
 import type { DropWithOwner, Profile } from "@/lib/types";
@@ -49,9 +49,9 @@ export function ForYouPreview({ deal, owner, art, className, testId = "open-fory
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    // The observer reports the first size as soon as it starts.
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     ro.observe(el);
-    setWidth(el.clientWidth);
     return () => ro.disconnect();
   }, []);
   const scale = width > 0 ? Math.min(1, width / inner.w) : 0;
@@ -70,15 +70,15 @@ export function ForYouPreview({ deal, owner, art, className, testId = "open-fory
 }
 
 function useMediaQuery(query: string): boolean {
-  const [match, setMatch] = useState(false);
-  useEffect(() => {
-    const m = window.matchMedia(query);
-    const on = () => setMatch(m.matches);
-    on();
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, [query]);
-  return match;
+  return useSyncExternalStore(
+    (onChange) => {
+      const m = window.matchMedia(query);
+      m.addEventListener("change", onChange);
+      return () => m.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
 }
 
 /** The draft as a live Drop with no entries yet. */
