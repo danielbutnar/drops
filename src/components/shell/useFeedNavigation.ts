@@ -119,7 +119,10 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
     let movedAt = -Infinity;
     let moved = false;
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || modalOpen()) return;
+      // Only a clearly sideways swipe is left alone. A touchpad swipe often starts with a 0/0 event: letting
+      // that one through handed the whole swipe to the browser's own momentum scroll, which snapped 3-4
+      // cards ahead while the context column waited (Daniel 13 Dec 09:28, precision touchpad).
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || modalOpen()) return;
       e.preventDefault();
       const now = performance.now();
       if (now - lastEvent > 350 && now - movedAt > 700) moved = false;
@@ -146,6 +149,11 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
       onWheel(e);
     };
 
+    // On a laptop or desktop with no touchscreen the feed never scrolls natively: every move is one glide from
+    // here, so a touchpad's momentum can't run past cards. Touch screens keep native scrolling.
+    const lockNative = window.matchMedia("(pointer: fine)").matches && navigator.maxTouchPoints === 0;
+    if (lockNative) scroller.style.overflowY = "hidden";
+
     window.addEventListener("keydown", onKey);
     scroller.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("wheel", onFrameWheel, { passive: false });
@@ -153,6 +161,7 @@ export function useFeedNavigation(scrollerRef: RefObject<HTMLElement | null>) {
       window.removeEventListener("keydown", onKey);
       scroller.removeEventListener("wheel", onWheel);
       window.removeEventListener("wheel", onFrameWheel);
+      if (lockNative) scroller.style.overflowY = "";
       const running = glides.get(scroller);
       if (running) cancelAnimationFrame(running.raf);
       glides.delete(scroller);
