@@ -34,6 +34,7 @@ import { useFeed, type FeedTab } from "@/lib/api/feed";
 import { useSession } from "@/lib/auth/session";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
+import { CardSound } from "@/sound/CardSound";
 
 type Slide = { key: string; drop: DropWithOwner; lead: EntryWithAuthor | null };
 
@@ -152,6 +153,7 @@ function LeadArt({ slide, tab, index, total, onStep, onComments }: {
         <button type="button" onClick={() => void share()} disabled={sharing} className={PILL}>
           <Share2 size={18} strokeWidth={2} aria-hidden />Share
         </button>
+        <CardSound drop={drop} mode="lead" className="min-w-0 shrink" />
         <span className="ml-auto text-micro uppercase opacity-80 @max-[560px]:hidden">Double-click the art to like</span>
       </div>
       {bursts.layer}

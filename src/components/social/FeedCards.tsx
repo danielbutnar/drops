@@ -20,6 +20,8 @@ import { creditSplit, formatPct, type FeedItem } from "@/lib/api/feed";
 import type { DropWithOwner, EntryWithAuthor } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import { useSession } from "@/lib/auth/session";
+import { SoundDisc } from "@/components/social/SoundDisc";
+import { CardSoundScope, CardSoundSlot } from "@/sound/CardSound";
 
 export type OpenComments = (target: { kind: "entry" | "drop"; id: string; title: string; ownerId?: string | null; authorId?: string | null }) => void;
 
@@ -269,8 +271,10 @@ function CardFrame({ item, href, label, rail, poster, children, variant, like, e
       <Link href={href} aria-label={label} aria-hidden tabIndex={-1} data-dbltap className="absolute inset-0 z-0" />
       {poster ? <PosterWords words={poster} className="top-[30%]" /> : null}
       <div aria-hidden className="scrim-b pointer-events-none relative z-0 col-span-2 row-start-3 -mt-16 lg:rounded-b-card" />
-      {children}
-      <div data-rail className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}</div>
+      <CardSoundScope drop={item.drop} showsVideo={media != null}>
+        {children}
+        <div data-rail className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-2 self-end pb-4 pr-3 lg:absolute lg:bottom-0 lg:left-[calc(100%+16px)] lg:p-0">{rail}<SoundDisc item={item} /></div>
+      </CardSoundScope>
       {bursts.layer}
     </article>
   );
@@ -329,6 +333,7 @@ function Info({ children }: { children: ReactNode }) {
   return (
     <div data-fit="info" className="pointer-events-none relative z-10 col-start-1 row-start-3 flex min-w-0 animate-rise flex-col gap-2.5 pb-4 pl-4 pr-3 pt-2 lg:pr-5 max-lg:[@container(max-height:712px)]:gap-2 lg:[@container(max-height:660px)]:gap-2 max-lg:[@container(max-height:712px)]:pb-3 lg:[@container(max-height:660px)]:pb-3 max-lg:[@container(max-height:592px)]:pt-1 lg:[@container(max-height:540px)]:pt-1">
       {children}
+      <CardSoundSlot />
     </div>
   );
 }
