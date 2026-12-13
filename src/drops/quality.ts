@@ -1,7 +1,8 @@
 /**
  * The quality bar (slice 12): how strict a Drop is about what gets in. drops.config.quality_bar
- *   open     everything that passes the safety check is published (the default);
- *   checked  an entry must also pass the Drop's own rules, the checks shown while writing
+ *   open     everything that passes the safety check is published (only when the owner picks it);
+ *   checked  the default (13 Dec): every entry is checked to fit the Drop (src/ai/fit.ts, judged in
+ *            the same call as the safety check) and must pass the Drop's own rules, the checks shown while writing
  *            (the app checks first and names the rule; create_entry and edit_entry enforce a
  *            SQL port of the same rules, 20261212221012_quality_checked.sql);
  *   curated  the owner approves each entry (create_entry stores it as pending, held_by
@@ -13,18 +14,31 @@ import type { Drop } from "@/lib/types";
 
 export const QUALITY_BARS = ["open", "checked", "curated"] as const;
 export type QualityBar = (typeof QUALITY_BARS)[number];
-export const qualityBarSchema = z.enum(QUALITY_BARS).catch("open");
+export const qualityBarSchema = z.enum(QUALITY_BARS).catch("checked");
 
 export const QUALITY_COPY: Record<QualityBar, { label: string; explainer: string; rule: string }> = {
-  open: { label: "Open", explainer: "Everything that's safe is published.", rule: "Quality bar: Open — every entry that passes the safety check goes live" },
-  checked: { label: "Checked", explainer: "Must meet the Drop's rules.", rule: "Quality bar: Checked — entries must pass the rules shown while writing" },
-  curated: { label: "Curated", explainer: "You approve each entry.", rule: "Quality bar: Curated — the owner approves each entry before it goes live" },
+  open: { label: "Open", explainer: "Anything safe is published, on the brief or not.", rule: "Quality bar: Open — every entry that passes the safety check goes live" },
+  checked: { label: "Checked", explainer: "Every entry is checked to fit the Drop.", rule: "Every entry is checked to fit the Drop before it goes live" },
+  curated: { label: "Curated", explainer: "Checked to fit, then you approve each entry.", rule: "Every entry is checked to fit the Drop, then the owner approves it before it goes live" },
 };
 
-/** The Drop's quality bar; anything missing or unknown reads as "open". */
+/** The Drop's quality bar; anything missing or unknown reads as "checked" (the default). */
 export function qualityBar(config: unknown): QualityBar {
   const raw = config !== null && typeof config === "object" ? (config as Record<string, unknown>).quality_bar : undefined;
   return qualityBarSchema.parse(raw);
+}
+
+/**
+ * The type's own rules are enforced only where the owner picked "checked" (as before 13 Dec): a
+ * Drop with no bar gets the fit check by default, not stricter rules it never asked for.
+ */
+export function rulesChecked(config: unknown): boolean {
+  return config !== null && typeof config === "object" && (config as Record<string, unknown>).quality_bar === "checked";
+}
+
+/** Every bar but an explicit "open" judges whether an entry fits the Drop (src/ai/fit.ts). */
+export function fitChecked(config: unknown): boolean {
+  return qualityBar(config) !== "open";
 }
 
 /** A post (or an edit) refused by a Checked Drop: the toast says which rule failed. */
@@ -44,7 +58,7 @@ export class QualityBarError extends Error {
  * no feedback rules pass.
  */
 export function qualityFailure(drop: Pick<Drop, "type" | "config"> & Partial<Drop>, payload: unknown, parent: unknown = null): string | null {
-  if (qualityBar(drop.config) !== "checked") return null;
+  if (!rulesChecked(drop.config)) return null;
   const type = getDropType(drop.type);
   if (!type) return null;
   const config = parseConfig(type, drop.config);

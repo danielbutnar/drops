@@ -1,5 +1,6 @@
 "use client";
 
+import { FitError } from "@/ai/precheck";
 import { QUALITY_COPY, qualityBar } from "@/drops/quality";
 import clsx from "clsx";
 import { AlertTriangle, Check, Coffee, Loader2, Sparkles, Undo2 } from "lucide-react";
@@ -255,6 +256,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
         </div>}
 
         {qualityBar(drop.config) !== "open" ? <p data-testid="create-quality-bar" className="rounded-field bg-sunken px-4 py-3 text-caption text-ink-2">{QUALITY_COPY[qualityBar(drop.config)].rule}.</p> : null}
+        {create.error instanceof FitError ? <p role="alert" data-testid="create-fit" className="rounded-field bg-sunken px-4 py-3 text-body shadow-[inset_0_0_0_1.5px_var(--warn)]">{create.error.friendly}</p> : null}
         {/* The terms render only while open: a closed <details> still lays its text out (content-visibility), under the line below. */}
         <details className="rounded-field bg-sunken px-4 py-3" onToggle={(e) => setTermsOpen(e.currentTarget.open)}>
           <summary className="cursor-pointer text-chip">Read the terms</summary>

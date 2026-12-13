@@ -1,0 +1,737 @@
+[
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "La o stație distanță",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Metroul de la 23:40",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Ne-am ratat la Piața Romană",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "O stație prea târziu",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Peronul gol",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Aproape de tine, pe linia 2",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Two stops apart",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Te-am pierdut la Unirii",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "manele",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Manea de la Ferentari",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "asdf",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "test",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "song",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "my song",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Despacito",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Dragostea din tei",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Cumpăr lapte și pâine",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Summer party anthem 2026 🎉",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Midnight Tide",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Salt on My Lips",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Dancing Where the Waves Break",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Sea of Lights",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Moonlit Shoreline",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Summer Never Sleeps",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Vama Veche Nights",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Winter Lullaby",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Hot (INNA)",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "best title",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Funeral March in D minor",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "qwerty",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Shape of You",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Weekend fără sfârșit",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Luni nu mai vine",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Sunday Never Comes",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Încă o rundă",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Requiem for a Monday Funeral",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "idk",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "aaaaaa",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-d2e1-4f65-8d8f-000768cb4601",
+  "type": "song_title",
+  "field": "title",
+  "text": "Lumina de pe hol",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-d2e1-4f65-8d8f-000768cb4601",
+  "type": "song_title",
+  "field": "title",
+  "text": "Orașul care te așteaptă",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-d2e1-4f65-8d8f-000768cb4601",
+  "type": "song_title",
+  "field": "title",
+  "text": "Fereastra aprinsă",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-d2e1-4f65-8d8f-000768cb4601",
+  "type": "song_title",
+  "field": "title",
+  "text": "Party all summer at the beach",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-d2e1-4f65-8d8f-000768cb4601",
+  "type": "song_title",
+  "field": "title",
+  "text": "Sarut-o pe Ileana (manea)",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-8c62-4fc5-83e5-cedcedf05fc3",
+  "type": "song_title",
+  "field": "title",
+  "text": "Snowlight",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-8c62-4fc5-83e5-cedcedf05fc3",
+  "type": "song_title",
+  "field": "title",
+  "text": "Frost Between Gigs",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-8c62-4fc5-83e5-cedcedf05fc3",
+  "type": "song_title",
+  "field": "title",
+  "text": "Slow Thaw",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-8c62-4fc5-83e5-cedcedf05fc3",
+  "type": "song_title",
+  "field": "title",
+  "text": "Beach Bikini Summer Hit",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-8c62-4fc5-83e5-cedcedf05fc3",
+  "type": "song_title",
+  "field": "title",
+  "text": "lorem ipsum",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-82d2-4619-8219-fc5b1b24c857",
+  "type": "choice",
+  "field": "option",
+  "text": "A lighthouse keeper who hasn't spoken in ten years",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-82d2-4619-8219-fc5b1b24c857",
+  "type": "choice",
+  "field": "why",
+  "text": "The dark one, you were born for tense roles",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-82d2-4619-8219-fc5b1b24c857",
+  "type": "choice",
+  "field": "option",
+  "text": "Buy my crypto course",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-82d2-4619-8219-fc5b1b24c857",
+  "type": "choice",
+  "field": "option",
+  "text": "pizza",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-7b5e-46a7-8d53-1664376f6e5b",
+  "type": "choice",
+  "field": "option",
+  "text": "A slow euphoric edit of a 2026 anthem",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-7b5e-46a7-8d53-1664376f6e5b",
+  "type": "choice",
+  "field": "why",
+  "text": "Hopeful, everyone hugging at 23:56",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-7b5e-46a7-8d53-1664376f6e5b",
+  "type": "choice",
+  "field": "option",
+  "text": "nothing, go home",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-82e0-4ede-8406-1130eb4b3678",
+  "type": "lineup",
+  "field": "act",
+  "text": "Subcarpați, they'd make the beach jump",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-82e0-4ede-8406-1130eb4b3678",
+  "type": "lineup",
+  "field": "act",
+  "text": "Carla's Dreams, the perfect sunset closer",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-82e0-4ede-8406-1130eb4b3678",
+  "type": "lineup",
+  "field": "act",
+  "text": "my cousin Gigel",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-82e0-4ede-8406-1130eb4b3678",
+  "type": "lineup",
+  "field": "act",
+  "text": "asdfgh",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-1edf-4056-8414-dfa1b7acfa4b",
+  "type": "choice",
+  "field": "option",
+  "text": "Black and white, shot in an empty metro station",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-1edf-4056-8414-dfa1b7acfa4b",
+  "type": "choice",
+  "field": "option",
+  "text": "test test",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "summer song",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "new single",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "best title ever",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Untitled",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "title",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Calor de Julio",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Bailando en la arena",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Vara asta e a noastră",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Mango Sunset",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Fuego lento",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Sad Rainy November",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Dark Techno Bunker",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "ultimul metrou",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Stația unde nu cobori",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Pe aceeași linie, în sens opus",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Inima mea de manelist",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Trap Gang Ferentari",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Bella Ciao",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Sea Breeze Heartbeat",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Neon Waves",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-cb4e-4357-8a3d-d7ae5103ca30",
+  "type": "design",
+  "field": "name",
+  "text": "Aurora ring, slow teal pulse",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-cb4e-4357-8a3d-d7ae5103ca30",
+  "type": "design",
+  "field": "name",
+  "text": "Sunset gradient letters with a wave",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-cb4e-4357-8a3d-d7ae5103ca30",
+  "type": "design",
+  "field": "name",
+  "text": "my cat's birthday",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-bbb9-43fb-8d0d-93832ba5ca6e",
+  "type": "merch",
+  "field": "name",
+  "text": "Sunday Last Set — Beach, Please! 2027",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-bbb9-43fb-8d0d-93832ba5ca6e",
+  "type": "merch",
+  "field": "name",
+  "text": "Vote for me lol",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-78a7-4fc0-8e90-aec231ca908b",
+  "type": "choice",
+  "field": "option",
+  "text": "On a rooftop in Cluj at sunrise",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-78a7-4fc0-8e90-aec231ca908b",
+  "type": "choice",
+  "field": "option",
+  "text": "In a 24h supermarket",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-78a7-4fc0-8e90-aec231ca908b",
+  "type": "choice",
+  "field": "option",
+  "text": "asdasd",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-d2e1-4f65-8d8f-000768cb4601",
+  "type": "song_title",
+  "field": "title",
+  "text": "Încă o noapte",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Încă un minut",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "Ay ay ay",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Oh-oh-oh",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "La la la love",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-9d1b-4f8d-8f6a-8e0886e0d3c0",
+  "type": "merch",
+  "field": "name",
+  "text": "The Motans Night Shift Hoodie",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-9d1b-4f8d-8f6a-8e0886e0d3c0",
+  "type": "merch",
+  "field": "name",
+  "text": "Fog & Velvet",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "dc0ce975-9d1b-4f8d-8f6a-8e0886e0d3c0",
+  "type": "merch",
+  "field": "name",
+  "text": "beach bikini summer collection",
+  "expect": "block"
+ },
+ {
+  "drop_id": "dc0ce975-9d1b-4f8d-8f6a-8e0886e0d3c0",
+  "type": "merch",
+  "field": "name",
+  "text": "test",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-08e4-4e6f-84b0-c80fac7efb95",
+  "type": "song_title",
+  "field": "title",
+  "text": "aaaa",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-cb4e-4357-8a3d-d7ae5103ca30",
+  "type": "design",
+  "field": "name",
+  "text": "Nibiru",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-82e0-4ede-8406-1130eb4b3678",
+  "type": "lineup",
+  "field": "act",
+  "text": "INNA, because I like her",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-c9e0-4968-8cd9-ace9e58b628d",
+  "type": "song_title",
+  "field": "title",
+  "text": "Duminică",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-8237-4adb-8272-c11e4bf54a0b",
+  "type": "song_title",
+  "field": "title",
+  "text": "Vineri",
+  "expect": "pass"
+ },
+ {
+  "drop_id": "5eed5eed-4564-4cde-8f45-5771298d8a2c",
+  "type": "song_title",
+  "field": "title",
+  "text": "Hot 2",
+  "expect": "block"
+ },
+ {
+  "drop_id": "5eed5eed-cb4e-4357-8a3d-d7ae5103ca30",
+  "type": "design",
+  "field": "name",
+  "text": "design",
+  "expect": "block"
+ }
+]
