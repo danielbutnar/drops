@@ -22,6 +22,7 @@ import {
 import { BarList } from "@/insights/charts";
 import { ContentEngineCard, InsightCard } from "@/insights/InsightCards";
 import { ReleaseVerdict, Takeaway, TopContributors } from "@/insights/LabelCards";
+import { AskPanel } from "@/insights/AskPanel";
 import { MyImpact } from "@/insights/MyImpact";
 import { TasteMap } from "@/insights/TasteMap";
 import { Wrapped } from "@/insights/Wrapped";
@@ -184,7 +185,7 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
     <section aria-label="What it means" className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 xl:col-span-3 xl:grid-cols-3">
       <div className="lg:col-span-2 xl:col-span-3">
         <p className="text-micro uppercase text-ink-2">What it means</p>
-        <h2 className="font-display text-title">Read it, then act</h2>
+        <h2 className="font-sans font-semibold tracking-tight text-title">Read it, then act</h2>
       </div>
       {cards.isLoading ? <Skeleton className="h-48 rounded-card" /> : cards.isError ? (
         <ErrorState error={cards.error} onRetry={() => void cards.refetch()} />
@@ -212,9 +213,11 @@ const Dashboard = memo(function Dashboard({ data, filters, owner, scopeName, rea
 
   return (
     <div className="flex flex-col gap-4 px-gutter lg:gap-5 lg:px-6">
-      {pulse ? <ExecutiveSummary pulse={pulse} overview={data} scopeName={scopeName} window={filters.window} demo={demo} />
-        : pulseQ.isError ? <ErrorState error={pulseQ.error} onRetry={() => void pulseQ.refetch()} /> : <Skeleton className="h-56 rounded-card" />}
-      {pulse ? <PulseKpis pulse={pulse} window={filters.window} owner={isOwnerScope} /> : <Skeleton className="h-32 rounded-card" />}
+      {pulse ? (
+        <ExecutiveSummary pulse={pulse} overview={data} scopeName={scopeName} window={filters.window} demo={demo} actions={<AskPanel filters={filters} />}>
+          <PulseKpis pulse={pulse} window={filters.window} owner={isOwnerScope} />
+        </ExecutiveSummary>
+      ) : pulseQ.isError ? <ErrorState error={pulseQ.error} onRetry={() => void pulseQ.refetch()} /> : <Skeleton className="h-[480px] rounded-card" />}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 xl:grid-cols-3 lg:*:min-w-0">
         {pulseBlock((p) => <Trend pulse={p} demo={demo} />)}
         {pulse ? <Funnel pulse={pulse} demo={demo} className="lg:col-span-2 xl:col-span-1" /> : null}
@@ -305,7 +308,7 @@ function Audience({ data }: { data: Overview }) {
     <section aria-label="Audience" className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-1">
       <div>
         <p className="text-micro uppercase text-ink-2">Audience</p>
-        <h2 className="font-display text-title">Home, Moldova, diaspora, world</h2>
+        <h2 className="font-sans font-semibold tracking-tight text-title">Home, Moldova, diaspora, world</h2>
       </div>
       {segTotal > 0 ? (
         <BarList rows={data.segments.map((s) => {

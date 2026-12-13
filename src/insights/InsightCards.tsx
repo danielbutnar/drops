@@ -24,7 +24,7 @@ function Card({ label, live, kpi, kpiCaption, children, verb, href }: {
         <SourceBadge live={live} />
       </header>
       <div className="flex items-end gap-3">
-        <p className="nums font-display text-kpi">{kpi}</p>
+        <p className="nums font-sans font-bold tabular-nums text-kpi">{kpi}</p>
         <p className="pb-1 text-caption text-ink-2">{kpiCaption}</p>
       </div>
       {children}
