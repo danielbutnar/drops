@@ -32,7 +32,7 @@ function Key({ children }: { children: string }) {
   );
 }
 
-export function DeskFeedAside({ item, next, onNext }: { item: FeedItem | undefined; next: FeedItem | undefined; onNext: () => void }) {
+export function DeskFeedAside({ item, next, onNext, moving = false }: { item: FeedItem | undefined; next: FeedItem | undefined; onNext: () => void; moving?: boolean }) {
   const now = useNow(30_000);
   if (!item) return <aside aria-hidden className="hidden lg:block" />;
   const { drop } = item;
@@ -41,8 +41,8 @@ export function DeskFeedAside({ item, next, onNext }: { item: FeedItem | undefin
   const status = dropStatus(drop, now, { winnerHandle: winner?.author.handle });
   const demo = isDemoConcept(drop.owner);
   return (
-    <aside data-testid="feed-context" aria-label="About the card in view"
-      className="hidden min-h-0 min-w-0 flex-col gap-5 overflow-hidden py-6 lg:flex [@media(max-height:700px)]:gap-4">
+    <aside data-testid="feed-context" aria-label="About the card in view" data-moving={moving ? "" : undefined}
+      className={clsx("hidden min-h-0 min-w-0 flex-col gap-5 overflow-hidden py-6 transition-opacity duration-150 lg:flex [@media(max-height:700px)]:gap-4", moving && "opacity-25")}>
       {/* keyed on the card: its context rises in with it, as the card's own words do */}
       <div key={item.key} className="flex min-w-0 animate-rise flex-col gap-4 [@media(max-height:700px)]:gap-3">
         <p className="text-micro uppercase text-ink-2">{KIND_LABEL[item.kind]}</p>

@@ -110,10 +110,15 @@ export function FeedScreen() {
   // fills the context column. Phones never track: their feed is exactly as it was.
   const desktop = useMedia(DESKTOP);
   const [active, setActive] = useState(0);
+  // The context column follows the card only once the scroll has landed (not mid-glide, when the card in
+  // the middle is still changing): while the feed moves the column dims, then the landed card's context
+  // rises in with it, so the two never show different Drops.
+  const [moving, setMoving] = useState(false);
   useEffect(() => {
     const root = scrollerRef.current;
     if (!desktop || !root) return;
     let raf = 0;
+    let settle = 0;
     const track = () => {
       raf = 0;
       const cards = Array.from(root.querySelectorAll<HTMLElement>(':scope > [data-testid="feed-card"]'));
@@ -130,13 +135,22 @@ export function FeedScreen() {
       cards.forEach((card, i) => card.toggleAttribute("data-active", i === best));
       setActive(best);
     };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(track); };
-    onScroll();
+    const land = () => { settle = 0; setMoving(false); if (!raf) raf = requestAnimationFrame(track); };
+    const onScroll = () => {
+      setMoving(true);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(land, 140);
+    };
+    const onResize = () => { if (!raf) raf = requestAnimationFrame(track); };
+    onResize();
     root.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    root.addEventListener("scrollend", land);
+    window.addEventListener("resize", onResize);
     return () => {
       root.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      root.removeEventListener("scrollend", land);
+      window.removeEventListener("resize", onResize);
+      window.clearTimeout(settle);
       if (raf) cancelAnimationFrame(raf);
       root.querySelectorAll("[data-active]").forEach((el) => el.removeAttribute("data-active"));
     };
@@ -223,7 +237,7 @@ export function FeedScreen() {
           </>
         )}
       </div>
-      {desktop && items.length > 0 ? <DeskFeedAside item={shown} next={upNext} onNext={goNext} /> : null}
+      {desktop && items.length > 0 ? <DeskFeedAside item={shown} next={upNext} onNext={goNext} moving={moving} /> : null}
       {/* First visit: the coach sits under card 1, never over it (QUICK_WINS #3); phones only. */}
       <FirstRunCoach scroller={scrollerRef} />
       {comments ? <CommentsSheet kind={comments.kind} targetId={comments.id} title={comments.title} ownerId={comments.ownerId} authorId={comments.authorId} onClose={closeComments} /> : null}
