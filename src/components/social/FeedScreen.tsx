@@ -159,13 +159,13 @@ export function FeedScreen() {
   const onArt = items.length > 0;
   return (
     <div ref={wrapRef} data-testid="feed" data-tracking={desktop && items.length > 0 ? "" : undefined}
-      className="relative -mb-4 overflow-hidden lg:isolate lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(320px,24vw,400px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-[clamp(24px,3vw,56px)]"
+      className="relative -mb-4 overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(320px,24vw,400px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-[clamp(24px,3vw,56px)]"
       style={{ height: `calc(100dvh - ${top}px - var(--nav-h) - env(safe-area-inset-bottom))` }}>
       <h1 className="sr-only">Drops: what fans are making now</h1>
       {/* Desktop ambient light: the card in view's own art, blurred far behind the stage (YouTube's ambient mode). */}
       {desktop && shown ? (
         <div key={shown.drop.id} aria-hidden {...artProps(shown.drop)} data-slot="feed-ambient"
-          className="art pointer-events-none absolute! inset-[8%_14%] -z-1 col-start-1 row-start-1 animate-[fade_700ms_var(--ease-drop)_both] rounded-full opacity-35 blur-[80px]" />
+          className="art pointer-events-none absolute! inset-[8%_14%] col-start-1 row-start-1 animate-[fade_700ms_var(--ease-drop)_both] rounded-full opacity-35 blur-[80px]" />
       ) : null}
       <FeedTabs tab={tab} onArt={onArt} onChange={setTab} />
       <div ref={scrollerRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain [container-type:size] [scrollbar-width:none] lg:col-start-1 lg:row-start-1 lg:flex lg:scroll-py-6 lg:flex-col lg:gap-6 lg:py-6">
