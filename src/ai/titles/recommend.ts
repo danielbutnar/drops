@@ -95,7 +95,7 @@ export type TitlesRequest = {
 };
 
 const RULES_NOTICE: Record<string, string> = {
-  disabled: "AI is off, so these ideas come from simple rules (mood words and the Drop's own lines), not from AI.",
+  disabled: "AI is off, so these ideas come from simple rules (the Drop's mood words and brief), not from AI.",
   resting: "AI is resting right now, so these ideas come from simple rules, not from AI.",
   default: "AI didn't answer this time, so these ideas come from simple rules, not from AI.",
 };
