@@ -54,7 +54,7 @@ export function Preview({ drop, payload, author, live, stamped }: EntryViewProps
       </div>
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 scrim-b px-3 pb-3 pt-10 @min-[300px]:px-4 @min-[300px]:pb-4">
         <div className="min-w-0">
-          <p className="line-clamp-2 break-words font-display text-[1.25rem] uppercase leading-6 text-cream @max-[220px]:text-[1rem] @max-[220px]:leading-5">{printLabel(payload)}</p>
+          <p className={clsx("line-clamp-2 break-words font-display text-[1.25rem] leading-6 text-cream @max-[220px]:text-[1rem] @max-[220px]:leading-5", payload.print.kind !== "design_entry" && "uppercase")}>{printLabel(payload)}</p>
           {author ? <p className="truncate text-caption text-cream/80 @max-[220px]:hidden">designed by @{author.handle}</p> : null}
         </div>
         <span className="shrink-0 rounded-pill bg-art-chip px-2.5 py-1 font-mono text-[0.75rem] uppercase leading-4 text-cream @max-[220px]:hidden">{euro(priceOf(drop, payload))}</span>

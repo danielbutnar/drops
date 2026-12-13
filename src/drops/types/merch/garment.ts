@@ -4,6 +4,8 @@
  * draw from here, so what you see in the tile is what wraps the 3D garment.
  */
 import { printLines, patternName, type Area, type Garment, type MerchEntry, type MerchPrint } from "./model";
+import { designSourceOf } from "./source";
+import { drawSign } from "@/drops/types/design/face";
 
 export const UW = 1000;
 export const UH = 1100;
@@ -110,7 +112,7 @@ export function ensureFonts(): Promise<void> {
   if (fontsReady) return fontsReady;
   if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
   const f = fonts();
-  fontsReady = Promise.all(Object.values(f).map((make) => document.fonts.load(make(40), "NIBIRU COSTINEȘTI →").catch(() => [])))
+  fontsReady = Promise.all(Object.values(f).map((make) => document.fonts.load(make(40), "AĂÂÎȘȚ 0123 →").catch(() => [])))
     .then(() => undefined);
   return fontsReady;
 }
@@ -326,35 +328,32 @@ function drawPattern(ctx: CanvasRenderingContext2D, print: MerchPrint, box: Box,
   ctx.beginPath(); ctx.arc(0, 0, s * 0.14, 0, Math.PI * 2); ctx.fill();
 }
 
-/** The NIBIRU sign as a print (from the `design` Drop): letters in a gradient, the ring cutting through. */
-function drawSign(ctx: CanvasRenderingContext2D, print: MerchPrint, box: Box, cloth: string) {
-  const [c1 = "#1F6F8B", c2 = "#FF6B3D", c3 = "#FFD166"] = print.colors;
-  const w = box.w;
-  const px = Math.min(box.h * 0.42, w / 3.6);
-  ctx.font = fonts()["Condensed Bold"](px);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const g = ctx.createLinearGradient(-w * 0.4, 0, w * 0.4, 0);
-  g.addColorStop(0, c1);
-  g.addColorStop(1, c3);
-  if (print.glow_in_dark) { ctx.shadowColor = c3; ctx.shadowBlur = px * 0.25; }
-  ctx.fillStyle = g;
-  ctx.fillText("NIBIRU", 0, 0);
-  ctx.shadowBlur = 0;
+/**
+ * A real fan design as the print (print.design_entry_ref, see source.ts): the design tool's own
+ * face, with its Drop's locked word, as a rounded patch fitted to the print area. Until the design
+ * is loaded the area stays blank; the garment redraws when it arrives.
+ */
+function drawDesign(ctx: CanvasRenderingContext2D, print: MerchPrint, box: Box) {
+  const src = designSourceOf(print.design_entry_ref);
+  if (!src) return;
+  let w = box.w;
+  let h = w / src.aspect;
+  if (h > box.h) { h = box.h; w = h * src.aspect; }
+  const r = Math.min(h * 0.12, 24);
   ctx.save();
-  ctx.rotate(-14 * Math.PI / 180);
-  ctx.strokeStyle = cloth;
-  ctx.lineWidth = px * 0.2;
-  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.46, px * 0.62, 0, Math.PI * 0.05, Math.PI * 0.95); ctx.stroke();
-  ctx.strokeStyle = c2;
-  ctx.lineWidth = px * 0.09;
-  if (print.glow_in_dark) { ctx.shadowColor = c2; ctx.shadowBlur = px * 0.2; }
-  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.46, px * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.translate(-w / 2, -h / 2);
+  if (print.glow_in_dark) {
+    // Glow-in-the-dark ink: a soft halo in the design's own glow colour around the patch.
+    const k = Math.hypot(ctx.getTransform().a, ctx.getTransform().b);
+    ctx.shadowColor = src.design.colors.glow;
+    ctx.shadowBlur = h * 0.35 * k;
+    ctx.fillStyle = src.design.colors.background;
+    ctx.beginPath(); ctx.roundRect(0, 0, w, h, r); ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
+  }
+  ctx.beginPath(); ctx.roundRect(0, 0, w, h, r); ctx.clip();
+  drawSign(ctx, w, h, src.design, src.text, 0, false);
   ctx.restore();
-  ctx.shadowBlur = 0;
-  ctx.font = fonts().Mono(px * 0.16);
-  ctx.fillStyle = c3;
-  ctx.fillText("COSTINEȘTI · 2027", 0, px * 1.02);
 }
 
 function drawPrint(ctx: CanvasRenderingContext2D, entry: MerchEntry, box: Box) {
@@ -364,7 +363,7 @@ function drawPrint(ctx: CanvasRenderingContext2D, entry: MerchEntry, box: Box) {
   const p = entry.print;
   if (p.kind === "text") drawText(ctx, p, box);
   else if (p.kind === "pattern") drawPattern(ctx, p, box, entry.color.hex);
-  else drawSign(ctx, p, box, entry.color.hex);
+  else drawDesign(ctx, p, box);
   ctx.restore();
 }
 

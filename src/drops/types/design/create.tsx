@@ -333,7 +333,7 @@ export function ConfigEditor({ value, onChange }: ConfigEditorProps<DesignConfig
           <select value={v.model ?? "sign"} data-testid="design-config-model"
             onChange={(e) => {
               const model = e.target.value as DesignConfig["model"];
-              set({ model, ...(model === "globe" && !v.object?.trim() ? { object: "Lattice globe, 18 m, the festival centrepiece" } : {}) });
+              set({ model, ...(model === "globe" && !v.object?.trim() ? { object: "Lattice globe, the festival centrepiece" } : {}) });
             }}
             className={clsx(fieldClass, "h-12 text-body")}>
             {OBJECT_MODELS.filter((m) => m !== "stage").map((m) => <option key={m} value={m}>{MODELS[m].label}</option>)}

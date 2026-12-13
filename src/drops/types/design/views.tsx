@@ -132,7 +132,7 @@ export function RealView({ drop, payload, chain }: RealViewProps<DesignConfig, D
  * The Drop page's showcase: the object itself in 3D at night, wearing the leading design (the
  * winner once decided; the globe's own look before the first entry). Drag to look round.
  */
-export function Showcase({ drop, lead, still }: ShowcaseProps<DesignConfig, DesignEntry>) {
+export function Showcase({ drop, lead, still, notice }: ShowcaseProps<DesignConfig, DesignEntry>) {
   const design = lead?.payload ?? (drop.config.model === "globe" ? lookEntry(PINK_GLOBE) : designFor(drop.id));
   const name = lead?.payload.name.trim() ?? "";
   const caption = (
@@ -146,12 +146,15 @@ export function Showcase({ drop, lead, still }: ShowcaseProps<DesignConfig, Desi
     </div>
   );
   return (
-    <section data-testid="drop-showcase" aria-label={`${drop.config.object.split(",")[0]} in 3D`} className="relative aspect-[4/3] w-full overflow-hidden rounded-card shadow-art lg:aspect-[16/10]">
-      {still ? (
-        <div className="absolute inset-0"><Flat drop={drop} payload={design} className="h-full w-full" />{caption}</div>
-      ) : (
-        <DesignStage drop={drop} design={design} name={name} mode="view" className="h-full w-full">{caption}</DesignStage>
-      )}
+    <section data-testid="drop-showcase" aria-label={`${drop.config.object.split(",")[0]} in 3D`} className="flex flex-col gap-2">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-card shadow-art lg:aspect-[16/10]">
+        {still ? (
+          <div className="absolute inset-0"><Flat drop={drop} payload={design} className="h-full w-full" />{caption}</div>
+        ) : (
+          <DesignStage drop={drop} design={design} name={name} mode="view" className="h-full w-full">{caption}</DesignStage>
+        )}
+      </div>
+      {notice ? <p data-testid="drop-concept-notice" className="text-caption text-ink-2">{notice}</p> : null}
     </section>
   );
 }

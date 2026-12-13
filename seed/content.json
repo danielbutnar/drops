@@ -1009,7 +1009,7 @@
       "demo_data": true,
       "demo_concept": true,
       "title": "Design the NIBIRU globe",
-      "brief": "The lattice globe in the middle of the field, 18 metres of light. Colours, lettering, the ring, the pattern and the light are open; the name stays. Most votes wins.",
+      "brief": "A lattice globe of light in the middle of the field. Colours, lettering, the ring, the pattern and the light are open; the name stays. Most votes wins.",
       "timing": {
         "opened_hours_ago": 6,
         "closes_in_hours": 60
@@ -1024,7 +1024,7 @@
         "motif": "lattice-globe"
       },
       "config": {
-        "object": "Lattice globe, 18 m, the festival centrepiece",
+        "object": "Lattice globe, the festival centrepiece",
         "model": "globe",
         "locked": {
           "text": "NIBIRU",
@@ -1057,13 +1057,6 @@
         "remix_allowed": true,
         "max_entries_per_user": 3,
         "rewards": [
-          {
-            "label": "€2,000 design fee, shared along the remix chain",
-            "kind": "cash",
-            "amount": 2000,
-            "currency": "EUR",
-            "shared_along_chain": true
-          },
           {
             "label": "Credit + the Moment: every chain author named on the plaque under the globe",
             "kind": "credit",
@@ -1102,7 +1095,7 @@
           {"name": "Sunset", "hex": "#FF6B3D"}, {"name": "White", "hex": "#F7F5F0"}
         ],
         "print_areas": ["front_center", "back_full", "left_chest", "sleeve_left", "sleeve_right"],
-        "print_kinds": ["text", "pattern", "design_entry"], "design_entry_sources": ["drop_nibiru_sign"],
+        "print_kinds": ["text", "pattern", "design_entry"], "design_entry_sources": ["drop_nibiru_sign", "drop_nibiru_globe"],
         "fonts": ["Grotesk Black", "Condensed Bold", "Mono", "Script", "Serif Italic"]
       },
       "rules": {
@@ -1584,7 +1577,7 @@
      "payload": {"garment": "oversized tee", "color": {"name": "Sand", "hex": "#E8D8B8"}, "print": {"kind": "text", "lines": ["43.95° N, 28.64° E", "COSTINEȘTI · 7–11.07.2027"], "font": "Mono", "colors": ["#111111"]}, "placement": ["back_full"], "scale": 0.7},
      "caption": "For everyone who can't explain where they're from in one word. Coordinates on the back, home on your shoulders."},
     {"id": "e_tee_2", "drop": "drop_bp_tee", "author": "acc_teo_b", "parent": null, "root": "e_tee_2", "generation": 0, "at_hours_after_open": 5,
-     "payload": {"garment": "tee", "color": {"name": "Black", "hex": "#111111"}, "print": {"kind": "design_entry", "design_entry_ref": "e_sign_g4", "glow_in_dark": true, "colors": ["#1F6F8B", "#FF6B3D", "#FFD166"]}, "placement": ["front_center"], "scale": 0.8},
+     "payload": {"garment": "tee", "color": {"name": "Black", "hex": "#111111"}, "print": {"kind": "design_entry", "design_entry_ref": "e_sign_g4", "design_entry_label": "„Orbit Pulse” by @maria.lupu · the Zefira sign", "glow_in_dark": true, "colors": ["#1F6F8B", "#FF6B3D", "#FFD166"]}, "placement": ["front_center"], "scale": 0.8},
      "caption": "The sign we built, on your chest. Glows in the dark, obviously."},
     {"id": "e_tee_3", "drop": "drop_bp_tee", "author": "acc_vlad_o", "parent": null, "root": "e_tee_3", "generation": 0, "at_hours_after_open": 8,
      "payload": {"garment": "tee", "color": {"name": "Sunset", "hex": "#FF6B3D"}, "print": {"kind": "text", "lines": ["ÎNCĂ O VARĂ, PLEASE!"], "font": "Grotesk Black", "colors": ["#111111"]}, "placement": ["front_center"], "scale": 0.9},

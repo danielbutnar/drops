@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type * as Three from "three";
 import { FlatLay } from "./flat";
 import { drawGarment, ensureFonts, knitCanvas, tracePath, UH, UW, type Side } from "./garment";
+import { useDesignSource } from "./source";
 import { isDark, type Garment, type MerchEntry } from "./model";
 import { createEngine, createRig, hasWebGL, loadThree, type Engine, type T3 } from "@/drops/types/shared/three/engine";
 
@@ -258,7 +259,9 @@ export function GarmentViewer({ entry, side, onSide, className, children }: {
     return () => { disposed = true; stage.current?.dispose(); stage.current = null; };
   }, []);
 
-  const sig = JSON.stringify(entry);
+  // A real design as the print loads after the garment: redraw when it is in.
+  const source = useDesignSource(entry.print.kind === "design_entry" ? entry.print.design_entry_ref : null);
+  const sig = JSON.stringify(entry) + (source ? source.id : "");
   useEffect(() => { stage.current?.update(entryRef.current); }, [sig]);
   useEffect(() => { sideRef.current = side; stage.current?.turnTo(side); }, [side]);
 

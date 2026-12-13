@@ -144,7 +144,7 @@ export function CreateSheet({ drop, type, parent, others, termsAccepted, onClose
   return (
     <Sheet tall testId="create-sheet" onClose={requestClose}
       title={parent ? `Remix @${parent.author.handle}` : studio ? drop.title : type.label}
-      caption={studio ? `${type.label} · ${drop.owner.display_name}` : `${drop.owner.display_name} · ${drop.title}`}
+      caption={studio ? type.notice?.(drop, drop.owner) ?? `${type.label} · ${drop.owner.display_name}` : `${drop.owner.display_name} · ${drop.title}`}
       hero={studio ? preview : undefined} wide={studio}
       footer={studio ? (
         <div className="flex items-center gap-3">

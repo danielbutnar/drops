@@ -383,6 +383,8 @@ export function buildPlan(content, opts) {
 
   // payloads/configs: drop _check, map local ids to UUIDs (and keep the handle alongside)
   const mapRefs = (value) => {
+    // A Drop named by its local id (merch design_entry_sources) becomes its UUID.
+    if (typeof value === "string" && /^drop_[a-z0-9_]+$/.test(value) && drops.has(value)) return drops.get(value).id;
     if (Array.isArray(value)) return value.map(mapRefs);
     if (value && typeof value === "object") {
       const out = {};
