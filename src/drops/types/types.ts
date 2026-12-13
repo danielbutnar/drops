@@ -112,6 +112,8 @@ export type EntryViewProps<Config, Payload> = {
   payload: Payload;
   /** Who made it; absent in the create preview before posting. */
   author?: ProfileLite | null;
+  /** The entry's id, on the entry page only (a type may link to it, e.g. design's "Wear it"). */
+  entryId?: string;
   /**
    * Set where exactly one live view is wanted (the create preview): a type may run a real-time
    * renderer (merch's 3D). Feeds and grids never set it, so they never open a WebGL context.

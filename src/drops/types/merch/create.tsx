@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { FieldLabel, fieldClass } from "@/drops/types/shared/ui";
 import type { ConfigEditorProps, CreateProps } from "@/drops/types/types";
 import { drawPrintThumb, ensureFonts } from "./garment";
-import { useSourceDesigns, type DesignSource } from "./source";
+import { useDesignSource, useSourceDesigns, type DesignSource } from "./source";
 import { paintCanvas } from "@/drops/types/design/face";
 import { ensureStudioFonts } from "@/drops/types/design/fonts";
 import { AREAS, AREA_LABEL, DEFAULT_COLORS, GARMENTS, PATTERNS, isDark, type Area, type Garment, type MerchConfig, type MerchEntry, type MerchPrint } from "./model";
@@ -143,6 +143,20 @@ export function Create({ drop, value, onChange }: CreateProps<MerchConfig, Merch
     change({ ...v, print: { ...v.print, design_entry_ref: src.id, design_entry_label: src.label } });
   }, []);
   const sources = config.design_entry_sources.filter((id) => UUID.test(id)).slice(0, 2);
+  // "Wear it" from a design entry (?design=<entry id>): that design goes on the garment, once.
+  const [wear] = useState(() => {
+    if (typeof window === "undefined" || !config.print_kinds.includes("design_entry")) return null;
+    const id = new URLSearchParams(window.location.search).get("design");
+    return id && UUID.test(id) ? id : null;
+  });
+  const worn = useDesignSource(wear);
+  const wore = useRef(false);
+  useEffect(() => {
+    if (!worn || wore.current) return;
+    wore.current = true;
+    const { value: v, onChange: change } = latest.current;
+    change({ ...v, print: { ...v.print, kind: "design_entry", design_entry_ref: worn.id, design_entry_label: worn.label, colors: SIGN_COLORS } });
+  }, [worn]);
   const kinds = (["text", "pattern", "design_entry"] as const).filter((k) => config.print_kinds.includes(k));
   const areas = config.print_areas.filter((a) => value.garment !== "tank top" || !a.startsWith("sleeve"));
   const lines = value.print.lines.length ? value.print.lines : [""];
