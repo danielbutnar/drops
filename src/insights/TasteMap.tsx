@@ -232,7 +232,7 @@ export const TasteMap = memo(function TasteMap({ filters, initialCountry, live, 
       <header className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-micro uppercase text-ink-2">Taste map</p>
-          {source === "demo" ? <span className="rounded-pill bg-sunken px-2 py-0.5 text-caption text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]">Demo data</span> : null}
+          {source !== "none" ? <span className="rounded-pill bg-sunken px-2 py-0.5 text-caption text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)]">{source === "demo" ? "Demo data" : "Real people"}</span> : null}
           {live ? <UpdatedAgo at={map.dataUpdatedAt} fetching={map.isFetching} /> : null}
         </div>
         <h2 className="font-display text-title [text-wrap:balance]">{title}</h2>
@@ -381,10 +381,10 @@ const MapSvg = memo(function MapSvg({ pins, built, cam, size, sel, act, peek, ar
         {pins.map((p) => (
           <g key={p.key} role="button" tabIndex={-1} aria-label={`${p.city}, ${formatCount(p.fans)} fans, ${formatCount(p.votes)} votes. Leads: ${p.tie ? "tied" : p.lead?.name ?? "–"}.`}>
             <circle cx={p.x} cy={p.y} r={radius(p) / k} className={css.pin} style={{ fill: p.split?.[0] ?? p.color }} strokeWidth={1.5 / k}
-              data-dim={act && p.lead?.name !== act && p.key !== selKey ? "" : undefined} />
+              data-dim={act && p.lead?.name !== act && p.key !== selKey ? "" : undefined} data-faint={!act && selKey && p.key !== selKey ? "" : undefined} />
             {p.split ? (
               <path d={half(p.x, p.y, radius(p) / k)} className={css.pin} style={{ fill: p.split[1] }} strokeWidth={1.5 / k}
-                data-dim={act && p.key !== selKey ? "" : undefined} />
+                data-dim={act && p.key !== selKey ? "" : undefined} data-faint={!act && selKey && p.key !== selKey ? "" : undefined} />
             ) : null}
           </g>
         ))}
@@ -579,6 +579,12 @@ function CityCard({ pin, pins, k, filters, onClose, onFocusAct, onCity }: {
           </p>
         ))}
       </div>
+      {lift !== null ? (
+        <details className="-mt-1 text-caption text-ink-2">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">How &ldquo;vs platform&rdquo; is worked out</summary>
+          <p className="pb-1">{pin.city}&apos;s share of these fans, divided by its share of all consenting fans on Drops (same cities). {times(lift)} means {pin.city} is {lift >= 1 ? "over" : "under"}-represented here by that factor. Shown for cities with 20 or more fans.</p>
+        </details>
+      ) : null}
       {lead ? (
         <div className="rounded-field bg-sunken p-3 shadow-[inset_0_0_0_1px_var(--line)]">
           <p className="flex items-center gap-2 text-body font-semibold text-ink">
