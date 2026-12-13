@@ -88,12 +88,12 @@ export function SourceBadge({ live }: { live: boolean }) {
 }
 
 /** Segmented control: sunken track, active = surface pill. */
-export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (value: T) => void; options: { value: T; label: string; testId?: string }[]; label: string }) {
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (value: T) => void; options: { value: T; label: string; testId?: string; disabled?: boolean }[]; label: string }) {
   return (
     <div role="tablist" aria-label={label} className="flex rounded-pill bg-sunken p-1">
       {options.map((o) => (
-        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} data-testid={o.testId} onClick={() => onChange(o.value)}
-          className={clsx("h-9 flex-1 rounded-pill text-chip transition-colors duration-[180ms]", value === o.value ? "bg-surface text-ink shadow-1" : "text-ink-2")}>
+        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} data-testid={o.testId} disabled={o.disabled} onClick={() => onChange(o.value)}
+          className={clsx("h-9 flex-1 rounded-pill text-chip transition-colors duration-[180ms] disabled:cursor-not-allowed disabled:opacity-40", value === o.value ? "bg-surface text-ink shadow-1" : "text-ink-2")}>
           {o.label}
         </button>
       ))}

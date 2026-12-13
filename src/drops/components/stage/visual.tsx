@@ -16,6 +16,7 @@ import type { DesignConfig, DesignEntry } from "@/drops/types/design/model";
 import { StageLayer } from "@/drops/types/line/views";
 import type { LineupConfig, LineupEntry } from "@/drops/types/lineup/model";
 import { PosterArt } from "@/drops/types/lineup/poster";
+import { isDemoConcept } from "@/drops/types/shared/credits";
 import { FlatLay } from "@/drops/types/merch/flat";
 import type { MerchEntry } from "@/drops/types/merch/model";
 import { hash } from "@/drops/types/shared/text";
@@ -81,7 +82,7 @@ export function EntryArt({ typed, payload, hero = false, live, delay }: {
     }
     case "lineup": {
       const p = payload as LineupEntry;
-      return <PosterArt config={drop.config as LineupConfig} poster={p.poster} artist={p.artist} className="h-full w-full" />;
+      return <PosterArt config={drop.config as LineupConfig} poster={p.poster} artist={p.artist} demo={isDemoConcept(drop)} className="h-full w-full" />;
     }
     case "merch":
       return <FlatLay entry={payload as MerchEntry} className="h-full w-full" />;
